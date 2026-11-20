@@ -87,6 +87,7 @@ describe('internal learning surfaces', () => {
     '/community',
     '/agent/chat',
     '/practice/calls/123/stream',
+    '/skills/profile/me',
     '/public-api/v1/courses',
     '/invite/organization/pending',
     '/organization/team',

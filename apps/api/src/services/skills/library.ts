@@ -17,7 +17,11 @@ import {
 
 import { AppError, ErrorCodes } from '@api/utils/errors';
 import { getPracticeAiSettings } from '@api/services/practice/ai-settings';
-import { createPracticeModel, PROVIDER_OPTIONS } from '@api/services/practice/customer-agent';
+import {
+  createPracticeModel,
+  isPracticeModelConfigured,
+  PROVIDER_OPTIONS
+} from '@api/services/practice/customer-agent';
 
 function nameTaken(): never {
   throw new AppError('A skill with this name already exists', ErrorCodes.SKILL_NAME_TAKEN, 409, 'name');
@@ -76,7 +80,11 @@ Quy tắc cho câu mô tả mức:
 
 /** Drafts a skill description and four behavioral level descriptors with AI, for L&D to edit. */
 export async function draftSkillDescriptors(orgId: string, request: TSkillDraftRequest): Promise<TSkillDraft> {
-  const { adminAssistantModel } = await getPracticeAiSettings(orgId);
+  const { adminAssistantModel, voiceCallModel } = await getPracticeAiSettings(orgId);
+  const modelId =
+    !isPracticeModelConfigured(adminAssistantModel) && isPracticeModelConfigured(voiceCallModel)
+      ? voiceCallModel
+      : adminAssistantModel;
   const prompt = [
     `Kỹ năng: ${request.name}`,
     request.category ? `Nhóm: ${request.category}` : '',
@@ -86,9 +94,11 @@ export async function draftSkillDescriptors(orgId: string, request: TSkillDraftR
     .filter(Boolean)
     .join('\n');
 
+  const model = createPracticeModel(modelId);
+
   try {
     const { object } = await generateObject({
-      model: createPracticeModel(adminAssistantModel),
+      model,
       schema: ZSkillDraft,
       system: DRAFT_SYSTEM_PROMPT,
       prompt,
