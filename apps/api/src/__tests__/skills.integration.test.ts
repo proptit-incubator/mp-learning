@@ -1,0 +1,234 @@
+import { randomUUID } from 'node:crypto';
+import { beforeAll, describe, expect, it } from 'vitest';
+
+const testDatabaseUrl = process.env.EMPLOYEE_TEST_DATABASE_URL;
+const integration = testDatabaseUrl ? describe : describe.skip;
+
+integration('skills layer on an isolated PostgreSQL database', () => {
+  let database: typeof import('@cio/db/drizzle');
+  let library: typeof import('@api/services/skills/library');
+  let roles: typeof import('@api/services/skills/roles');
+  let profile: typeof import('@api/services/skills/profile');
+  let practice: typeof import('@api/services/skills/practice');
+  const organizationId = randomUUID();
+  const people = {
+    lnd: randomUUID(),
+    manager: randomUUID(),
+    agent: randomUUID(),
+    peer: randomUUID(),
+    outsider: randomUUID()
+  };
+  const employeeIds: Record<keyof typeof people, string> = {
+    lnd: randomUUID(),
+    manager: randomUUID(),
+    agent: randomUUID(),
+    peer: randomUUID(),
+    outsider: randomUUID()
+  };
+
+  async function addPerson(key: keyof typeof people, managerKey: keyof typeof people | null, roles: string[]) {
+    const id = people[key];
+    const email = `${key}-${id}@example.com`;
+    await database.db.insert(database.user).values({ id, email, name: key, emailVerified: true });
+    await database.db.insert(database.profile).values({
+      id,
+      fullname: key,
+      username: id,
+      email,
+      isEmailVerified: true
+    });
+    const [member] = await database.db
+      .insert(database.organizationmember)
+      .values({ organizationId, profileId: id, email, roleId: roles.includes('LND') ? 2 : 3, verified: true })
+      .returning();
+    await database.db.insert(database.employee).values({
+      id: employeeIds[key],
+      organizationId,
+      memberId: member.id,
+      employeeCode: `SK-${key.toUpperCase()}-${id.slice(0, 6).toUpperCase()}`,
+      fullname: key,
+      email,
+      managerId: managerKey ? employeeIds[managerKey] : null,
+      roles: roles as never,
+      status: 'ACTIVE'
+    });
+  }
+
+  beforeAll(async () => {
+    const pathname = new URL(testDatabaseUrl!).pathname;
+    if (!pathname.endsWith('_test')) throw new Error('Skills integration tests require a database ending in _test');
+
+    process.env.DATABASE_URL = testDatabaseUrl;
+    process.env.PGBOUNCER_DATABASE_URL = '';
+    database = await import('@cio/db/drizzle');
+    library = await import('@api/services/skills/library');
+    roles = await import('@api/services/skills/roles');
+    profile = await import('@api/services/skills/profile');
+    practice = await import('@api/services/skills/practice');
+
+    await database.db
+      .insert(database.role)
+      .values([
+        { id: 1, type: 'ADMIN' },
+        { id: 2, type: 'TUTOR' },
+        { id: 3, type: 'STUDENT' }
+      ])
+      .onConflictDoNothing();
+    await database.db.insert(database.organization).values({ id: organizationId, name: 'Skills integration' });
+    await addPerson('lnd', null, ['LND']);
+    await addPerson('manager', null, []);
+    await addPerson('agent', 'manager', []);
+    await addPerson('peer', 'manager', []);
+    await addPerson('outsider', null, []);
+  }, 30000);
+
+  async function skillAndRole() {
+    const listening = await library.createOrganizationSkill(organizationId, people.lnd, {
+      name: `Lắng nghe ${randomUUID().slice(0, 6)}`,
+      category: 'Giao tiếp',
+      description: '',
+      levelDescriptors: ['một', 'hai', 'ba', 'bốn']
+    });
+    const role = await roles.createOrganizationJobRole(organizationId, {
+      name: `Tư vấn viên ${randomUUID().slice(0, 6)}`,
+      description: '',
+      skills: [{ skillId: listening.id, targetLevel: 3, isCore: true }]
+    });
+    await roles.setJobRoleEmployees(organizationId, role!.id, {
+      add: [employeeIds.agent, employeeIds.peer],
+      remove: []
+    });
+
+    return { listening, role: role! };
+  }
+
+  it('rejects a second skill with the same name, ignoring case', async () => {
+    const name = `Chốt đơn ${randomUUID().slice(0, 6)}`;
+    await library.createOrganizationSkill(organizationId, people.lnd, {
+      name,
+      category: '',
+      description: '',
+      levelDescriptors: ['', '', '', '']
+    });
+
+    await expect(
+      library.createOrganizationSkill(organizationId, people.lnd, {
+        name: name.toUpperCase(),
+        category: '',
+        description: '',
+        levelDescriptors: ['', '', '', '']
+      })
+    ).rejects.toMatchObject({ code: 'SKILL_NAME_TAKEN' });
+  });
+
+  it('records a self rating and lets only the manager rate as manager', async () => {
+    const { listening } = await skillAndRole();
+
+    const self = await profile.rateSkill(organizationId, people.agent, {
+      profileId: people.agent,
+      skillId: listening.id,
+      level: 4,
+      comment: ''
+    });
+    expect(self.source).toBe('SELF');
+
+    const managerRating = await profile.rateSkill(organizationId, people.manager, {
+      profileId: people.agent,
+      skillId: listening.id,
+      level: 2,
+      comment: 'Còn ngắt lời khách'
+    });
+    expect(managerRating.source).toBe('MANAGER');
+
+    await expect(
+      profile.rateSkill(organizationId, people.peer, {
+        profileId: people.agent,
+        skillId: listening.id,
+        level: 1,
+        comment: ''
+      })
+    ).rejects.toMatchObject({ statusCode: 403 });
+
+    const view = await profile.getSkillProfile(organizationId, people.agent, people.agent);
+    const entry = view.skills.find((item) => item.skill.id === listening.id)!;
+    expect(entry).toMatchObject({ inRole: true, targetLevel: 3, level: 2, source: 'MANAGER', gap: 1 });
+    expect(entry.bySource.SELF?.level).toBe(4);
+    expect(view.viewer).toEqual({ isSelf: true, canRateAsManager: false });
+  });
+
+  it('lets a manager see their reporting line but not other people', async () => {
+    const { listening } = await skillAndRole();
+
+    const team = await profile.getTeamSkills(organizationId, people.manager, {});
+    expect(team.scope).toBe('reports');
+    expect(team.members.map((member) => member.profileId).sort()).toEqual([people.agent, people.peer].sort());
+    expect(team.columns.some((column) => column.id === listening.id)).toBe(true);
+
+    await expect(profile.getSkillProfile(organizationId, people.manager, people.outsider)).rejects.toMatchObject({
+      statusCode: 403
+    });
+    await expect(profile.getTeamSkills(organizationId, people.agent, {})).rejects.toMatchObject({ statusCode: 403 });
+  });
+
+  it('caps AI practice grades by difficulty and lets a reviewer outrank them', async () => {
+    const { listening } = await skillAndRole();
+    const [scenario] = await database.db
+      .insert(database.practiceScenario)
+      .values({
+        organizationId,
+        title: 'Khách bức xúc',
+        customerName: 'Chị Lan',
+        persona: 'Bạn là chị Lan',
+        difficulty: 'EASY'
+      })
+      .returning();
+    await practice.saveScenarioSkills(scenario.id, [listening.id]);
+    const [call] = await database.db
+      .insert(database.practiceCall)
+      .values({ organizationId, scenarioId: scenario.id, profileId: people.peer, status: 'ENDED' })
+      .returning();
+
+    await practice.recordPracticeSkillGrades(call, scenario, {
+      score: 90,
+      summary: '',
+      strengths: [],
+      improvements: [],
+      criteria: [],
+      skills: [{ skillId: listening.id, level: 4, evidence: 'Dạ em hiểu', comment: '' }]
+    });
+    await practice.recordPracticeSkillGrades(call, scenario, {
+      score: 90,
+      summary: '',
+      strengths: [],
+      improvements: [],
+      criteria: [],
+      skills: [{ skillId: listening.id, level: 4, evidence: 'Dạ em hiểu', comment: '' }]
+    });
+
+    let view = await profile.getSkillProfile(organizationId, people.lnd, people.peer);
+    let entry = view.skills.find((item) => item.skill.id === listening.id)!;
+    expect(entry).toMatchObject({ level: 2, source: 'PRACTICE' });
+    expect(entry.bySource.PRACTICE?.count).toBe(1);
+
+    await practice.recordReviewSkillLevels(call, scenario, people.lnd, [{ skillId: listening.id, level: 3 }], 'Tốt');
+    view = await profile.getSkillProfile(organizationId, people.lnd, people.peer);
+    entry = view.skills.find((item) => item.skill.id === listening.id)!;
+    expect(entry).toMatchObject({ level: 3, source: 'REVIEW', gap: 0 });
+
+    const callSkills = await practice.getCallSkillLevels(call, scenario);
+    expect(callSkills).toEqual([expect.objectContaining({ skillId: listening.id, aiLevel: 2, reviewLevel: 3 })]);
+  });
+
+  it('recommends published scenarios for skills below target', async () => {
+    const { listening } = await skillAndRole();
+    const [scenario] = await database.db
+      .insert(database.practiceScenario)
+      .values({ organizationId, title: 'Luyện lắng nghe', customerName: 'Anh Nam', persona: 'Bạn là anh Nam' })
+      .returning();
+    await practice.saveScenarioSkills(scenario.id, [listening.id]);
+
+    const view = await profile.getSkillProfile(organizationId, people.agent, people.agent);
+    const recommendation = view.recommendations.find((item) => item.skillId === listening.id);
+    expect(recommendation?.scenarios.map((item) => item.id)).toContain(scenario.id);
+  });
+});

@@ -1,5 +1,7 @@
 import * as z from 'zod';
 
+import { SKILL_MAX_PER_SCENARIO, ZPracticeSkillLevelInput, type TPracticeSkillAssessment } from '../skills';
+
 export const PRACTICE_DIFFICULTIES = ['EASY', 'MEDIUM', 'HARD'] as const;
 export const ZPracticeDifficulty = z.enum(PRACTICE_DIFFICULTIES);
 export type TPracticeDifficulty = z.infer<typeof ZPracticeDifficulty>;
@@ -28,7 +30,8 @@ export const ZPracticeScenarioCreate = z.object({
   openingLine: z.string().trim().max(500).default(''),
   evaluationCriteria: z.string().trim().max(2000).default(''),
   voiceId: z.string().trim().max(64).nullable().default(null),
-  isPublished: z.boolean().default(true)
+  isPublished: z.boolean().default(true),
+  skillIds: z.array(z.uuid()).max(SKILL_MAX_PER_SCENARIO).default([])
 });
 export type TPracticeScenarioCreate = z.infer<typeof ZPracticeScenarioCreate>;
 
@@ -81,7 +84,8 @@ export const ZPracticeScenarioUpdate = z
     openingLine: z.string().trim().max(500).optional(),
     evaluationCriteria: z.string().trim().max(2000).optional(),
     voiceId: z.string().trim().max(64).nullable().optional(),
-    isPublished: z.boolean().optional()
+    isPublished: z.boolean().optional(),
+    skillIds: z.array(z.uuid()).max(SKILL_MAX_PER_SCENARIO).optional()
   })
   .refine((value) => Object.keys(value).length > 0, {
     message: 'At least one field is required'
@@ -100,7 +104,8 @@ export type TPracticeCallParam = z.infer<typeof ZPracticeCallParam>;
 
 export const ZPracticeCallReview = z.object({
   score: z.number().int().min(0).max(100).nullable(),
-  comment: z.string().trim().max(2000)
+  comment: z.string().trim().max(2000),
+  skillLevels: z.array(ZPracticeSkillLevelInput).max(SKILL_MAX_PER_SCENARIO).default([])
 });
 export type TPracticeCallReview = z.infer<typeof ZPracticeCallReview>;
 
@@ -134,7 +139,8 @@ export const ZPracticeFeedback = z.object({
   improvements: z.array(z.string()).max(5).describe('Điểm cần cải thiện kèm cách nói tốt hơn, mỗi ý một câu'),
   criteria: z.array(ZPracticeCriterionScore).max(8)
 });
-export type TPracticeFeedback = z.infer<typeof ZPracticeFeedback>;
+/** Stored feedback. `skills` holds the level the AI gave each skill the scenario assesses. */
+export type TPracticeFeedback = z.infer<typeof ZPracticeFeedback> & { skills?: TPracticeSkillAssessment[] };
 
 export const ZPracticeSocketMessage = z.discriminatedUnion('type', [
   z.object({ type: z.literal('text'), text: z.string().trim().min(1).max(2000) }),

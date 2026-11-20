@@ -1,7 +1,8 @@
 import { generateObject, streamText, type ModelMessage } from 'ai';
+import * as z from 'zod';
 import { AIProvider, createModel, getProviderConfigForProvider } from '@cio/ai-assistant';
 import { getModelProvider, type VoiceCallModelId } from '@cio/utils/agent-models';
-import type { TPracticeScenario } from '@cio/db/types';
+import type { TPracticeScenario, TSkill } from '@cio/db/types';
 import {
   ZPracticeFeedback,
   type TPracticeDifficulty,
@@ -123,28 +124,83 @@ const DEFAULT_CRITERIA = `- Chào hỏi và xác nhận thông tin khách hàng
 - Giải pháp rõ ràng, chính xác, dễ hiểu (không dùng thuật ngữ khó)
 - Cam kết và kết thúc cuộc gọi chuyên nghiệp`;
 
-/** Grades a finished call against the scenario's objective and criteria. */
+const SKILL_LEVEL_NAMES = ['Đang học', 'Cơ bản', 'Thành thạo', 'Xuất sắc'];
+
+function formatSkillRubric(skills: TSkill[]): string {
+  return skills
+    .map((skill) => {
+      const levels = SKILL_LEVEL_NAMES.map(
+        (name, index) => `  - Mức ${index + 1} ${name}: ${skill.levelDescriptors[index]?.trim() || '(chưa mô tả)'}`
+      ).join('\n');
+
+      return `- skillId ${skill.id}: ${skill.name}${skill.description ? ` (${skill.description})` : ''}\n${levels}`;
+    })
+    .join('\n');
+}
+
+function skillGradingSchema(skills: TSkill[]) {
+  const skillIds = skills.map((skill) => skill.id) as [string, ...string[]];
+
+  return ZPracticeFeedback.extend({
+    skills: z
+      .array(
+        z.object({
+          skillId: z.enum(skillIds).describe('skillId của kỹ năng đang chấm'),
+          level: z.number().int().min(1).max(4).describe('Mức 1–4 khớp nhất với mô tả mức của kỹ năng'),
+          evidence: z.string().describe('Trích nguyên văn một câu nhân viên đã nói làm căn cứ, hoặc chuỗi rỗng'),
+          comment: z.string().describe('Một câu giải thích vì sao chọn mức này và cách lên mức tiếp theo')
+        })
+      )
+      .describe('Đúng một mục cho mỗi kỹ năng cần chấm')
+  });
+}
+
+/** Keeps one grade per assessed skill, in case the model repeats or invents one. */
+function keepAssessedSkills(skills: TSkill[], grades: NonNullable<TPracticeFeedback['skills']>) {
+  const assessed = new Set(skills.map((skill) => skill.id));
+  const seen = new Set<string>();
+
+  return grades.filter((grade) => {
+    if (!assessed.has(grade.skillId) || seen.has(grade.skillId)) return false;
+    seen.add(grade.skillId);
+
+    return true;
+  });
+}
+
+/**
+ * Grades a finished call against the scenario's objective and criteria. When the scenario assesses skills, also
+ * picks a level 1–4 for each skill from its level descriptors, quoting what the agent said.
+ */
 export async function evaluatePracticeCall(
   scenario: TPracticeScenario,
   transcript: TPracticeTurn[],
-  modelId: VoiceCallModelId
+  modelId: VoiceCallModelId,
+  skills: TSkill[] = []
 ): Promise<TPracticeFeedback> {
   const model = createPracticeModel(modelId);
   const criteria = scenario.evaluationCriteria.trim() || DEFAULT_CRITERIA;
+  const skillSection = skills.length
+    ? `
+
+## Kỹ năng cần chấm theo mức
+Với mỗi kỹ năng, chọn mức có mô tả khớp nhất với điều nhân viên thực sự đã nói và làm trong cuộc gọi. Chỉ chọn mức cao khi có câu nói làm căn cứ. Không suy đoán điều không có trong cuộc gọi.
+${formatSkillRubric(skills)}`
+    : '';
 
   const prompt = `## Tình huống
 ${scenario.title}
 Khách hàng: ${scenario.customerName}${optionalSection('Kịch bản', scenario.persona)}${optionalSection('Thông tin ẩn của khách', scenario.hiddenContext)}${optionalSection('Mục tiêu của nhân viên', scenario.objective)}${optionalSection('Gợi ý cho nhân viên', scenario.tip)}
 
 ## Tiêu chí chấm
-${criteria}
+${criteria}${skillSection}
 
 ## Nội dung cuộc gọi
 ${formatTranscript(transcript)}`;
 
   const { object } = await generateObject({
     model,
-    schema: ZPracticeFeedback,
+    schema: skills.length ? skillGradingSchema(skills) : ZPracticeFeedback,
     system:
       'Bạn là chuyên gia đào tạo chăm sóc khách hàng qua điện thoại. Hãy chấm cuộc gọi luyện tập của NHÂN VIÊN (không chấm khách hàng) theo từng tiêu chí được cho, công bằng và cụ thể, dẫn chứng câu nói trong cuộc gọi. Lời nhân viên được chuyển từ giọng nói nên bỏ qua lỗi chính tả. Cuộc gọi quá ngắn hoặc chưa xử lý xong vấn đề thì điểm thấp. Viết bằng tiếng Việt, xưng "bạn" với nhân viên.',
     prompt,
@@ -152,5 +208,7 @@ ${formatTranscript(transcript)}`;
     providerOptions: PROVIDER_OPTIONS
   });
 
-  return object;
+  if (!('skills' in object)) return object;
+
+  return { ...object, skills: keepAssessedSkills(skills, object.skills as NonNullable<TPracticeFeedback['skills']>) };
 }

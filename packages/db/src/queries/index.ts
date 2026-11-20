@@ -21,3 +21,4 @@ export * from './youtube-caption';
 export * from './report';
 export * from './webhook';
 export * from './practice';
+export * from './skills';

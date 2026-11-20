@@ -1,7 +1,7 @@
 import type { TPracticeScenarioCreate } from '@cio/utils/validation/practice';
 
 /** Starter scenarios L&D can add in one click and then edit. Matched by title so adding twice creates nothing new. */
-export const PRACTICE_SAMPLE_SCENARIOS: TPracticeScenarioCreate[] = [
+export const PRACTICE_SAMPLE_SCENARIOS: Omit<TPracticeScenarioCreate, 'skillIds'>[] = [
   {
     title: 'Khách bức xúc vì cước phát sinh ngoài dự kiến',
     summary:

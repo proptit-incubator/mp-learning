@@ -16,6 +16,7 @@ export * from './organization';
 export * from './practice';
 export * from './public-api';
 export * from './report';
+export * from './skills';
 export * from './submission';
 export * from './dash';
 export * from './tag';

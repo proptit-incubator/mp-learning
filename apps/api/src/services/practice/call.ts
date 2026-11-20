@@ -29,6 +29,12 @@ import {
 import { getPracticeRecordingUrl, PRACTICE_RECORDING_CONTENT_TYPE, storePracticeRecording } from './recording';
 import { TTS_VOICES } from './voice/tts-stream';
 import { withPlaybackOffsets } from './transcript-playback';
+import {
+  getCallSkillLevels,
+  getScenarioSkills,
+  recordPracticeSkillGrades,
+  recordReviewSkillLevels
+} from '@api/services/skills/practice';
 
 const HISTORY_LIMIT = 30;
 const DAY_MS = 86_400_000;
@@ -87,6 +93,7 @@ async function toCallDetail(call: TPracticeCall, scenario: TPracticeScenario) {
   const review = await toCallReview(call);
   const learner = await getPracticeLearner(call.profileId);
   const transcript = withPlaybackOffsets(call.transcript, call.startedAt, call.durationSeconds);
+  const skills = await getCallSkillLevels(call, scenario);
 
   return {
     id: call.id,
@@ -104,6 +111,7 @@ async function toCallDetail(call: TPracticeCall, scenario: TPracticeScenario) {
     recordingExpiresAt,
     recordingDeletedAt: call.recordingDeletedAt,
     review,
+    skills,
     scenario: learnerScenario
   };
 }
@@ -190,8 +198,9 @@ async function gradeTranscript(scenario: TPracticeScenario, call: TPracticeCall)
 
   try {
     const { voiceCallModel } = await getPracticeAiSettings(call.organizationId);
+    const skills = await getScenarioSkills(scenario);
 
-    return await evaluatePracticeCall(scenario, call.transcript, voiceCallModel);
+    return await evaluatePracticeCall(scenario, call.transcript, voiceCallModel, skills);
   } catch (error) {
     console.error('practice call evaluation failed:', error);
 
@@ -244,8 +253,17 @@ export async function endPracticeCall(callId: string, userId: string) {
   }
 
   if (recordingKey) await queueRecordingCompression(callId, recordingKey);
+  await recordSkillGrades(updated, scenario, feedback);
 
   return toCallDetail(updated, scenario);
+}
+
+async function recordSkillGrades(call: TPracticeCall, scenario: TPracticeScenario, feedback: TPracticeFeedback | null) {
+  try {
+    await recordPracticeSkillGrades(call, scenario, feedback);
+  } catch (error) {
+    console.error('practice skill grades could not be saved:', error);
+  }
 }
 
 async function queueRecordingCompression(callId: string, sourceKey: string) {
@@ -288,6 +306,8 @@ export async function regradePracticeCall(callId: string, viewer: PracticeViewer
     throw new AppError('Practice call not found', ErrorCodes.PRACTICE_CALL_NOT_FOUND, 404);
   }
 
+  await recordSkillGrades(updated, scenario, feedback);
+
   return toCallDetail(updated, scenario);
 }
 
@@ -305,6 +325,7 @@ export async function reviewPracticeCall(
   }
 
   assertCallEnded(call);
+  await recordReviewSkillLevels(call, scenario, reviewerId, review.skillLevels, review.comment);
 
   const reviewedAt = new Date().toISOString();
   const updated = await updatePracticeCall(callId, {

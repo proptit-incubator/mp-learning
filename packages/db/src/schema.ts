@@ -137,6 +137,7 @@ export const employee = pgTable(
     email: text().notNull(),
     departmentId: uuid('department_id').references((): AnyPgColumn => department.id),
     jobTitle: text('job_title').notNull().default(''),
+    jobRoleId: uuid('job_role_id').references((): AnyPgColumn => jobRole.id, { onDelete: 'set null' }),
     managerId: uuid('manager_id').references((): AnyPgColumn => employee.id),
     roles: text()
       .array()
@@ -155,6 +156,7 @@ export const employee = pgTable(
     uniqueIndex('employee_org_email_unique').on(table.organizationId, table.email),
     index('employee_manager_idx').on(table.organizationId, table.managerId),
     index('employee_department_idx').on(table.organizationId, table.departmentId),
+    index('employee_job_role_idx').on(table.organizationId, table.jobRoleId),
     check('employee_roles_check', sql`${table.roles} <@ ARRAY['ADMIN','LND','HR']::text[]`),
     check('employee_status_check', sql`${table.status} IN ('DRAFT','INVITED','ACTIVE','SUSPENDED','LEFT')`),
     check('employee_code_normalized', sql`${table.employeeCode} = upper(${table.employeeCode})`),
@@ -4154,5 +4156,130 @@ export const practiceCall = pgTable(
       'practice_call_review_score_check',
       sql`${table.reviewScore} IS NULL OR ${table.reviewScore} BETWEEN 0 AND 100`
     )
+  ]
+);
+
+export const skill = pgTable(
+  'skill',
+  {
+    id: uuid().defaultRandom().primaryKey(),
+    organizationId: uuid('organization_id')
+      .notNull()
+      .references(() => organization.id),
+    name: text().notNull(),
+    category: text().notNull().default(''),
+    description: text().notNull().default(''),
+    levelDescriptors: jsonb('level_descriptors')
+      .$type<string[]>()
+      .notNull()
+      .default(sql`'[]'::jsonb`),
+    status: varchar({ length: 10 }).notNull().default('ACTIVE'),
+    createdBy: uuid('created_by').references(() => profile.id),
+    createdAt: timestamp('created_at', { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'string' }).defaultNow().notNull()
+  },
+  (table) => [
+    index('skill_org_idx').on(table.organizationId, table.status),
+    uniqueIndex('skill_org_name_unique').on(table.organizationId, sql`lower(${table.name})`),
+    check('skill_status_check', sql`${table.status} IN ('ACTIVE','ARCHIVED')`),
+    check('skill_name_check', sql`btrim(${table.name}) <> ''`)
+  ]
+);
+
+export const jobRole = pgTable(
+  'job_role',
+  {
+    id: uuid().defaultRandom().primaryKey(),
+    organizationId: uuid('organization_id')
+      .notNull()
+      .references(() => organization.id),
+    name: text().notNull(),
+    description: text().notNull().default(''),
+    createdAt: timestamp('created_at', { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'string' }).defaultNow().notNull()
+  },
+  (table) => [
+    uniqueIndex('job_role_org_name_unique').on(table.organizationId, sql`lower(${table.name})`),
+    check('job_role_name_check', sql`btrim(${table.name}) <> ''`)
+  ]
+);
+
+export const jobRoleSkill = pgTable(
+  'job_role_skill',
+  {
+    jobRoleId: uuid('job_role_id')
+      .notNull()
+      .references(() => jobRole.id, { onDelete: 'cascade' }),
+    skillId: uuid('skill_id')
+      .notNull()
+      .references(() => skill.id, { onDelete: 'cascade' }),
+    targetLevel: integer('target_level').notNull(),
+    isCore: boolean('is_core').notNull().default(true)
+  },
+  (table) => [
+    primaryKey({ columns: [table.jobRoleId, table.skillId] }),
+    check('job_role_skill_level_check', sql`${table.targetLevel} BETWEEN 1 AND 4`)
+  ]
+);
+
+export const courseSkill = pgTable(
+  'course_skill',
+  {
+    courseId: uuid('course_id')
+      .notNull()
+      .references(() => course.id, { onDelete: 'cascade' }),
+    skillId: uuid('skill_id')
+      .notNull()
+      .references(() => skill.id, { onDelete: 'cascade' }),
+    level: integer().notNull()
+  },
+  (table) => [
+    primaryKey({ columns: [table.courseId, table.skillId] }),
+    index('course_skill_skill_idx').on(table.skillId),
+    check('course_skill_level_check', sql`${table.level} BETWEEN 1 AND 4`)
+  ]
+);
+
+export const practiceScenarioSkill = pgTable(
+  'practice_scenario_skill',
+  {
+    scenarioId: uuid('scenario_id')
+      .notNull()
+      .references(() => practiceScenario.id, { onDelete: 'cascade' }),
+    skillId: uuid('skill_id')
+      .notNull()
+      .references(() => skill.id, { onDelete: 'cascade' })
+  },
+  (table) => [
+    primaryKey({ columns: [table.scenarioId, table.skillId] }),
+    index('practice_scenario_skill_skill_idx').on(table.skillId)
+  ]
+);
+
+export const skillRating = pgTable(
+  'skill_rating',
+  {
+    id: uuid().defaultRandom().primaryKey(),
+    organizationId: uuid('organization_id')
+      .notNull()
+      .references(() => organization.id),
+    profileId: uuid('profile_id')
+      .notNull()
+      .references(() => profile.id),
+    skillId: uuid('skill_id')
+      .notNull()
+      .references(() => skill.id, { onDelete: 'cascade' }),
+    level: integer().notNull(),
+    source: varchar({ length: 10 }).notNull(),
+    ratedBy: uuid('rated_by').references(() => profile.id),
+    practiceCallId: uuid('practice_call_id').references(() => practiceCall.id, { onDelete: 'cascade' }),
+    comment: text().notNull().default(''),
+    createdAt: timestamp('created_at', { withTimezone: true, mode: 'string' }).defaultNow().notNull()
+  },
+  (table) => [
+    index('skill_rating_profile_idx').on(table.organizationId, table.profileId, table.skillId, table.createdAt),
+    index('skill_rating_call_idx').on(table.practiceCallId),
+    check('skill_rating_level_check', sql`${table.level} BETWEEN 1 AND 4`),
+    check('skill_rating_source_check', sql`${table.source} IN ('REVIEW','PRACTICE','MANAGER','SELF')`)
   ]
 );

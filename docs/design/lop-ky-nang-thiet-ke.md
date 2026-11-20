@@ -1,0 +1,60 @@
+# Lớp kỹ năng: thiết kế giai đoạn 1
+
+Ngày 20/11/2026. Hiện thực hóa các tài liệu "Đề xuất phát triển MP Learning" (12/11), "Đánh giá và phương án gọn" (16/11) và [lxp-ky-nang-de-xuat.md](lxp-ky-nang-de-xuat.md). Thiết kế lấy mô hình kỹ năng của Degreed làm chuẩn tham chiếu.
+
+## Nguyên tắc
+
+- **Năng lực làm trung tâm, khóa học giữ nguyên.** Kỹ năng là trục đo mới. Khóa học, giao khóa và chứng chỉ vẫn chạy như cũ và trở thành một cách để lên kỹ năng.
+- **Một thước đo chung.** Tiêu chí chấm luyện gọi chính là kỹ năng trong thư viện. AI, L&D và quản lý chấm theo cùng một mô tả mức.
+- **Bằng chứng có thứ bậc, hiển thị minh bạch** (như Degreed: Skill Review > Manager > Peer > Self). Hồ sơ hiện mức theo nguồn tin cậy nhất đang có, và hiện cả các nguồn còn lại.
+- **AI soạn nháp, người duyệt.** AI viết mô tả mức và chấm luyện gọi. Mức thành thạo tổng hợp bằng quy tắc thống kê đơn giản, không giao cho LLM.
+
+## Mô hình dữ liệu (migration 0055)
+
+| Bảng | Vai trò | Tương ứng Degreed |
+|---|---|---|
+| `skill` | Kỹ năng của tổ chức: tên, nhóm, mô tả, 4 câu mô tả mức, trạng thái | Skill + level descriptions |
+| `job_role` | Vị trí công việc | Role |
+| `job_role_skill` | Kỹ năng của vị trí, mức mục tiêu 1–4, cốt lõi hay không | Role skills + target proficiency |
+| `employee.job_role_id` | Vị trí hiện tại của nhân viên | Org-assigned skills |
+| `course_skill` | Kỹ năng mà khóa học rèn, mức nhắm tới | Content skill tags + proficiency tags |
+| `practice_scenario_skill` | Kỹ năng được chấm trong tình huống luyện gọi | (Maestro role-play custom rubric) |
+| `skill_rating` | Mỗi lần đánh giá: người, kỹ năng, mức, nguồn, người chấm, cuộc gọi, ghi chú | Skill ratings |
+
+Thang chung 4 mức: **1 Đang học · 2 Cơ bản · 3 Thành thạo · 4 Xuất sắc**. Mỗi kỹ năng có câu mô tả hành vi riêng cho từng mức.
+
+## Nguồn đánh giá và thứ bậc
+
+| Thứ bậc | Nguồn | Tạo ra khi | Cách lấy mức |
+|---|---|---|---|
+| 1 | `REVIEW`: người chấm cuộc gọi luyện tập | L&D hoặc quản lý nghe lại cuộc gọi và chọn mức cho từng kỹ năng | Lần chấm mới nhất trong 180 ngày |
+| 2 | `PRACTICE`: AI chấm luyện gọi | Mỗi cuộc gọi kết thúc ở tình huống có gắn kỹ năng | Trung vị 5 lần gần nhất trong 120 ngày. Tình huống Dễ tối đa mức 2, Trung bình tối đa mức 3. |
+| 3 | `MANAGER`: quản lý đánh giá | Quản lý chọn mức trên hồ sơ nhân viên | Lần mới nhất trong 180 ngày |
+| 4 | `SELF`: tự đánh giá | Nhân viên tự chọn mức | Lần mới nhất |
+
+Mức hiển thị lấy theo nguồn có thứ bậc cao nhất đang có dữ liệu. Quan sát trực tiếp hành vi trên cuộc gọi được xếp trên đánh giá cảm nhận chung của quản lý, theo đúng tinh thần Degreed đặt bài đánh giá kỹ năng trên đánh giá của quản lý.
+
+## Màn hình
+
+- **Admin/L&D – `/skills`**
+  - Thư viện kỹ năng: AI soạn 4 câu mô tả mức.
+  - Vị trí: kỹ năng, mức mục tiêu, gán nhân viên.
+  - Bản đồ kỹ năng toàn công ty.
+- **Khóa học – Cài đặt:** gắn kỹ năng và mức nhắm tới.
+- **Luyện gọi – Tình huống:** chọn kỹ năng được chấm. AI chấm từng kỹ năng theo mô tả mức, kèm câu nói làm căn cứ. Người chấm lại chọn mức cho từng kỹ năng.
+- **Nhân viên – `/lms/skills`:** "Kỹ năng của tôi" theo vị trí: mức hiện tại so với mục tiêu, các nguồn đánh giá, tự đánh giá, gợi ý luyện gọi và khóa học cho kỹ năng còn thiếu.
+- **Quản lý – `/lms/skills/team`:** bản đồ kỹ năng của đội (cây báo cáo), mở hồ sơ từng người, đánh giá kỹ năng.
+
+## Quyền
+
+| Việc | Ai |
+|---|---|
+| Thư viện kỹ năng, vị trí, gắn kỹ năng cho nội dung | Admin, L&D |
+| Gán vị trí cho nhân viên | Admin, L&D, HR |
+| Xem hồ sơ kỹ năng | Bản thân; quản lý trong cây báo cáo; Admin, L&D, HR |
+| Đánh giá `MANAGER` | Quản lý trong cây báo cáo của nhân viên |
+| Đánh giá `REVIEW` | Admin, L&D (người đang chấm lại cuộc gọi luyện tập) |
+
+## Để giai đoạn sau
+
+Đánh giá của đồng nghiệp, lộ trình nhiều loại mục, kiểm tra đầu vào, kiểm tra để gia hạn, ôn tập giãn cách, giao luyện tập, cổng thực hành cho nhân viên mới, công cụ kỹ năng trong MCP.
