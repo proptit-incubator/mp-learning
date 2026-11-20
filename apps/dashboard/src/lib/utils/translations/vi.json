@@ -764,7 +764,8 @@
     "ai_studio": "Soạn khóa học AI",
     "reports": "Báo cáo",
     "system": "Hệ thống",
-    "practice": "Luyện gọi AI"
+    "practice": "Luyện gọi AI",
+    "skills": "Kỹ năng"
   },
   "pricing": {
     "modal": {
@@ -3079,7 +3080,8 @@
     "explore": "Thư viện đào tạo",
     "settings": "Tài khoản",
     "group_learning": "Học tập",
-    "practice": "Luyện gọi AI"
+    "practice": "Luyện gọi AI",
+    "skills": "Kỹ năng của tôi"
   },
   "my_learning": {
     "progress": "Đang học",
@@ -4690,7 +4692,9 @@
         "criteria_placeholder": "Mỗi dòng một tiêu chí",
         "criteria_helper": "Để trống thì dùng bộ tiêu chí mặc định: chào hỏi, đồng cảm, khai thác nhu cầu, giải pháp và kết thúc cuộc gọi.",
         "cancel": "Hủy",
-        "save": "Lưu"
+        "save": "Lưu",
+        "skills": "Kỹ năng được chấm",
+        "skills_hint": "AI chấm mức 1–4 cho từng kỹ năng theo mô tả mức và ghi vào hồ sơ kỹ năng của nhân viên."
       },
       "snackbar": {
         "created": "Đã thêm tình huống",
@@ -4950,5 +4954,201 @@
     "image_upload_unsupported": "Không hỗ trợ ảnh: {type}",
     "image_upload_unsplash_failed": "Không tải được ảnh từ Unsplash. Vui lòng thử lại.",
     "filter_all": "Tất cả"
+  },
+  "skills": {
+    "levels": {
+      "1": "Đang học",
+      "2": "Cơ bản",
+      "3": "Thành thạo",
+      "4": "Xuất sắc",
+      "none": "Chưa đánh giá"
+    },
+    "level_with_target": "{level}, mục tiêu {target}",
+    "target_marker": "Mục tiêu của vị trí",
+    "sources": {
+      "REVIEW": "Người chấm cuộc gọi",
+      "PRACTICE": "AI chấm luyện gọi",
+      "MANAGER": "Quản lý đánh giá",
+      "SELF": "Tự đánh giá"
+    },
+    "errors": {
+      "load_failed": "Không tải được dữ liệu kỹ năng. Hãy thử lại.",
+      "save_failed": "Chưa lưu được. Hãy thử lại.",
+      "name_taken": "Tên này đã có. Hãy đặt tên khác.",
+      "ai_disabled": "AI đang tắt cho tổ chức nên chưa soạn được.",
+      "draft_failed": "AI chưa soạn được mô tả. Hãy thử lại.",
+      "profile_unavailable": "Không mở được hồ sơ kỹ năng này."
+    },
+    "actions": {
+      "cancel": "Hủy",
+      "save": "Lưu",
+      "edit": "Sửa",
+      "delete": "Xóa"
+    },
+    "picker": {
+      "remove": "Bỏ {name}",
+      "add": "Thêm kỹ năng",
+      "search": "Tìm kỹ năng…",
+      "empty_library": "Thư viện kỹ năng còn trống. Admin hoặc L&D thêm kỹ năng ở mục Kỹ năng."
+    },
+    "admin": {
+      "title": "Kỹ năng",
+      "subtitle": "Định nghĩa kỹ năng, mức mục tiêu của từng vị trí, và xem năng lực thật của nhân viên.",
+      "tabs": {
+        "library": "Thư viện kỹ năng",
+        "roles": "Vị trí công việc",
+        "map": "Bản đồ kỹ năng"
+      }
+    },
+    "library": {
+      "saved": "Đã lưu kỹ năng",
+      "add": "Thêm kỹ năng",
+      "empty_title": "Chưa có kỹ năng nào",
+      "empty_description": "Bắt đầu với 8–12 kỹ năng cốt lõi của một vị trí. AI có thể soạn sẵn mô tả 4 mức cho từng kỹ năng.",
+      "active": "Đang dùng",
+      "archived": "Đã lưu trữ",
+      "archive": "Lưu trữ",
+      "restore": "Dùng lại",
+      "table": {
+        "skill": "Kỹ năng",
+        "category": "Nhóm",
+        "levels": "Mô tả mức",
+        "status": "Trạng thái",
+        "actions": "Thao tác"
+      },
+      "form": {
+        "create_title": "Thêm kỹ năng",
+        "edit_title": "Sửa kỹ năng",
+        "description": "Mỗi mức mô tả bằng hành vi nghe thấy, nhìn thấy được khi làm việc. AI, L&D và quản lý cùng chấm theo các mô tả này.",
+        "name": "Tên kỹ năng",
+        "name_placeholder": "Xử lý khách bức xúc",
+        "category": "Nhóm",
+        "category_placeholder": "Giao tiếp",
+        "summary": "Mô tả ngắn",
+        "levels": "Mô tả 4 mức",
+        "levels_hint": "Mức 3 Thành thạo là chuẩn của nhân viên chính thức.",
+        "ai_draft": "AI soạn mô tả mức",
+        "job_context": "Bối cảnh công việc (để AI viết sát thực tế)",
+        "job_context_placeholder": "Tư vấn viên tổng đài chăm sóc khách hàng viễn thông",
+        "name_required_for_ai": "Nhập tên kỹ năng trước khi nhờ AI soạn."
+      }
+    },
+    "roles": {
+      "saved": "Đã lưu vị trí",
+      "deleted": "Đã xóa vị trí",
+      "members_saved": "Đã cập nhật nhân viên của vị trí",
+      "add": "Thêm vị trí",
+      "empty_title": "Chưa có vị trí nào",
+      "empty_description": "Tạo vị trí, chọn kỹ năng và mức mục tiêu, rồi gán nhân viên. Hồ sơ kỹ năng của nhân viên sẽ so với mục tiêu này.",
+      "counts": "{skills} kỹ năng · {employees} nhân viên",
+      "manage_members": "Gán nhân viên",
+      "form": {
+        "create_title": "Thêm vị trí",
+        "edit_title": "Sửa vị trí",
+        "description": "Vị trí cho biết nhân viên cần giỏi những kỹ năng nào, ở mức nào.",
+        "name": "Tên vị trí",
+        "name_placeholder": "Tư vấn viên CSKH",
+        "summary": "Mô tả ngắn",
+        "skills": "Kỹ năng và mức mục tiêu",
+        "skills_hint": "Kỹ năng cốt lõi được tính khi đo tỷ lệ đạt chuẩn của vị trí.",
+        "target": "Mức mục tiêu",
+        "target_short": "Mục tiêu: {level}",
+        "core": "Cốt lõi"
+      },
+      "members": {
+        "title": "Nhân viên của vị trí {role}",
+        "description": "Mỗi nhân viên có một vị trí. Thêm vào vị trí này sẽ chuyển nhân viên khỏi vị trí cũ.",
+        "current": "Đang giữ vị trí ({count})",
+        "none": "Chưa có nhân viên nào.",
+        "remove": "Bỏ {name} khỏi vị trí",
+        "add_title": "Thêm nhân viên",
+        "search": "Tìm theo tên, mã nhân viên…",
+        "no_results": "Không có nhân viên phù hợp.",
+        "add": "Thêm",
+        "add_all": "Thêm cả {count} người trong danh sách"
+      }
+    },
+    "course": {
+      "title": "Kỹ năng của khóa học",
+      "description": "Khóa học rèn kỹ năng nào, tới mức nào. Nhân viên còn thiếu kỹ năng này sẽ được gợi ý khóa học.",
+      "level_label": "Giúp đạt tới",
+      "saved": "Đã lưu kỹ năng của khóa học"
+    },
+    "rating": {
+      "saved": "Đã lưu đánh giá",
+      "self_title": "Tự đánh giá: {skill}",
+      "manager_title": "Đánh giá: {skill}",
+      "self_hint": "Chọn mức mô tả đúng nhất điều bạn đang làm được. Tự đánh giá giúp so sánh, nhưng không quyết định mức của bạn.",
+      "manager_hint": "Chọn mức theo điều bạn đã quan sát được trên công việc thật, không theo cảm nhận chung.",
+      "comment": "Ghi chú cho nhân viên",
+      "comment_placeholder": "Điều đã quan sát và cách lên mức tiếp theo",
+      "save": "Lưu đánh giá",
+      "self_action": "Tự đánh giá",
+      "manager_action": "Đánh giá"
+    },
+    "map": {
+      "all_roles": "Tất cả vị trí",
+      "hint": "Mỗi ô: mức hiện tại / mức mục tiêu.",
+      "empty_title": "Chưa có dữ liệu để vẽ bản đồ",
+      "empty_description": "Gán nhân viên vào vị trí có kỹ năng để thấy bản đồ kỹ năng."
+    },
+    "team": {
+      "title": "Kỹ năng của đội",
+      "subtitle_org": "Năng lực của nhân viên so với mục tiêu của vị trí.",
+      "subtitle_reports": "Năng lực của những người bạn quản lý so với mục tiêu của vị trí.",
+      "hint": "Bấm vào tên để xem chi tiết và đánh giá.",
+      "empty_title": "Chưa có nhân viên",
+      "empty_description": "Không có nhân viên nào trong phạm vi bạn được xem.",
+      "employee": "Nhân viên",
+      "no_role": "Chưa có vị trí",
+      "met_target": "Đạt mục tiêu",
+      "legend": {
+        "met": "Đạt mục tiêu",
+        "close": "Thiếu 1 mức",
+        "far": "Thiếu từ 2 mức",
+        "none": "Chưa có đánh giá",
+        "format": "Số trong ô: mức hiện tại/mục tiêu (1 Đang học · 2 Cơ bản · 3 Thành thạo · 4 Xuất sắc)."
+      }
+    },
+    "profile": {
+      "role": "Vị trí",
+      "no_role": "Chưa được gán vị trí",
+      "no_role_hint": "HR hoặc L&D gán vị trí để bạn thấy kỹ năng cần có và mức mục tiêu.",
+      "met_target": "Đạt mục tiêu {met}/{total} kỹ năng",
+      "core": "Cốt lõi",
+      "by_source": "Mức theo từng nguồn",
+      "used": "đang dùng",
+      "source_rule": "Mức hiển thị lấy từ nguồn đáng tin nhất đang có: người chấm cuộc gọi, rồi AI chấm luyện gọi (5 lần gần nhất), rồi quản lý, cuối cùng là tự đánh giá.",
+      "target_looks_like": "Mức {level} trông như thế nào",
+      "next_steps": "Gợi ý để lên mức",
+      "no_recommendations": "Chưa có tình huống luyện gọi hay khóa học gắn với kỹ năng này.",
+      "history": "Lịch sử đánh giá",
+      "no_history": "Chưa có đánh giá nào.",
+      "empty_title": "Chưa có kỹ năng nào",
+      "empty_description": "Khi được gán vị trí hoặc luyện gọi tình huống có gắn kỹ năng, kỹ năng sẽ hiện ở đây.",
+      "role_skills": "Kỹ năng của vị trí",
+      "other_skills": "Kỹ năng khác đã được đánh giá"
+    },
+    "my": {
+      "title": "Kỹ năng của tôi",
+      "subtitle": "Bạn đang ở mức nào so với mục tiêu của vị trí, dựa trên bằng chứng nào, và nên luyện gì tiếp.",
+      "unavailable_title": "Chưa có hồ sơ kỹ năng",
+      "unavailable_description": "Hồ sơ kỹ năng dành cho nhân viên có hồ sơ nhân sự trong MP Learning."
+    },
+    "member": {
+      "title": "Hồ sơ kỹ năng",
+      "back": "Kỹ năng của đội",
+      "unavailable_title": "Không mở được hồ sơ",
+      "unavailable_description": "Bạn chỉ xem được hồ sơ của người mình quản lý."
+    },
+    "call": {
+      "title": "Mức theo kỹ năng",
+      "hint": "AI chọn mức theo mô tả của từng kỹ năng, kèm câu nói làm căn cứ. Mức được ghi vào hồ sơ kỹ năng.",
+      "ai_level": "AI",
+      "review_level": "Người chấm",
+      "evidence": "Căn cứ",
+      "review_title": "Mức theo kỹ năng",
+      "review_hint": "Chọn mức bạn nghe được cho từng kỹ năng. Mức của người chấm được ưu tiên hơn mức AI trong hồ sơ kỹ năng."
+    }
   }
 }

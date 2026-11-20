@@ -9,6 +9,7 @@
   import { practiceApi } from '$features/practice/api/practice.svelte';
   import { scoreToneClass } from '$features/practice/utils/practice-utils';
   import type { PracticeCallDetail, PracticeReviewDraft } from '$features/practice/utils/types';
+  import SkillLevelPicker from '$features/skills/components/skill-level-picker.svelte';
 
   interface Props {
     call: PracticeCallDetail;
@@ -20,6 +21,7 @@
 
   let isEditing = $state(false);
   let draft = $state<PracticeReviewDraft>({ score: null, comment: '' });
+  let skillLevels = $state<Record<string, number | null>>({});
 
   const review = $derived(call.review);
   const isEnded = $derived(call.status === 'ENDED');
@@ -27,11 +29,19 @@
   function startEditing() {
     draft.score = review?.score ?? null;
     draft.comment = review?.comment ?? '';
+    skillLevels = Object.fromEntries(call.skills.map((skill) => [skill.skillId, skill.reviewLevel]));
     isEditing = true;
   }
 
   async function save() {
-    const updated = await practiceApi.reviewCall(call.id, { score: draft.score, comment: draft.comment });
+    const levels = Object.entries(skillLevels)
+      .filter((entry): entry is [string, number] => entry[1] !== null)
+      .map(([skillId, level]) => ({ skillId, level }));
+    const updated = await practiceApi.reviewCall(call.id, {
+      score: draft.score,
+      comment: draft.comment,
+      skillLevels: levels
+    });
     if (!updated) return;
 
     isEditing = false;
@@ -72,6 +82,24 @@
           rows={4}
           errorMessage={practiceApi.errors.comment ?? ''}
         />
+        {#if call.skills.length}
+          <div>
+            <p class="text-sm font-medium">{$t('skills.call.review_title')}</p>
+            <p class="ui:text-muted-foreground mb-2 text-xs">{$t('skills.call.review_hint')}</p>
+            <div class="space-y-4">
+              {#each call.skills as skill (skill.skillId)}
+                <div>
+                  <p class="mb-1 text-sm">{skill.name}</p>
+                  <SkillLevelPicker
+                    bind:value={skillLevels[skill.skillId]}
+                    levelDescriptors={skill.levelDescriptors}
+                    name={`review-${call.id}-${skill.skillId}`}
+                  />
+                </div>
+              {/each}
+            </div>
+          </div>
+        {/if}
         <div class="flex justify-end gap-2">
           <Button size="sm" variant="outline" onclick={() => (isEditing = false)}>
             {$t('practice.trainer_review.cancel')}

@@ -1,0 +1,45 @@
+import { classroomio, type InferResponseType } from '$lib/utils/services/api';
+
+export type ListSkillsRequest = typeof classroomio.skills.$get;
+export type CreateSkillRequest = typeof classroomio.skills.$post;
+export type UpdateSkillRequest = (typeof classroomio.skills)[':skillId']['$put'];
+export type DraftSkillRequest = typeof classroomio.skills.draft.$post;
+export type ListJobRolesRequest = typeof classroomio.skills.roles.$get;
+export type GetJobRoleRequest = (typeof classroomio.skills.roles)[':jobRoleId']['$get'];
+export type CreateJobRoleRequest = typeof classroomio.skills.roles.$post;
+export type UpdateJobRoleRequest = (typeof classroomio.skills.roles)[':jobRoleId']['$put'];
+export type DeleteJobRoleRequest = (typeof classroomio.skills.roles)[':jobRoleId']['$delete'];
+export type SetJobRoleEmployeesRequest = (typeof classroomio.skills.roles)[':jobRoleId']['employees']['$put'];
+export type GetCourseSkillsRequest = (typeof classroomio.skills.courses)[':courseId']['$get'];
+export type SetCourseSkillsRequest = (typeof classroomio.skills.courses)[':courseId']['$put'];
+export type GetMySkillProfileRequest = typeof classroomio.skills.profile.me.$get;
+export type GetSkillProfileRequest = (typeof classroomio.skills.profile)[':profileId']['$get'];
+export type RateSkillRequest = typeof classroomio.skills.ratings.$post;
+export type GetTeamSkillsRequest = typeof classroomio.skills.team.$get;
+
+type SuccessData<TRequest> = Extract<InferResponseType<TRequest>, { success: true }>['data'];
+
+export type Skill = SuccessData<ListSkillsRequest>[number];
+export type JobRole = SuccessData<ListJobRolesRequest>[number];
+export type JobRoleDetail = SuccessData<GetJobRoleRequest>;
+export type CourseSkill = SuccessData<GetCourseSkillsRequest>[number];
+export type SkillProfile = SuccessData<GetMySkillProfileRequest>;
+export type SkillProfileEntry = SkillProfile['skills'][number];
+export type SkillRatingHistoryItem = SkillProfile['history'][number];
+export type SkillRecommendation = SkillProfile['recommendations'][number];
+export type TeamSkills = SuccessData<GetTeamSkillsRequest>;
+export type TeamSkillMember = TeamSkills['members'][number];
+export type TeamSkillColumn = TeamSkills['columns'][number];
+
+export interface SkillDraft {
+  name: string;
+  category: string;
+  description: string;
+  levelDescriptors: string[];
+}
+
+export interface JobRoleDraft {
+  name: string;
+  description: string;
+  skills: { skillId: string; targetLevel: number; isCore: boolean }[];
+}

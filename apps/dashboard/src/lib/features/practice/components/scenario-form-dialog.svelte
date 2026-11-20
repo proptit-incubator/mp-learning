@@ -18,6 +18,9 @@
   } from '$features/practice/utils/practice-utils';
   import type { ManagedPracticeScenario, PracticeScenarioDraft } from '$features/practice/utils/types';
   import { PRACTICE_DIFFICULTIES } from '@cio/utils/validation/practice';
+  import { SKILL_MAX_PER_SCENARIO } from '@cio/utils/validation/skills';
+  import { skillsApi } from '$features/skills/api/skills.svelte';
+  import SkillPicker from '$features/skills/components/skill-picker.svelte';
 
   interface Props {
     open: boolean;
@@ -36,11 +39,16 @@
   const draft = $state(untrack(() => initialFormDraft()));
 
   const isEdit = $derived(scenario !== null);
+  const activeSkills = $derived((skillsApi.skills ?? []).filter((skill) => skill.status === 'ACTIVE'));
+
+  $effect(() => {
+    if (open && skillsApi.skills === null) void skillsApi.listSkills();
+  });
   const voiceValue = $derived(draft.voiceId || DEFAULT_VOICE_VALUE);
   const voiceLabel = $derived(draft.voiceId || $t('practice.admin.form.voice_default', { voice: defaultVoice }));
 
   function initialFormDraft(): PracticeScenarioDraft {
-    if (initialDraft) return { ...initialDraft };
+    if (initialDraft) return { ...initialDraft, skillIds: initialDraft.skillIds ?? [...(scenario?.skillIds ?? [])] };
 
     return scenario ? scenarioToDraft(scenario) : emptyScenarioDraft();
   }
@@ -210,6 +218,16 @@
             errorMessage={practiceApi.errors.evaluationCriteria}
             rows={4}
           />
+          <Field.Field>
+            <Field.Label>{$t('practice.admin.form.skills')}</Field.Label>
+            <Field.Description>{$t('practice.admin.form.skills_hint')}</Field.Description>
+            <SkillPicker
+              skills={activeSkills}
+              selected={draft.skillIds ?? []}
+              max={SKILL_MAX_PER_SCENARIO}
+              onchange={(skillIds) => (draft.skillIds = skillIds)}
+            />
+          </Field.Field>
         </Field.Group>
       </Field.Set>
     </Field.Group>

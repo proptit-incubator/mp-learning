@@ -11,6 +11,7 @@
 
   import ReorderMaterialTabs from '$features/course/components/reorder-material-tabs.svelte';
   import { CourseTagPicker } from '$features/course/components';
+  import CourseSkillsCard from '$features/skills/components/course-skills-card.svelte';
   import TemplateSettingsSection from '$features/course/components/template-settings-section.svelte';
   import CourseVideoRulesSection from '$features/course/components/course-video-rules-section.svelte';
   import ReminderPicker from '$features/course/components/live-session-reminders/reminder-picker.svelte';
@@ -587,6 +588,10 @@
       </Field.Field>
     </Field.Group>
   </SettingsCard>
+
+  {#if courseApi.course?.id}
+    <CourseSkillsCard courseId={courseApi.course.id} />
+  {/if}
 
   <AttentionHighlight
     id={ROUTE_SECTIONS[ROUTE_NAME.COURSE_SETTINGS].COMPLETION_RULES}

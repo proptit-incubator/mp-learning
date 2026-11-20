@@ -9,6 +9,7 @@
   import UsersRoundIcon from '@lucide/svelte/icons/users-round';
   import ChartColumnIcon from '@lucide/svelte/icons/chart-column';
   import ScrollTextIcon from '@lucide/svelte/icons/scroll-text';
+  import RadarIcon from '@lucide/svelte/icons/radar';
 
   $effect(() => {
     const orgId = $currentOrg.id;
@@ -63,6 +64,18 @@
       </Sidebar.MenuItem>
     {/if}
     {#if canSeeLearningReport}
+      <Sidebar.MenuItem>
+        <Sidebar.MenuButton
+          tooltipContent={$t('skills.team.title')}
+          isActive={page.url.pathname.startsWith('/lms/skills/') && page.url.pathname !== '/lms/skills/'}
+        >
+          {#snippet child({ props })}
+            <a href="/lms/skills/team" {...props} data-testid="team-skills-navigation"
+              ><RadarIcon size={17} /><span>{$t('skills.team.title')}</span></a
+            >
+          {/snippet}
+        </Sidebar.MenuButton>
+      </Sidebar.MenuItem>
       <Sidebar.MenuItem>
         <Sidebar.MenuButton tooltipContent={$t(learningReportTitle)} isActive={page.url.pathname === '/lms/analytics'}>
           {#snippet child({ props })}

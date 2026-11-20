@@ -9,6 +9,7 @@
   import { practiceApi } from '$features/practice/api/practice.svelte';
   import { formatCallDuration, scoreToneClass } from '$features/practice/utils/practice-utils';
   import type { PracticeCallDetail } from '$features/practice/utils/types';
+  import SkillLevelBadge from '$features/skills/components/skill-level-badge.svelte';
 
   interface Props {
     call: PracticeCallDetail;
@@ -23,6 +24,7 @@
   }
 
   const feedback = $derived(call.feedback);
+  const skillGrades = $derived(new Map((call.feedback?.skills ?? []).map((grade) => [grade.skillId, grade])));
   const agentSpoke = $derived(call.transcript.some((turn) => turn.speaker === 'agent'));
 </script>
 
@@ -76,6 +78,37 @@
             </div>
             <Progress value={criterion.score * 10} class="mt-1.5 h-1.5" />
             <p class="ui:text-muted-foreground mt-1 text-xs">{criterion.comment}</p>
+          </li>
+        {/each}
+      </ul>
+    {/if}
+
+    {#if call.skills.length}
+      <p class="mt-5 text-xs font-semibold tracking-wide uppercase">{$t('skills.call.title')}</p>
+      <p class="ui:text-muted-foreground mt-1 text-xs">{$t('skills.call.hint')}</p>
+      <ul class="mt-2 space-y-3" data-testid="practice-skill-levels">
+        {#each call.skills as skill (skill.skillId)}
+          {@const grade = skillGrades.get(skill.skillId)}
+          <li class="rounded-lg border p-3">
+            <div class="flex flex-wrap items-center justify-between gap-2 text-sm">
+              <span class="font-medium">{skill.name}</span>
+              <span class="flex items-center gap-2 text-xs">
+                <span class="ui:text-muted-foreground">{$t('skills.call.ai_level')}</span>
+                <SkillLevelBadge level={skill.aiLevel} />
+                {#if skill.reviewLevel !== null}
+                  <span class="ui:text-muted-foreground">{$t('skills.call.review_level')}</span>
+                  <SkillLevelBadge level={skill.reviewLevel} />
+                {/if}
+              </span>
+            </div>
+            {#if grade?.evidence}
+              <p class="ui:text-muted-foreground mt-2 text-xs">
+                {$t('skills.call.evidence')}: <span class="italic">“{grade.evidence}”</span>
+              </p>
+            {/if}
+            {#if grade?.comment}
+              <p class="mt-1 text-xs">{grade.comment}</p>
+            {/if}
           </li>
         {/each}
       </ul>

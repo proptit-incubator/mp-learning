@@ -80,4 +80,6 @@ export interface PracticeScenarioDraft {
   evaluationCriteria: string;
   voiceId: string;
   isPublished: boolean;
+  /** Skills the AI grades level by level. Absent on AI assistant drafts, which keep the scenario's skills. */
+  skillIds?: string[];
 }

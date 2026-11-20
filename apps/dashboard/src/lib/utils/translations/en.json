@@ -764,7 +764,8 @@
     "ai_studio": "AI course studio",
     "reports": "Reports",
     "system": "System",
-    "practice": "AI call practice"
+    "practice": "AI call practice",
+    "skills": "Skills"
   },
   "pricing": {
     "modal": {
@@ -3079,7 +3080,8 @@
     "explore": "Training library",
     "settings": "Account",
     "group_learning": "Learning",
-    "practice": "Call practice"
+    "practice": "Call practice",
+    "skills": "My skills"
   },
   "my_learning": {
     "progress": "In progress",
@@ -4690,7 +4692,9 @@
         "criteria_placeholder": "One criterion per line",
         "criteria_helper": "Leave empty to use the default criteria: greeting, empathy, discovery, solution and closing.",
         "cancel": "Cancel",
-        "save": "Save"
+        "save": "Save",
+        "skills": "Assessed skills",
+        "skills_hint": "AI grades each skill 1–4 against its level descriptions and records it in the employee's skill profile."
       },
       "snackbar": {
         "created": "Scenario added",
@@ -4950,5 +4954,201 @@
     "image_upload_unsupported": "Unsupported image: {type}",
     "image_upload_unsplash_failed": "Failed to fetch images from Unsplash. Please try again.",
     "filter_all": "All"
+  },
+  "skills": {
+    "levels": {
+      "1": "Learning",
+      "2": "Basic",
+      "3": "Proficient",
+      "4": "Expert",
+      "none": "Not rated"
+    },
+    "level_with_target": "{level}, target {target}",
+    "target_marker": "Role target",
+    "sources": {
+      "REVIEW": "Call reviewer",
+      "PRACTICE": "AI practice grade",
+      "MANAGER": "Manager rating",
+      "SELF": "Self rating"
+    },
+    "errors": {
+      "load_failed": "Could not load skills data. Please try again.",
+      "save_failed": "Not saved. Please try again.",
+      "name_taken": "This name is already used. Choose another one.",
+      "ai_disabled": "AI is turned off for the organization.",
+      "draft_failed": "AI could not draft the descriptions. Please try again.",
+      "profile_unavailable": "This skill profile cannot be opened."
+    },
+    "actions": {
+      "cancel": "Cancel",
+      "save": "Save",
+      "edit": "Edit",
+      "delete": "Delete"
+    },
+    "picker": {
+      "remove": "Remove {name}",
+      "add": "Add skill",
+      "search": "Search skills…",
+      "empty_library": "The skills library is empty. Admins or L&D add skills under Skills."
+    },
+    "admin": {
+      "title": "Skills",
+      "subtitle": "Define skills and each role's target levels, and see employees' real proficiency.",
+      "tabs": {
+        "library": "Skills library",
+        "roles": "Job roles",
+        "map": "Skills map"
+      }
+    },
+    "library": {
+      "saved": "Skill saved",
+      "add": "Add skill",
+      "empty_title": "No skills yet",
+      "empty_description": "Start with the 8–12 core skills of one role. AI can draft the four level descriptions for each skill.",
+      "active": "Active",
+      "archived": "Archived",
+      "archive": "Archive",
+      "restore": "Restore",
+      "table": {
+        "skill": "Skill",
+        "category": "Category",
+        "levels": "Level descriptions",
+        "status": "Status",
+        "actions": "Actions"
+      },
+      "form": {
+        "create_title": "Add skill",
+        "edit_title": "Edit skill",
+        "description": "Describe each level as behavior you can hear or see at work. AI, L&D and managers rate against these descriptions.",
+        "name": "Skill name",
+        "name_placeholder": "Handling upset customers",
+        "category": "Category",
+        "category_placeholder": "Communication",
+        "summary": "Short description",
+        "levels": "Four level descriptions",
+        "levels_hint": "Level 3 Proficient is the standard for a fully trained employee.",
+        "ai_draft": "Draft levels with AI",
+        "job_context": "Job context (helps AI write realistic levels)",
+        "job_context_placeholder": "Call center agent for a telecom provider",
+        "name_required_for_ai": "Enter the skill name before asking AI."
+      }
+    },
+    "roles": {
+      "saved": "Job role saved",
+      "deleted": "Job role deleted",
+      "members_saved": "Role members updated",
+      "add": "Add job role",
+      "empty_title": "No job roles yet",
+      "empty_description": "Create a role, pick its skills and target levels, then assign employees. Their skill profiles compare against these targets.",
+      "counts": "{skills} skills · {employees} employees",
+      "manage_members": "Assign employees",
+      "form": {
+        "create_title": "Add job role",
+        "edit_title": "Edit job role",
+        "description": "A role says which skills an employee needs and at what level.",
+        "name": "Role name",
+        "name_placeholder": "Customer service agent",
+        "summary": "Short description",
+        "skills": "Skills and target levels",
+        "skills_hint": "Core skills count toward the role's readiness rate.",
+        "target": "Target level",
+        "target_short": "Target: {level}",
+        "core": "Core"
+      },
+      "members": {
+        "title": "Employees in {role}",
+        "description": "Each employee holds one role. Adding someone here moves them off their previous role.",
+        "current": "Holding this role ({count})",
+        "none": "No employees yet.",
+        "remove": "Remove {name} from this role",
+        "add_title": "Add employees",
+        "search": "Search by name or code…",
+        "no_results": "No matching employees.",
+        "add": "Add",
+        "add_all": "Add all {count} in the list"
+      }
+    },
+    "course": {
+      "title": "Course skills",
+      "description": "Which skills this course builds, and to what level. Employees below that level are recommended the course.",
+      "level_label": "Builds up to",
+      "saved": "Course skills saved"
+    },
+    "rating": {
+      "saved": "Rating saved",
+      "self_title": "Rate yourself: {skill}",
+      "manager_title": "Rate: {skill}",
+      "self_hint": "Pick the level that best describes what you can do. Self ratings are shown for comparison but don't decide your level.",
+      "manager_hint": "Rate what you have observed on real work, not a general impression.",
+      "comment": "Note for the employee",
+      "comment_placeholder": "What you observed and how to reach the next level",
+      "save": "Save rating",
+      "self_action": "Rate myself",
+      "manager_action": "Rate"
+    },
+    "map": {
+      "all_roles": "All roles",
+      "hint": "Each cell: current level / target level.",
+      "empty_title": "Nothing to map yet",
+      "empty_description": "Assign employees to roles with skills to see the skills map."
+    },
+    "team": {
+      "title": "Team skills",
+      "subtitle_org": "Employees' proficiency against their role targets.",
+      "subtitle_reports": "Your reports' proficiency against their role targets.",
+      "hint": "Select a name to see details and rate.",
+      "empty_title": "No employees",
+      "empty_description": "There are no employees in the scope you can see.",
+      "employee": "Employee",
+      "no_role": "No role",
+      "met_target": "At target",
+      "legend": {
+        "met": "At target",
+        "close": "One level short",
+        "far": "Two or more short",
+        "none": "Not rated",
+        "format": "Cell value: current/target (1 Learning · 2 Basic · 3 Proficient · 4 Expert)."
+      }
+    },
+    "profile": {
+      "role": "Role",
+      "no_role": "No role assigned",
+      "no_role_hint": "HR or L&D assigns your role so you can see the skills and target levels it needs.",
+      "met_target": "At target in {met} of {total} skills",
+      "core": "Core",
+      "by_source": "Level by source",
+      "used": "in use",
+      "source_rule": "The shown level comes from the strongest source available: call reviewer, then AI practice grades (latest 5), then manager, then self rating.",
+      "target_looks_like": "What level {level} looks like",
+      "next_steps": "To reach the next level",
+      "no_recommendations": "No practice scenario or course builds this skill yet.",
+      "history": "Rating history",
+      "no_history": "No ratings yet.",
+      "empty_title": "No skills yet",
+      "empty_description": "Skills appear here once you have a role or practice a scenario that assesses skills.",
+      "role_skills": "Role skills",
+      "other_skills": "Other rated skills"
+    },
+    "my": {
+      "title": "My skills",
+      "subtitle": "Where you stand against your role's targets, based on what evidence, and what to practice next.",
+      "unavailable_title": "No skill profile",
+      "unavailable_description": "Skill profiles are for employees with an HR record in MP Learning."
+    },
+    "member": {
+      "title": "Skill profile",
+      "back": "Team skills",
+      "unavailable_title": "Profile unavailable",
+      "unavailable_description": "You can only see the profiles of people you manage."
+    },
+    "call": {
+      "title": "Level by skill",
+      "hint": "AI picks a level from each skill's descriptions and quotes what was said. Levels go into the skill profile.",
+      "ai_level": "AI",
+      "review_level": "Reviewer",
+      "evidence": "Evidence",
+      "review_title": "Level by skill",
+      "review_hint": "Pick the level you heard for each skill. A reviewer level outranks the AI level in the skill profile."
+    }
   }
 }

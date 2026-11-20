@@ -76,7 +76,8 @@ export function emptyScenarioDraft(): PracticeScenarioDraft {
     openingLine: '',
     evaluationCriteria: '',
     voiceId: '',
-    isPublished: true
+    isPublished: true,
+    skillIds: []
   };
 }
 
@@ -94,7 +95,8 @@ export function scenarioToDraft(scenario: ManagedPracticeScenario): PracticeScen
     openingLine: scenario.openingLine,
     evaluationCriteria: scenario.evaluationCriteria,
     voiceId: scenario.voiceId ?? '',
-    isPublished: scenario.isPublished
+    isPublished: scenario.isPublished,
+    skillIds: [...scenario.skillIds]
   };
 }
 

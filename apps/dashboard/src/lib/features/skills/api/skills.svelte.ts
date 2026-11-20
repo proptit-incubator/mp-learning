@@ -1,0 +1,299 @@
+import { BaseApiWithErrors, classroomio } from '$lib/utils/services/api';
+import {
+  ZJobRoleCreate,
+  ZSkillCreate,
+  type TCourseSkillInput,
+  type TSkillTeamQuery
+} from '@cio/utils/validation/skills';
+import { mapZodErrorsToTranslations } from '$lib/utils/validation';
+import { snackbar } from '$features/ui/snackbar/store';
+import type {
+  CourseSkill,
+  CreateJobRoleRequest,
+  CreateSkillRequest,
+  DeleteJobRoleRequest,
+  DraftSkillRequest,
+  GetCourseSkillsRequest,
+  GetJobRoleRequest,
+  GetMySkillProfileRequest,
+  GetSkillProfileRequest,
+  GetTeamSkillsRequest,
+  JobRole,
+  JobRoleDetail,
+  JobRoleDraft,
+  ListJobRolesRequest,
+  ListSkillsRequest,
+  RateSkillRequest,
+  SetCourseSkillsRequest,
+  SetJobRoleEmployeesRequest,
+  Skill,
+  SkillDraft,
+  SkillProfile,
+  TeamSkills,
+  UpdateJobRoleRequest,
+  UpdateSkillRequest
+} from '../utils/types';
+
+function errorCode(result: unknown): string | null {
+  if (typeof result === 'object' && result !== null && 'code' in result) {
+    return String((result as { code: unknown }).code);
+  }
+
+  return null;
+}
+
+class SkillsApi extends BaseApiWithErrors {
+  skills = $state<Skill[] | null>(null);
+  roles = $state<JobRole[] | null>(null);
+  myProfile = $state<SkillProfile | null>(null);
+  team = $state<TeamSkills | null>(null);
+  isSaving = $state(false);
+  isDrafting = $state(false);
+  isLoadingTeam = $state(false);
+
+  async listSkills(includeArchived = false) {
+    return this.execute<ListSkillsRequest>({
+      requestFn: () => classroomio.skills.$get({ query: { includeArchived: includeArchived ? 'true' : 'false' } }),
+      logContext: 'fetching skills',
+      onSuccess: (response) => {
+        this.skills = response.data;
+      },
+      onError: () => {
+        this.skills = [];
+        snackbar.error('skills.errors.load_failed');
+      }
+    });
+  }
+
+  async listRoles() {
+    return this.execute<ListJobRolesRequest>({
+      requestFn: () => classroomio.skills.roles.$get(),
+      logContext: 'fetching job roles',
+      onSuccess: (response) => {
+        this.roles = response.data;
+      },
+      onError: () => {
+        this.roles = [];
+        snackbar.error('skills.errors.load_failed');
+      }
+    });
+  }
+
+  private reportSaveError(result: unknown) {
+    const code = errorCode(result);
+    if (code === 'SKILL_NAME_TAKEN' || code === 'JOB_ROLE_NAME_TAKEN') {
+      this.errors = { name: 'skills.errors.name_taken' };
+
+      return;
+    }
+
+    snackbar.error('skills.errors.save_failed');
+  }
+
+  /** Creates or updates a skill. Resolves true when saved. */
+  async saveSkill(skillId: string | null, draft: SkillDraft): Promise<boolean> {
+    const parsed = ZSkillCreate.safeParse(draft);
+    if (!parsed.success) {
+      this.errors = mapZodErrorsToTranslations(parsed.error);
+
+      return false;
+    }
+
+    this.isSaving = true;
+    const result = skillId
+      ? await this.execute<UpdateSkillRequest>({
+          requestFn: () => classroomio.skills[':skillId'].$put({ param: { skillId }, json: parsed.data }),
+          logContext: 'updating skill',
+          onError: (error) => this.reportSaveError(error)
+        })
+      : await this.execute<CreateSkillRequest>({
+          requestFn: () => classroomio.skills.$post({ json: parsed.data }),
+          logContext: 'creating skill',
+          onError: (error) => this.reportSaveError(error)
+        });
+    this.isSaving = false;
+
+    if (!result) return false;
+
+    snackbar.success('skills.library.saved');
+    await this.listSkills(true);
+
+    return true;
+  }
+
+  async setSkillArchived(skillId: string, archived: boolean) {
+    const result = await this.execute<UpdateSkillRequest>({
+      requestFn: () =>
+        classroomio.skills[':skillId'].$put({
+          param: { skillId },
+          json: { status: archived ? 'ARCHIVED' : 'ACTIVE' }
+        }),
+      logContext: 'archiving skill',
+      onError: () => snackbar.error('skills.errors.save_failed')
+    });
+    if (result) await this.listSkills(true);
+  }
+
+  /** Asks AI for a description and four level descriptors. Resolves null after showing an error. */
+  async draftSkill(draft: Pick<SkillDraft, 'name' | 'category' | 'description'>, jobContext = '') {
+    this.isDrafting = true;
+    const result = await this.execute<DraftSkillRequest>({
+      requestFn: () => classroomio.skills.draft.$post({ json: { ...draft, jobContext } }),
+      logContext: 'drafting skill',
+      onError: (error) =>
+        snackbar.error(errorCode(error) === 'AI_DISABLED' ? 'skills.errors.ai_disabled' : 'skills.errors.draft_failed')
+    });
+    this.isDrafting = false;
+
+    return result?.data ?? null;
+  }
+
+  async getRole(jobRoleId: string): Promise<JobRoleDetail | null> {
+    const result = await this.execute<GetJobRoleRequest>({
+      requestFn: () => classroomio.skills.roles[':jobRoleId'].$get({ param: { jobRoleId } }),
+      logContext: 'fetching job role',
+      onError: () => snackbar.error('skills.errors.load_failed')
+    });
+
+    return result?.data ?? null;
+  }
+
+  /** Creates or updates a job role. Resolves true when saved. */
+  async saveRole(jobRoleId: string | null, draft: JobRoleDraft): Promise<boolean> {
+    const parsed = ZJobRoleCreate.safeParse(draft);
+    if (!parsed.success) {
+      this.errors = mapZodErrorsToTranslations(parsed.error);
+
+      return false;
+    }
+
+    this.isSaving = true;
+    const result = jobRoleId
+      ? await this.execute<UpdateJobRoleRequest>({
+          requestFn: () => classroomio.skills.roles[':jobRoleId'].$put({ param: { jobRoleId }, json: parsed.data }),
+          logContext: 'updating job role',
+          onError: (error) => this.reportSaveError(error)
+        })
+      : await this.execute<CreateJobRoleRequest>({
+          requestFn: () => classroomio.skills.roles.$post({ json: parsed.data }),
+          logContext: 'creating job role',
+          onError: (error) => this.reportSaveError(error)
+        });
+    this.isSaving = false;
+
+    if (!result) return false;
+
+    snackbar.success('skills.roles.saved');
+    await this.listRoles();
+
+    return true;
+  }
+
+  async deleteRole(jobRoleId: string): Promise<boolean> {
+    const result = await this.execute<DeleteJobRoleRequest>({
+      requestFn: () => classroomio.skills.roles[':jobRoleId'].$delete({ param: { jobRoleId } }),
+      logContext: 'deleting job role',
+      onError: () => snackbar.error('skills.errors.save_failed')
+    });
+    if (!result) return false;
+
+    snackbar.success('skills.roles.deleted');
+    await this.listRoles();
+
+    return true;
+  }
+
+  async setRoleEmployees(jobRoleId: string, add: string[], remove: string[]): Promise<boolean> {
+    this.isSaving = true;
+    const result = await this.execute<SetJobRoleEmployeesRequest>({
+      requestFn: () =>
+        classroomio.skills.roles[':jobRoleId'].employees.$put({ param: { jobRoleId }, json: { add, remove } }),
+      logContext: 'assigning job role',
+      onError: () => snackbar.error('skills.errors.save_failed')
+    });
+    this.isSaving = false;
+    if (!result) return false;
+
+    snackbar.success('skills.roles.members_saved');
+    await this.listRoles();
+
+    return true;
+  }
+
+  async getCourseSkills(courseId: string): Promise<CourseSkill[]> {
+    const result = await this.execute<GetCourseSkillsRequest>({
+      requestFn: () => classroomio.skills.courses[':courseId'].$get({ param: { courseId } }),
+      logContext: 'fetching course skills'
+    });
+
+    return result?.data ?? [];
+  }
+
+  async setCourseSkills(courseId: string, skills: TCourseSkillInput[]): Promise<CourseSkill[] | null> {
+    this.isSaving = true;
+    const result = await this.execute<SetCourseSkillsRequest>({
+      requestFn: () => classroomio.skills.courses[':courseId'].$put({ param: { courseId }, json: { skills } }),
+      logContext: 'saving course skills',
+      onSuccess: () => snackbar.success('skills.course.saved'),
+      onError: () => snackbar.error('skills.errors.save_failed')
+    });
+    this.isSaving = false;
+
+    return result?.data ?? null;
+  }
+
+  async loadMyProfile() {
+    return this.execute<GetMySkillProfileRequest>({
+      requestFn: () => classroomio.skills.profile.me.$get(),
+      logContext: 'fetching my skill profile',
+      onSuccess: (response) => {
+        this.myProfile = response.data;
+      },
+      onError: (error) => {
+        this.myProfile = null;
+        if (errorCode(error) !== 'SKILL_PROFILE_NOT_FOUND') snackbar.error('skills.errors.load_failed');
+      }
+    });
+  }
+
+  async getProfile(profileId: string): Promise<SkillProfile | null> {
+    const result = await this.execute<GetSkillProfileRequest>({
+      requestFn: () => classroomio.skills.profile[':profileId'].$get({ param: { profileId } }),
+      logContext: 'fetching skill profile',
+      onError: () => snackbar.error('skills.errors.profile_unavailable')
+    });
+
+    return result?.data ?? null;
+  }
+
+  async rate(profileId: string, skillId: string, level: number, comment: string): Promise<boolean> {
+    this.isSaving = true;
+    const result = await this.execute<RateSkillRequest>({
+      requestFn: () => classroomio.skills.ratings.$post({ json: { profileId, skillId, level, comment } }),
+      logContext: 'rating skill',
+      onSuccess: () => snackbar.success('skills.rating.saved'),
+      onError: () => snackbar.error('skills.errors.save_failed')
+    });
+    this.isSaving = false;
+
+    return Boolean(result);
+  }
+
+  async loadTeam(filter: TSkillTeamQuery = {}) {
+    this.isLoadingTeam = true;
+    await this.execute<GetTeamSkillsRequest>({
+      requestFn: () => classroomio.skills.team.$get({ query: filter }),
+      logContext: 'fetching team skills',
+      onSuccess: (response) => {
+        this.team = response.data;
+      },
+      onError: () => {
+        this.team = null;
+        snackbar.error('skills.errors.load_failed');
+      }
+    });
+    this.isLoadingTeam = false;
+  }
+}
+
+export const skillsApi = new SkillsApi();
