@@ -45,6 +45,12 @@
   let isDeleteOpen = $state(false);
   let loadedOrgId = '';
 
+  let onlyPendingReview = $state(false);
+
+  const pendingResults = $derived(
+    (practiceApi.results ?? []).filter((result) => result.status === 'ENDED' && !result.reviewedAt)
+  );
+  const visibleResults = $derived(onlyPendingReview ? pendingResults : (practiceApi.results ?? []));
   const skillNames = $derived(new Map((skillsApi.skills ?? []).map((skill) => [skill.id, skill.name])));
 
   $effect(() => {
@@ -171,13 +177,12 @@
               </div>
             </Empty>
           {:else}
-            <div class="rounded-md border">
+            <div class="ui:bg-card rounded-xl border">
               <Table.Root>
                 <Table.Header>
                   <Table.Row>
                     <Table.Head>{$t('practice.admin.table.scenario')}</Table.Head>
                     <Table.Head>{$t('practice.admin.table.skills')}</Table.Head>
-                    <Table.Head>{$t('practice.admin.table.difficulty')}</Table.Head>
                     <Table.Head class="text-right">{$t('practice.admin.table.calls')}</Table.Head>
                     <Table.Head class="text-right">{$t('practice.admin.table.average')}</Table.Head>
                     <Table.Head>{$t('practice.admin.table.published')}</Table.Head>
@@ -195,15 +200,18 @@
                         >
                           <CustomerAvatar name={scenario.customerName} size="sm" />
                           <span class="min-w-0">
-                            <span class="block max-w-[320px] truncate text-sm font-medium">{scenario.title}</span>
-                            <span class="ui:text-muted-foreground block max-w-[320px] truncate text-xs font-normal">
-                              {scenario.customerName}
+                            <span class="block max-w-[240px] truncate text-sm font-medium">{scenario.title}</span>
+                            <span
+                              class="ui:text-muted-foreground flex max-w-[240px] items-center gap-2 text-xs font-normal"
+                            >
+                              <DifficultyIndicator difficulty={scenario.difficulty} />
+                              <span class="truncate">{scenario.customerName}</span>
                             </span>
                           </span>
                         </Button>
                       </Table.Cell>
                       <Table.Cell>
-                        <div class="flex max-w-[280px] flex-wrap gap-1">
+                        <div class="flex max-w-[200px] flex-wrap gap-1">
                           {#each scenario.skillIds as skillId (skillId)}
                             <Badge variant="secondary" class="font-normal">{skillNames.get(skillId) ?? '…'}</Badge>
                           {:else}
@@ -217,7 +225,6 @@
                           {/each}
                         </div>
                       </Table.Cell>
-                      <Table.Cell><DifficultyIndicator difficulty={scenario.difficulty} /></Table.Cell>
                       <Table.Cell class="text-right tabular-nums">{scenario.callCount}</Table.Cell>
                       <Table.Cell class="text-right font-medium tabular-nums {scoreToneClass(scenario.averageScore)}">
                         {scenario.averageScore ?? '—'}
@@ -271,7 +278,25 @@
               {$t('practice.admin.results_empty')}
             </p>
           {:else}
-            <div class="rounded-md border">
+            <div class="mb-3 flex gap-1 border-b" role="tablist">
+              {#each [false, true] as pending (pending)}
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={onlyPendingReview === pending}
+                  class="-mb-px border-b-2 px-3 py-2 text-sm {onlyPendingReview === pending
+                    ? 'ui:border-primary font-medium'
+                    : 'ui:text-muted-foreground ui:hover:text-foreground border-transparent'}"
+                  onclick={() => (onlyPendingReview = pending)}
+                >
+                  {$t(pending ? 'practice.admin.results.pending' : 'practice.status.all')}
+                  <span class="ui:text-muted-foreground ml-1 text-xs tabular-nums">
+                    {pending ? pendingResults.length : practiceApi.results.length}
+                  </span>
+                </button>
+              {/each}
+            </div>
+            <div class="ui:bg-card rounded-xl border">
               <Table.Root>
                 <Table.Header>
                   <Table.Row>
@@ -284,7 +309,7 @@
                   </Table.Row>
                 </Table.Header>
                 <Table.Body>
-                  {#each practiceApi.results as result (result.id)}
+                  {#each visibleResults as result (result.id)}
                     <Table.Row>
                       <Table.Cell>
                         <p class="text-sm font-medium">{result.learnerName}</p>
@@ -305,11 +330,12 @@
                           </span>
                         {:else}
                           {result.reviewScore ?? result.score ?? '—'}
-                          {#if result.reviewedAt}
-                            <span class="ui:text-muted-foreground block text-xs font-normal">
-                              {$t('practice.admin.table.reviewed')}
-                            </span>
-                          {/if}
+                          <span class="ui:text-muted-foreground block text-xs font-normal">
+                            {#if result.passed !== null}
+                              {$t(result.passed ? 'practice.status.passed' : 'practice.status.not_passed')}
+                            {/if}
+                            {#if result.reviewedAt}· {$t('practice.admin.table.reviewed')}{/if}
+                          </span>
                         {/if}
                       </Table.Cell>
                       <Table.Cell class="text-right tabular-nums">
@@ -317,8 +343,16 @@
                       </Table.Cell>
                       <Table.Cell class="ui:text-muted-foreground text-sm">{calDateDiff(result.startedAt)}</Table.Cell>
                       <Table.Cell class="text-right">
-                        <Button size="xs" variant="outline" href={`/practice/calls/${result.id}`}>
-                          {$t('practice.admin.table.view')}
+                        <Button
+                          size="xs"
+                          variant={result.status === 'ENDED' && !result.reviewedAt ? 'default' : 'outline'}
+                          href={`/practice/calls/${result.id}`}
+                        >
+                          {$t(
+                            result.status === 'ENDED' && !result.reviewedAt
+                              ? 'practice.admin.results.review'
+                              : 'practice.admin.table.view'
+                          )}
                         </Button>
                       </Table.Cell>
                     </Table.Row>

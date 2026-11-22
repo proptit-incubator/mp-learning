@@ -24,6 +24,7 @@ const callSummaryColumns = {
   difficulty: schema.practiceScenario.difficulty,
   status: schema.practiceCall.status,
   score: schema.practiceCall.score,
+  passed: schema.practiceCall.passed,
   reviewScore: schema.practiceCall.reviewScore,
   reviewedAt: schema.practiceCall.reviewedAt,
   startedAt: schema.practiceCall.startedAt,

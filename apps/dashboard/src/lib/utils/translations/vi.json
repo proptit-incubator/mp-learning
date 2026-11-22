@@ -4714,7 +4714,11 @@
         "samples_exist": "Các tình huống mẫu đã có sẵn",
         "samples_failed": "Không thêm được tình huống mẫu. Vui lòng thử lại."
       },
-      "add_samples": "Thêm tình huống mẫu"
+      "add_samples": "Thêm tình huống mẫu",
+      "results": {
+        "pending": "Chờ nghe lại",
+        "review": "Nghe lại"
+      }
     },
     "trainer_review": {
       "title": "Nhận xét của người nghe lại",
@@ -5089,7 +5093,14 @@
         "job_context": "Bối cảnh công việc (để AI viết sát thực tế)",
         "job_context_placeholder": "Tư vấn viên tổng đài chăm sóc khách hàng viễn thông",
         "name_required_for_ai": "Nhập tên kỹ năng trước khi nhờ AI soạn."
-      }
+      },
+      "show_archived": "Hiện {count} kỹ năng đã lưu trữ",
+      "no_category": "Chưa phân nhóm",
+      "levels_missing": "Thiếu mô tả {count} mức",
+      "used_roles": "{count} vị trí",
+      "used_scenarios": "{count} tình huống luyện",
+      "no_scenarios": "Chưa có tình huống luyện",
+      "no_results": "Không có kỹ năng nào khớp."
     },
     "roles": {
       "saved": "Đã lưu vị trí",
@@ -5124,7 +5135,10 @@
         "no_results": "Không có nhân viên phù hợp.",
         "add": "Thêm",
         "add_all": "Thêm cả {count} người trong danh sách"
-      }
+      },
+      "no_skills": "Chưa có kỹ năng nào. Thêm kỹ năng để nhân viên có mục tiêu.",
+      "employee_count": "{count} nhân viên",
+      "edit_skills": "Sửa kỹ năng"
     },
     "course": {
       "title": "Kỹ năng của khóa học",
@@ -5174,6 +5188,17 @@
         "assigned": "Đã giao",
         "assign": "Giao cho {count} người",
         "review_title": "Cuộc gọi chờ nghe lại"
+      },
+      "column_met": "{met}/{total} đạt",
+      "overview": {
+        "ready": "Đạt mọi mục tiêu",
+        "ready_hint": "nhân viên đạt tất cả kỹ năng của vị trí",
+        "met_rate": "Tỷ lệ kỹ năng đạt mục tiêu",
+        "rated_rate": "Đã có đánh giá",
+        "rated_hint": "số ô kỹ năng đã có dữ liệu",
+        "weakest": "Kỹ năng cần ưu tiên",
+        "weakest_hint": "{met}/{total} người đạt mục tiêu",
+        "no_weakest": "Mọi kỹ năng đều đạt mục tiêu."
       }
     },
     "profile": {

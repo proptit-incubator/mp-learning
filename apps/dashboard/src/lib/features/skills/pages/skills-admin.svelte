@@ -1,32 +1,39 @@
 <script lang="ts">
   import * as DropdownMenu from '@cio/ui/base/dropdown-menu';
   import * as Page from '@cio/ui/base/page';
-  import * as Table from '@cio/ui/base/table';
   import * as Select from '@cio/ui/base/select';
   import * as UnderlineTabs from '@cio/ui/custom/underline-tabs';
-  import { Badge } from '@cio/ui/base/badge';
   import { Button } from '@cio/ui/base/button';
+  import { Input } from '@cio/ui/base/input';
   import { Skeleton } from '@cio/ui/base/skeleton';
   import { Empty } from '@cio/ui/custom/empty';
   import { IconButton } from '@cio/ui/custom/icon-button';
-  import EllipsisVerticalIcon from '@lucide/svelte/icons/ellipsis-vertical';
-  import TargetIcon from '@lucide/svelte/icons/target';
+  import { foldVietnamese } from '@cio/utils/functions/vietnamese';
   import BriefcaseIcon from '@lucide/svelte/icons/briefcase';
+  import EllipsisVerticalIcon from '@lucide/svelte/icons/ellipsis-vertical';
+  import SearchIcon from '@lucide/svelte/icons/search';
+  import TargetIcon from '@lucide/svelte/icons/target';
+  import TriangleAlertIcon from '@lucide/svelte/icons/triangle-alert';
+  import UsersRoundIcon from '@lucide/svelte/icons/users-round';
 
   import { DeleteModal } from '$features/ui';
   import { currentOrg } from '$lib/utils/store/org';
   import { t } from '$lib/utils/functions/translations';
+  import { practiceApi } from '$features/practice/api/practice.svelte';
   import { skillsApi } from '../api/skills.svelte';
-  import { skillLevelKey } from '../utils/skill-levels';
   import type { JobRole, Skill } from '../utils/types';
   import JobRoleDialog from '../components/job-role-dialog.svelte';
   import RoleMembersDialog from '../components/role-members-dialog.svelte';
   import SkillFormDialog from '../components/skill-form-dialog.svelte';
   import SkillHeatmap from '../components/skill-heatmap.svelte';
+  import SkillLevelMeter from '../components/skill-level-meter.svelte';
+  import TeamActions from '../components/team-actions.svelte';
 
   const ALL_ROLES = 'all';
 
   let activeTab = $state('library');
+  let search = $state('');
+  let showArchived = $state(false);
   let skillDialogOpen = $state(false);
   let editingSkill = $state<Skill | null>(null);
   let skillDialogKey = $state(0);
@@ -40,8 +47,41 @@
   let mapRole = $state(ALL_ROLES);
   let loadedOrgId = '';
 
-  const activeSkills = $derived((skillsApi.skills ?? []).filter((skill) => skill.status === 'ACTIVE'));
-  const skillNames = $derived(new Map((skillsApi.skills ?? []).map((skill) => [skill.id, skill.name])));
+  const allSkills = $derived(skillsApi.skills ?? []);
+  const activeSkills = $derived(allSkills.filter((skill) => skill.status === 'ACTIVE'));
+  const archivedCount = $derived(allSkills.length - activeSkills.length);
+  const skillNames = $derived(new Map(allSkills.map((skill) => [skill.id, skill.name])));
+  const usage = $derived.by(() => {
+    const counts = new Map<string, { roles: number; scenarios: number }>();
+    const bump = (skillId: string, key: 'roles' | 'scenarios') => {
+      const entry = counts.get(skillId) ?? { roles: 0, scenarios: 0 };
+      entry[key] += 1;
+      counts.set(skillId, entry);
+    };
+    for (const role of skillsApi.roles ?? []) {
+      for (const roleSkill of role.skills) bump(roleSkill.skillId, 'roles');
+    }
+    for (const scenario of practiceApi.managedScenarios ?? []) {
+      if (!scenario.isPublished) continue;
+      for (const skillId of scenario.skillIds) bump(skillId, 'scenarios');
+    }
+
+    return counts;
+  });
+  const groups = $derived.by(() => {
+    const term = foldVietnamese(search.trim());
+    const visible = allSkills.filter(
+      (skill) =>
+        (showArchived || skill.status === 'ACTIVE') &&
+        (!term || foldVietnamese(`${skill.name} ${skill.category} ${skill.description}`).includes(term))
+    );
+    const byCategory = new Map<string, Skill[]>();
+    for (const skill of visible) {
+      byCategory.set(skill.category, [...(byCategory.get(skill.category) ?? []), skill]);
+    }
+
+    return [...byCategory].map(([category, skills]) => ({ category, skills }));
+  });
   const mapRoleLabel = $derived(
     mapRole === ALL_ROLES
       ? $t('skills.map.all_roles')
@@ -55,6 +95,7 @@
     loadedOrgId = organizationId;
     void skillsApi.listSkills(true);
     void skillsApi.listRoles();
+    void practiceApi.listManagedScenarios();
   });
 
   $effect(() => {
@@ -106,7 +147,7 @@
     <Page.Action>
       {#if activeTab === 'roles'}
         <Button onclick={() => openRole(null)} testId="job-role-create">{$t('skills.roles.add')}</Button>
-      {:else}
+      {:else if activeTab === 'library'}
         <Button onclick={() => openSkill(null)} testId="skill-create">{$t('skills.library.add')}</Button>
       {/if}
     </Page.Action>
@@ -116,15 +157,21 @@
     {#snippet child()}
       <UnderlineTabs.Root bind:value={activeTab} class="min-w-0">
         <UnderlineTabs.List>
-          <UnderlineTabs.Trigger value="library">{$t('skills.admin.tabs.library')}</UnderlineTabs.Trigger>
-          <UnderlineTabs.Trigger value="roles">{$t('skills.admin.tabs.roles')}</UnderlineTabs.Trigger>
+          <UnderlineTabs.Trigger value="library">
+            {$t('skills.admin.tabs.library')}
+            <span class="ui:text-muted-foreground ml-1 text-xs tabular-nums">{activeSkills.length}</span>
+          </UnderlineTabs.Trigger>
+          <UnderlineTabs.Trigger value="roles">
+            {$t('skills.admin.tabs.roles')}
+            <span class="ui:text-muted-foreground ml-1 text-xs tabular-nums">{skillsApi.roles?.length ?? 0}</span>
+          </UnderlineTabs.Trigger>
           <UnderlineTabs.Trigger value="map">{$t('skills.admin.tabs.map')}</UnderlineTabs.Trigger>
         </UnderlineTabs.List>
 
         <UnderlineTabs.Content value="library" class="mt-4">
           {#if skillsApi.skills === null}
             <Skeleton class="h-48 w-full rounded-md" />
-          {:else if skillsApi.skills.length === 0}
+          {:else if allSkills.length === 0}
             <Empty
               title={$t('skills.library.empty_title')}
               description={$t('skills.library.empty_description')}
@@ -134,66 +181,93 @@
               <Button onclick={() => openSkill(null)}>{$t('skills.library.add')}</Button>
             </Empty>
           {:else}
-            <div class="rounded-md border">
-              <Table.Root>
-                <Table.Header>
-                  <Table.Row>
-                    <Table.Head>{$t('skills.library.table.skill')}</Table.Head>
-                    <Table.Head>{$t('skills.library.table.category')}</Table.Head>
-                    <Table.Head>{$t('skills.library.table.levels')}</Table.Head>
-                    <Table.Head>{$t('skills.library.table.status')}</Table.Head>
-                    <Table.Head class="text-right">{$t('skills.library.table.actions')}</Table.Head>
-                  </Table.Row>
-                </Table.Header>
-                <Table.Body>
-                  {#each skillsApi.skills as skill (skill.id)}
+            <div class="mb-4 flex flex-wrap items-center gap-3">
+              <div class="relative w-full max-w-xs">
+                <SearchIcon
+                  size={15}
+                  class="ui:text-muted-foreground pointer-events-none absolute top-1/2 left-3 -translate-y-1/2"
+                />
+                <Input bind:value={search} placeholder={$t('skills.picker.search')} class="h-9" style="padding-left: 2.25rem" />
+              </div>
+              {#if archivedCount}
+                <label class="ui:text-muted-foreground flex items-center gap-2 text-sm">
+                  <input type="checkbox" bind:checked={showArchived} />
+                  {$t('skills.library.show_archived', { count: archivedCount })}
+                </label>
+              {/if}
+            </div>
+
+            {#each groups as group (group.category)}
+              <section class="mb-5">
+                <h2 class="ui:text-muted-foreground mb-2 text-xs font-semibold tracking-wide uppercase">
+                  {group.category || $t('skills.library.no_category')} · {group.skills.length}
+                </h2>
+                <ul class="ui:bg-card divide-y overflow-hidden rounded-xl border">
+                  {#each group.skills as skill (skill.id)}
                     {@const described = skill.levelDescriptors.filter((text) => text.trim()).length}
-                    <Table.Row class={skill.status === 'ARCHIVED' ? 'opacity-60' : ''}>
-                      <Table.Cell>
-                        <button type="button" class="text-left" onclick={() => openSkill(skill)}>
-                          <span class="block font-medium hover:underline">{skill.name}</span>
-                          {#if skill.description}
-                            <span class="ui:text-muted-foreground block max-w-md truncate text-xs"
-                              >{skill.description}</span
+                    {@const used = usage.get(skill.id) ?? { roles: 0, scenarios: 0 }}
+                    <li
+                      class="ui:hover:bg-muted/40 flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 {skill.status ===
+                      'ARCHIVED'
+                        ? 'opacity-60'
+                        : ''}"
+                    >
+                      <button type="button" class="min-w-0 flex-1 basis-72 text-left" onclick={() => openSkill(skill)}>
+                        <span class="block font-medium hover:underline">
+                          {skill.name}
+                          {#if skill.status === 'ARCHIVED'}
+                            <span class="ui:bg-muted ml-1 rounded px-1.5 py-0.5 text-[11px] font-normal"
+                              >{$t('skills.library.archived')}</span
                             >
                           {/if}
-                        </button>
-                      </Table.Cell>
-                      <Table.Cell>
-                        {#if skill.category}<Badge variant="secondary">{skill.category}</Badge>{/if}
-                      </Table.Cell>
-                      <Table.Cell>
-                        <span class={described < 4 ? 'text-amber-600' : ''}>{described}/4</span>
-                      </Table.Cell>
-                      <Table.Cell>
-                        {$t(skill.status === 'ACTIVE' ? 'skills.library.active' : 'skills.library.archived')}
-                      </Table.Cell>
-                      <Table.Cell class="text-right">
-                        <DropdownMenu.Root>
-                          <DropdownMenu.Trigger>
-                            {#snippet child({ props })}
-                              <IconButton {...props} size="icon-sm" aria-label={$t('skills.library.table.actions')}>
-                                <EllipsisVerticalIcon class="size-4" />
-                              </IconButton>
-                            {/snippet}
-                          </DropdownMenu.Trigger>
-                          <DropdownMenu.Content align="end">
-                            <DropdownMenu.Item onclick={() => openSkill(skill)}>
-                              {$t('skills.actions.edit')}
-                            </DropdownMenu.Item>
-                            <DropdownMenu.Item
-                              onclick={() => skillsApi.setSkillArchived(skill.id, skill.status === 'ACTIVE')}
-                            >
-                              {$t(skill.status === 'ACTIVE' ? 'skills.library.archive' : 'skills.library.restore')}
-                            </DropdownMenu.Item>
-                          </DropdownMenu.Content>
-                        </DropdownMenu.Root>
-                      </Table.Cell>
-                    </Table.Row>
+                        </span>
+                        {#if skill.description}
+                          <span class="ui:text-muted-foreground line-clamp-1 text-xs">{skill.description}</span>
+                        {/if}
+                      </button>
+                      <div class="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 text-xs">
+                        {#if described < 4}
+                          <span class="inline-flex items-center gap-1 text-amber-600">
+                            <TriangleAlertIcon size={13} />{$t('skills.library.levels_missing', { count: 4 - described })}
+                          </span>
+                        {/if}
+                        <span class={used.roles ? '' : 'ui:text-muted-foreground'}>
+                          {$t('skills.library.used_roles', { count: used.roles })}
+                        </span>
+                        {#if used.scenarios}
+                          <span>{$t('skills.library.used_scenarios', { count: used.scenarios })}</span>
+                        {:else if skill.status === 'ACTIVE'}
+                          <span class="inline-flex items-center gap-1 text-amber-600">
+                            <TriangleAlertIcon size={13} />{$t('skills.library.no_scenarios')}
+                          </span>
+                        {/if}
+                      </div>
+                      <DropdownMenu.Root>
+                        <DropdownMenu.Trigger>
+                          {#snippet child({ props })}
+                            <IconButton {...props} size="icon-sm" aria-label={$t('skills.library.table.actions')}>
+                              <EllipsisVerticalIcon class="size-4" />
+                            </IconButton>
+                          {/snippet}
+                        </DropdownMenu.Trigger>
+                        <DropdownMenu.Content align="end">
+                          <DropdownMenu.Item onclick={() => openSkill(skill)}>{$t('skills.actions.edit')}</DropdownMenu.Item>
+                          <DropdownMenu.Item
+                            onclick={() => skillsApi.setSkillArchived(skill.id, skill.status === 'ACTIVE')}
+                          >
+                            {$t(skill.status === 'ACTIVE' ? 'skills.library.archive' : 'skills.library.restore')}
+                          </DropdownMenu.Item>
+                        </DropdownMenu.Content>
+                      </DropdownMenu.Root>
+                    </li>
                   {/each}
-                </Table.Body>
-              </Table.Root>
-            </div>
+                </ul>
+              </section>
+            {:else}
+              <p class="ui:text-muted-foreground rounded-xl border border-dashed px-4 py-8 text-center text-sm">
+                {$t('skills.library.no_results')}
+              </p>
+            {/each}
           {/if}
         </UnderlineTabs.Content>
 
@@ -210,15 +284,15 @@
               <Button onclick={() => openRole(null)}>{$t('skills.roles.add')}</Button>
             </Empty>
           {:else}
-            <div class="grid gap-4 md:grid-cols-2">
+            <div class="grid gap-4 lg:grid-cols-2">
               {#each skillsApi.roles as role (role.id)}
-                <article class="flex flex-col rounded-lg border p-4">
+                <article class="ui:bg-card flex flex-col rounded-2xl border p-5">
                   <div class="flex items-start justify-between gap-2">
                     <div class="min-w-0">
-                      <h3 class="truncate font-semibold">{role.name}</h3>
-                      <p class="ui:text-muted-foreground text-xs">
-                        {$t('skills.roles.counts', { skills: role.skills.length, employees: role.employeeCount })}
-                      </p>
+                      <h3 class="truncate text-base font-semibold">{role.name}</h3>
+                      {#if role.description}
+                        <p class="ui:text-muted-foreground mt-0.5 line-clamp-2 text-sm">{role.description}</p>
+                      {/if}
                     </div>
                     <DropdownMenu.Root>
                       <DropdownMenu.Trigger>
@@ -229,11 +303,6 @@
                         {/snippet}
                       </DropdownMenu.Trigger>
                       <DropdownMenu.Content align="end">
-                        <DropdownMenu.Item onclick={() => openRole(role)}>{$t('skills.actions.edit')}</DropdownMenu.Item>
-                        <DropdownMenu.Item onclick={() => openMembers(role)}>
-                          {$t('skills.roles.manage_members')}
-                        </DropdownMenu.Item>
-                        <DropdownMenu.Separator />
                         <DropdownMenu.Item
                           variant="destructive"
                           onclick={() => {
@@ -246,20 +315,43 @@
                       </DropdownMenu.Content>
                     </DropdownMenu.Root>
                   </div>
-                  {#if role.description}
-                    <p class="ui:text-muted-foreground mt-2 line-clamp-2 text-sm">{role.description}</p>
+
+                  {#if role.skills.length}
+                    <ul class="mt-4 space-y-2">
+                      {#each role.skills as roleSkill (roleSkill.skillId)}
+                        <li class="flex items-center justify-between gap-3 text-sm">
+                          <span class="min-w-0 truncate">
+                            {skillNames.get(roleSkill.skillId) ?? '—'}
+                            {#if roleSkill.isCore}
+                              <span class="ui:text-muted-foreground text-xs">· {$t('skills.profile.core')}</span>
+                            {/if}
+                          </span>
+                          <SkillLevelMeter level={roleSkill.targetLevel} />
+                        </li>
+                      {/each}
+                    </ul>
+                  {:else}
+                    <p class="mt-4 inline-flex items-center gap-1.5 text-sm text-amber-600">
+                      <TriangleAlertIcon size={14} />{$t('skills.roles.no_skills')}
+                    </p>
                   {/if}
-                  <ul class="mt-3 flex flex-wrap gap-1.5">
-                    {#each role.skills as roleSkill (roleSkill.skillId)}
-                      <li class="ui:bg-muted rounded-md px-2 py-0.5 text-xs">
-                        {skillNames.get(roleSkill.skillId) ?? '—'} · {$t(skillLevelKey(roleSkill.targetLevel))}
-                      </li>
-                    {/each}
-                  </ul>
-                  <div class="mt-auto pt-4">
-                    <Button variant="outline" size="sm" onclick={() => openMembers(role)}>
-                      {$t('skills.roles.manage_members')}
-                    </Button>
+
+                  <div class="flex-1"></div>
+                  <div class="mt-5 flex flex-wrap items-center justify-between gap-2 border-t pt-4">
+                    <span
+                      class="inline-flex items-center gap-1.5 text-sm {role.employeeCount ? '' : 'text-amber-600'}"
+                    >
+                      <UsersRoundIcon size={15} />
+                      {$t('skills.roles.employee_count', { count: role.employeeCount })}
+                    </span>
+                    <span class="flex gap-2">
+                      <Button variant="outline" size="sm" onclick={() => openRole(role)}>
+                        {$t('skills.roles.edit_skills')}
+                      </Button>
+                      <Button size="sm" variant={role.employeeCount ? 'outline' : 'default'} onclick={() => openMembers(role)}>
+                        {$t('skills.roles.manage_members')}
+                      </Button>
+                    </span>
                   </div>
                 </article>
               {/each}
@@ -278,13 +370,14 @@
                 {/each}
               </Select.Content>
             </Select.Root>
-            <p class="ui:text-muted-foreground text-sm">{$t('skills.map.hint')}</p>
+            <p class="ui:text-muted-foreground text-sm">{$t('skills.team.hint')}</p>
           </div>
           {#if skillsApi.isLoadingTeam && !skillsApi.team}
             <Skeleton class="h-64 w-full rounded-md" />
           {:else if !skillsApi.team || skillsApi.team.columns.length === 0}
             <Empty title={$t('skills.map.empty_title')} description={$t('skills.map.empty_description')} icon={TargetIcon} />
           {:else}
+            <TeamActions actions={skillsApi.team.actions} />
             <SkillHeatmap team={skillsApi.team} memberHref={(profileId) => `/lms/skills/${profileId}`} />
           {/if}
         </UnderlineTabs.Content>

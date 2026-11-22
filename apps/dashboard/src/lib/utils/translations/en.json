@@ -4714,7 +4714,11 @@
         "samples_exist": "The sample scenarios are already here",
         "samples_failed": "The sample scenarios could not be added. Please try again."
       },
-      "add_samples": "Add sample scenarios"
+      "add_samples": "Add sample scenarios",
+      "results": {
+        "pending": "Waiting for review",
+        "review": "Review"
+      }
     },
     "trainer_review": {
       "title": "Reviewer feedback",
@@ -5089,7 +5093,14 @@
         "job_context": "Job context (helps AI write realistic levels)",
         "job_context_placeholder": "Call center agent for a telecom provider",
         "name_required_for_ai": "Enter the skill name before asking AI."
-      }
+      },
+      "show_archived": "Show {count} archived skills",
+      "no_category": "No category",
+      "levels_missing": "{count} level descriptions missing",
+      "used_roles": "{count} roles",
+      "used_scenarios": "{count} practice scenarios",
+      "no_scenarios": "No practice scenario yet",
+      "no_results": "No skills match."
     },
     "roles": {
       "saved": "Job role saved",
@@ -5124,7 +5135,10 @@
         "no_results": "No matching employees.",
         "add": "Add",
         "add_all": "Add all {count} in the list"
-      }
+      },
+      "no_skills": "No skills yet. Add skills so employees have targets.",
+      "employee_count": "{count} employees",
+      "edit_skills": "Edit skills"
     },
     "course": {
       "title": "Course skills",
@@ -5174,6 +5188,17 @@
         "assigned": "Assigned",
         "assign": "Assign to {count}",
         "review_title": "Calls waiting for review"
+      },
+      "column_met": "{met}/{total} at target",
+      "overview": {
+        "ready": "At every target",
+        "ready_hint": "employees at target on all of their role's skills",
+        "met_rate": "Skills at target",
+        "rated_rate": "Rated so far",
+        "rated_hint": "of skill cells have data",
+        "weakest": "Skill to prioritize",
+        "weakest_hint": "{met} of {total} people at target",
+        "no_weakest": "Every skill is at target."
       }
     },
     "profile": {
