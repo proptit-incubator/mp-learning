@@ -10,7 +10,7 @@
   import { practiceApi } from '$features/practice/api/practice.svelte';
   import { formatCallDuration, scoreToneClass } from '$features/practice/utils/practice-utils';
   import type { PracticeCallDetail } from '$features/practice/utils/types';
-  import SkillLevelBadge from '$features/skills/components/skill-level-badge.svelte';
+  import SkillLevelMeter from '$features/skills/components/skill-level-meter.svelte';
   import { skillLevelKey } from '$features/skills/utils/skill-levels';
 
   interface Props {
@@ -97,11 +97,11 @@
             <div class="flex flex-wrap items-center justify-between gap-2 text-sm">
               <span class="font-medium">{skill.name}</span>
               <span class="flex items-center gap-2 text-xs">
-                <SkillLevelBadge {level} targetLevel={call.passLevel} />
-                {#if skill.reviewLevel !== null}
-                  <span class="ui:text-muted-foreground">{$t('skills.call.reviewed_note')}</span>
-                {/if}
+                <SkillLevelMeter {level} targetLevel={call.passLevel} />
               </span>
+              {#if skill.reviewLevel !== null}
+                <span class="ui:text-muted-foreground w-full text-xs">{$t('skills.call.reviewed_note')}</span>
+              {/if}
             </div>
             {#if level !== null && skill.levelDescriptors[level - 1]}
               <p class="ui:text-muted-foreground mt-1.5 text-xs">{skill.levelDescriptors[level - 1]}</p>

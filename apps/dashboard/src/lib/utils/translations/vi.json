@@ -4526,7 +4526,8 @@
       "empty_description": "L&D chưa thêm tình huống luyện gọi. Hãy quay lại sau.",
       "empty_filtered": "Không có tình huống nào khớp bộ lọc.",
       "all_title": "Tất cả tình huống",
-      "all_skills": "Mọi kỹ năng"
+      "all_skills": "Mọi kỹ năng",
+      "skill_filter": "Lọc theo kỹ năng"
     },
     "steps": {
       "title": "Cách luyện tập",
@@ -4796,7 +4797,8 @@
       "no_skills": "Vị trí {role} chưa có kỹ năng nào.",
       "summary": "{role} · đạt mục tiêu {met}/{total}",
       "target": "Mục tiêu: {level}",
-      "filter_hint": "Bấm để lọc tình huống theo kỹ năng này"
+      "filter_hint": "Bấm để lọc tình huống theo kỹ năng này",
+      "target_legend": "Chấm đen là mức mục tiêu của vị trí"
     },
     "result": {
       "passed": "Đạt",
@@ -4814,6 +4816,12 @@
       "cancel": "Thu hồi",
       "open_title": "Bài luyện đang giao",
       "due": "hạn {date}"
+    },
+    "next": {
+      "start": "Luyện ngay",
+      "retry": "Luyện lại",
+      "queue_title": "Tiếp theo",
+      "all_met": "Bạn đã đạt mục tiêu ở mọi kỹ năng có tình huống luyện. Hãy thử một tình huống Khó để lên mức Xuất sắc."
     }
   },
   "ui_labels": {
@@ -5185,7 +5193,10 @@
       "empty_title": "Chưa có kỹ năng nào",
       "empty_description": "Khi được gán vị trí hoặc luyện gọi tình huống có gắn kỹ năng, kỹ năng sẽ hiện ở đây.",
       "role_skills": "Kỹ năng của vị trí",
-      "other_skills": "Kỹ năng khác đã được đánh giá"
+      "other_skills": "Kỹ năng khác đã được đánh giá",
+      "below_target": "Dưới mục tiêu",
+      "practice_cta": "Còn {count} kỹ năng chưa đạt mục tiêu. Luyện gọi là cách nhanh nhất để lên mức.",
+      "practice_cta_action": "Luyện tiếp"
     },
     "my": {
       "title": "Kỹ năng của tôi",

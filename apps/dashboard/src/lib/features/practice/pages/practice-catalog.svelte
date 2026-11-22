@@ -1,22 +1,22 @@
 <script lang="ts">
   import * as Alert from '@cio/ui/base/alert';
-  import { Button } from '@cio/ui/base/button';
+  import * as Select from '@cio/ui/base/select';
   import { Skeleton } from '@cio/ui/base/skeleton';
   import { Empty } from '@cio/ui/custom/empty';
-  import ClipboardCheckIcon from '@lucide/svelte/icons/clipboard-check';
   import PhoneCallIcon from '@lucide/svelte/icons/phone-call';
-  import TargetIcon from '@lucide/svelte/icons/target';
 
   import { currentOrg } from '$lib/utils/store/org';
   import { t } from '$lib/utils/functions/translations';
   import { practiceApi } from '$features/practice/api/practice.svelte';
   import { PracticeHistoryCard, ScenarioCard } from '$features/practice/components';
   import MySkillsCard from '$features/practice/components/my-skills-card.svelte';
+  import NextPracticeCard from '$features/practice/components/next-practice-card.svelte';
   import { skillLevelKey } from '$features/skills/utils/skill-levels';
   import type {
     PracticeDifficultyFilter,
     PracticeHomeAssignment,
     PracticeHomeRecommendation,
+    PracticeHomeScenario,
     PracticeStatusFilter
   } from '$features/practice/utils/types';
 
@@ -31,6 +31,13 @@
     { value: 'TODO', labelKey: 'practice.status.todo' },
     { value: 'PASSED', labelKey: 'practice.status.passed' }
   ];
+
+  interface UpNextItem {
+    scenario: PracticeHomeScenario;
+    assigned: boolean;
+    reason: string;
+    note: string;
+  }
 
   let difficultyFilter = $state<PracticeDifficultyFilter>('ALL');
   let statusFilter = $state<PracticeStatusFilter>('ALL');
@@ -65,6 +72,27 @@
     )
   );
   const aiUnavailable = $derived(practiceApi.capabilities?.aiAvailable === false);
+  const statusCounts = $derived({
+    ALL: scenarios.length,
+    TODO: scenarios.filter((scenario) => !scenario.passed).length,
+    PASSED: scenarios.filter((scenario) => scenario.passed).length
+  });
+  const upNext = $derived.by(() => {
+    const items: UpNextItem[] = [];
+    for (const assignment of home?.assignments ?? []) {
+      const scenario = scenarioById.get(assignment.scenarioId);
+      if (scenario)
+        items.push({ scenario, assigned: true, reason: assignmentReason(assignment), note: assignment.note });
+    }
+    for (const recommendation of home?.recommendations ?? []) {
+      const scenario = scenarioById.get(recommendation.scenarioId);
+      if (scenario) items.push({ scenario, assigned: false, reason: recommendationReason(recommendation), note: '' });
+    }
+
+    return items;
+  });
+  const nextUp = $derived(upNext[0] ?? null);
+  const queue = $derived(upNext.slice(1));
 
   function scenarioHref(scenarioId: string) {
     return `/lms/practice/${scenarioId}`;
@@ -106,94 +134,86 @@
       {/if}
     </header>
 
-    {#if home?.assignments.length}
-      <section data-testid="practice-assigned">
-        <h2 class="mb-2 flex items-center gap-2 text-sm font-semibold">
-          <ClipboardCheckIcon class="ui:text-primary size-4" />{$t('practice.assigned.title')}
-        </h2>
-        <div class="flex flex-col gap-2">
-          {#each home.assignments as assignment (assignment.id)}
-            {@const scenario = scenarioById.get(assignment.scenarioId)}
-            {#if scenario}
-              <ScenarioCard
-                {scenario}
-                href={scenarioHref(scenario.id)}
-                reason={assignmentReason(assignment)}
-                note={assignment.note}
-                highlighted
-              />
-            {/if}
-          {/each}
-        </div>
-      </section>
+    {#if nextUp}
+      <NextPracticeCard
+        scenario={nextUp.scenario}
+        href={scenarioHref(nextUp.scenario.id)}
+        eyebrow={$t(nextUp.assigned ? 'practice.assigned.title' : 'practice.recommended.title')}
+        reason={nextUp.reason}
+        note={nextUp.note}
+      />
+    {:else if home && home.scenarios.length > 0 && home.skills.length > 0}
+      <p class="rounded-2xl border border-dashed px-5 py-4 text-sm" data-testid="practice-all-met">
+        {$t('practice.next.all_met')}
+      </p>
     {/if}
 
-    {#if home?.recommendations.length}
-      <section data-testid="practice-recommended">
-        <h2 class="mb-1 flex items-center gap-2 text-sm font-semibold">
-          <TargetIcon class="ui:text-primary size-4" />{$t('practice.recommended.title')}
-        </h2>
-        <p class="ui:text-muted-foreground mb-2 text-xs">{$t('practice.recommended.subtitle')}</p>
+    {#if queue.length}
+      <section data-testid="practice-queue">
+        <h2 class="mb-2 text-sm font-semibold">{$t('practice.next.queue_title')}</h2>
         <div class="flex flex-col gap-2">
-          {#each home.recommendations as recommendation (recommendation.scenarioId)}
-            {@const scenario = scenarioById.get(recommendation.scenarioId)}
-            {#if scenario}
-              <ScenarioCard {scenario} href={scenarioHref(scenario.id)} reason={recommendationReason(recommendation)} />
-            {/if}
+          {#each queue as item (item.scenario.id)}
+            <ScenarioCard
+              scenario={item.scenario}
+              href={scenarioHref(item.scenario.id)}
+              reason={item.reason}
+              note={item.note}
+              highlighted={item.assigned}
+            />
           {/each}
         </div>
       </section>
     {/if}
 
     <section class="ui:bg-card rounded-2xl border p-5">
-      <h2 class="text-sm font-semibold">{$t('practice.catalog.all_title')}</h2>
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <h2 class="text-sm font-semibold">
+          {$t('practice.catalog.all_title')}
+          <span class="ui:text-muted-foreground font-normal">· {visibleScenarios.length}</span>
+        </h2>
+        <div class="flex flex-wrap items-center gap-2">
+          {#if skillOptions.length}
+            <Select.Root type="single" bind:value={skillFilter}>
+              <Select.Trigger class="h-8 w-56 text-xs" aria-label={$t('practice.catalog.skill_filter')}>
+                {skillOptions.find((skill) => skill.id === skillFilter)?.name ?? $t('practice.catalog.all_skills')}
+              </Select.Trigger>
+              <Select.Content>
+                <Select.Item value="">{$t('practice.catalog.all_skills')}</Select.Item>
+                {#each skillOptions as skill (skill.id)}
+                  <Select.Item value={skill.id}>{skill.name}</Select.Item>
+                {/each}
+              </Select.Content>
+            </Select.Root>
+          {/if}
+          <Select.Root type="single" bind:value={difficultyFilter}>
+            <Select.Trigger class="h-8 w-36 text-xs" aria-label={$t('practice.admin.table.difficulty')}>
+              {$t(DIFFICULTY_FILTERS.find((filter) => filter.value === difficultyFilter)?.labelKey ?? '')}
+            </Select.Trigger>
+            <Select.Content>
+              {#each DIFFICULTY_FILTERS as filter (filter.value)}
+                <Select.Item value={filter.value}>{$t(filter.labelKey)}</Select.Item>
+              {/each}
+            </Select.Content>
+          </Select.Root>
+        </div>
+      </div>
 
-      <div class="mt-3 flex flex-wrap items-center gap-2">
-        {#each DIFFICULTY_FILTERS as filter (filter.value)}
-          <Button
-            size="xs"
-            class="rounded-full"
-            variant={difficultyFilter === filter.value ? 'default' : 'outline'}
-            onclick={() => (difficultyFilter = filter.value)}
-          >
-            {$t(filter.labelKey)}
-          </Button>
-        {/each}
-        <span class="ui:bg-border mx-1 h-5 w-px"></span>
+      <div class="mt-3 flex gap-1 border-b" role="tablist">
         {#each STATUS_FILTERS as filter (filter.value)}
-          <Button
-            size="xs"
-            class="rounded-full"
-            variant={statusFilter === filter.value ? 'default' : 'outline'}
+          <button
+            type="button"
+            role="tab"
+            aria-selected={statusFilter === filter.value}
+            class="-mb-px border-b-2 px-3 py-2 text-sm {statusFilter === filter.value
+              ? 'ui:border-primary ui:text-foreground font-medium'
+              : 'ui:text-muted-foreground ui:hover:text-foreground border-transparent'}"
             onclick={() => (statusFilter = filter.value)}
           >
             {$t(filter.labelKey)}
-          </Button>
+            <span class="ui:text-muted-foreground ml-1 text-xs tabular-nums">{statusCounts[filter.value]}</span>
+          </button>
         {/each}
       </div>
-
-      {#if skillOptions.length}
-        <div class="mt-2 flex flex-wrap items-center gap-2">
-          <Button
-            size="xs"
-            class="rounded-full"
-            variant={skillFilter === '' ? 'secondary' : 'ghost'}
-            onclick={() => (skillFilter = '')}
-          >
-            {$t('practice.catalog.all_skills')}
-          </Button>
-          {#each skillOptions as skill (skill.id)}
-            <Button
-              size="xs"
-              class="rounded-full"
-              variant={skillFilter === skill.id ? 'secondary' : 'ghost'}
-              onclick={() => (skillFilter = skill.id)}
-            >
-              {skill.name}
-            </Button>
-          {/each}
-        </div>
-      {/if}
 
       <div class="mt-4 flex flex-col gap-2">
         {#if home === null}

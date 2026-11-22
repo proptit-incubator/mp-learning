@@ -4526,7 +4526,8 @@
       "empty_description": "L&D has not added any practice scenarios. Check back later.",
       "empty_filtered": "No scenarios match these filters.",
       "all_title": "All scenarios",
-      "all_skills": "All skills"
+      "all_skills": "All skills",
+      "skill_filter": "Filter by skill"
     },
     "steps": {
       "title": "How to practice",
@@ -4796,7 +4797,8 @@
       "no_skills": "The role {role} has no skills yet.",
       "summary": "{role} · at target in {met} of {total}",
       "target": "Target: {level}",
-      "filter_hint": "Select to filter scenarios by this skill"
+      "filter_hint": "Select to filter scenarios by this skill",
+      "target_legend": "The dot marks your role's target level"
     },
     "result": {
       "passed": "Passed",
@@ -4814,6 +4816,12 @@
       "cancel": "Withdraw",
       "open_title": "Open practice assignments",
       "due": "due {date}"
+    },
+    "next": {
+      "start": "Practise now",
+      "retry": "Practise again",
+      "queue_title": "Up next",
+      "all_met": "You are at target on every skill that has a scenario. Try a Hard scenario to reach Expert."
     }
   },
   "ui_labels": {
@@ -5185,7 +5193,10 @@
       "empty_title": "No skills yet",
       "empty_description": "Skills appear here once you have a role or practice a scenario that assesses skills.",
       "role_skills": "Role skills",
-      "other_skills": "Other rated skills"
+      "other_skills": "Other rated skills",
+      "below_target": "Below target",
+      "practice_cta": "{count} skills are not at target yet. Call practice is the fastest way up.",
+      "practice_cta_action": "Practise"
     },
     "my": {
       "title": "My skills",

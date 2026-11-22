@@ -23,8 +23,13 @@ export function toDifficulty(value: string): TPracticeDifficulty {
   return value === 'EASY' || value === 'HARD' ? value : 'MEDIUM';
 }
 
+/** The initial of the customer's given name: "Chị Hạnh – 38 tuổi" → "H", so customers don't all show "C". */
 export function customerInitial(customerName: string): string {
-  return customerName.trim().charAt(0).toUpperCase() || '?';
+  const [label] = customerName.split(/[–—,(-]/);
+  const words = label.trim().split(/\s+/).filter(Boolean);
+  const given = words[words.length - 1] ?? '';
+
+  return given.charAt(0).toUpperCase() || '?';
 }
 
 export function formatCallDuration(totalSeconds: number): string {

@@ -1,8 +1,10 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import { Badge } from '@cio/ui/base/badge';
   import { Button } from '@cio/ui/base/button';
   import { Progress } from '@cio/ui/base/progress';
   import { Empty } from '@cio/ui/custom/empty';
+  import ArrowRightIcon from '@lucide/svelte/icons/arrow-right';
   import ChevronDownIcon from '@lucide/svelte/icons/chevron-down';
   import PhoneCallIcon from '@lucide/svelte/icons/phone-call';
   import BookOpenIcon from '@lucide/svelte/icons/book-open';
@@ -15,7 +17,7 @@
   import type { SkillProfile, SkillProfileEntry } from '../utils/types';
   import { practiceApi } from '$features/practice/api/practice.svelte';
   import RateSkillDialog from './rate-skill-dialog.svelte';
-  import SkillLevelBadge from './skill-level-badge.svelte';
+  import SkillLevelMeter from './skill-level-meter.svelte';
 
   interface Props {
     profile: SkillProfile;
@@ -24,7 +26,9 @@
 
   let { profile, onChanged }: Props = $props();
 
-  let expanded = $state<string | null>(null);
+  let expanded = $state<string | null>(
+    untrack(() => profile.skills.find((entry) => entry.inRole && (entry.gap ?? 0) > 0)?.skill.id ?? null)
+  );
   let rating = $state<SkillProfileEntry | null>(null);
   let rateOpen = $state(false);
 
@@ -33,6 +37,11 @@
   const progress = $derived(
     profile.summary.roleSkills ? Math.round((profile.summary.metTarget / profile.summary.roleSkills) * 100) : 0
   );
+  const counts = $derived({
+    met: roleEntries.filter((entry) => entry.gap === 0).length,
+    below: roleEntries.filter((entry) => entry.level !== null && (entry.gap ?? 0) > 0).length,
+    unrated: roleEntries.filter((entry) => entry.level === null).length
+  });
   const canRate = $derived(profile.viewer.isSelf || profile.viewer.canRateAsManager);
   const recommendationsBySkill = $derived(new Map(profile.recommendations.map((item) => [item.skillId, item])));
 
@@ -64,28 +73,54 @@
 </script>
 
 <div class="space-y-6">
-  <section class="rounded-lg border p-4">
-    <div class="flex flex-wrap items-start justify-between gap-4">
-      <div>
-        <p class="ui:text-muted-foreground text-xs tracking-wide uppercase">{$t('skills.profile.role')}</p>
-        <p class="text-lg font-semibold">{profile.jobRole?.name ?? $t('skills.profile.no_role')}</p>
-        {#if profile.jobRole?.description}
-          <p class="ui:text-muted-foreground mt-1 max-w-2xl text-sm">{profile.jobRole.description}</p>
-        {/if}
-      </div>
+  <section class="ui:bg-card grid gap-4 rounded-2xl border p-5 md:grid-cols-[minmax(0,1fr)_auto] md:items-center">
+    <div class="min-w-0">
+      <p class="ui:text-muted-foreground text-xs tracking-wide uppercase">{$t('skills.profile.role')}</p>
+      <p class="text-lg font-semibold">{profile.jobRole?.name ?? $t('skills.profile.no_role')}</p>
+      {#if profile.jobRole?.description}
+        <p class="ui:text-muted-foreground mt-1 max-w-2xl text-sm">{profile.jobRole.description}</p>
+      {/if}
+      {#if !profile.jobRole}
+        <p class="ui:text-muted-foreground mt-2 text-sm">{$t('skills.profile.no_role_hint')}</p>
+      {/if}
       {#if profile.summary.roleSkills}
-        <div class="w-full max-w-xs">
+        <div class="mt-3 max-w-md">
           <p class="text-sm">
             {$t('skills.profile.met_target', { met: profile.summary.metTarget, total: profile.summary.roleSkills })}
           </p>
-          <Progress value={progress} class="mt-2" />
+          <Progress value={progress} class="mt-2 h-2" />
         </div>
       {/if}
     </div>
-    {#if !profile.jobRole}
-      <p class="ui:text-muted-foreground mt-3 text-sm">{$t('skills.profile.no_role_hint')}</p>
+    {#if profile.summary.roleSkills}
+      <dl class="grid grid-cols-3 gap-2 text-center">
+        <div class="rounded-xl bg-emerald-50 px-4 py-2.5 dark:bg-emerald-950/30">
+          <dt class="ui:text-muted-foreground text-[11px]">{$t('skills.team.legend.met')}</dt>
+          <dd class="text-xl font-semibold tabular-nums text-emerald-700 dark:text-emerald-300">{counts.met}</dd>
+        </div>
+        <div class="rounded-xl bg-amber-50 px-4 py-2.5 dark:bg-amber-950/30">
+          <dt class="ui:text-muted-foreground text-[11px]">{$t('skills.profile.below_target')}</dt>
+          <dd class="text-xl font-semibold tabular-nums text-amber-700 dark:text-amber-300">{counts.below}</dd>
+        </div>
+        <div class="ui:bg-muted rounded-xl px-4 py-2.5">
+          <dt class="ui:text-muted-foreground text-[11px]">{$t('skills.team.legend.none')}</dt>
+          <dd class="text-xl font-semibold tabular-nums">{counts.unrated}</dd>
+        </div>
+      </dl>
     {/if}
   </section>
+
+  {#if profile.viewer.isSelf && counts.below + counts.unrated > 0}
+    <a
+      href="/lms/practice"
+      class="ui:border-primary/25 ui:bg-primary/5 ui:hover:bg-primary/10 flex items-center justify-between gap-3 rounded-2xl border px-5 py-3 text-sm"
+    >
+      <span>{$t('skills.profile.practice_cta', { count: counts.below + counts.unrated })}</span>
+      <span class="ui:text-primary inline-flex shrink-0 items-center gap-1 font-medium">
+        {$t('skills.profile.practice_cta_action')}<ArrowRightIcon size={14} />
+      </span>
+    </a>
+  {/if}
 
   {#if profile.assignments.length}
     <section class="rounded-lg border p-4" data-testid="skill-profile-assignments">
@@ -132,11 +167,13 @@
             </span>
           </span>
         </button>
-        <div class="flex items-center gap-2">
-          <SkillLevelBadge level={entry.level} targetLevel={entry.targetLevel} />
+        <div class="flex w-56 flex-col items-start gap-1">
+          <SkillLevelMeter level={entry.level} targetLevel={entry.targetLevel} />
           {#if entry.targetLevel}
-            <span class="ui:text-muted-foreground inline-flex items-center gap-1 text-xs">
-              <TargetIcon size={12} />{$t(skillLevelKey(entry.targetLevel))}
+            <span class="ui:text-muted-foreground text-[11px]">
+              {$t('practice.my_skills.target', { level: $t(skillLevelKey(entry.targetLevel)) })}{entry.source
+                ? ` · ${$t(skillSourceKey(entry.source))}`
+                : ''}
             </span>
           {/if}
         </div>
@@ -256,7 +293,7 @@
     {#if roleEntries.length}
       <section>
         <h2 class="mb-2 text-sm font-semibold">{$t('skills.profile.role_skills')}</h2>
-        <ul class="rounded-lg border">
+        <ul class="ui:bg-card overflow-hidden rounded-2xl border">
           {#each roleEntries as entry (entry.skill.id)}
             {@render skillRow(entry)}
           {/each}

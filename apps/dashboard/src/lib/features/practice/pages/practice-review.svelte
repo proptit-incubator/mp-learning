@@ -98,55 +98,52 @@
       <Skeleton class="h-64 w-full rounded-2xl" />
     </div>
   {:else}
-    <div class="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
-      <ScenarioBriefCard scenario={call.scenario} />
+    <div class="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_400px]">
       <div class="flex min-w-0 flex-col gap-6">
-        <CallInfoCard {call} />
-        <CallReviewCard {call} canReview={call.canReview} onSaved={(updated) => (call = updated)} />
-      </div>
-    </div>
-
-    <div class="grid gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
-      <section
-        class="ui:bg-card flex h-[calc(100dvh-10rem)] min-h-[480px] min-w-0 flex-col overflow-hidden rounded-2xl border"
-      >
-        <CallHeader
-          scenario={call.scenario}
-          phase={call.status === 'ENDED' ? 'ended' : 'failed'}
-          elapsedSeconds={call.durationSeconds ?? 0}
-        />
-        {#if call.status === 'ENDED'}
-          <CallRecordingBar {call} bind:currentTime={playbackTime} bind:paused={playbackPaused} />
-        {/if}
-        <CallTranscript
-          customerName={call.scenario.customerName}
-          {messages}
-          activeMessageId={playingMessageId}
-          onSelectMessage={playFrom}
+        <section
+          class="ui:bg-card flex h-[calc(100dvh-10rem)] min-h-[480px] min-w-0 flex-col overflow-hidden rounded-2xl border"
         >
-          {#snippet empty()}
-            <p class="ui:text-muted-foreground py-10 text-center text-sm">{$t('practice.review.empty_transcript')}</p>
-          {/snippet}
-        </CallTranscript>
-        {#if canFinish || retryHref}
-          <footer class="flex flex-wrap justify-center gap-2 border-t px-4 py-3">
-            {#if canFinish}
-              <Button variant="destructive" loading={isEnding} onclick={endAndGrade}>
-                {$t('practice.call.end_and_grade')}
-              </Button>
-            {/if}
-            {#if retryHref}
-              <Button variant={canFinish ? 'outline' : 'default'} href={retryHref(call.scenario.id)}>
-                <RotateCcwIcon class="size-4" />
-                {$t('practice.call.retry')}
-              </Button>
-            {/if}
-          </footer>
-        {/if}
-      </section>
+          <CallHeader
+            scenario={call.scenario}
+            phase={call.status === 'ENDED' ? 'ended' : 'failed'}
+            elapsedSeconds={call.durationSeconds ?? 0}
+          />
+          {#if call.status === 'ENDED'}
+            <CallRecordingBar {call} bind:currentTime={playbackTime} bind:paused={playbackPaused} />
+          {/if}
+          <CallTranscript
+            customerName={call.scenario.customerName}
+            {messages}
+            activeMessageId={playingMessageId}
+            onSelectMessage={playFrom}
+          >
+            {#snippet empty()}
+              <p class="ui:text-muted-foreground py-10 text-center text-sm">{$t('practice.review.empty_transcript')}</p>
+            {/snippet}
+          </CallTranscript>
+          {#if canFinish || retryHref}
+            <footer class="flex flex-wrap justify-center gap-2 border-t px-4 py-3">
+              {#if canFinish}
+                <Button variant="destructive" loading={isEnding} onclick={endAndGrade}>
+                  {$t('practice.call.end_and_grade')}
+                </Button>
+              {/if}
+              {#if retryHref}
+                <Button variant={canFinish ? 'outline' : 'default'} href={retryHref(call.scenario.id)}>
+                  <RotateCcwIcon class="size-4" />
+                  {$t('practice.call.retry')}
+                </Button>
+              {/if}
+            </footer>
+          {/if}
+        </section>
+        <ScenarioBriefCard scenario={call.scenario} />
+      </div>
 
       <aside class="flex min-w-0 flex-col gap-6">
         <CallFeedbackCard {call} onUpdated={(updated) => (call = updated)} />
+        <CallReviewCard {call} canReview={call.canReview} onSaved={(updated) => (call = updated)} />
+        <CallInfoCard {call} />
       </aside>
     </div>
   {/if}

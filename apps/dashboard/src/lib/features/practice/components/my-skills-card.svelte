@@ -3,8 +3,7 @@
   import ArrowRightIcon from '@lucide/svelte/icons/arrow-right';
 
   import { t } from '$lib/utils/functions/translations';
-  import SkillLevelBadge from '$features/skills/components/skill-level-badge.svelte';
-  import { skillLevelKey } from '$features/skills/utils/skill-levels';
+  import SkillLevelMeter from '$features/skills/components/skill-level-meter.svelte';
   import type { PracticeHome } from '$features/practice/utils/types';
 
   interface Props {
@@ -38,25 +37,22 @@
     <p class="ui:text-muted-foreground mt-1 text-xs">
       {$t('practice.my_skills.summary', { role: home.jobRole.name, met, total: home.skills.length })}
     </p>
-    <ul class="mt-3 flex flex-col gap-1">
+    <p class="ui:text-muted-foreground mt-2 flex items-center gap-1.5 text-[11px]">
+      <span class="ui:bg-foreground inline-block h-1 w-1 rounded-full"></span>{$t('practice.my_skills.target_legend')}
+    </p>
+    <ul class="mt-2 flex flex-col gap-0.5">
       {#each home.skills as skill (skill.skillId)}
         <li>
           <button
             type="button"
-            class="ui:hover:bg-muted/60 flex w-full items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left {selectedSkillId ===
-            skill.skillId
+            class="ui:hover:bg-muted/60 block w-full rounded-lg px-2 py-2 text-left {selectedSkillId === skill.skillId
               ? 'ui:bg-muted'
               : ''}"
             title={$t('practice.my_skills.filter_hint')}
             onclick={() => onSelect(selectedSkillId === skill.skillId ? '' : skill.skillId)}
           >
-            <span class="min-w-0">
-              <span class="block truncate text-sm">{skill.name}</span>
-              <span class="ui:text-muted-foreground block text-[11px]">
-                {$t('practice.my_skills.target', { level: $t(skillLevelKey(skill.targetLevel)) })}
-              </span>
-            </span>
-            <SkillLevelBadge level={skill.level} targetLevel={skill.targetLevel} />
+            <span class="block truncate text-sm">{skill.name}</span>
+            <span class="mt-1.5 block"><SkillLevelMeter level={skill.level} targetLevel={skill.targetLevel} /></span>
           </button>
         </li>
       {/each}
