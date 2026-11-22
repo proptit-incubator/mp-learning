@@ -8,6 +8,7 @@ import {
   listSkillRatings,
   listSkills
 } from '@cio/db/queries/skills';
+import { listOpenPracticeAssignments, listUnreviewedPracticeCalls } from '@cio/db/queries/practice';
 import type { TSkill } from '@cio/db/types';
 import { summarizeSkillRatings, type SkillLevelSummary } from '@cio/utils/functions/skill-level';
 import type { TSkillRatingCreate, TSkillRatingSource, TSkillTeamQuery } from '@cio/utils/validation/skills';
@@ -18,6 +19,10 @@ import { requireActiveSkills } from './library';
 
 const HISTORY_LIMIT = 60;
 const RECOMMENDATIONS_PER_SKILL = 3;
+const UNREVIEWED_CALL_DAYS = 14;
+const UNREVIEWED_CALL_LIMIT = 8;
+const WEAK_SKILL_LIMIT = 3;
+const DAY_MS = 86_400_000;
 
 type Rating = Awaited<ReturnType<typeof listSkillRatings>>[number];
 
@@ -53,11 +58,16 @@ function gapOf(level: number | null, targetLevel: number | null): number | null 
  * practice scenarios and courses for skills still below target.
  */
 export async function getSkillProfile(orgId: string, actorId: string, profileId: string) {
-  const { employee, isSelf, canRateAsManager } = await resolveProfileAccess(orgId, actorId, profileId);
-  const [role, skills, ratings] = await Promise.all([
+  const { employee, isSelf, canRateAsManager, canManageCourses } = await resolveProfileAccess(
+    orgId,
+    actorId,
+    profileId
+  );
+  const [role, skills, ratings, assignments] = await Promise.all([
     employee.jobRoleId ? getJobRole(orgId, employee.jobRoleId) : Promise.resolve(null),
     listSkills(orgId),
-    listSkillRatings(orgId, [profileId])
+    listSkillRatings(orgId, [profileId]),
+    listOpenPracticeAssignments(orgId, [profileId])
   ]);
 
   const skillById = new Map(skills.map((skill) => [skill.id, skill]));
@@ -128,7 +138,8 @@ export async function getSkillProfile(orgId: string, actorId: string, profileId:
     summary: { roleSkills: roleSkills.size, metTarget },
     history,
     recommendations,
-    viewer: { isSelf, canRateAsManager }
+    assignments: assignments.map(({ profileId: _profileId, assignedBy: _assignedBy, ...assignment }) => assignment),
+    viewer: { isSelf, canRateAsManager, canAssignPractice: !isSelf && (canRateAsManager || canManageCourses) }
   };
 }
 
@@ -210,10 +221,51 @@ export async function getTeamSkills(orgId: string, actorId: string, filter: TSki
     };
   });
 
+  const weakSkills = columns
+    .map((column) => {
+      const targeted = members.filter((member) => member.cells[column.id]?.targetLevel);
+      const below = targeted.filter((member) => {
+        const cell = member.cells[column.id];
+
+        return (cell.level ?? 0) < (cell.targetLevel ?? 0);
+      });
+
+      return { skillId: column.id, name: column.name, below: below.map((member) => member.profileId), total: targeted.length };
+    })
+    .filter((item) => item.total >= 2 && item.below.length * 2 >= item.total)
+    .sort((a, b) => b.below.length / b.total - a.below.length / a.total)
+    .slice(0, WEAK_SKILL_LIMIT);
+  const [weakScenarios, unreviewedCalls] = await Promise.all([
+    listScenariosForSkills(
+      orgId,
+      weakSkills.map((item) => item.skillId)
+    ),
+    listUnreviewedPracticeCalls(
+      orgId,
+      profileIds,
+      new Date(Date.now() - UNREVIEWED_CALL_DAYS * DAY_MS).toISOString(),
+      UNREVIEWED_CALL_LIMIT
+    )
+  ]);
+
   return {
     scope: scope.kind,
     columns,
     members,
-    jobRoles: roles.map((role) => ({ id: role.id, name: role.name }))
+    jobRoles: roles.map((role) => ({ id: role.id, name: role.name })),
+    actions: {
+      weakSkills: weakSkills.map((item) => {
+        const scenario = weakScenarios.find((candidate) => candidate.skillId === item.skillId);
+
+        return {
+          skillId: item.skillId,
+          name: item.name,
+          belowProfileIds: item.below,
+          total: item.total,
+          scenario: scenario ? { id: scenario.id, title: scenario.title } : null
+        };
+      }),
+      unreviewedCalls
+    }
   };
 }

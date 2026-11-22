@@ -38,7 +38,7 @@ export async function resolveProfileAccess(orgId: string, actorId: string, profi
   const employee = await getSkillEmployeeByProfile(orgId, profileId);
   if (!employee) throw new AppError('Skill profile not found', ErrorCodes.SKILL_PROFILE_NOT_FOUND, 404);
 
-  if (actorId === profileId) return { employee, isSelf: true, canRateAsManager: false };
+  if (actorId === profileId) return { employee, isSelf: true, canRateAsManager: false, canManageCourses: false };
 
   const access = await getEmployeeAccess(orgId, actorId);
   const isManager = Boolean(
@@ -46,5 +46,5 @@ export async function resolveProfileAccess(orgId: string, actorId: string, profi
   );
   if (!isManager && !access?.canViewOrgReports) forbidden();
 
-  return { employee, isSelf: false, canRateAsManager: isManager };
+  return { employee, isSelf: false, canRateAsManager: isManager, canManageCourses: Boolean(access?.canManageCourses) };
 }

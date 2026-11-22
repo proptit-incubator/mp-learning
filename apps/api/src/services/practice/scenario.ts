@@ -11,7 +11,9 @@ import {
 import type { TPracticeScenarioCreate, TPracticeScenarioUpdate } from '@cio/utils/validation/practice';
 
 import { AppError, ErrorCodes } from '@api/utils/errors';
+import { insertSkill, listSkills } from '@cio/db/queries/skills';
 import { PRACTICE_SAMPLE_SCENARIOS } from './sample-scenarios';
+import { PRACTICE_SAMPLE_SCENARIO_SKILLS, PRACTICE_SAMPLE_SKILLS } from './sample-skills';
 import { TTS_VOICES } from './voice/tts-stream';
 import { saveScenarioSkills, scenarioSkillIdsById, validateScenarioSkills } from '@api/services/skills/practice';
 
@@ -52,12 +54,42 @@ export async function createManagedPracticeScenario(orgId: string, profileId: st
   return { ...scenario, skillIds };
 }
 
-/** Adds the starter scenarios the organization does not have yet and returns how many were added. */
+/** Creates the starter skills the organization lacks and returns every starter skill's id by name. */
+async function ensureSampleSkills(orgId: string, profileId: string) {
+  const existing = await listSkills(orgId, true);
+  const idByName = new Map(existing.map((skill) => [skill.name.toLowerCase(), skill.id]));
+
+  for (const sample of PRACTICE_SAMPLE_SKILLS) {
+    if (idByName.has(sample.name.toLowerCase())) continue;
+
+    const created = await insertSkill(orgId, profileId, sample);
+    idByName.set(sample.name.toLowerCase(), created.id);
+  }
+
+  return idByName;
+}
+
+/**
+ * Adds the starter scenarios the organization does not have yet, together with the skills they are graded on, and
+ * links starter scenarios that have no skills to theirs. Returns how many scenarios were added.
+ */
 export async function addSamplePracticeScenarios(orgId: string, profileId: string) {
   const existingTitles = await listPracticeScenarioTitles(orgId);
   const missingSamples = PRACTICE_SAMPLE_SCENARIOS.filter((sample) => !existingTitles.includes(sample.title));
   const rows = missingSamples.map((sample) => ({ ...sample, organizationId: orgId, createdBy: profileId }));
   const created = await createPracticeScenarios(rows);
+
+  const skillIdByName = await ensureSampleSkills(orgId, profileId);
+  const scenarios = await listPracticeScenariosWithStats(orgId);
+  const linked = await scenarioSkillIdsById(scenarios.map(({ scenario }) => scenario.id));
+
+  for (const { scenario } of scenarios) {
+    const skillNames = PRACTICE_SAMPLE_SCENARIO_SKILLS[scenario.title];
+    if (!skillNames || linked.get(scenario.id)?.length) continue;
+
+    const skillIds = skillNames.flatMap((name) => skillIdByName.get(name.toLowerCase()) ?? []);
+    await saveScenarioSkills(scenario.id, skillIds);
+  }
 
   return { added: created.length };
 }

@@ -6,9 +6,13 @@ import {
   getPracticeScenario,
   getPracticeScenarioById,
   listPracticeCallsForOrganization,
+  completePracticeAssignment,
   listPracticeCallsForProfile,
   updatePracticeCall
 } from '@cio/db/queries/practice';
+import { getEmployeeAccess, isInReportingLine } from '@cio/db/queries/organization';
+import { getSkillEmployeeByProfile } from '@cio/db/queries/skills';
+import { PRACTICE_PASS_LEVEL } from '@cio/utils/functions/practice-grade';
 import type { TPracticeCall, TPracticeScenario } from '@cio/db/types';
 import type { TPracticeCallReview, TPracticeFeedback } from '@cio/utils/validation/practice';
 import { ROLE } from '@cio/utils/constants';
@@ -86,7 +90,25 @@ async function recordingExpiry(call: TPracticeCall): Promise<string | null> {
   return new Date(Date.parse(call.endedAt) + recordingDays * DAY_MS).toISOString();
 }
 
-async function toCallDetail(call: TPracticeCall, scenario: TPracticeScenario) {
+/** Whether `viewer` manages the person who made the call, at any depth of the reporting line. */
+async function managesCaller(call: TPracticeCall, viewer: PracticeViewer): Promise<boolean> {
+  const access = await getEmployeeAccess(call.organizationId, viewer.userId);
+  if (!access?.isManager || !access.employeeId) return false;
+
+  const caller = await getSkillEmployeeByProfile(call.organizationId, call.profileId);
+
+  return Boolean(caller && (await isInReportingLine(access.employeeId, caller.employeeId)));
+}
+
+/** L&D and admins review any call; a manager reviews the calls of their reporting line. Nobody reviews their own. */
+async function canReviewCall(call: TPracticeCall, viewer: PracticeViewer): Promise<boolean> {
+  if (isTeamMember(viewer.orgRoles, call.organizationId)) return true;
+  if (call.profileId === viewer.userId) return false;
+
+  return managesCaller(call, viewer);
+}
+
+async function toCallDetail(call: TPracticeCall, scenario: TPracticeScenario, viewer: PracticeViewer) {
   const learnerScenario = toLearnerScenario(scenario);
   const recordingUrl = await getPracticeRecordingUrl(call);
   const recordingExpiresAt = await recordingExpiry(call);
@@ -102,6 +124,9 @@ async function toCallDetail(call: TPracticeCall, scenario: TPracticeScenario) {
     status: call.status,
     transcript,
     score: call.score,
+    passed: call.passed,
+    passLevel: PRACTICE_PASS_LEVEL[scenario.difficulty as keyof typeof PRACTICE_PASS_LEVEL],
+    canReview: await canReviewCall(call, viewer),
     feedback: call.feedback,
     startedAt: call.startedAt,
     endedAt: call.endedAt,
@@ -163,14 +188,14 @@ export async function startPracticeCall(orgId: string, viewer: PracticeViewer, s
 
   const call = await createPracticeCall({ organizationId: orgId, scenarioId, profileId: viewer.userId });
 
-  return toCallDetail(call, scenario);
+  return toCallDetail(call, scenario, viewer);
 }
 
 export async function getPracticeCallDetail(callId: string, viewer: PracticeViewer) {
   const { call, scenario } = await loadCallWithScenario(callId);
-  assertCallVisible(call, viewer);
+  await assertCallVisible(call, viewer);
 
-  return toCallDetail(call, scenario);
+  return toCallDetail(call, scenario, viewer);
 }
 
 /** The call and scenario a learner may stream audio into; throws unless the call is theirs and still running. */
@@ -218,14 +243,14 @@ async function saveRecording(call: TPracticeCall, durationSeconds: number): Prom
 }
 
 /** Hangs up the call, saves the final transcript and grades it. Ending an ended call returns it unchanged. */
-export async function endPracticeCall(callId: string, userId: string) {
+export async function endPracticeCall(callId: string, viewer: PracticeViewer) {
   const { call, scenario } = await loadCallWithScenario(callId);
 
-  if (call.profileId !== userId) {
+  if (call.profileId !== viewer.userId) {
     throw new AppError('Practice call not found', ErrorCodes.PRACTICE_CALL_NOT_FOUND, 404);
   }
 
-  if (call.status === 'ENDED') return toCallDetail(call, scenario);
+  if (call.status === 'ENDED') return toCallDetail(call, scenario, viewer);
 
   const liveSession = getActivePracticeSession(callId);
   const transcript = liveSession ? await liveSession.finish() : call.transcript;
@@ -244,6 +269,7 @@ export async function endPracticeCall(callId: string, userId: string) {
     endedAt: endedAt.toISOString(),
     durationSeconds,
     score,
+    passed: feedback?.passed ?? null,
     feedback,
     ...recordingFields
   });
@@ -255,12 +281,14 @@ export async function endPracticeCall(callId: string, userId: string) {
   if (recordingKey) await queueRecordingCompression(callId, recordingKey);
   await recordSkillGrades(updated, scenario, feedback);
 
-  return toCallDetail(updated, scenario);
+  return toCallDetail(updated, scenario, viewer);
 }
 
+/** Saves the call's skill levels and closes the person's assignment of the scenario when the call passed. */
 async function recordSkillGrades(call: TPracticeCall, scenario: TPracticeScenario, feedback: TPracticeFeedback | null) {
   try {
     await recordPracticeSkillGrades(call, scenario, feedback);
+    if (call.passed) await completePracticeAssignment(scenario.id, call.profileId, call.id);
   } catch (error) {
     console.error('practice skill grades could not be saved:', error);
   }
@@ -274,11 +302,10 @@ async function queueRecordingCompression(callId: string, sourceKey: string) {
   }
 }
 
-function assertCallVisible(call: TPracticeCall, viewer: PracticeViewer) {
-  const isOwner = call.profileId === viewer.userId;
-  if (!isOwner && !isTeamMember(viewer.orgRoles, call.organizationId)) {
-    throw new AppError('Practice call not found', ErrorCodes.PRACTICE_CALL_NOT_FOUND, 404);
-  }
+async function assertCallVisible(call: TPracticeCall, viewer: PracticeViewer) {
+  if (call.profileId === viewer.userId || (await canReviewCall(call, viewer))) return;
+
+  throw new AppError('Practice call not found', ErrorCodes.PRACTICE_CALL_NOT_FOUND, 404);
 }
 
 function assertCallEnded(call: TPracticeCall) {
@@ -293,7 +320,7 @@ export async function regradePracticeCall(callId: string, viewer: PracticeViewer
   const { voiceCallModel } = await getPracticeAiSettings(call.organizationId);
   assertPracticeModelConfigured(voiceCallModel);
 
-  assertCallVisible(call, viewer);
+  await assertCallVisible(call, viewer);
   assertCallEnded(call);
 
   const feedback = await gradeTranscript(scenario, call);
@@ -301,26 +328,31 @@ export async function regradePracticeCall(callId: string, viewer: PracticeViewer
     throw new AppError('Practice call could not be graded', ErrorCodes.PRACTICE_GRADING_FAILED, 502);
   }
 
-  const updated = await updatePracticeCall(callId, { score: feedback.score, feedback });
+  const updated = await updatePracticeCall(callId, {
+    score: feedback.score,
+    passed: feedback.passed ?? null,
+    feedback
+  });
   if (!updated) {
     throw new AppError('Practice call not found', ErrorCodes.PRACTICE_CALL_NOT_FOUND, 404);
   }
 
   await recordSkillGrades(updated, scenario, feedback);
 
-  return toCallDetail(updated, scenario);
+  return toCallDetail(updated, scenario, viewer);
 }
 
-/** Saves a trainer's score and comment on an ended call in the trainer's organization. */
+/** Saves a reviewer's score, comment and skill levels on an ended call they may review. */
 export async function reviewPracticeCall(
   orgId: string,
   callId: string,
-  reviewerId: string,
+  viewer: PracticeViewer,
   review: TPracticeCallReview
 ) {
   const { call, scenario } = await loadCallWithScenario(callId);
+  const reviewerId = viewer.userId;
 
-  if (call.organizationId !== orgId) {
+  if (call.organizationId !== orgId || !(await canReviewCall(call, viewer))) {
     throw new AppError('Practice call not found', ErrorCodes.PRACTICE_CALL_NOT_FOUND, 404);
   }
 
@@ -338,7 +370,7 @@ export async function reviewPracticeCall(
     throw new AppError('Practice call not found', ErrorCodes.PRACTICE_CALL_NOT_FOUND, 404);
   }
 
-  return toCallDetail(updated, scenario);
+  return toCallDetail(updated, scenario, viewer);
 }
 
 export async function listMyPracticeCalls(orgId: string, userId: string) {

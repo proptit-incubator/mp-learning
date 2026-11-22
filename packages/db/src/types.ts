@@ -280,6 +280,7 @@ export type TPracticeScenario = typeof schema.practiceScenario.$inferSelect;
 export type TNewPracticeScenario = typeof schema.practiceScenario.$inferInsert;
 export type TPracticeCall = typeof schema.practiceCall.$inferSelect;
 export type TNewPracticeCall = typeof schema.practiceCall.$inferInsert;
+export type TPracticeAssignment = typeof schema.practiceAssignment.$inferSelect;
 export type TSkill = typeof schema.skill.$inferSelect;
 export type TJobRole = typeof schema.jobRole.$inferSelect;
 export type TJobRoleSkill = typeof schema.jobRoleSkill.$inferSelect;

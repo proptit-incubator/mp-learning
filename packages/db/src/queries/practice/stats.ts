@@ -115,27 +115,34 @@ export async function listPracticeDailyCalls(orgId: string, days: number, filter
   }
 }
 
-/** Average AI criterion score (0–10) per criterion name, most-graded first. */
+/**
+ * Average level per assessed skill, scaled to 0–10 (level 4 = 10), most-graded first. Uses the reviewer's level
+ * for a call when there is one, otherwise the AI's.
+ */
 export async function listPracticeCriterionAverages(orgId: string, limit: number, filter: PracticeStatsFilter = {}) {
   try {
     const rows = await db.execute<PracticeCriterionAverageRow>(sql`
-      SELECT btrim(criterion->>'name') AS name,
-        ROUND(AVG((criterion->>'score')::numeric), 1)::float AS "averageScore",
+      SELECT graded.name,
+        ROUND(AVG(graded.level) * 2.5, 1)::float AS "averageScore",
         COUNT(*)::int AS count
-      FROM practice_call pc
-      CROSS JOIN LATERAL jsonb_array_elements(COALESCE(pc.feedback->'criteria', '[]'::jsonb)) AS criterion
-      WHERE ${endedCallsWhere(orgId, filter)}
-        AND btrim(COALESCE(criterion->>'name', '')) <> ''
-        AND jsonb_typeof(criterion->'score') = 'number'
-      GROUP BY 1
-      ORDER BY count DESC, name
+      FROM (
+        SELECT DISTINCT ON (sr.practice_call_id, sr.skill_id) s.name, sr.level
+        FROM skill_rating sr
+        JOIN practice_call pc ON pc.id = sr.practice_call_id
+        JOIN skill s ON s.id = sr.skill_id AND s.status = 'ACTIVE'
+        WHERE ${endedCallsWhere(orgId, filter)}
+          AND sr.source IN ('PRACTICE', 'REVIEW')
+        ORDER BY sr.practice_call_id, sr.skill_id, (sr.source = 'REVIEW') DESC
+      ) graded
+      GROUP BY graded.name
+      ORDER BY count DESC, graded.name
       LIMIT ${limit}
     `);
 
     return [...rows];
   } catch (error) {
     console.error('listPracticeCriterionAverages error:', error);
-    throw new Error('Failed to get practice criteria stats');
+    throw new Error('Failed to get practice skill stats');
   }
 }
 

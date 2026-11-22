@@ -10,6 +10,9 @@ integration('skills layer on an isolated PostgreSQL database', () => {
   let roles: typeof import('@api/services/skills/roles');
   let profile: typeof import('@api/services/skills/profile');
   let practice: typeof import('@api/services/skills/practice');
+  let assignment: typeof import('@api/services/practice/assignment');
+  let home: typeof import('@api/services/practice/home');
+  let practiceQueries: typeof import('@cio/db/queries/practice');
   const organizationId = randomUUID();
   const people = {
     lnd: randomUUID(),
@@ -65,6 +68,9 @@ integration('skills layer on an isolated PostgreSQL database', () => {
     roles = await import('@api/services/skills/roles');
     profile = await import('@api/services/skills/profile');
     practice = await import('@api/services/skills/practice');
+    assignment = await import('@api/services/practice/assignment');
+    home = await import('@api/services/practice/home');
+    practiceQueries = await import('@cio/db/queries/practice');
 
     await database.db
       .insert(database.role)
@@ -153,7 +159,7 @@ integration('skills layer on an isolated PostgreSQL database', () => {
     const entry = view.skills.find((item) => item.skill.id === listening.id)!;
     expect(entry).toMatchObject({ inRole: true, targetLevel: 3, level: 2, source: 'MANAGER', gap: 1 });
     expect(entry.bySource.SELF?.level).toBe(4);
-    expect(view.viewer).toEqual({ isSelf: true, canRateAsManager: false });
+    expect(view.viewer).toEqual({ isSelf: true, canRateAsManager: false, canAssignPractice: false });
   });
 
   it('lets a manager see their reporting line but not other people', async () => {
@@ -230,5 +236,98 @@ integration('skills layer on an isolated PostgreSQL database', () => {
     const view = await profile.getSkillProfile(organizationId, people.agent, people.agent);
     const recommendation = view.recommendations.find((item) => item.skillId === listening.id);
     expect(recommendation?.scenarios.map((item) => item.id)).toContain(scenario.id);
+  });
+
+  it('lets a manager assign practice to reports only, shows it on the learner home and closes it on a pass', async () => {
+    const { listening } = await skillAndRole();
+    const [scenario] = await database.db
+      .insert(database.practiceScenario)
+      .values({ organizationId, title: 'Bài được giao', customerName: 'Chị Mai', persona: 'Bạn là chị Mai' })
+      .returning();
+    await practice.saveScenarioSkills(scenario.id, [listening.id]);
+    const manager = { userId: people.manager, orgRoles: { [organizationId]: 3 } };
+
+    await expect(
+      assignment.assignPractice(organizationId, manager, {
+        scenarioId: scenario.id,
+        profileIds: [people.outsider],
+        dueDate: null,
+        note: ''
+      })
+    ).rejects.toMatchObject({ statusCode: 403 });
+
+    const first = await assignment.assignPractice(organizationId, manager, {
+      scenarioId: scenario.id,
+      profileIds: [people.agent],
+      dueDate: '2026-12-01',
+      note: 'Luyện trước ca thứ Hai'
+    });
+    const again = await assignment.assignPractice(organizationId, manager, {
+      scenarioId: scenario.id,
+      profileIds: [people.agent],
+      dueDate: null,
+      note: ''
+    });
+    expect(first.assigned).toBe(1);
+    expect(again.assigned).toBe(0);
+
+    let learnerHome = await home.getPracticeHome(organizationId, people.agent);
+    expect(learnerHome.assignments).toEqual([
+      expect.objectContaining({ scenarioId: scenario.id, dueDate: '2026-12-01', note: 'Luyện trước ca thứ Hai' })
+    ]);
+    expect(learnerHome.recommendations.map((item) => item.scenarioId)).not.toContain(scenario.id);
+    const listed = learnerHome.scenarios.find((item) => item.id === scenario.id)!;
+    expect(listed).toMatchObject({ attempts: 0, passed: false, passLevel: 3 });
+    expect(listed.skills).toEqual([{ id: listening.id, name: listening.name }]);
+
+    const [call] = await database.db
+      .insert(database.practiceCall)
+      .values({
+        organizationId,
+        scenarioId: scenario.id,
+        profileId: people.agent,
+        status: 'ENDED',
+        score: 100,
+        passed: true,
+        endedAt: new Date().toISOString()
+      })
+      .returning();
+    await practiceQueries.completePracticeAssignment(scenario.id, people.agent, call.id);
+
+    learnerHome = await home.getPracticeHome(organizationId, people.agent);
+    expect(learnerHome.assignments).toEqual([]);
+    expect(learnerHome.scenarios.find((item) => item.id === scenario.id)).toMatchObject({
+      attempts: 1,
+      bestScore: 100,
+      passed: true
+    });
+  });
+
+  it('points a manager at skills most of the team lacks and calls nobody reviewed', async () => {
+    const { listening } = await skillAndRole();
+    const [scenario] = await database.db
+      .insert(database.practiceScenario)
+      .values({ organizationId, title: 'Chưa ai nghe lại', customerName: 'Anh Tú', persona: 'Bạn là anh Tú' })
+      .returning();
+    await practice.saveScenarioSkills(scenario.id, [listening.id]);
+    const [call] = await database.db
+      .insert(database.practiceCall)
+      .values({
+        organizationId,
+        scenarioId: scenario.id,
+        profileId: people.peer,
+        status: 'ENDED',
+        score: 50,
+        passed: false,
+        endedAt: new Date().toISOString()
+      })
+      .returning();
+
+    const team = await profile.getTeamSkills(organizationId, people.manager, {});
+    const weak = team.actions.weakSkills.find((item) => item.skillId === listening.id)!;
+    expect(weak.total).toBe(2);
+    expect(weak.belowProfileIds.sort()).toEqual([people.agent, people.peer].sort());
+    expect(weak.scenario).not.toBeNull();
+    expect(team.actions.unreviewedCalls.map((item) => item.id)).toContain(call.id);
   });
 });

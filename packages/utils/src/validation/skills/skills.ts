@@ -129,7 +129,8 @@ export const ZPracticeSkillAssessment = z.object({
   skillId: z.uuid(),
   level: ZSkillLevel,
   evidence: z.string(),
-  comment: z.string()
+  comment: z.string(),
+  betterLine: z.string().optional()
 });
 export type TPracticeSkillAssessment = z.infer<typeof ZPracticeSkillAssessment>;
 

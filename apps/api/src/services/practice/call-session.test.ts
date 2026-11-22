@@ -55,6 +55,7 @@ function buildCall(): TPracticeCall {
     status: 'ACTIVE',
     transcript: [],
     score: null,
+    passed: null,
     feedback: null,
     startedAt: new Date().toISOString(),
     endedAt: null,

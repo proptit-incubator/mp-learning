@@ -134,7 +134,7 @@ export const practiceCallsRouter = new Hono()
     try {
       const user = c.get('user')!;
       const { callId } = c.req.valid('param');
-      const call = await endPracticeCall(callId, user.id);
+      const call = await endPracticeCall(callId, { userId: user.id, orgRoles: c.get('orgRoles') });
 
       return c.json({ success: true, data: call }, 200);
     } catch (error) {
@@ -156,7 +156,7 @@ export const practiceCallsRouter = new Hono()
   .put(
     '/:callId/review',
     authMiddleware,
-    orgTeamMemberMiddleware,
+    orgMemberMiddleware,
     zValidator('param', ZPracticeCallParam),
     zValidator('json', ZPracticeCallReview),
     async (c) => {
@@ -165,7 +165,7 @@ export const practiceCallsRouter = new Hono()
         const user = c.get('user')!;
         const { callId } = c.req.valid('param');
         const review = c.req.valid('json');
-        const call = await reviewPracticeCall(orgId, callId, user.id, review);
+        const call = await reviewPracticeCall(orgId, callId, { userId: user.id, orgRoles: c.get('orgRoles') }, review);
 
         return c.json({ success: true, data: call }, 200);
       } catch (error) {

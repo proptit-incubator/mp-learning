@@ -4135,6 +4135,7 @@ export const practiceCall = pgTable(
       .notNull()
       .default(sql`'[]'::jsonb`),
     score: integer(),
+    passed: boolean(),
     feedback: jsonb().$type<TPracticeFeedback>(),
     startedAt: timestamp('started_at', { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
     endedAt: timestamp('ended_at', { withTimezone: true, mode: 'string' }),
@@ -4281,5 +4282,33 @@ export const skillRating = pgTable(
     index('skill_rating_call_idx').on(table.practiceCallId),
     check('skill_rating_level_check', sql`${table.level} BETWEEN 1 AND 4`),
     check('skill_rating_source_check', sql`${table.source} IN ('REVIEW','PRACTICE','MANAGER','SELF')`)
+  ]
+);
+
+export const practiceAssignment = pgTable(
+  'practice_assignment',
+  {
+    id: uuid().defaultRandom().primaryKey(),
+    organizationId: uuid('organization_id')
+      .notNull()
+      .references(() => organization.id),
+    scenarioId: uuid('scenario_id')
+      .notNull()
+      .references(() => practiceScenario.id, { onDelete: 'cascade' }),
+    profileId: uuid('profile_id')
+      .notNull()
+      .references(() => profile.id),
+    assignedBy: uuid('assigned_by').references(() => profile.id),
+    note: text().notNull().default(''),
+    dueDate: date('due_date'),
+    createdAt: timestamp('created_at', { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+    completedAt: timestamp('completed_at', { withTimezone: true, mode: 'string' }),
+    completedCallId: uuid('completed_call_id').references(() => practiceCall.id, { onDelete: 'set null' })
+  },
+  (table) => [
+    uniqueIndex('practice_assignment_open_unique')
+      .on(table.scenarioId, table.profileId)
+      .where(sql`${table.completedAt} IS NULL`),
+    index('practice_assignment_profile_idx').on(table.organizationId, table.profileId, table.completedAt)
   ]
 );

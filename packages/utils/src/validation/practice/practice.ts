@@ -46,7 +46,8 @@ export const ZPracticeScenarioContent = z.object({
   objective: z.string().max(1000),
   tip: z.string().max(500),
   openingLine: z.string().max(500),
-  evaluationCriteria: z.string().max(2000)
+  evaluationCriteria: z.string().max(2000),
+  skillIds: z.array(z.string()).max(SKILL_MAX_PER_SCENARIO).optional()
 });
 export type TPracticeScenarioContent = z.infer<typeof ZPracticeScenarioContent>;
 
@@ -139,8 +140,25 @@ export const ZPracticeFeedback = z.object({
   improvements: z.array(z.string()).max(5).describe('Điểm cần cải thiện kèm cách nói tốt hơn, mỗi ý một câu'),
   criteria: z.array(ZPracticeCriterionScore).max(8)
 });
-/** Stored feedback. `skills` holds the level the AI gave each skill the scenario assesses. */
-export type TPracticeFeedback = z.infer<typeof ZPracticeFeedback> & { skills?: TPracticeSkillAssessment[] };
+/** Stored feedback. `skills` holds the level the AI gave each skill the scenario assesses; `passed` its pass mark. */
+export type TPracticeFeedback = z.infer<typeof ZPracticeFeedback> & {
+  skills?: TPracticeSkillAssessment[];
+  passed?: boolean;
+};
+
+export const PRACTICE_ASSIGNMENT_MAX_PEOPLE = 500;
+
+export const ZPracticeAssignmentCreate = z.object({
+  scenarioId: z.uuid(),
+  profileIds: z.array(z.uuid()).min(1).max(PRACTICE_ASSIGNMENT_MAX_PEOPLE),
+  dueDate: z.iso.date().nullable().default(null),
+  note: z.string().trim().max(500).default('')
+});
+export type TPracticeAssignmentCreate = z.infer<typeof ZPracticeAssignmentCreate>;
+
+export const ZPracticeAssignmentParam = z.object({
+  assignmentId: z.uuid()
+});
 
 export const ZPracticeSocketMessage = z.discriminatedUnion('type', [
   z.object({ type: z.literal('text'), text: z.string().trim().min(1).max(2000) }),
