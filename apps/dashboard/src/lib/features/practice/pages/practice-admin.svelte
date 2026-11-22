@@ -20,6 +20,7 @@
   import { calDateDiff } from '$lib/utils/functions/date';
   import { t } from '$lib/utils/functions/translations';
   import { practiceApi } from '$features/practice/api/practice.svelte';
+  import { skillsApi } from '$features/skills/api/skills.svelte';
   import { scenarioAssistant } from '$features/practice/api/scenario-assistant.svelte';
   import { sidePanel } from '$features/side-panel';
   import {
@@ -44,6 +45,8 @@
   let isDeleteOpen = $state(false);
   let loadedOrgId = '';
 
+  const skillNames = $derived(new Map((skillsApi.skills ?? []).map((skill) => [skill.id, skill.name])));
+
   $effect(() => {
     const organizationId = $currentOrg.id;
     if (!organizationId || organizationId === loadedOrgId) return;
@@ -51,6 +54,7 @@
     loadedOrgId = organizationId;
     void practiceApi.listManagedScenarios();
     void practiceApi.listResults();
+    void skillsApi.listSkills();
     if (!practiceApi.capabilities) void practiceApi.loadCapabilities();
   });
 
@@ -172,7 +176,7 @@
                 <Table.Header>
                   <Table.Row>
                     <Table.Head>{$t('practice.admin.table.scenario')}</Table.Head>
-                    <Table.Head>{$t('practice.admin.table.topic')}</Table.Head>
+                    <Table.Head>{$t('practice.admin.table.skills')}</Table.Head>
                     <Table.Head>{$t('practice.admin.table.difficulty')}</Table.Head>
                     <Table.Head class="text-right">{$t('practice.admin.table.calls')}</Table.Head>
                     <Table.Head class="text-right">{$t('practice.admin.table.average')}</Table.Head>
@@ -199,9 +203,19 @@
                         </Button>
                       </Table.Cell>
                       <Table.Cell>
-                        {#if scenario.topic}
-                          <Badge variant="secondary">{scenario.topic}</Badge>
-                        {/if}
+                        <div class="flex max-w-[280px] flex-wrap gap-1">
+                          {#each scenario.skillIds as skillId (skillId)}
+                            <Badge variant="secondary" class="font-normal">{skillNames.get(skillId) ?? '…'}</Badge>
+                          {:else}
+                            <button
+                              type="button"
+                              class="text-xs text-amber-600 hover:underline"
+                              onclick={() => openForm(scenario)}
+                            >
+                              {$t('practice.admin.table.no_skills')}
+                            </button>
+                          {/each}
+                        </div>
                       </Table.Cell>
                       <Table.Cell><DifficultyIndicator difficulty={scenario.difficulty} /></Table.Cell>
                       <Table.Cell class="text-right tabular-nums">{scenario.callCount}</Table.Cell>

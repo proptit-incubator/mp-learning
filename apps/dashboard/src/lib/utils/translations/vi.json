@@ -4518,13 +4518,15 @@
     },
     "catalog": {
       "title": "Luyện gọi cùng khách hàng AI",
-      "subtitle": "Chọn một tình huống, bạn đóng vai nhân viên, AI đóng vai khách hàng.",
+      "subtitle": "Luyện đúng kỹ năng bạn còn thiếu: bạn đóng vai nhân viên, AI đóng vai khách hàng và chấm theo từng kỹ năng.",
       "all_topics": "Tất cả chủ đề",
       "random_title": "Luyện ngẫu nhiên",
       "random_subtitle": "Bốc nhanh một tình huống bất kỳ",
       "empty_title": "Chưa có tình huống nào",
       "empty_description": "L&D chưa thêm tình huống luyện gọi. Hãy quay lại sau.",
-      "empty_filtered": "Không có tình huống nào khớp bộ lọc."
+      "empty_filtered": "Không có tình huống nào khớp bộ lọc.",
+      "all_title": "Tất cả tình huống",
+      "all_skills": "Mọi kỹ năng"
     },
     "steps": {
       "title": "Cách luyện tập",
@@ -4539,7 +4541,7 @@
       "empty": "Bạn chưa thực hiện cuộc gọi nào.",
       "in_progress": "Chưa kết thúc",
       "no_score": "Chưa có điểm",
-      "reviewed": "L&D đã nhận xét"
+      "reviewed": "Đã có nhận xét"
     },
     "call": {
       "status_idle": "Sẵn sàng",
@@ -4584,7 +4586,8 @@
     },
     "brief": {
       "title": "Kịch bản đang thực hành",
-      "objective": "Mục tiêu:"
+      "objective": "Mục tiêu:",
+      "graded_on": "Bạn được chấm về"
     },
     "feedback": {
       "title": "Kết quả cuộc gọi",
@@ -4642,7 +4645,9 @@
         "duration": "Thời lượng",
         "date": "Thời gian",
         "view": "Xem",
-        "reviewed": "L&D đã nhận xét"
+        "reviewed": "Đã có nhận xét",
+        "skills": "Kỹ năng được chấm",
+        "no_skills": "Chưa gắn kỹ năng"
       },
       "actions": {
         "edit": "Sửa",
@@ -4688,13 +4693,13 @@
         "objective_placeholder": "Hướng dẫn từng bước bằng ngôn ngữ đời thường…",
         "tip": "Gợi ý",
         "tip_placeholder": "Mỗi lần chỉ hướng dẫn một thao tác…",
-        "criteria": "Tiêu chí chấm điểm",
-        "criteria_placeholder": "Mỗi dòng một tiêu chí",
-        "criteria_helper": "Để trống thì dùng bộ tiêu chí mặc định: chào hỏi, đồng cảm, khai thác nhu cầu, giải pháp và kết thúc cuộc gọi.",
+        "criteria": "Lưu ý riêng khi chấm (không bắt buộc)",
+        "criteria_placeholder": "VD: Không được hứa hoàn tiền quá 50%. Phải hẹn mốc phản hồi trong 48 giờ.",
+        "criteria_helper": "Tình huống chưa gắn kỹ năng sẽ được chấm theo các dòng ghi ở đây.",
         "cancel": "Hủy",
         "save": "Lưu",
-        "skills": "Kỹ năng được chấm",
-        "skills_hint": "AI chấm mức 1–4 cho từng kỹ năng theo mô tả mức và ghi vào hồ sơ kỹ năng của nhân viên."
+        "skills": "Tiêu chí chấm (kỹ năng)",
+        "skills_hint": "AI chấm mức 1–4 cho từng kỹ năng theo mô tả mức trong thư viện. Điểm và kết quả Đạt/Chưa đạt tính từ các mức này."
       },
       "snackbar": {
         "created": "Đã thêm tình huống",
@@ -4711,7 +4716,7 @@
       "add_samples": "Thêm tình huống mẫu"
     },
     "trainer_review": {
-      "title": "Nhận xét của L&D",
+      "title": "Nhận xét của người nghe lại",
       "add": "Thêm nhận xét",
       "edit": "Sửa nhận xét",
       "empty": "Chưa có nhận xét cho cuộc gọi này.",
@@ -4764,6 +4769,51 @@
       "last_call": "Lần gần nhất",
       "no_calls": "Chưa có cuộc gọi nào trong khoảng thời gian này.",
       "no_scores": "Chưa có cuộc gọi nào được chấm điểm."
+    },
+    "status": {
+      "all": "Tất cả",
+      "todo": "Chưa đạt",
+      "passed": "Đã đạt",
+      "not_passed": "Chưa đạt",
+      "new": "Chưa luyện",
+      "attempts": "{count} lần · cao nhất {best}"
+    },
+    "assigned": {
+      "title": "Được giao cho bạn",
+      "someone": "Bộ phận đào tạo",
+      "by": "{name} giao",
+      "by_due": "{name} giao · hạn {date}"
+    },
+    "recommended": {
+      "title": "Nên luyện tiếp",
+      "subtitle": "Chọn theo kỹ năng bạn còn cách mục tiêu của vị trí xa nhất.",
+      "reason": "{skill}: đang {level}, mục tiêu {target}"
+    },
+    "my_skills": {
+      "title": "Kỹ năng của tôi",
+      "details": "Chi tiết",
+      "no_role": "Bạn chưa được gán vị trí nên chưa có mục tiêu kỹ năng. Bạn vẫn luyện được mọi tình huống.",
+      "no_skills": "Vị trí {role} chưa có kỹ năng nào.",
+      "summary": "{role} · đạt mục tiêu {met}/{total}",
+      "target": "Mục tiêu: {level}",
+      "filter_hint": "Bấm để lọc tình huống theo kỹ năng này"
+    },
+    "result": {
+      "passed": "Đạt",
+      "not_passed": "Chưa đạt",
+      "rule": "Đạt khi mọi kỹ năng từ mức {level} trở lên."
+    },
+    "assign": {
+      "action": "Giao",
+      "again": "Giao luyện lại",
+      "assigned": "Đã giao",
+      "done": "Đã giao bài luyện",
+      "already": "Bài luyện này đã được giao trước đó",
+      "failed": "Chưa giao được. Hãy thử lại.",
+      "cancelled": "Đã thu hồi bài luyện",
+      "cancel": "Thu hồi",
+      "open_title": "Bài luyện đang giao",
+      "due": "hạn {date}"
     }
   },
   "ui_labels": {
@@ -5108,6 +5158,14 @@
         "far": "Thiếu từ 2 mức",
         "none": "Chưa có đánh giá",
         "format": "Số trong ô: mức hiện tại/mục tiêu (1 Đang học · 2 Cơ bản · 3 Thành thạo · 4 Xuất sắc)."
+      },
+      "actions": {
+        "weak_title": "Kỹ năng cả đội cần luyện",
+        "weak_count": "{below}/{total} người dưới mục tiêu",
+        "no_scenario": "Chưa có tình huống",
+        "assigned": "Đã giao",
+        "assign": "Giao cho {count} người",
+        "review_title": "Cuộc gọi chờ nghe lại"
       }
     },
     "profile": {
@@ -5148,7 +5206,9 @@
       "review_level": "Người chấm",
       "evidence": "Căn cứ",
       "review_title": "Mức theo kỹ năng",
-      "review_hint": "Chọn mức bạn nghe được cho từng kỹ năng. Mức của người chấm được ưu tiên hơn mức AI trong hồ sơ kỹ năng."
+      "review_hint": "Chọn mức bạn nghe được cho từng kỹ năng. Mức của người chấm được ưu tiên hơn mức AI trong hồ sơ kỹ năng.",
+      "reviewed_note": "người chấm xác nhận",
+      "better_line": "Có thể nói:"
     }
   }
 }

@@ -15,6 +15,10 @@ import { snackbar } from '$features/ui/snackbar/store';
 import { t } from '$lib/utils/functions/translations';
 import type {
   AddSamplePracticeScenariosRequest,
+  AssignPracticeRequest,
+  CancelPracticeAssignmentRequest,
+  GetPracticeHomeRequest,
+  PracticeHome,
   CreatePracticeScenarioRequest,
   DeletePracticeScenarioRequest,
   EndPracticeCallRequest,
@@ -57,6 +61,8 @@ function reportError(result: unknown, fallbackKey: string) {
 class PracticeApi extends BaseApiWithErrors {
   scenarios = $state<PracticeScenario[] | null>(null);
   capabilities = $state<PracticeCapabilities | null>(null);
+  home = $state<PracticeHome | null>(null);
+  isAssigning = $state(false);
   history = $state<PracticeCallSummary[] | null>(null);
   managedScenarios = $state<ManagedPracticeScenario[] | null>(null);
   results = $state<PracticeResult[] | null>(null);
@@ -68,7 +74,48 @@ class PracticeApi extends BaseApiWithErrors {
   isSavingReview = $state(false);
 
   async loadCatalog() {
-    await Promise.all([this.listScenarios(), this.loadCapabilities(), this.listHistory(), this.loadMyStats()]);
+    await Promise.all([this.loadHome(), this.loadCapabilities(), this.listHistory()]);
+  }
+
+  async loadHome() {
+    return this.execute<GetPracticeHomeRequest>({
+      requestFn: () => classroomio.practice.home.$get(),
+      logContext: 'fetching practice home',
+      onSuccess: (response) => {
+        this.home = response.data;
+      },
+      onError: () => {
+        this.home = { jobRole: null, skills: [], assignments: [], recommendations: [], scenarios: [] };
+        snackbar.error('practice.errors.load_failed');
+      }
+    });
+  }
+
+  /** Assigns a scenario to people. Resolves how many new assignments were made, or null after showing an error. */
+  async assign(scenarioId: string, profileIds: string[], dueDate: string | null, note: string): Promise<number | null> {
+    this.isAssigning = true;
+    const result = await this.execute<AssignPracticeRequest>({
+      requestFn: () => classroomio.practice.home.assignments.$post({ json: { scenarioId, profileIds, dueDate, note } }),
+      logContext: 'assigning practice',
+      onError: () => snackbar.error('practice.assign.failed')
+    });
+    this.isAssigning = false;
+    if (!result) return null;
+
+    snackbar.success(result.data.assigned ? 'practice.assign.done' : 'practice.assign.already');
+
+    return result.data.assigned;
+  }
+
+  async cancelAssignment(assignmentId: string): Promise<boolean> {
+    const result = await this.execute<CancelPracticeAssignmentRequest>({
+      requestFn: () => classroomio.practice.home.assignments[':assignmentId'].$delete({ param: { assignmentId } }),
+      logContext: 'cancelling practice assignment',
+      onSuccess: () => snackbar.success('practice.assign.cancelled'),
+      onError: () => snackbar.error('practice.assign.failed')
+    });
+
+    return Boolean(result);
   }
 
   async listScenarios() {

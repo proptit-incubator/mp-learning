@@ -4,12 +4,16 @@
 
   import { t } from '$lib/utils/functions/translations';
   import type { PracticeCallScenario } from '$features/practice/utils/types';
+  import { skillLevelKey } from '$features/skills/utils/skill-levels';
 
   interface Props {
     scenario: PracticeCallScenario;
+    /** Skills the call is graded on. */
+    skills?: { id: string; name: string }[];
+    passLevel?: number | null;
   }
 
-  let { scenario }: Props = $props();
+  let { scenario, skills = [], passLevel = null }: Props = $props();
 </script>
 
 <section class="ui:bg-card rounded-2xl border p-5">
@@ -24,6 +28,22 @@
         {scenario.objective}
       </span>
     </p>
+  {/if}
+
+  {#if skills.length}
+    <div class="mt-4" data-testid="practice-graded-skills">
+      <p class="text-xs font-semibold">{$t('practice.brief.graded_on')}</p>
+      <ul class="mt-1.5 flex flex-wrap gap-1.5">
+        {#each skills as skill (skill.id)}
+          <li class="ui:bg-muted rounded-md px-2 py-0.5 text-xs">{skill.name}</li>
+        {/each}
+      </ul>
+      {#if passLevel}
+        <p class="ui:text-muted-foreground mt-1.5 text-xs">
+          {$t('practice.result.rule', { level: $t(skillLevelKey(passLevel)) })}
+        </p>
+      {/if}
+    </div>
   {/if}
 
   {#if scenario.tip}

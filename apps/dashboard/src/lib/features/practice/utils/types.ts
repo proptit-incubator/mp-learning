@@ -19,6 +19,10 @@ export type RegradePracticeCallRequest = (typeof classroomio.practice.calls)[':c
 export type ReviewPracticeCallRequest = (typeof classroomio.practice.calls)[':callId']['review']['$put'];
 export type GetMyPracticeStatsRequest = typeof classroomio.practice.calls.stats.$get;
 export type GetPracticeOrgStatsRequest = typeof classroomio.practice.calls.results.stats.$get;
+export type GetPracticeHomeRequest = typeof classroomio.practice.home.$get;
+export type AssignPracticeRequest = typeof classroomio.practice.home.assignments.$post;
+export type CancelPracticeAssignmentRequest =
+  (typeof classroomio.practice.home.assignments)[':assignmentId']['$delete'];
 
 type SuccessData<TRequest> = Extract<InferResponseType<TRequest>, { success: true }>['data'];
 
@@ -36,6 +40,14 @@ export type PracticeOrgStats = SuccessData<GetPracticeOrgStatsRequest>;
 export type PracticeCriterionAverage = MyPracticeStats['criteria'][number];
 export type PracticeDailyCalls = MyPracticeStats['activity'][number];
 export type PracticeLearnerStats = PracticeOrgStats['learners'][number];
+export type PracticeHome = SuccessData<GetPracticeHomeRequest>;
+export type PracticeHomeScenario = PracticeHome['scenarios'][number];
+export type PracticeHomeAssignment = PracticeHome['assignments'][number];
+export type PracticeHomeRecommendation = PracticeHome['recommendations'][number];
+export type PracticeHomeSkill = PracticeHome['skills'][number];
+export type PracticeCallSkill = PracticeCallDetail['skills'][number];
+
+export type PracticeStatusFilter = 'ALL' | 'TODO' | 'PASSED';
 
 export interface PracticeReviewDraft {
   score: number | null;

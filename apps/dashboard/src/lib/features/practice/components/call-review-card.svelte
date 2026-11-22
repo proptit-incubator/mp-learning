@@ -33,6 +33,10 @@
     isEditing = true;
   }
 
+  async function assignAgain() {
+    await practiceApi.assign(call.scenario.id, [call.profileId], null, '');
+  }
+
   async function save() {
     const levels = Object.entries(skillLevels)
       .filter((entry): entry is [string, number] => entry[1] !== null)
@@ -57,31 +61,25 @@
         {$t('practice.trainer_review.title')}
       </p>
       {#if canReview && isEnded && !isEditing}
-        <Button size="xs" variant="outline" onclick={startEditing} testId="practice-trainer-review-edit">
-          {$t(review ? 'practice.trainer_review.edit' : 'practice.trainer_review.add')}
-        </Button>
+        <span class="flex gap-2">
+          <Button
+            size="xs"
+            variant="ghost"
+            loading={practiceApi.isAssigning}
+            onclick={assignAgain}
+            testId="practice-assign-again"
+          >
+            {$t('practice.assign.again')}
+          </Button>
+          <Button size="xs" variant="outline" onclick={startEditing} testId="practice-trainer-review-edit">
+            {$t(review ? 'practice.trainer_review.edit' : 'practice.trainer_review.add')}
+          </Button>
+        </span>
       {/if}
     </div>
 
     {#if isEditing}
       <div class="mt-3 flex flex-col gap-3">
-        <NumberField
-          label={$t('practice.trainer_review.score')}
-          helperMessage={$t('practice.trainer_review.score_helper')}
-          bind:value={draft.score}
-          min={0}
-          max={100}
-          integer
-          allowEmpty
-          errorMessage={practiceApi.errors.score ?? ''}
-        />
-        <TextareaField
-          label={$t('practice.trainer_review.comment')}
-          placeholder={$t('practice.trainer_review.comment_placeholder')}
-          bind:value={draft.comment}
-          rows={4}
-          errorMessage={practiceApi.errors.comment ?? ''}
-        />
         {#if call.skills.length}
           <div>
             <p class="text-sm font-medium">{$t('skills.call.review_title')}</p>
@@ -93,13 +91,33 @@
                   <SkillLevelPicker
                     bind:value={skillLevels[skill.skillId]}
                     levelDescriptors={skill.levelDescriptors}
+                    targetLevel={call.passLevel}
                     name={`review-${call.id}-${skill.skillId}`}
                   />
                 </div>
               {/each}
             </div>
           </div>
+        {:else}
+          <NumberField
+            label={$t('practice.trainer_review.score')}
+            helperMessage={$t('practice.trainer_review.score_helper')}
+            bind:value={draft.score}
+            min={0}
+            max={100}
+            integer
+            allowEmpty
+            errorMessage={practiceApi.errors.score ?? ''}
+          />
         {/if}
+        <TextareaField
+          label={$t('practice.trainer_review.comment')}
+          placeholder={$t('practice.trainer_review.comment_placeholder')}
+          bind:value={draft.comment}
+          rows={4}
+          errorMessage={practiceApi.errors.comment ?? ''}
+        />
+
         <div class="flex justify-end gap-2">
           <Button size="sm" variant="outline" onclick={() => (isEditing = false)}>
             {$t('practice.trainer_review.cancel')}

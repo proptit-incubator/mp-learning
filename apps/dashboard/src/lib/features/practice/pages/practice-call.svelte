@@ -44,6 +44,7 @@
 
     loadedOrgId = organizationId;
     if (!practiceApi.scenarios) void practiceApi.listScenarios();
+    if (!practiceApi.home) void practiceApi.loadHome();
     if (!practiceApi.capabilities) void practiceApi.loadCapabilities();
     if ($isOrgTeamMember && !practiceApi.managedScenarios) void practiceApi.listManagedScenarios(true);
   });
@@ -56,6 +57,7 @@
       null
   );
   const scenario = $derived(controller.call?.scenario ?? listedScenario);
+  const gradedScenario = $derived(practiceApi.home?.scenarios.find((item) => item.id === scenarioId) ?? null);
   const isLoadingScenario = $derived(
     !scenario && (practiceApi.scenarios === null || ($isOrgTeamMember && practiceApi.managedScenarios === null))
   );
@@ -85,7 +87,10 @@
   async function handleEnd() {
     await controller.end();
 
-    if (controller.phase === 'ended') void practiceApi.listHistory();
+    if (controller.phase === 'ended') {
+      void practiceApi.listHistory();
+      void practiceApi.loadHome();
+    }
   }
 </script>
 
@@ -243,7 +248,11 @@
         {#if controller.phase === 'ended' && controller.call}
           <CallFeedbackCard call={controller.call} />
         {/if}
-        <ScenarioBriefCard {scenario} />
+        <ScenarioBriefCard
+          {scenario}
+          skills={gradedScenario?.skills ?? []}
+          passLevel={gradedScenario?.passLevel ?? null}
+        />
       </aside>
     </div>
   {/if}

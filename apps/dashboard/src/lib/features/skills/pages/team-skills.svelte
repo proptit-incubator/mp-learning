@@ -9,6 +9,7 @@
   import { t } from '$lib/utils/functions/translations';
   import { skillsApi } from '../api/skills.svelte';
   import SkillHeatmap from '../components/skill-heatmap.svelte';
+  import TeamActions from '../components/team-actions.svelte';
 
   const ALL_ROLES = 'all';
 
@@ -62,6 +63,7 @@
       {:else if skillsApi.team.columns.length === 0}
         <Empty title={$t('skills.map.empty_title')} description={$t('skills.map.empty_description')} icon={UsersRoundIcon} />
       {:else}
+        <TeamActions actions={skillsApi.team.actions} />
         <SkillHeatmap team={skillsApi.team} memberHref={(profileId) => `/lms/skills/${profileId}`} />
       {/if}
     {/snippet}

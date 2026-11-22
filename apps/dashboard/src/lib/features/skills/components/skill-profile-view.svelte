@@ -13,6 +13,7 @@
   import { calDateDiff } from '$lib/utils/functions/date';
   import { skillLevelKey, skillSourceKey } from '../utils/skill-levels';
   import type { SkillProfile, SkillProfileEntry } from '../utils/types';
+  import { practiceApi } from '$features/practice/api/practice.svelte';
   import RateSkillDialog from './rate-skill-dialog.svelte';
   import SkillLevelBadge from './skill-level-badge.svelte';
 
@@ -34,6 +35,23 @@
   );
   const canRate = $derived(profile.viewer.isSelf || profile.viewer.canRateAsManager);
   const recommendationsBySkill = $derived(new Map(profile.recommendations.map((item) => [item.skillId, item])));
+
+  const assignedScenarioIds = $derived(new Set(profile.assignments.map((assignment) => assignment.scenarioId)));
+
+  async function assignScenario(scenarioId: string) {
+    const assigned = await practiceApi.assign(scenarioId, [profile.employee.profileId], null, '');
+    if (assigned !== null) onChanged();
+  }
+
+  async function cancelAssignment(assignmentId: string) {
+    if (await practiceApi.cancelAssignment(assignmentId)) onChanged();
+  }
+
+  function formatDueDate(dueDate: string): string {
+    const [year, month, day] = dueDate.split('-');
+
+    return `${day}/${month}/${year}`;
+  }
 
   function openRating(entry: SkillProfileEntry) {
     rating = entry;
@@ -68,6 +86,32 @@
       <p class="ui:text-muted-foreground mt-3 text-sm">{$t('skills.profile.no_role_hint')}</p>
     {/if}
   </section>
+
+  {#if profile.assignments.length}
+    <section class="rounded-lg border p-4" data-testid="skill-profile-assignments">
+      <h2 class="text-sm font-semibold">{$t('practice.assign.open_title')}</h2>
+      <ul class="mt-2 divide-y">
+        {#each profile.assignments as assignment (assignment.id)}
+          <li class="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
+            <span class="min-w-0">
+              <a href={`/lms/practice/${assignment.scenarioId}`} class="font-medium hover:underline"
+                >{assignment.scenarioTitle}</a
+              >
+              <span class="ui:text-muted-foreground block text-xs">
+                {assignment.assignedByName ?? ''}
+                {#if assignment.dueDate}· {$t('practice.assign.due', { date: formatDueDate(assignment.dueDate) })}{/if}
+              </span>
+            </span>
+            {#if profile.viewer.canAssignPractice}
+              <Button size="xs" variant="ghost" onclick={() => cancelAssignment(assignment.id)}>
+                {$t('practice.assign.cancel')}
+              </Button>
+            {/if}
+          </li>
+        {/each}
+      </ul>
+    </section>
+  {/if}
 
   {#snippet skillRow(entry: SkillProfileEntry)}
     {@const recommendation = recommendationsBySkill.get(entry.skill.id)}
@@ -144,10 +188,24 @@
                 <p class="mb-1 text-xs font-medium">{$t('skills.profile.next_steps')}</p>
                 <ul class="space-y-1">
                   {#each recommendation.scenarios as scenario (scenario.id)}
-                    <li>
+                    <li class="flex items-center justify-between gap-2">
                       <a href={`/lms/practice/${scenario.id}`} class="inline-flex items-center gap-2 hover:underline">
                         <PhoneCallIcon size={14} class="ui:text-primary shrink-0" />{scenario.title}
                       </a>
+                      {#if profile.viewer.canAssignPractice}
+                        {#if assignedScenarioIds.has(scenario.id)}
+                          <span class="ui:text-muted-foreground shrink-0 text-xs">{$t('practice.assign.assigned')}</span>
+                        {:else}
+                          <Button
+                            size="xs"
+                            variant="outline"
+                            loading={practiceApi.isAssigning}
+                            onclick={() => assignScenario(scenario.id)}
+                          >
+                            {$t('practice.assign.action')}
+                          </Button>
+                        {/if}
+                      {/if}
                     </li>
                   {/each}
                   {#each recommendation.courses as course (course.id)}

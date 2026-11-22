@@ -210,14 +210,6 @@
             bind:value={draft.tip}
             errorMessage={practiceApi.errors.tip}
           />
-          <TextareaField
-            label={$t('practice.admin.form.criteria')}
-            placeholder={$t('practice.admin.form.criteria_placeholder')}
-            helperMessage={$t('practice.admin.form.criteria_helper')}
-            bind:value={draft.evaluationCriteria}
-            errorMessage={practiceApi.errors.evaluationCriteria}
-            rows={4}
-          />
           <Field.Field>
             <Field.Label>{$t('practice.admin.form.skills')}</Field.Label>
             <Field.Description>{$t('practice.admin.form.skills_hint')}</Field.Description>
@@ -228,6 +220,14 @@
               onchange={(skillIds) => (draft.skillIds = skillIds)}
             />
           </Field.Field>
+          <TextareaField
+            label={$t('practice.admin.form.criteria')}
+            placeholder={$t('practice.admin.form.criteria_placeholder')}
+            helperMessage={$t('practice.admin.form.criteria_helper')}
+            bind:value={draft.evaluationCriteria}
+            errorMessage={practiceApi.errors.evaluationCriteria}
+            rows={4}
+          />
         </Field.Group>
       </Field.Set>
     </Field.Group>

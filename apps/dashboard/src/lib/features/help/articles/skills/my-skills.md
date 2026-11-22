@@ -34,4 +34,4 @@ Bấm vào tên kỹ năng để mở chi tiết:
 
 > **Lưu ý:** tự đánh giá được hiển thị để so sánh, nhưng chỉ quyết định mức của bạn khi chưa có nguồn nào khác. Cách nhanh nhất để có mức đáng tin là luyện gọi các tình huống trong mục **Gợi ý để lên mức**.
 
-Xem thêm: [Kỹ năng trong MP Learning](/help/skills/overview), [Luyện gọi được chấm theo kỹ năng](/help/skills/practice-skill-grading).
+Xem thêm: [Kỹ năng trong MP Learning](/help/skills/overview), [Luyện gọi với khách hàng AI](/help/learning/ai-call-practice).

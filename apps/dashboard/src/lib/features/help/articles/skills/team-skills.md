@@ -19,6 +19,15 @@ Trang **Kỹ năng của đội** (`/lms/skills/team`) cho quản lý thấy nga
 - Dòng **Đạt mục tiêu** ở cuối bảng cho biết bao nhiêu người đã đạt ở mỗi kỹ năng. Cột nào thấp là kỹ năng cả đội cần luyện chung.
 - Chọn vị trí ở ô lọc phía trên để chỉ xem một vị trí.
 
+## Việc nên làm
+
+Phía trên bản đồ có hai danh sách việc, tự cập nhật từ dữ liệu của đội:
+
+- **Kỹ năng cả đội cần luyện**: kỹ năng mà từ một nửa đội trở lên còn dưới mục tiêu, kèm một tình huống luyện gọi phù hợp. Bấm **Giao cho … người** để giao tình huống đó cho đúng những người còn thiếu.
+- **Cuộc gọi chờ nghe lại**: cuộc luyện gọi trong 14 ngày gần đây của đội mà chưa ai nhận xét. Bấm vào để nghe bản ghi, chọn mức cho từng kỹ năng, viết nhận xét, hoặc **Giao luyện lại**.
+
+Trong hồ sơ của từng người, mục **Gợi ý để lên mức** có nút **Giao** bên cạnh mỗi tình huống, và mục **Bài luyện đang giao** cho phép **Thu hồi** bài đã giao.
+
 ## Đánh giá một nhân viên
 
 1. Bấm vào tên nhân viên để mở hồ sơ kỹ năng.

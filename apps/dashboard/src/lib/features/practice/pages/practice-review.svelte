@@ -6,7 +6,7 @@
   import PhoneOffIcon from '@lucide/svelte/icons/phone-off';
   import RotateCcwIcon from '@lucide/svelte/icons/rotate-ccw';
 
-  import { currentOrg, isOrgTeamMember } from '$lib/utils/store/org';
+  import { currentOrg } from '$lib/utils/store/org';
   import { profile } from '$lib/utils/store/user';
   import { t } from '$lib/utils/functions/translations';
   import { practiceApi } from '$features/practice/api/practice.svelte';
@@ -102,7 +102,7 @@
       <ScenarioBriefCard scenario={call.scenario} />
       <div class="flex min-w-0 flex-col gap-6">
         <CallInfoCard {call} />
-        <CallReviewCard {call} canReview={$isOrgTeamMember === true} onSaved={(updated) => (call = updated)} />
+        <CallReviewCard {call} canReview={call.canReview} onSaved={(updated) => (call = updated)} />
       </div>
     </div>
 

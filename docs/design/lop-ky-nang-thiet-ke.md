@@ -58,3 +58,14 @@ Mức hiển thị lấy theo nguồn có thứ bậc cao nhất đang có dữ 
 ## Để giai đoạn sau
 
 Đánh giá của đồng nghiệp, lộ trình nhiều loại mục, kiểm tra đầu vào, kiểm tra để gia hạn, ôn tập giãn cách, giao luyện tập, cổng thực hành cho nhân viên mới, công cụ kỹ năng trong MCP.
+
+## Bản làm lại ngày 22/11/2026: một vòng lặp, một thước đo
+
+Bản đầu để hai thước đo chạy song song trong luyện gọi (tiêu chí AI tự đặt tên và mức kỹ năng), và hai trang Luyện gọi, Kỹ năng rời nhau. Bản làm lại sửa như sau:
+
+- **Kỹ năng là tiêu chí chấm duy nhất** của tình huống có gắn kỹ năng. AI chỉ chọn mức cho từng kỹ năng, kèm câu làm căn cứ và một câu gợi ý nói tốt hơn. Điểm và Đạt/Chưa đạt tính bằng công thức từ các mức (`gradePracticeSkills`), không do AI tự cho. Ô tiêu chí tự do trở thành "lưu ý riêng khi chấm"; tình huống chưa gắn kỹ năng vẫn chấm theo ô này.
+- **Đạt** khi mọi kỹ năng từ mức cần đạt của độ khó: Dễ cần Cơ bản, Trung bình và Khó cần Thành thạo.
+- **Trang luyện tập của nhân viên** (`GET /practice/home`): bài được giao, "Nên luyện tiếp" theo kỹ năng xa mục tiêu nhất (`pickPracticeRecommendations`), danh mục có kỹ năng và tiến độ cá nhân, thẻ kỹ năng của tôi.
+- **Giao bài luyện** (`practice_assignment`, migration 0056): L&D giao cho bất kỳ ai, quản lý giao cho cây báo cáo. Cuộc gọi Đạt tự đóng bài được giao.
+- **Quản lý nghe lại cuộc gọi của cấp dưới** và chọn mức kỹ năng (nguồn `REVIEW`). Trang Kỹ năng của đội có danh sách việc: kỹ năng nửa đội còn thiếu kèm nút giao, và cuộc gọi chờ nghe lại.
+- **Bộ mẫu** gồm 6 kỹ năng có mô tả mức đi cùng 6 tình huống; trợ lý soạn tình huống chọn kỹ năng từ thư viện.
