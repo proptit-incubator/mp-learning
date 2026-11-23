@@ -1,5 +1,7 @@
 <script lang="ts">
+  import { onMount } from 'svelte';
   import { InputField } from '@cio/ui/custom/input-field';
+  import { NumberField } from '@cio/ui/custom/number-field';
   import { t } from '$lib/utils/functions/translations';
   import { lessonApi, courseApi } from '$features/course/api';
   import { profile } from '$lib/utils/store/user';
@@ -26,14 +28,19 @@
   // INTERNAL STATE
   // ============================================
   let title = $state('');
+  let position = $state<number | null>(null);
   let isSubmitting = $state(false);
+
+  onMount(() => {
+    position = order ?? getNextOrder();
+  });
 
   // ============================================
   // COMPUTED VALUES
   // ============================================
 
   // Can the user proceed? Title must not be empty and user must have permission
-  const canProceed = $derived(title.trim().length > 0 && canCreate);
+  const canProceed = $derived(title.trim().length > 0 && position !== null && position >= 1 && canCreate);
 
   // ============================================
   // SYNC STATE TO BINDABLE (parent has bind:stepperState)
@@ -70,7 +77,7 @@
       isSubmitting = true;
       try {
         // Calculate order if not provided
-        const finalOrder = order ?? getNextOrder();
+        const finalOrder = position ?? order ?? getNextOrder();
         const trimmedTitle = title.trim();
 
         const createdSection = await lessonApi.createSection(
@@ -116,6 +123,7 @@
     // Called when modal opens to reset state
     reset() {
       title = '';
+      position = order ?? getNextOrder();
       isSubmitting = false;
       stepperState = { ...SECTION_STEPPER_DEFAULT_STATE };
     }
@@ -142,4 +150,13 @@
   className="w-full"
   isRequired={true}
   placeholder={$t('course.navItem.lessons.add_content_section_title_placeholder')}
+/>
+<NumberField
+  label={$t('course.navItem.lessons.add_content_section_order')}
+  bind:value={position}
+  min={1}
+  integer={true}
+  isRequired={true}
+  className="mt-4 w-full"
+  helperMessage={$t('course.navItem.lessons.add_content_section_order_help')}
 />

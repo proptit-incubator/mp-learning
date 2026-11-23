@@ -34,7 +34,8 @@
     initialChatTemplateId,
     clearInitialChatModel,
     clearInitialChatPrompt,
-    clearInitialChatTemplateId
+    clearInitialChatTemplateId,
+    getActiveConversationStorageKey
   } from '$features/ai-assistant/utils/store';
   import { get } from 'svelte/store';
   import { snackbar } from '$features/ui/snackbar/store';
@@ -173,13 +174,9 @@
     }
   });
 
-  function getStorageKey(courseId: string) {
-    return `ai-chat-active-${courseId}`;
-  }
-
   function getActiveConversationId(courseId: string): string | null {
     try {
-      return localStorage.getItem(getStorageKey(courseId));
+      return localStorage.getItem(getActiveConversationStorageKey(courseId));
     } catch {
       return null;
     }
@@ -190,9 +187,9 @@
 
     try {
       if (conversationId) {
-        localStorage.setItem(getStorageKey(courseId), conversationId);
+        localStorage.setItem(getActiveConversationStorageKey(courseId), conversationId);
       } else {
-        localStorage.removeItem(getStorageKey(courseId));
+        localStorage.removeItem(getActiveConversationStorageKey(courseId));
       }
     } catch {
       // localStorage unavailable

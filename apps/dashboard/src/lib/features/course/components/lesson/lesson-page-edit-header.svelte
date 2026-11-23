@@ -1,7 +1,7 @@
 <script lang="ts">
-  import LockIcon from '@lucide/svelte/icons/lock';
+  import EyeIcon from '@lucide/svelte/icons/eye';
+  import EyeOffIcon from '@lucide/svelte/icons/eye-off';
   import { Spinner } from '@cio/ui/base/spinner';
-  import UnlockIcon from '@lucide/svelte/icons/lock-open';
   import TrashIcon from '@lucide/svelte/icons/trash';
   import { IconButton } from '@cio/ui/custom/icon-button';
   import { InputField } from '@cio/ui/custom/input-field';
@@ -82,9 +82,9 @@
       <div class="flex flex-wrap items-center justify-end gap-2">
         <IconButton onclick={onToggleLock} aria-label={lockLabel} title={lockLabel}>
           {#if isUnlocked}
-            <UnlockIcon size={18} />
+            <EyeIcon size={18} />
           {:else}
-            <LockIcon size={18} />
+            <EyeOffIcon size={18} />
           {/if}
         </IconButton>
 

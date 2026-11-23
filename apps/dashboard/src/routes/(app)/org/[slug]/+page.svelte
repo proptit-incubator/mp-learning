@@ -9,10 +9,13 @@
   import { t } from '$lib/utils/functions/translations';
   import { CourseCreator } from '@cio/ui/custom/course-creator';
   import { aiAssistantApi } from '$features/ai-assistant/api/ai-assistant.svelte';
+  import ChatSessionSidebar from '$features/ai-assistant/chat-session-sidebar.svelte';
+  import type { ChatSessionItem } from '$features/ai-assistant/utils/types';
   import { courseApi } from '$features/course/api';
   import HomeTemplateSection from '$features/course/components/home-template-section.svelte';
   import {
     initialChatFiles,
+    rememberActiveConversation,
     setInitialChatModel,
     setInitialChatPrompt,
     setInitialChatTemplateId
@@ -27,7 +30,7 @@
   import GraduationCapIcon from '@lucide/svelte/icons/graduation-cap';
   import CompassIcon from '@lucide/svelte/icons/compass';
   import AwardIcon from '@lucide/svelte/icons/award';
-  import { currentOrgPath, isFreePlan } from '$lib/utils/store/org';
+  import { currentOrg, currentOrgPath, isFreePlan } from '$lib/utils/store/org';
   import { aiEnabled } from '$lib/utils/store/ai';
   import { openUpgradeModal } from '$lib/utils/store/upgrade-modal';
   import { AI_CHAT_MODEL_STORAGE_KEY, AI_DOCUMENT_ACCEPT } from '$features/ai-assistant/utils/constants';
@@ -47,6 +50,33 @@
       goto(`${$currentOrgPath}/dash`);
     }
   });
+
+  let listedRecentSessionsOrgId = '';
+
+  $effect(() => {
+    const organizationId = $currentOrg.id;
+    if (!organizationId || $aiEnabled !== true || organizationId === listedRecentSessionsOrgId) return;
+
+    listedRecentSessionsOrgId = organizationId;
+    void aiAssistantApi.listRecentConversations();
+  });
+
+  const recentSessions = $derived<ChatSessionItem[]>(
+    (aiAssistantApi.recentConversations ?? []).map((conversation) => ({
+      id: conversation.id,
+      title: conversation.title,
+      updatedAt: conversation.updatedAt,
+      subtitle: conversation.courseTitle
+    }))
+  );
+
+  function openRecentSession(session: ChatSessionItem) {
+    const conversation = aiAssistantApi.recentConversations?.find((item) => item.id === session.id);
+    if (!conversation) return;
+
+    rememberActiveConversation(conversation.courseId, conversation.id);
+    goto(resolve(`/courses/${conversation.courseId}/lessons`, {}));
+  }
 
   const steps: { key: CreatingStep; label: string }[] = [
     { key: 'reading', label: t.get('course.creator.drafting.step_reading') },
@@ -256,101 +286,113 @@
     </div>
   </div>
 {:else}
-  <div class="flex min-h-[90vh] items-center justify-center px-4 py-12">
-    <div class="w-full max-w-3xl">
-      <CourseCreator
-        heading={$t('course.creator.heading')}
-        placeholder={$t('course.creator.placeholder')}
-        bind:prompt={composerPrompt}
-        model={selectedModel}
-        levelOptions={[
-          { value: 'beginner', label: $t('course.creator.level.beginner') },
-          { value: 'intermediate', label: $t('course.creator.level.intermediate') },
-          { value: 'advanced', label: $t('course.creator.level.advanced') }
-        ]}
-        lockedModelIds={$isFreePlan ? paidModelIds : []}
-        onModelChange={handleModelChange}
-        onLockedModelSelect={handleLockedModelSelect}
-        onsubmit={handleCreate}
-      >
-        {#snippet attachments()}
-          {#if attachedFiles.length}
-            <ul class="mt-2 flex flex-wrap gap-2" aria-label={$t('course.creator.attachments_label')}>
-              {#each attachedFiles as file, index (`${file.name}-${index}`)}
-                <li class="ui:bg-muted flex max-w-full items-center gap-1.5 rounded-md py-1 pr-1 pl-2 text-xs">
-                  <FileTextIcon size={12} class="ui:text-primary shrink-0" />
-                  <span class="max-w-[16rem] truncate">{file.name}</span>
-                  <button
-                    type="button"
-                    class="ui:text-muted-foreground ui:hover:text-foreground rounded p-0.5"
-                    aria-label={$t('ai_assistant.remove_document', { name: file.name })}
-                    onclick={() => removeAttachedFile(index)}
-                  >
-                    <XIcon size={12} />
-                  </button>
-                </li>
-              {/each}
-            </ul>
-          {/if}
-        {/snippet}
-        {#snippet toolbar()}
-          <input
-            bind:this={fileInput}
-            type="file"
-            multiple
-            accept={AI_DOCUMENT_ACCEPT}
-            class="hidden"
-            onchange={handleFilesPicked}
-          />
-          <button
-            type="button"
-            class="ui:text-muted-foreground ui:hover:bg-muted ui:hover:text-foreground flex size-9 items-center justify-center rounded-md transition-colors disabled:pointer-events-none disabled:opacity-40"
-            disabled={attachedFiles.length >= MAX_CHAT_ATTACHMENTS}
-            title={$t('course.creator.attach_hint')}
-            aria-label={$t('course.creator.attach')}
-            onclick={() => fileInput?.click()}
-          >
-            <PaperclipIcon size={16} />
-          </button>
-        {/snippet}
-      </CourseCreator>
+  <div class="flex min-h-[90vh]">
+    <ChatSessionSidebar
+      class="ui:bg-card ui:shadow-card sticky top-4 my-4 ms-4 hidden h-[calc(100svh-6rem)] w-64 shrink-0 rounded-2xl border lg:flex"
+      heading={$t('ai_assistant.sessions.recent_heading')}
+      sessions={recentSessions}
+      loading={aiAssistantApi.recentConversations === null}
+      onSelect={openRecentSession}
+    />
 
-      <p class="ui:text-muted-foreground my-3 text-center text-sm font-medium">
-        {$t('course.creator.template.heading')}
-      </p>
-      <div class="grid gap-3 sm:grid-cols-3">
-        {#each COURSE_TEMPLATES as template (template.id)}
-          {@const display = DISPLAY_BY_ID[template.id]}
-          {@const isSelected = selectedTemplateId === template.id}
-          <button
-            type="button"
-            class="group ui:focus-visible:ring-ring/50 flex h-full min-h-[168px] w-full cursor-pointer flex-col items-start gap-3 rounded-2xl border p-5 text-left transition-colors focus-visible:ring-[3px] focus-visible:outline-none sm:p-6 {isSelected
-              ? 'ui:bg-primary/5 ui:border-primary ui:ring-primary/20 ring-2'
-              : 'ui:bg-card ui:border-border ui:hover:border-primary'}"
-            onclick={() => selectTemplate(template)}
-            aria-label={$t(display.titleKey)}
-            aria-pressed={isSelected}
-          >
-            <div class="ui:text-primary ui:bg-primary/10 flex size-10 shrink-0 items-center justify-center rounded-lg">
-              {#if display.iconName === 'GraduationCap'}
-                <GraduationCapIcon class="size-6" />
-              {:else if display.iconName === 'Compass'}
-                <CompassIcon class="size-6" />
-              {:else}
-                <AwardIcon class="size-6" />
-              {/if}
-            </div>
-            <span class="ui:text-foreground text-sm leading-tight font-semibold">
-              {$t(display.titleKey)}
-            </span>
-            <span class="ui:text-muted-foreground text-xs leading-snug">
-              {$t(display.descriptionKey)}
-            </span>
-          </button>
-        {/each}
+    <div class="flex min-w-0 flex-1 items-center justify-center px-4 py-12">
+      <div class="w-full max-w-3xl">
+        <CourseCreator
+          heading={$t('course.creator.heading')}
+          placeholder={$t('course.creator.placeholder')}
+          bind:prompt={composerPrompt}
+          model={selectedModel}
+          levelOptions={[
+            { value: 'beginner', label: $t('course.creator.level.beginner') },
+            { value: 'intermediate', label: $t('course.creator.level.intermediate') },
+            { value: 'advanced', label: $t('course.creator.level.advanced') }
+          ]}
+          lockedModelIds={$isFreePlan ? paidModelIds : []}
+          onModelChange={handleModelChange}
+          onLockedModelSelect={handleLockedModelSelect}
+          onsubmit={handleCreate}
+        >
+          {#snippet attachments()}
+            {#if attachedFiles.length}
+              <ul class="mt-2 flex flex-wrap gap-2" aria-label={$t('course.creator.attachments_label')}>
+                {#each attachedFiles as file, index (`${file.name}-${index}`)}
+                  <li class="ui:bg-muted flex max-w-full items-center gap-1.5 rounded-md py-1 pr-1 pl-2 text-xs">
+                    <FileTextIcon size={12} class="ui:text-primary shrink-0" />
+                    <span class="max-w-[16rem] truncate">{file.name}</span>
+                    <button
+                      type="button"
+                      class="ui:text-muted-foreground ui:hover:text-foreground rounded p-0.5"
+                      aria-label={$t('ai_assistant.remove_document', { name: file.name })}
+                      onclick={() => removeAttachedFile(index)}
+                    >
+                      <XIcon size={12} />
+                    </button>
+                  </li>
+                {/each}
+              </ul>
+            {/if}
+          {/snippet}
+          {#snippet toolbar()}
+            <input
+              bind:this={fileInput}
+              type="file"
+              multiple
+              accept={AI_DOCUMENT_ACCEPT}
+              class="hidden"
+              onchange={handleFilesPicked}
+            />
+            <button
+              type="button"
+              class="ui:text-muted-foreground ui:hover:bg-muted ui:hover:text-foreground flex size-9 items-center justify-center rounded-md transition-colors disabled:pointer-events-none disabled:opacity-40"
+              disabled={attachedFiles.length >= MAX_CHAT_ATTACHMENTS}
+              title={$t('course.creator.attach_hint')}
+              aria-label={$t('course.creator.attach')}
+              onclick={() => fileInput?.click()}
+            >
+              <PaperclipIcon size={16} />
+            </button>
+          {/snippet}
+        </CourseCreator>
+
+        <p class="ui:text-muted-foreground my-3 text-center text-sm font-medium">
+          {$t('course.creator.template.heading')}
+        </p>
+        <div class="grid gap-3 sm:grid-cols-3">
+          {#each COURSE_TEMPLATES as template (template.id)}
+            {@const display = DISPLAY_BY_ID[template.id]}
+            {@const isSelected = selectedTemplateId === template.id}
+            <button
+              type="button"
+              class="group ui:focus-visible:ring-ring/50 flex h-full min-h-[168px] w-full cursor-pointer flex-col items-start gap-3 rounded-2xl border p-5 text-left transition-colors focus-visible:ring-[3px] focus-visible:outline-none sm:p-6 {isSelected
+                ? 'ui:bg-primary/5 ui:border-primary ui:ring-primary/20 ring-2'
+                : 'ui:bg-card ui:border-border ui:hover:border-primary'}"
+              onclick={() => selectTemplate(template)}
+              aria-label={$t(display.titleKey)}
+              aria-pressed={isSelected}
+            >
+              <div
+                class="ui:text-primary ui:bg-primary/10 flex size-10 shrink-0 items-center justify-center rounded-lg"
+              >
+                {#if display.iconName === 'GraduationCap'}
+                  <GraduationCapIcon class="size-6" />
+                {:else if display.iconName === 'Compass'}
+                  <CompassIcon class="size-6" />
+                {:else}
+                  <AwardIcon class="size-6" />
+                {/if}
+              </div>
+              <span class="ui:text-foreground text-sm leading-tight font-semibold">
+                {$t(display.titleKey)}
+              </span>
+              <span class="ui:text-muted-foreground text-xs leading-snug">
+                {$t(display.descriptionKey)}
+              </span>
+            </button>
+          {/each}
+        </div>
+
+        <HomeTemplateSection />
       </div>
-
-      <HomeTemplateSection />
     </div>
   </div>
 {/if}

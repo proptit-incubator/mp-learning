@@ -3,7 +3,7 @@ import { writable } from 'svelte/store';
 export const courseMetaDeta = writable<{
   view: 'grid' | 'list';
 }>({
-  view: 'list'
+  view: 'grid'
 });
 
 export const createCourseModal = writable({

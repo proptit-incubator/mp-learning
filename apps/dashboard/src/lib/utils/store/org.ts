@@ -80,10 +80,22 @@ export const isPrimaryWorkspace = derived(
   ($currentOrg) => Boolean($currentOrg.id) && !$currentOrg.parentOrganizationId
 );
 export const orgTeam = writable<OrgTeamMember[]>([]);
-export const isOrgAdmin = derived(currentOrg, ($currentOrg) => {
-  if ($currentOrg.roleId === 0) return null;
 
-  return $currentOrg.roleId === ROLE.ADMIN;
+/** Course a staff member is previewing as a learner, in place, without signing in elsewhere. */
+export const studentPreviewCourseId = writable<string | null>(null);
+
+/** The org role the UI renders for: a staff member previewing a course is shown the learner UI. */
+export const effectiveOrgRoleId = derived([currentOrg, studentPreviewCourseId], ([$currentOrg, $previewCourseId]) => {
+  const roleId = $currentOrg.roleId ?? 0;
+  if (roleId === 0) return 0;
+
+  return $previewCourseId ? ROLE.STUDENT : roleId;
+});
+
+export const isOrgAdmin = derived(effectiveOrgRoleId, ($roleId) => {
+  if ($roleId === 0) return null;
+
+  return $roleId === ROLE.ADMIN;
 });
 
 /** True when the user can manage an org (admin dashboard), not a student-only member. */
@@ -94,10 +106,10 @@ export function isOrgManagerRole(roleId: number): boolean {
 /** Orgs where the user is ADMIN or TUTOR — eligible for the admin org switcher. */
 export const managedOrgs = derived(orgs, ($orgs) => $orgs.filter((org) => isOrgManagerRole(org.roleId)));
 
-export const isOrgTeamMember = derived(currentOrg, ($currentOrg) => {
-  if ($currentOrg.roleId === 0) return null;
+export const isOrgTeamMember = derived(effectiveOrgRoleId, ($roleId) => {
+  if ($roleId === 0) return null;
 
-  return isOrgManagerRole($currentOrg.roleId);
+  return isOrgManagerRole($roleId);
 });
 
 export const currentOrgPlan = derived(currentOrg, ($currentOrg) => getActiveOrgPlan($currentOrg.plans));

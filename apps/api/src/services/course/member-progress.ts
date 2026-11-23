@@ -153,8 +153,7 @@ export async function getCourseMemberProgressSummaries(
   ]);
 
   const course = courseRows[0];
-  const isContentGroupingEnabled = course?.metadata?.isContentGroupingEnabled ?? true;
-  const trackableSkeleton = buildOrderedTrackableItems(contentRows, isContentGroupingEnabled);
+  const trackableSkeleton = buildOrderedTrackableItems(contentRows, true);
 
   const groupMemberIds = profileIds
     .map((profileId) => membershipByProfileId.get(profileId)?.groupMemberId)

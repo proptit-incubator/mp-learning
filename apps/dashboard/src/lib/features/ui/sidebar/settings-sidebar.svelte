@@ -41,7 +41,7 @@
   const currentPath = $derived($currentOrgPath);
 </script>
 
-<Sidebar.Root collapsible="offcanvas" data-tone="ink">
+<Sidebar.Root collapsible="offcanvas">
   <Sidebar.Header class="gap-3 px-3! pt-4!">
     <div class="flex items-center justify-between gap-1">
       <a

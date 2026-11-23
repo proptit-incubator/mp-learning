@@ -107,6 +107,17 @@ export type AgentHistoryData = AgentHistoryGetSuccess['data'];
 
 export type AgentConversationSummary = AgentHistoryData[number];
 
+export type AgentRecentHistoryRequest = typeof classroomio.agent.history.recent.$get;
+export type AgentRecentHistorySuccess = Extract<InferResponseType<AgentRecentHistoryRequest>, { success: true }>;
+export type AgentRecentConversation = AgentRecentHistorySuccess['data'][number];
+
+export interface ChatSessionItem {
+  id: string;
+  title: string | null;
+  updatedAt: string;
+  subtitle?: string;
+}
+
 export type AgentConversationRequest = (typeof classroomio.agent.history)[':conversationId']['$get'];
 export type AgentConversationSuccess = Extract<InferResponseType<AgentConversationRequest>, { success: true }>;
 export type AgentConversation = Omit<AgentConversationSuccess['data'], 'messages'> & {

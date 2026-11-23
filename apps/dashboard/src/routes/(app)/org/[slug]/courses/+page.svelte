@@ -1,6 +1,6 @@
 <script lang="ts">
   import CoursesPage from '$features/course/pages/courses.svelte';
-  import TemplateRow from '$features/course/components/template-row.svelte';
+  import CourseFilterChips from '$features/course/components/course-filter-chips.svelte';
   import { Button } from '@cio/ui/base/button';
   import LayoutTemplateIcon from '@lucide/svelte/icons/layout-template';
   import { CreateCourseButton } from '$features/course/components';
@@ -234,9 +234,6 @@
       </Page.Action>
     {/if}
   </Page.Header>
-  {#if !$isStudentExperience}
-    <TemplateRow />
-  {/if}
   <div class="w-full">
     <Page.Body>
       {#snippet child()}
@@ -248,7 +245,6 @@
           hasMore={hasMoreCourses}
           {isLoadingMore}
           onLoadMore={loadMoreCourses}
-          sectionTitle={$isStudentExperience ? undefined : $t('course_templates.row.yours')}
           emptyTitle={$isStudentExperience || !listIsUnfiltered ? undefined : $t('course_templates.empty.title')}
           emptyDescription={$isStudentExperience || !listIsUnfiltered
             ? undefined
@@ -273,6 +269,17 @@
               {isFiltering}
               onToggleTag={toggleTag}
               onClearFilters={clearFilters}
+            />
+            <CourseFilterChips
+              tagGroups={data.tagGroups}
+              {selectedTags}
+              {publishedStatus}
+              onTagSelect={(tagSlug) => (selectedTags = tagSlug ? [tagSlug] : [])}
+              onStatusSelect={(status) => (publishedStatus = status)}
+              onReset={() => {
+                selectedTags = [];
+                publishedStatus = 'all';
+              }}
             />
           {/snippet}
         </CoursesPage>

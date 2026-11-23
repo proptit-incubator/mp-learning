@@ -1,5 +1,6 @@
 import {
   listChatConversations,
+  listRecentChatConversations,
   getChatConversation,
   createChatConversation,
   saveChatMessages as saveDbChatMessages,
@@ -152,6 +153,7 @@ async function persistChatHistory(courseId: string, userId: string, messages: un
 
 export {
   listChatConversations,
+  listRecentChatConversations,
   getChatConversation,
   createChatConversation,
   deleteChatConversation,

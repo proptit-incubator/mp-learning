@@ -1,4 +1,3 @@
-import { getCourseById } from '@cio/db/queries/course';
 import { getCourseContentItems } from '@cio/db/queries/course/content';
 import type { ContentType } from '@cio/utils/constants';
 import { getCourseOutline } from '@cio/utils/functions/course-content';
@@ -12,11 +11,9 @@ export type CourseOutlineSummaryEntry =
   | ({ kind: 'item' } & CourseOutlineSummaryItem);
 
 async function loadCourseContent(courseId: string): Promise<CourseContent> {
-  const [course] = await getCourseById(courseId);
   const rows = await getCourseContentItems(courseId);
-  const isContentGroupingEnabled = course?.metadata?.isContentGroupingEnabled ?? DEFAULT_CONTENT_GROUPING;
 
-  return buildCourseContent(rows, isContentGroupingEnabled);
+  return buildCourseContent(rows, DEFAULT_CONTENT_GROUPING);
 }
 
 function toSummaryItem(item: CourseContentItem): CourseOutlineSummaryItem {

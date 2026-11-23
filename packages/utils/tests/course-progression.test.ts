@@ -152,6 +152,21 @@ describe('computeProgressionAccess', () => {
     });
   });
 
+  it('does not let a hidden item block the items after it', () => {
+    const navigableItems = [
+      lesson('lesson-1', 1, { isComplete: true }),
+      lesson('lesson-2', 2, { isUnlocked: false }),
+      lesson('lesson-3', 3)
+    ];
+
+    const accessById = computeProgressionAccess({
+      navigableItems,
+      progressionMode: 'sequential'
+    });
+
+    expect(accessById.get('lesson-3')).toEqual({ accessible: true, lockReason: null });
+  });
+
   it('does not block progression on lessons with completion policy none', () => {
     const navigableItems = [
       lesson('lesson-1', 1, { isComplete: false, completionPolicy: 'none' }),

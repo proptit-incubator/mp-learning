@@ -14,7 +14,7 @@
 {#if !isOrgLoaded}
   <SidebarSkeleton />
 {:else}
-  <Sidebar.Root collapsible="icon" data-tone="ink">
+  <Sidebar.Root collapsible="icon">
     <Sidebar.Header>
       <OrgLogo context="learner" />
     </Sidebar.Header>

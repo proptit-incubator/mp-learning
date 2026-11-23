@@ -23,7 +23,7 @@
       {#snippet child({ props })}
         <a href={$basePath || '/dash'} {...props}>
           <span
-            class="grid size-9 shrink-0 place-items-center rounded-lg bg-white shadow-[0_1px_0_rgb(255_255_255/40%)_inset,0_4px_12px_-4px_rgb(0_0_0/45%)] group-data-[collapsible=icon]:size-8"
+            class="ui:border-sidebar-border ui:shadow-card grid size-9 shrink-0 place-items-center rounded-lg border bg-white group-data-[collapsible=icon]:size-8"
           >
             <img src={BRAND.mark} alt="" class="size-7 object-contain group-data-[collapsible=icon]:size-6" />
           </span>
@@ -41,7 +41,7 @@
     <Sidebar.MenuItem class="mt-3">
       <Sidebar.MenuButton
         tooltipContent={$t(context === 'admin' ? 'mp_learning.switch_to_learner' : 'mp_learning.switch_to_admin')}
-        class="border border-white/15 bg-white/5"
+        class="ui:border-sidebar-border ui:bg-sidebar-accent border"
       >
         {#snippet child({ props })}
           <a href={context === 'admin' ? '/lms' : `${$currentOrgPath}/dash`} {...props}>

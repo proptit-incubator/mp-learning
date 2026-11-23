@@ -1,4 +1,4 @@
-import { currentOrg, currentOrgPath } from './org';
+import { currentOrgPath, effectiveOrgRoleId } from './org';
 import { derived, writable } from 'svelte/store';
 
 import { PUBLIC_IS_SELFHOSTED } from '$env/static/public';
@@ -14,10 +14,10 @@ export const globalStore = writable<{
   orgSiteName: ''
 });
 
-export const isOrgStudent = derived(currentOrg, ($currentOrg) => {
-  if ($currentOrg.roleId === 0) return null;
+export const isOrgStudent = derived(effectiveOrgRoleId, ($roleId) => {
+  if ($roleId === 0) return null;
 
-  return $currentOrg.roleId === ROLE.STUDENT;
+  return $roleId === ROLE.STUDENT;
 });
 
 /**

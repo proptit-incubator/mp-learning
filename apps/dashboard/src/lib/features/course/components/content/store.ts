@@ -4,8 +4,7 @@ import { writable } from 'svelte/store';
 export const contentCreateStore = writable({
   open: false,
   sectionId: '',
-  initialType: ContentType.Section,
-  skipTypeSelection: false
+  initialType: ContentType.Section
 });
 
 export const contentCreateStoreUtils = {
@@ -13,32 +12,28 @@ export const contentCreateStoreUtils = {
     contentCreateStore.set({
       open: true,
       sectionId,
-      initialType: ContentType.Lesson,
-      skipTypeSelection: false
+      initialType: ContentType.Lesson
     });
   },
   openSection: () => {
     contentCreateStore.set({
       open: true,
       sectionId: '',
-      initialType: ContentType.Section,
-      skipTypeSelection: true
+      initialType: ContentType.Section
     });
   },
   openDefault: () => {
     contentCreateStore.set({
       open: true,
       sectionId: '',
-      initialType: ContentType.Lesson,
-      skipTypeSelection: false
+      initialType: ContentType.Lesson
     });
   },
   close: () => {
     contentCreateStore.set({
       open: false,
       sectionId: '',
-      initialType: ContentType.Lesson,
-      skipTypeSelection: false
+      initialType: ContentType.Lesson
     });
   }
 };

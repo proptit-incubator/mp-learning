@@ -3,6 +3,7 @@
   import { page } from '$app/state';
   import { resolve } from '$app/paths';
   import LockIcon from '@lucide/svelte/icons/lock';
+  import EyeOffIcon from '@lucide/svelte/icons/eye-off';
   import ChevronRightIcon from '@lucide/svelte/icons/chevron-right';
   import * as Collapsible from '@cio/ui/base/collapsible';
   import { ContentType } from '@cio/utils/constants/content';
@@ -98,13 +99,21 @@
   {/if}
   {#if sessionPhase === 'live'}
     <LiveSessionIndicator phase={sessionPhase} />
-  {:else if isContentLocked || isLockedForStudent}
+  {:else if isLockedForStudent}
     <span
       class="shrink-0"
-      title={$t('course.navItem.lessons.add_lesson.lock')}
-      aria-label={$t('course.navItem.lessons.add_lesson.lock')}
+      title={$t('course.navItem.lessons.content_locked_title')}
+      aria-label={$t('course.navItem.lessons.content_locked_title')}
     >
       <LockIcon size={12} />
+    </span>
+  {:else if isContentLocked}
+    <span
+      class="shrink-0"
+      title={$t('course.navItem.lessons.add_lesson.hidden')}
+      aria-label={$t('course.navItem.lessons.add_lesson.hidden')}
+    >
+      <EyeOffIcon size={12} />
     </span>
   {:else if sessionPhase}
     <LiveSessionIndicator phase={sessionPhase} />

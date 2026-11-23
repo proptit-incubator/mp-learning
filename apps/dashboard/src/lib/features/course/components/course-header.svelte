@@ -6,7 +6,6 @@
   import { Button } from '@cio/ui/base/button';
   import ChevronRightIcon from '@lucide/svelte/icons/chevron-right';
   import { page } from '$app/state';
-  import { currentOrgDomain } from '$lib/utils/store/org';
   import { isStudentExperience, isCourseLearnerView } from '$lib/utils/store/app';
   import { isMobileStore } from '@cio/ui/hooks/is-mobile.svelte';
   import { getCourseProgress } from '$features/course/utils/content';
@@ -117,8 +116,4 @@
   </div>
 </header>
 
-<ViewAsStudentModal
-  bind:open={viewAsStudentOpen}
-  courseId={courseApi.course?.id}
-  currentOrgDomain={$currentOrgDomain}
-/>
+<ViewAsStudentModal bind:open={viewAsStudentOpen} courseId={courseApi.course?.id} />

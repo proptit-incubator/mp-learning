@@ -128,7 +128,15 @@ export class CourseTemplateApi extends BaseApiWithErrors {
     }
   }
 
-  async createCourse(templateId: string, title: string, templateTitle: string) {
+  /**
+   * Creates a course from a template and opens it. `beforeOpen` runs with the new course id first, e.g. to set a cover.
+   */
+  async createCourse(
+    templateId: string,
+    title: string,
+    templateTitle: string,
+    beforeOpen?: (courseId: string) => Promise<void>
+  ) {
     const organizationId = get(currentOrg).id;
     const parsed = ZCreateCourseFromTemplate.safeParse({ title, organizationId });
     if (!parsed.success) {
@@ -145,9 +153,10 @@ export class CourseTemplateApi extends BaseApiWithErrors {
             json: parsed.data
           }),
         logContext: 'creating course from template',
-        onSuccess: (response) => {
+        onSuccess: async (response) => {
           orgNavCountsApi.adjustCount('courses', 1);
           snackbar.success(t.get('course_templates.preview.created', { title: templateTitle }));
+          await beforeOpen?.(response.data.id);
           goto(resolve(`/courses/${response.data.id}/lessons`, {}));
         },
         onError: (result) => {

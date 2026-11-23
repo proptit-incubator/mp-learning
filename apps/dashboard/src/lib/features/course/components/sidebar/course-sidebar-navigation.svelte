@@ -29,7 +29,7 @@
   import { courseHasLiveSession } from '$features/course/utils/live-session';
   import { t } from '$lib/utils/functions/translations';
   import { aiEnabled } from '$lib/utils/store/ai';
-  import { currentOrg, currentOrgPath } from '$lib/utils/store/org';
+  import { currentOrg, currentOrgPath, studentPreviewCourseId } from '$lib/utils/store/org';
   import { isStudentExperience } from '$lib/utils/store/app';
   import { getNavItemRoute, getLessonsRoute } from '$features/course/utils/functions';
   import { useSidebar } from '@cio/ui/base/sidebar';
@@ -45,7 +45,9 @@
 
   let { path, id, isStudent = false }: Props = $props();
 
-  const coursesListPath = $derived($isStudentExperience ? '/lms/mylearning' : `${$currentOrgPath}/courses`);
+  const coursesListPath = $derived(
+    $isStudentExperience && !$studentPreviewCourseId ? '/lms/mylearning' : `${$currentOrgPath}/courses`
+  );
 
   const currentPath = $derived(path || page.url.pathname);
   const lessonsRoute = $derived(getLessonsRoute(id));

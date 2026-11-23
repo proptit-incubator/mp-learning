@@ -20,7 +20,7 @@
 {#if !isOrgLoaded}
   <SidebarSkeleton />
 {:else}
-  <Sidebar.Root collapsible="icon" data-tone="ink">
+  <Sidebar.Root collapsible="icon">
     <Sidebar.Header>
       <AppLogo context="admin" />
     </Sidebar.Header>

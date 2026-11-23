@@ -228,7 +228,6 @@
         lessonDownload: $settings.lessonDownload,
         allowSelfEnrollment: $settings.allowSelfEnrollment,
         allowMarkdownExport: $settings.allowMarkdownExport,
-        isContentGroupingEnabled: $settings.isContentGroupingEnabled,
         progressionMode: $settings.progressionMode,
         commentsEnabled: $settings.commentsEnabled,
         welcomeEmailMessage: $settings.welcomeEmailMessage?.trim() ? $settings.welcomeEmailMessage : null
@@ -305,7 +304,6 @@
           allowMarkdownExport: !!course.metadata?.allowMarkdownExport,
           isPublished: !!course.isPublished,
           allowSelfEnrollment,
-          isContentGroupingEnabled: course.metadata?.isContentGroupingEnabled ?? true,
           progressionMode: course.metadata?.progressionMode ?? 'free',
           commentsEnabled: course.metadata?.commentsEnabled ?? true,
           welcomeEmailMessage: course.metadata?.welcomeEmailMessage ?? '',
@@ -728,27 +726,6 @@
         <ReorderMaterialTabs
           bind:tabs={$settings.tabs}
           onchange={() => {
-            hasUnsavedChanges = true;
-          }}
-        />
-      </Field.Field>
-
-      <SettingsSeparator />
-
-      <Field.Field class="scroll-mt-24" orientation="horizontal">
-        <Field.Content>
-          <Field.Label for="content-grouping">
-            <a href="#content-grouping" class="hover:underline"
-              >{$t('course.navItem.settings.content_grouping_title')}</a
-            >
-          </Field.Label>
-          <Field.Description>{$t('course.navItem.settings.content_grouping_description')}</Field.Description>
-        </Field.Content>
-        <Switch
-          id="content-grouping"
-          checked={$settings.isContentGroupingEnabled}
-          onCheckedChange={(checked) => {
-            $settings.isContentGroupingEnabled = checked;
             hasUnsavedChanges = true;
           }}
         />

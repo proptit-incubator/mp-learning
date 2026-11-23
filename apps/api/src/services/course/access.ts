@@ -61,7 +61,6 @@ export async function assertEnrolledStudentContentAccess(params: {
     throw new AppError('Course not found', ErrorCodes.COURSE_NOT_FOUND, 404);
   }
 
-  const isContentGroupingEnabled = course.metadata?.isContentGroupingEnabled ?? DEFAULT_CONTENT_GROUPING;
   const progressionMode = course.metadata?.progressionMode ?? 'free';
 
   await assertStudentCanAccessContent({
@@ -72,13 +71,13 @@ export async function assertEnrolledStudentContentAccess(params: {
     type: params.type,
     progressionMode,
     contentRows: contentItems,
-    isContentGroupingEnabled
+    isContentGroupingEnabled: DEFAULT_CONTENT_GROUPING
   });
 }
 
 /**
- * Ids of the lessons and exercises `profileId` cannot open yet in `courseId`, because they are locked or sit behind
- * sequential progression. Empty for anyone who is not a learner in the course.
+ * Ids of the lessons and exercises `profileId` cannot open yet in `courseId`, because staff hid them or they sit
+ * behind sequential progression. Empty for anyone who is not a learner in the course.
  */
 export async function getLockedContentIds(courseId: string, profileId: string): Promise<Set<string>> {
   const [courseRow, progress, contentRows] = await Promise.all([
@@ -95,10 +94,11 @@ export async function getLockedContentIds(courseId: string, profileId: string): 
     roleId: progress.roleId,
     progressionMode: course.metadata?.progressionMode ?? 'free',
     contentRows,
-    isContentGroupingEnabled: course.metadata?.isContentGroupingEnabled ?? DEFAULT_CONTENT_GROUPING
+    isContentGroupingEnabled: DEFAULT_CONTENT_GROUPING
   });
   const items = annotated.grouped ? annotated.sections.flatMap((section) => section.items) : annotated.items;
-  const lockedItems = items.filter((item) => item.accessible === false);
+  const lockedItemIds = items.filter((item) => item.accessible === false).map((item) => item.id);
+  const hiddenItemIds = contentRows.filter((row) => row.isUnlocked === false).map((row) => row.id);
 
-  return new Set(lockedItems.map((item) => item.id));
+  return new Set([...lockedItemIds, ...hiddenItemIds]);
 }

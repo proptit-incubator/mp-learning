@@ -5,6 +5,8 @@ import type {
   AgentConversation,
   AgentConversationCreateData,
   AgentConversationSummary,
+  AgentRecentConversation,
+  AgentRecentHistoryRequest,
   AgentRunDetail,
   AgentRunSummary,
   AgentStatusData,
@@ -17,6 +19,7 @@ import type { AgentModelId } from '@cio/utils/agent-models';
 class AiAssistantApi extends BaseApiWithErrors {
   status: AgentStatusData | null = $state(null);
   conversations: AgentConversationSummary[] = $state([]);
+  recentConversations: AgentRecentConversation[] | null = $state(null);
   currentConversation: AgentConversation | null = $state(null);
   runs: AgentRunSummary[] = $state([]);
   currentRun: AgentRunDetail | null = $state(null);
@@ -43,6 +46,16 @@ class AiAssistantApi extends BaseApiWithErrors {
       logContext: 'listing conversations',
       onSuccess: (result) => {
         this.conversations = result.data as AgentConversationSummary[];
+      }
+    });
+  }
+
+  async listRecentConversations() {
+    await this.execute<AgentRecentHistoryRequest>({
+      requestFn: () => classroomio.agent.history.recent.$get(),
+      logContext: 'listing recent conversations',
+      onSuccess: (result) => {
+        this.recentConversations = result.data;
       }
     });
   }
@@ -106,6 +119,8 @@ class AiAssistantApi extends BaseApiWithErrors {
       logContext: 'deleting conversation',
       onSuccess: () => {
         this.conversations = this.conversations.filter((c) => c.id !== conversationId);
+        this.recentConversations =
+          this.recentConversations?.filter((conversation) => conversation.id !== conversationId) ?? null;
 
         if (this.currentConversation?.id === conversationId) {
           this.currentConversation = null;

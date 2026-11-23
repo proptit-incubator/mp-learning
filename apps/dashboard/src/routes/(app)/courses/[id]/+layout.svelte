@@ -25,7 +25,8 @@
   import { get } from 'svelte/store';
   import { page } from '$app/state';
   import { profile } from '$lib/utils/store/user';
-  import { isOrgTeamMember } from '$lib/utils/store/org';
+  import { isOrgTeamMember, studentPreviewCourseId } from '$lib/utils/store/org';
+  import StudentPreviewBanner from '$features/course/components/student-preview-banner.svelte';
   import { isCourseLearnerView } from '$lib/utils/store/app';
   import { isMobileStore } from '@cio/ui/hooks/is-mobile.svelte';
   import { CourseMobileBottomNav } from '$features/course/components/mobile';
@@ -83,6 +84,16 @@
 
   const isCourseReady = $derived(loadedCourseId === courseId && !!courseApi.group.id);
 
+  let aiAssistantAutoOpenedForCourseId = '';
+
+  $effect(() => {
+    if (!isCourseReady || $aiEnabled !== true || $isCourseLearnerView || isMobileStore.current) return;
+    if (aiAssistantAutoOpenedForCourseId === courseId) return;
+
+    aiAssistantAutoOpenedForCourseId = courseId;
+    openAiAssistant();
+  });
+
   const user: CourseMember | undefined = $derived(
     courseApi.group.people.find((person) => person.profileId === $profile.id)
   );
@@ -94,6 +105,8 @@
     if (!isCourseReady) return false;
 
     if (!canCheck) return true;
+
+    if ($studentPreviewCourseId === courseId) return true;
 
     if ($isOrgTeamMember === null) return true;
 
@@ -253,6 +266,9 @@
   />
 
   <Sidebar.Inset class="min-w-0 flex-1 {showMobileBottomNav ? 'pb-24' : ''}">
+    {#if $studentPreviewCourseId === courseId}
+      <StudentPreviewBanner {courseId} />
+    {/if}
     <CourseHeader />
     <ContentCreateModal />
     <CourseCompletionModal />

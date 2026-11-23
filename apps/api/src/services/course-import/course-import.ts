@@ -3,7 +3,6 @@ import { env } from '@cio/core/config/env';
 import { getDashboardBaseUrl } from '@cio/core/config/dashboard-url';
 import { createCourse, updateCourse } from '@cio/core/services/course/course';
 import { reorderCourseContent, updateCourseContent } from '@cio/core/services/course/content';
-import { DEFAULT_CONTENT_GROUPING } from '@cio/core/services/course/utils';
 import {
   createExercise,
   deleteExerciseService,
@@ -518,8 +517,7 @@ async function buildCourseStructureSnapshot(orgId: string, courseId: string): Pr
   const lessonLanguages = await getLessonLanguagesByLessonIds(lessonIds);
   const fallbackLocale = inferDraftLocale(lessonLanguages);
   const warnings: TCourseImportDraftPayload['warnings'] = [];
-  const isContentGroupingEnabled = course.metadata?.isContentGroupingEnabled ?? DEFAULT_CONTENT_GROUPING;
-  const outlineSections = isContentGroupingEnabled ? sections : [];
+  const outlineSections = sections;
   const outlineSectionIds = new Set(outlineSections.map((section) => section.id));
   const exercises = await listSnapshotExercises(courseId);
   const isRootLesson = (lesson: (typeof lessons)[number]) =>

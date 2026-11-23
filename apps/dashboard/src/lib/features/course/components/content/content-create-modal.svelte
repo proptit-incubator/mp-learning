@@ -3,7 +3,6 @@
   import * as Select from '@cio/ui/base/select';
   import { Button } from '@cio/ui/base/button';
   import { Label } from '@cio/ui/base/label';
-  import * as Field from '@cio/ui/base/field';
   import { RadioOptionCardGroup } from '@cio/ui/custom/radio-option-card';
   import { contentCreateStore, contentCreateStoreUtils } from './store';
   import { openAddContentModal } from './open-content-create';
@@ -32,7 +31,6 @@
 
   type ModalPhase = 'form' | 'success';
 
-  let step = $state(0);
   let phase = $state<ModalPhase>('form');
   let createdContent = $state<CreatedContent | null>(null);
   /** Modal-local section context for the section -> Add content handoff. */
@@ -79,7 +77,6 @@
           : DEFAULT_STEPPER_STATE
   );
 
-  const contentGroupingEnabled = $derived(courseApi.course?.metadata?.isContentGroupingEnabled ?? true);
   const sections = $derived(
     (courseApi.course?.content?.sections || []).filter((section) => section.id !== UNGROUPED_SECTION_KEY)
   );
@@ -89,9 +86,7 @@
    */
   const sectionFromContext = $derived(!!$contentCreateStore.sectionId || !!lockedSection);
   const visibleContentOptions = $derived(
-    sectionFromContext || !contentGroupingEnabled
-      ? CONTENT_OPTIONS.filter((option) => option.type !== ContentType.Section)
-      : CONTENT_OPTIONS
+    sectionFromContext ? CONTENT_OPTIONS.filter((option) => option.type !== ContentType.Section) : CONTENT_OPTIONS
   );
   const contentOptionsForGroup = $derived(
     visibleContentOptions.map((o) => ({
@@ -101,8 +96,14 @@
       value: o.type
     }))
   );
-  const requiresSection = $derived(contentGroupingEnabled && selectedType !== ContentType.Section);
-  const canCreateLessonOrExercise = $derived(true);
+  const requiresSection = $derived(selectedType !== ContentType.Section);
+  const hasSections = $derived(sections.length > 0 || sectionFromContext);
+  const canCreateLessonOrExercise = $derived(hasSections && !!sectionId);
+  const sectionLessons = $derived(
+    (courseApi.course?.content?.sections.find((section) => section.id === sectionId)?.items ?? [])
+      .filter((item) => item.type === ContentType.Lesson)
+      .map((item) => ({ id: item.id, title: item.title ?? '' }))
+  );
   const successSentenceKey = $derived(createdContent ? SUCCESS_SENTENCE_KEYS[createdContent.type] : '');
   const repeatLabelKey = $derived(createdContent ? REPEAT_LABEL_KEYS[createdContent.type] : '');
   const isSectionSuccess = $derived(createdContent?.type === ContentType.Section);
@@ -113,7 +114,7 @@
   );
 
   const courseId = $derived(courseApi.course?.id || '');
-  const effectiveSectionId = $derived(requiresSection && sectionId !== UNGROUPED_SECTION_KEY ? sectionId : undefined);
+  const effectiveSectionId = $derived(requiresSection && sectionId ? sectionId : undefined);
   /** Local reserved orders for sections created in this modal session while refreshCourse is pending */
   let reservedSectionOrders = $state<number[]>([]);
   /** Local reserved orders for lessons/exercises created in this modal session (keyed by sectionId or UNGROUPED_SECTION_KEY) */
@@ -174,11 +175,8 @@
       untrack(() => {
         modalSession += 1;
         resetModalState();
-        step = $contentCreateStore.skipTypeSelection ? 1 : 0;
-        const initialType = $contentCreateStore.initialType ?? ContentType.Lesson;
-        selectedType = contentGroupingEnabled || initialType !== ContentType.Section ? initialType : ContentType.Lesson;
-        const storeSectionId = $contentCreateStore.sectionId;
-        sectionId = storeSectionId || sections[0]?.id || UNGROUPED_SECTION_KEY;
+        selectedType = $contentCreateStore.initialType ?? ContentType.Lesson;
+        sectionId = $contentCreateStore.sectionId || sections[0]?.id || '';
 
         resetAllSteppers();
       });
@@ -188,7 +186,6 @@
   function resetFormState() {
     phase = 'form';
     createdContent = null;
-    step = 1;
     resetStepperStates();
   }
 
@@ -218,6 +215,11 @@
     if (!$contentCreateStore.open) return;
     if (startedSession !== undefined && startedSession !== modalSession) return;
 
+    if (content.type === ContentType.Lesson) {
+      openCreatedLessonEditor(content);
+      return;
+    }
+
     const currentSession = modalSession;
     const nextCreatedContent = { ...content };
     createdContent = nextCreatedContent;
@@ -243,6 +245,20 @@
     });
   }
 
+  function openCreatedLessonEditor(lesson: CreatedContent) {
+    const route = getContentRoute(courseId, lesson);
+    closeModal();
+    goto(resolve(`${route}?mode=edit`, {})).catch((error) => {
+      console.error('Failed to open the new lesson:', error);
+    });
+  }
+
+  function startSectionFirst() {
+    selectedType = ContentType.Section;
+    sectionStepper?.actions.reset();
+    void tick().then(focusModalEntry);
+  }
+
   function focusModalEntry() {
     if (!dialogContent) return;
 
@@ -251,13 +267,7 @@
       return;
     }
 
-    if (step === 1) {
-      dialogContent.querySelector<HTMLInputElement>('input:not([type="hidden"]):not([disabled])')?.focus();
-      return;
-    }
-
-    const selectedRadio = dialogContent.querySelector<HTMLElement>('[role="radio"][data-state="checked"]');
-    (selectedRadio ?? dialogContent.querySelector<HTMLElement>('[role="radio"]'))?.focus();
+    dialogContent.querySelector<HTMLInputElement>('input:not([type="hidden"]):not([disabled])')?.focus();
   }
 
   function handleOpenAutoFocus(event: Event) {
@@ -265,25 +275,8 @@
     void tick().then(focusModalEntry);
   }
 
-  function goToDetails() {
-    step = 1;
+  function focusFormAfterTypeChange() {
     void tick().then(focusModalEntry);
-  }
-
-  function goBack() {
-    step = 0;
-    void tick().then(focusModalEntry);
-  }
-
-  // ============================================
-  // UNIFIED NAVIGATION HANDLERS
-  // ============================================
-  function handleUnifiedBack() {
-    if (stepperState.currentStep > 0) {
-      activeStepper?.actions.back();
-    } else {
-      goBack();
-    }
   }
 
   async function handleUnifiedNext() {
@@ -298,7 +291,6 @@
     selectedType = createdContent.type;
     resetFormState();
     activeStepper?.actions.reset();
-    step = 1;
     void tick().then(focusModalEntry);
   }
 
@@ -318,7 +310,6 @@
       sectionId = nextLockedSection.id;
       resetFormState();
       lessonStepper?.actions.reset();
-      step = 0;
       void tick().then(focusModalEntry);
       return;
     }
@@ -387,25 +378,18 @@
             </Button>
           </div>
         </Dialog.Footer>
-      {:else if step === 0}
-        <!-- Select a content type - Section | Lesson | Exercise -->
-        <form class="flex flex-col gap-3" onsubmit={preventDefault(goToDetails)}>
-          <Field.Description>{$t('course.navItem.lessons.add_content_description')}</Field.Description>
+      {:else}
+        <!-- Create content - Section | Lesson | Exercise -->
+        <form class="flex flex-col gap-4 px-1" onsubmit={preventDefault(handleUnifiedNext)}>
           <RadioOptionCardGroup
             options={contentOptionsForGroup}
             bind:value={selectedType}
             class={contentOptionsForGroup.length >= 3 ? 'md:grid-cols-3' : 'md:grid-cols-2'}
-            onConfirm={goToDetails}
+            onConfirm={focusFormAfterTypeChange}
           />
-          <Dialog.Footer class="flex justify-end">
-            <Button type="submit" size="sm">{$t('course.navItem.lessons.add_content_continue')}</Button>
-          </Dialog.Footer>
-        </form>
-      {:else}
-        <!-- Create content - Section | Lesson | Exercise -->
-        <form class="px-1" onsubmit={preventDefault(handleUnifiedNext)}>
+
           {#if requiresSection}
-            <div class="mb-4">
+            <div>
               <Label class="text-md mb-1 font-bold">{$t('course.navItem.lessons.add_content_section_label')}</Label>
               {#if sectionFromContext}
                 <p class="ui:text-muted-foreground text-sm wrap-break-word">
@@ -416,6 +400,15 @@
                       $t('course.navItem.lessons.add_content_section_fallback')}
                   </strong>
                 </p>
+              {:else if !hasSections}
+                <Alert.Root>
+                  <Alert.Description class="flex flex-col items-start gap-3">
+                    {$t('course.navItem.lessons.add_content_no_sections')}
+                    <Button type="button" size="sm" variant="secondary" onclick={startSectionFirst}>
+                      {$t('course.navItem.lessons.add_content_create_section')}
+                    </Button>
+                  </Alert.Description>
+                </Alert.Root>
               {:else}
                 <Select.Root
                   type="single"
@@ -425,14 +418,14 @@
                   }}
                 >
                   <Select.Trigger class="h-10 w-full max-w-full">
-                    {sections.find((s) => s.id === sectionId)?.title || $t('course.navItem.lessons.no_section')}
+                    {sections.find((s) => s.id === sectionId)?.title ||
+                      $t('course.navItem.lessons.add_content_section_label')}
                   </Select.Trigger>
                   <Select.Content>
                     <Select.Group>
                       {#each sections as section (section.id)}
                         <Select.Item value={section.id}>{section.title}</Select.Item>
                       {/each}
-                      <Select.Item value={UNGROUPED_SECTION_KEY}>{$t('course.navItem.lessons.no_section')}</Select.Item>
                     </Select.Group>
                   </Select.Content>
                 </Select.Root>
@@ -468,6 +461,7 @@
               bind:stepperState={exerciseStepperState}
               {courseId}
               sectionId={effectiveSectionId}
+              lessons={sectionLessons}
               order={nextContentOrder}
               canCreate={canCreateLessonOrExercise}
               session={modalSession}
@@ -475,9 +469,9 @@
             />
           {/if}
 
-          <Dialog.Footer class="mt-6 flex flex-row flex-wrap items-center justify-between gap-2 sm:justify-between">
-            <Button type="button" variant="secondary" size="sm" onclick={handleUnifiedBack}>
-              {$t('course.navItem.lessons.add_content_back')}
+          <Dialog.Footer class="mt-2 flex flex-row flex-wrap items-center justify-end gap-2">
+            <Button type="button" variant="outline" size="sm" onclick={closeModal}>
+              {$t('course.navItem.lessons.add_lesson.cancel')}
             </Button>
             <Button type="submit" size="sm" loading={stepperState.isSubmitting} disabled={!stepperState.canProceed}>
               {stepperState.primaryActionLabel}

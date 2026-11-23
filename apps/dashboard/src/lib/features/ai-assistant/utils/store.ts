@@ -110,3 +110,17 @@ export function quoteInChat(text: string) {
     openAiAssistant();
   }
 }
+
+/** localStorage key holding the conversation a course's AI panel should reopen. */
+export function getActiveConversationStorageKey(courseId: string): string {
+  return `ai-chat-active-${courseId}`;
+}
+
+/** Makes a course's AI panel open on this conversation the next time it mounts. */
+export function rememberActiveConversation(courseId: string, conversationId: string) {
+  try {
+    localStorage.setItem(getActiveConversationStorageKey(courseId), conversationId);
+  } catch {
+    // localStorage unavailable
+  }
+}

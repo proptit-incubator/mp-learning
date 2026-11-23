@@ -31,8 +31,8 @@ async function claimOrder(
 }
 
 async function lockCourseGrouping(courseId: string, dbClient: DbOrTxClient) {
-  const course = await lockCourseForUpdate(courseId, dbClient);
-  return course?.metadata?.isContentGroupingEnabled ?? DEFAULT_CONTENT_GROUPING;
+  await lockCourseForUpdate(courseId, dbClient);
+  return DEFAULT_CONTENT_GROUPING;
 }
 
 /**

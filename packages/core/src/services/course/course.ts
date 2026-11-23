@@ -159,7 +159,6 @@ export async function getCourse(courseId?: string, slug?: string, profileId?: st
       throw new AppError('Course not found', ErrorCodes.COURSE_NOT_FOUND, 404);
     }
 
-    const isContentGroupingEnabled = course.metadata?.isContentGroupingEnabled ?? DEFAULT_CONTENT_GROUPING;
     const progressionMode = course.metadata?.progressionMode ?? 'free';
     const roleId = profileId
       ? (course.group?.members?.find((member) => member.profileId === profileId)?.roleId ?? null)
@@ -176,9 +175,9 @@ export async function getCourse(courseId?: string, slug?: string, profileId?: st
           roleId,
           progressionMode,
           contentRows: course.contentItems,
-          isContentGroupingEnabled
+          isContentGroupingEnabled: DEFAULT_CONTENT_GROUPING
         })
-      : buildCourseContent(course.contentItems, isContentGroupingEnabled);
+      : buildCourseContent(course.contentItems, DEFAULT_CONTENT_GROUPING);
 
     const { contentItems, org: courseOrg, ...rest } = course;
 

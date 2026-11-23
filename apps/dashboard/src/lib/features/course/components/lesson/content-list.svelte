@@ -7,6 +7,8 @@
   import FileTextIcon from '@lucide/svelte/icons/file-text';
   import HelpCircleIcon from '@lucide/svelte/icons/help-circle';
   import LockIcon from '@lucide/svelte/icons/lock';
+  import EyeIcon from '@lucide/svelte/icons/eye';
+  import EyeOffIcon from '@lucide/svelte/icons/eye-off';
   import { Spinner } from '@cio/ui/base/spinner';
   import UnlockIcon from '@lucide/svelte/icons/lock-open';
   import VideoIcon from '@lucide/svelte/icons/video';
@@ -457,9 +459,9 @@
             {#if isLockPending}
               <Spinner class="h-5 w-5" />
             {:else if item.isUnlocked}
-              <UnlockIcon class="h-5 w-5" />
+              <EyeIcon class="h-5 w-5" />
             {:else}
-              <LockIcon class="h-5 w-5" />
+              <EyeOffIcon class="h-5 w-5" />
             {/if}
           </Button>
         {/if}

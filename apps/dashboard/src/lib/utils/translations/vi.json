@@ -885,6 +885,7 @@
     "search_placeholder": "Tìm khóa học",
     "load_more": "Tải thêm",
     "tag_filters": {
+      "all": "Tất cả",
       "filter": "Lọc",
       "clear_all": "Xóa tất cả",
       "popover_title": "Bộ lọc",
@@ -902,6 +903,8 @@
       "lessons": "Bài học"
     },
     "course_card": {
+      "meta": "{lessons} bài học · {exercises} bài tập · {students} học viên",
+      "open_course": "Mở khóa học",
       "empty_title": "Chưa có khóa học nào",
       "empty_description": "Chia sẻ kiến thức với đồng nghiệp bằng cách tạo những khóa học hấp dẫn cho học viên.",
       "student_empty_title": "Chưa có khóa học nào",
@@ -929,6 +932,12 @@
       "tags_overflow_aria": "Thêm {count} thẻ khác"
     },
     "new_course_modal": {
+      "start_from": "Bắt đầu từ",
+      "cover_label": "Ảnh bìa (không bắt buộc)",
+      "cover_hint": "Bấm để chọn ảnh bìa",
+      "cover_remove": "Bỏ ảnh bìa",
+      "cover_invalid": "Vui lòng chọn một tệp ảnh.",
+      "cover_upload_failed": "Đã tạo khóa học nhưng chưa tải được ảnh bìa. Bạn có thể thêm ảnh trong Cài đặt khóa học.",
       "heading": "Tạo khóa học",
       "course_name": "Tên khóa học",
       "course_name_placeholder": "Nhập tên khóa học",
@@ -1072,10 +1081,12 @@
       "view_as_student": "Xem dưới góc nhìn học viên"
     },
     "view_as_student": {
-      "title": "Thao tác này sẽ chuyển bạn đến giao diện học viên.",
-      "description": "Bạn sẽ thấy đúng những gì học viên thấy khi học khóa này",
+      "title": "Xem khóa học dưới góc nhìn học viên",
+      "description": "Khóa học sẽ chuyển sang giao diện học viên ngay trong trang này. Bạn có thể thoát bất cứ lúc nào.",
       "copy_link": "Sao chép liên kết",
-      "go_to_lms": "Đến trang học viên"
+      "start_preview": "Xem như học viên",
+      "banner": "Bạn đang xem khóa học dưới góc nhìn học viên.",
+      "exit": "Thoát chế độ xem"
     },
     "navItem": {
       "news_feed": {
@@ -1229,9 +1240,11 @@
           "lesson_title": "Tiêu đề bài học",
           "course_section_title": "Tiêu đề chương",
           "click_to": "Nhấn để",
-          "lock": "Khóa",
-          "unlock": "Mở khóa",
-          "all": "tất cả",
+          "lock": "Ẩn với học viên",
+          "unlock": "Hiện với học viên",
+          "show_all": "Hiện tất cả với học viên",
+          "hide_all": "Ẩn tất cả với học viên",
+          "hidden": "Đang ẩn với học viên",
           "fullname": "họ và tên",
           "save": "Lưu",
           "edit": "Sửa",
@@ -1242,12 +1255,9 @@
         "add_content": "Thêm nội dung",
         "expand_content": "Mở rộng nội dung",
         "collapse_content": "Thu gọn nội dung",
-        "add_content_description": "Chọn loại nội dung bạn muốn thêm.",
         "add_content_adding_to": "Thêm vào",
         "add_content_section_fallback": "chương",
-        "add_content_continue": "Tiếp tục",
         "add_content_section_label": "Chương",
-        "add_content_back": "Quay lại",
         "add_content_create": "Tạo",
         "add_content_create_section": "Tạo chương",
         "add_content_create_lesson": "Tạo bài học",
@@ -1270,12 +1280,11 @@
         },
         "add_content_section_title_placeholder": "Ví dụ: Chương 1: Giới thiệu",
         "add_content_lesson_title_placeholder": "Ví dụ: Làm quen với biến",
-        "content_menu": {
-          "label": "Tùy chọn nội dung",
-          "unlock_all": "Mở khóa toàn bộ nội dung",
-          "enable_grouping": "Bật nhóm theo chương",
-          "disable_grouping": "Tắt nhóm theo chương"
-        },
+        "add_content_section_order": "Số thứ tự",
+        "add_content_section_order_help": "Chương được chèn vào vị trí này, các mục phía sau tự lùi xuống.",
+        "add_content_no_sections": "Khóa học chưa có chương nào. Hãy tạo chương trước rồi thêm bài học vào chương.",
+        "add_content_lesson_label": "Bài học (không bắt buộc)",
+        "add_content_no_lesson": "Không gắn với bài học",
         "body_header": "Chưa có bài học nào",
         "body_content": "Chia sẻ kiến thức qua những bài học hấp dẫn. Nhấn nút Thêm để bắt đầu.",
         "student_body_content": "Khóa học này chưa có bài học nào. Vui lòng quay lại sau.",
@@ -2417,8 +2426,6 @@
         "general_card_title": "Chung",
         "content_card_title": "Nội dung",
         "access_card_title": "Quyền truy cập",
-        "content_grouping_title": "Nhóm nội dung",
-        "content_grouping_description": "Nhóm bài học và bài tập theo chương trong danh sách nội dung.",
         "progression_mode_title": "Tiến trình học",
         "progression_mode_description": "Chọn cho học viên truy cập mọi nội dung đã mở khóa hay phải hoàn thành lần lượt theo thứ tự. Việc xem hết video chỉ được ghi nhận với video đã tải lên.",
         "progression_mode_free": "Tự do — học được mọi nội dung đã mở khóa",
@@ -2448,10 +2455,10 @@
         "completion_deadline_label": "Hạn hoàn thành khóa học",
         "completion_deadline_helper": "Học viên phải hoàn thành khóa học trước thời điểm này (giờ địa phương). Để trống nếu không giới hạn thời gian.",
         "locked_content": {
-          "title": "{count} mục trong khóa học đang bị khóa",
-          "description": "Học viên của khóa sẽ không thể học các bài học hoặc làm bài tập bị khóa cho đến khi bạn mở khóa.",
-          "description_live": "Bài học và bài tập bị khóa sẽ được ẩn với học viên cho đến khi bạn mở khóa — hữu ích khi bạn phát hành nội dung theo từng tuần.",
-          "unlock_all": "Mở khóa tất cả"
+          "title": "{count} mục trong khóa học đang ẩn với học viên",
+          "description": "Học viên của khóa sẽ không thấy các bài học hoặc bài tập đang ẩn cho đến khi bạn hiện lại.",
+          "description_live": "Bài học và bài tập đang ẩn sẽ không hiện với học viên cho đến khi bạn hiện lại — hữu ích khi bạn phát hành nội dung theo từng tuần.",
+          "unlock_all": "Hiện tất cả"
         },
         "type": "Loại khóa học",
         "course_type_desc": "Thay đổi loại khóa học để có trải nghiệm phù hợp hơn.",
@@ -3149,9 +3156,6 @@
       "url_copied": "Đã sao chép URL khóa học",
       "url_copy_failed": "Không thể sao chép URL"
     },
-    "view_as_student": {
-      "failed": "Không thể mở chế độ xem của học viên. Vui lòng thử lại."
-    },
     "something": "Đã xảy ra lỗi. Vui lòng thử lại sau",
     "update_failed": "Cập nhật không thành công",
     "media_manager": {
@@ -3215,10 +3219,8 @@
     },
     "course_settings": {
       "success": {
-        "unlocked_all_content": "Đã mở khóa toàn bộ nội dung khóa học",
-        "all_content_already_unlocked": "Toàn bộ nội dung đã được mở khóa",
-        "content_grouping_enabled": "Đã bật nhóm nội dung theo chương",
-        "content_grouping_disabled": "Đã tắt nhóm nội dung theo chương",
+        "unlocked_all_content": "Đã hiện toàn bộ nội dung với học viên",
+        "all_content_already_unlocked": "Toàn bộ nội dung đang hiện với học viên",
         "saved": "Đã lưu",
         "update_successful": "Đã cập nhật"
       },
@@ -3532,6 +3534,10 @@
     }
   },
   "ai_assistant": {
+    "sessions": {
+      "recent_heading": "Trò chuyện gần đây",
+      "delete": "Xóa cuộc trò chuyện"
+    },
     "empty_state": "Hãy nhờ tôi hỗ trợ nội dung khóa học — soạn bài học, tạo câu hỏi hoặc lên kế hoạch khóa học từ tài liệu.",
     "student_empty_state": "Hỏi tôi bất cứ điều gì về khóa học này — nhờ giải thích, tự kiểm tra kiến thức hoặc tóm tắt nội dung bạn đang đọc.",
     "messages_used_label": "tin nhắn trong tháng",
@@ -3775,9 +3781,7 @@
   },
   "course_templates": {
     "row": {
-      "heading": "Tạo khóa học mới",
       "gallery": "Thư viện mẫu",
-      "yours": "Khóa học của bạn",
       "blank": "Khóa học trống",
       "blank_subtitle": "Bắt đầu từ đầu"
     },

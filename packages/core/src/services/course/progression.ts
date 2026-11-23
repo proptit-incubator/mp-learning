@@ -160,7 +160,28 @@ export async function annotateCourseContentWithProgression(params: {
     completedExerciseIds
   });
 
-  return applyAccessToContent(content, accessById, lessonPolicyById, exercisePolicyById);
+  const annotated = applyAccessToContent(content, accessById, lessonPolicyById, exercisePolicyById);
+
+  return withoutHiddenContent(annotated);
+}
+
+function isVisibleToStudents(item: AnnotatedCourseContentItem): boolean {
+  return (item.isUnlocked ?? true) !== false;
+}
+
+/**
+ * Drops lessons and exercises staff have hidden, plus sections left empty by that, so students never see them.
+ */
+function withoutHiddenContent(content: AnnotatedCourseContent): AnnotatedCourseContent {
+  if (!content.grouped) {
+    return { ...content, items: content.items.filter(isVisibleToStudents) };
+  }
+
+  const sections = content.sections
+    .map((section) => ({ ...section, items: section.items.filter(isVisibleToStudents) }))
+    .filter((section, index) => section.items.length > 0 || content.sections[index].items.length === 0);
+
+  return { ...content, sections };
 }
 
 export async function assertStudentCanAccessContent(params: {

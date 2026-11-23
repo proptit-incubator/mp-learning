@@ -138,6 +138,14 @@ export class ProfileApi extends BaseApiWithErrors {
     }
   }
 
+  /**
+   * Switches the UI language immediately and saves it to the profile so it survives the next session load.
+   */
+  async updateLocale(locale: TLocale) {
+    handleLocaleChange(locale);
+    await this.updateProfile({ locale });
+  }
+
   async changeEmail(fields: TChangeEmailForm) {
     // Validate email format
     const result = ZChangeEmail.safeParse({ newEmail: fields.newEmail });

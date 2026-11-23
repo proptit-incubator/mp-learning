@@ -546,7 +546,7 @@ const agentCoreRouter = new Hono()
         documentText,
         documentAssets,
         existingSectionCount: existingSections.length,
-        isContentGroupingEnabled: courseRow.metadata?.isContentGroupingEnabled ?? true
+        isContentGroupingEnabled: true
       };
 
       trackAgentEvent(AgentEvent.CHAT_STARTED, {

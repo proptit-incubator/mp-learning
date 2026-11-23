@@ -130,8 +130,7 @@ function flattenCourseContentItems(course: Awaited<ReturnType<typeof getCourseWi
     return [];
   }
 
-  const isGrouping = course.metadata?.isContentGroupingEnabled ?? true;
-  const content = buildCourseContent(course.contentItems, isGrouping);
+  const content = buildCourseContent(course.contentItems, true);
   return flattenNavigableItems(content);
 }
 

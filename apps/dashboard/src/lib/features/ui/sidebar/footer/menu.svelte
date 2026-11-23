@@ -14,6 +14,7 @@
   import LifeBuoyIcon from '@lucide/svelte/icons/life-buoy';
   import LogOutIcon from '@lucide/svelte/icons/log-out';
   import UserRoundIcon from '@lucide/svelte/icons/user-round';
+  import LanguageToggle from './language-toggle.svelte';
   import ThemeToggle from './theme-toggle.svelte';
 
   import { t } from '$lib/utils/functions/translations';
@@ -102,6 +103,9 @@
         </DropdownMenu.Item>
 
         <DropdownMenu.Separator />
+        <DropdownMenu.Label class="ui:py-0 font-normal">
+          <LanguageToggle />
+        </DropdownMenu.Label>
         <DropdownMenu.Label class="ui:py-0 font-normal">
           <ThemeToggle />
         </DropdownMenu.Label>

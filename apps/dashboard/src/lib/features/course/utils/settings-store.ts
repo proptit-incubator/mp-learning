@@ -13,7 +13,6 @@ export type CourseSettings = {
   lessonDownload: boolean;
   allowMarkdownExport: boolean;
   isPublished: boolean;
-  isContentGroupingEnabled: boolean;
   progressionMode: CourseProgressionMode;
   commentsEnabled: boolean;
   welcomeEmailMessage: string;
@@ -37,7 +36,6 @@ export function createCourseSettings() {
     lessonDownload: false,
     allowMarkdownExport: false,
     isPublished: false,
-    isContentGroupingEnabled: true,
     progressionMode: 'free',
     commentsEnabled: true,
     welcomeEmailMessage: '',

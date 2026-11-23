@@ -18,6 +18,7 @@
     NewCourseModal
   } from '$features/course/components';
 
+  import AdminCourseCard from '$features/course/components/admin-course-card.svelte';
   import { DeleteModal } from '$features/ui';
   import { t } from '$lib/utils/functions/translations';
   import { isStudentExperience } from '$lib/utils/store/app';
@@ -127,25 +128,29 @@
   {#if sectionTitle}
     <h2 class="text-sm font-medium">{sectionTitle}</h2>
   {/if}
-  <Page.BodyHeader align="right" class="p-0!">
-    <Search placeholder={$t('courses.search_placeholder')} bind:value={searchValue} onValueChange={onSearchChange} />
-    {#if showSortSelect}
-      <SortSelect options={filterOptions} bind:value={sortKey} />
-    {/if}
-    {@render filterControls?.()}
-
-    {#if !isLMS}
-      {#if $courseMetaDeta.view === 'list'}
-        <IconButton onclick={() => setViewPreference('grid')}>
-          <GridIcon size={16} />
-        </IconButton>
-      {:else}
-        <IconButton onclick={() => setViewPreference('list')}>
-          <ListIcon size={16} />
-        </IconButton>
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div class="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+      {@render filterControls?.()}
+    </div>
+    <Page.BodyHeader align="right" class="p-0!">
+      <Search placeholder={$t('courses.search_placeholder')} bind:value={searchValue} onValueChange={onSearchChange} />
+      {#if showSortSelect}
+        <SortSelect options={filterOptions} bind:value={sortKey} />
       {/if}
-    {/if}
-  </Page.BodyHeader>
+
+      {#if !isLMS}
+        {#if $courseMetaDeta.view === 'list'}
+          <IconButton onclick={() => setViewPreference('grid')}>
+            <GridIcon size={16} />
+          </IconButton>
+        {:else}
+          <IconButton onclick={() => setViewPreference('list')}>
+            <ListIcon size={16} />
+          </IconButton>
+        {/if}
+      {/if}
+    </Page.BodyHeader>
+  </div>
 </div>
 
 <div class="mx-auto mt-4 w-full flex-1">
@@ -163,8 +168,14 @@
         <CreateCourseButton isResponsive />
       {/if}
     </Empty>
-  {:else if isLMS || $courseMetaDeta.view === 'grid'}
+  {:else if isLMS || isExplore}
     <CourseCardList {courses} {isExplore} {isLMS} {onCardClick} />
+  {:else if $courseMetaDeta.view === 'grid'}
+    <div class="grid w-full grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+      {#each courses as courseData (courseData.id)}
+        <AdminCourseCard course={courseData as OrgCourses[number]} />
+      {/each}
+    </div>
   {:else}
     <ResourceListRow.Group class="@container">
       {#each courses as courseData (courseData.id)}

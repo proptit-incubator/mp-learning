@@ -15,6 +15,7 @@ import {
 import { handleError, AppError } from '@api/utils/errors';
 import {
   listChatConversations,
+  listRecentChatConversations,
   getChatConversation,
   createChatConversation,
   saveChatMessages,
@@ -40,6 +41,23 @@ export const agentHistoryRouter = new Hono()
       return c.json({ success: true as const, data: conversations });
     } catch (error) {
       return handleError(c, error, 'Failed to list conversations');
+    }
+  })
+
+  /**
+   * GET /agent/history/recent
+   * List the current user's latest conversations across the organization's courses.
+   */
+  .get('/recent', authMiddleware, orgMemberMiddleware, async (c) => {
+    try {
+      const user = c.get('user')!;
+      const orgId = c.get('orgId')!;
+
+      const conversations = await listRecentChatConversations(orgId, user.id);
+
+      return c.json({ success: true as const, data: conversations });
+    } catch (error) {
+      return handleError(c, error, 'Failed to list recent conversations');
     }
   })
 

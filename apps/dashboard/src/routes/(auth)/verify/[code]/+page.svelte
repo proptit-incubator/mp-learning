@@ -37,7 +37,7 @@
 
 <main class="ui:bg-background flex min-h-screen items-center justify-center p-6">
   <section class="ui:bg-card ui:border-border w-full max-w-lg overflow-hidden rounded-2xl border shadow-sm">
-    <div class="h-2 bg-gradient-to-r from-[#0e2259] via-[#1559c6] to-[#6cc9f2]"></div>
+    <div class="ui:bg-linear-to-r ui:from-brand-navy ui:via-primary ui:to-brand-sky h-2"></div>
     <div class="space-y-6 p-8">
       <header class="space-y-3">
         <img src="/brand/mp-transformation.png" alt="MP Transformation" class="h-9 w-auto" />
@@ -64,12 +64,12 @@
       {:else}
         <div class="space-y-5" data-testid="certificate-verify-result" data-state={certificate.state}>
           <div class="flex items-center gap-2">
-            <ShieldCheckIcon class="custom size-5 text-[#1559c6]" />
+            <ShieldCheckIcon class="custom ui:text-primary size-5" />
             <Badge variant={stateVariant}>{$t(`certificate_verify.state.${certificate.state}`)}</Badge>
           </div>
           <div>
             <p class="ui:text-muted-foreground text-xs">{$t('certificate_verify.recipient')}</p>
-            <p class="text-2xl font-bold text-[#0e2259]">{certificate.recipientName}</p>
+            <p class="ui:text-brand-navy text-2xl font-bold">{certificate.recipientName}</p>
             {#if certificate.employeeCode}
               <p class="ui:text-muted-foreground text-sm">
                 {$t('certificate_verify.employee_code')}: {certificate.employeeCode}

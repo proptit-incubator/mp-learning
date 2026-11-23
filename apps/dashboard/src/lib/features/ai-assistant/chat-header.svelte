@@ -1,22 +1,16 @@
 <script lang="ts">
-  import * as Popover from '@cio/ui/base/popover';
   import { Input } from '@cio/ui/base/input';
   import { tick } from 'svelte';
   import SparklesIcon from '@lucide/svelte/icons/sparkles';
   import XIcon from '@lucide/svelte/icons/x';
   import PlusIcon from '@lucide/svelte/icons/plus';
   import HistoryIcon from '@lucide/svelte/icons/history';
-  import ChatHistoryPopover from '$features/ai-assistant/chat-history-popover.svelte';
+  import * as Popover from '@cio/ui/base/popover';
+  import ChatSessionSidebar from '$features/ai-assistant/chat-session-sidebar.svelte';
+  import type { ChatSessionItem } from '$features/ai-assistant/utils/types';
   import { closeAiAssistant } from '$features/ai-assistant/utils/store';
   import { t } from '$lib/utils/functions/translations';
   import { IconButton } from '@cio/ui/custom/icon-button';
-  import { Button } from '@cio/ui/base/button';
-
-  interface Conversation {
-    id: string;
-    title: string | null;
-    updatedAt: string;
-  }
 
   interface TokenUsage {
     used: number;
@@ -33,7 +27,7 @@
     tokenUsage: TokenUsage | null;
     isStudent: boolean;
     studentMessageUsage: StudentMessageUsage | null;
-    conversations: Conversation[];
+    conversations: ChatSessionItem[];
     activeConversationId: string | null;
     conversationTitle: string | null;
     isNewChatDisabled: boolean;
@@ -58,7 +52,12 @@
     onRenameConversation
   }: Props = $props();
 
-  let historyPopoverOpen = $state(false);
+  let historyOpen = $state(false);
+
+  function handleSelectConversation(session: ChatSessionItem) {
+    historyOpen = false;
+    onLoadConversation(session.id);
+  }
 
   let editingConversationTitle = $state(false);
   let draftConversationTitle = $state('');
@@ -71,11 +70,6 @@
   const canRenameConversation = $derived(
     Boolean(activeConversationId && conversationTitle && conversationTitle !== 'New conversation')
   );
-
-  function handleLoadConversation(id: string) {
-    onLoadConversation(id);
-    historyPopoverOpen = false;
-  }
 
   function cancelRenameConversation() {
     if (renameCommitInFlight) {
@@ -215,26 +209,28 @@
         <PlusIcon size={16} />
       </IconButton>
 
-      <Popover.Root bind:open={historyPopoverOpen}>
+      <Popover.Root bind:open={historyOpen}>
         <Popover.Trigger>
           {#snippet child({ props })}
-            <Button
-              variant="outline"
-              size="icon-xs"
+            <IconButton
               {...props}
+              variant={historyOpen ? 'secondary' : 'outline'}
+              size="icon-xs"
+              tooltip={$t('ai_assistant.chat_history')}
               aria-label={$t('ai_assistant.chat_history')}
-              title={$t('ai_assistant.chat_history')}
             >
               <HistoryIcon size={16} />
-            </Button>
+            </IconButton>
           {/snippet}
         </Popover.Trigger>
-        <Popover.Content class="w-72 p-0!" align="center">
-          <ChatHistoryPopover
-            {conversations}
-            {activeConversationId}
-            onLoad={handleLoadConversation}
-            onDelete={onDeleteConversation}
+        <Popover.Content align="end" class="w-72 overflow-hidden p-0!">
+          <ChatSessionSidebar
+            class="max-h-96 border-0 bg-transparent"
+            heading={$t('ai_assistant.chat_history')}
+            sessions={conversations}
+            activeSessionId={activeConversationId}
+            onSelect={handleSelectConversation}
+            onDelete={(session) => onDeleteConversation(session.id)}
           />
         </Popover.Content>
       </Popover.Root>

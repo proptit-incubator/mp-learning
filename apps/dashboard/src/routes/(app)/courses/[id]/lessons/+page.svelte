@@ -1,6 +1,5 @@
 <script lang="ts">
   import { LessonsPage } from '$features/course/pages';
-  import ContentPageMenu from '$features/course/components/lesson/content-page-menu.svelte';
   import { Button } from '@cio/ui/base/button';
   import * as Kbd from '@cio/ui/base/kbd';
   import * as Tooltip from '@cio/ui/base/tooltip';
@@ -73,7 +72,6 @@
             </Tooltip.Root>
           </Tooltip.Provider>
         </RoleBasedSecurity>
-        <ContentPageMenu courseId={data.courseId} disabled={!!$contentEditingStore} />
         <RefreshPageData onRefresh={() => courseApi.refreshCourse(data.courseId, $profile.id)} />
       </div>
     </Page.Action>

@@ -3,12 +3,7 @@ import { ContentType } from '@cio/utils/constants';
 import type { DbOrTxClient } from '@cio/db/drizzle';
 import { db } from '@cio/db/drizzle';
 import { applyCourseContentBulkUpdates, applyCourseSectionOrderUpdates } from '@cio/db/queries/course/content-batch';
-import {
-  deleteCourseSection,
-  getCourseById,
-  getCourseSectionById,
-  getCourseSectionsByCourseId
-} from '@cio/db/queries/course';
+import { deleteCourseSection, getCourseSectionById, getCourseSectionsByCourseId } from '@cio/db/queries/course';
 import { OperationalQueryError } from '@cio/db/queries/query-errors';
 import {
   countContentStudentWork,
@@ -216,9 +211,7 @@ export async function reorderCourseContent(
     }
 
     const contentItems = await assertCourseContentItems(courseId, payload.items ?? []);
-    const [course] = await getCourseById(courseId);
-    const isContentGroupingEnabled = course?.metadata?.isContentGroupingEnabled ?? DEFAULT_CONTENT_GROUPING;
-    assertEffectiveRootOrders(contentItems, payload, isContentGroupingEnabled);
+    assertEffectiveRootOrders(contentItems, payload, DEFAULT_CONTENT_GROUPING);
 
     return await transactionWithContentBatch(async (tx) => {
       const updatedSections = payload.sections?.length ? await applyCourseSectionOrderUpdates(tx, payload.sections) : 0;

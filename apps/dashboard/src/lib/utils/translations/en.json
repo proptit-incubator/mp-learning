@@ -885,6 +885,7 @@
     "search_placeholder": "Find Course",
     "load_more": "Load more",
     "tag_filters": {
+      "all": "All",
       "filter": "Filter",
       "clear_all": "Clear all",
       "popover_title": "Filters",
@@ -902,6 +903,8 @@
       "lessons": "Lessons"
     },
     "course_card": {
+      "meta": "{lessons} lessons · {exercises} exercises · {students} students",
+      "open_course": "Open course",
       "empty_title": "No Courses Created",
       "empty_description": "Share your knowledge with the world by creating engaging courses for your students.",
       "student_empty_title": "No Courses Yet",
@@ -929,6 +932,12 @@
       "tags_overflow_aria": "{count} more tags"
     },
     "new_course_modal": {
+      "start_from": "Start from",
+      "cover_label": "Cover image (optional)",
+      "cover_hint": "Click to choose a cover image",
+      "cover_remove": "Remove cover",
+      "cover_invalid": "Please choose an image file.",
+      "cover_upload_failed": "The course was created but its cover image could not be uploaded. You can add it in course settings.",
       "heading": "Create a Course",
       "course_name": "Course name",
       "course_name_placeholder": "Your course name",
@@ -1072,10 +1081,12 @@
       "view_as_student": "View as student"
     },
     "view_as_student": {
-      "title": "This will redirect you to the Student LMS.",
-      "description": "You are about to see what a student will see when they enroll in this course",
+      "title": "View this course as a student",
+      "description": "The course switches to the student view right here. You can exit at any time.",
       "copy_link": "Copy link",
-      "go_to_lms": "Go to LMS"
+      "start_preview": "View as student",
+      "banner": "You are viewing this course as a student.",
+      "exit": "Exit student view"
     },
     "navItem": {
       "news_feed": {
@@ -1229,9 +1240,11 @@
           "lesson_title": "Lesson Title",
           "course_section_title": "Section Title",
           "click_to": "Click to",
-          "lock": "Lock",
-          "unlock": "Unlock",
-          "all": "All",
+          "lock": "Hide from students",
+          "unlock": "Show to students",
+          "show_all": "Show all to students",
+          "hide_all": "Hide all from students",
+          "hidden": "Hidden from students",
           "fullname": "fullname",
           "save": "Save",
           "edit": "Edit",
@@ -1242,12 +1255,9 @@
         "add_content": "Add content",
         "expand_content": "Expand content",
         "collapse_content": "Collapse content",
-        "add_content_description": "Select the type of content you want to add.",
         "add_content_adding_to": "Adding to",
         "add_content_section_fallback": "section",
-        "add_content_continue": "Continue",
         "add_content_section_label": "Section",
-        "add_content_back": "Back",
         "add_content_create": "Create",
         "add_content_create_section": "Create section",
         "add_content_create_lesson": "Create lesson",
@@ -1270,12 +1280,11 @@
         },
         "add_content_section_title_placeholder": "e.g., Module 1: Introduction",
         "add_content_lesson_title_placeholder": "e.g., Getting Started with Variables",
-        "content_menu": {
-          "label": "Content options",
-          "unlock_all": "Unlock all content",
-          "enable_grouping": "Enable content grouping",
-          "disable_grouping": "Disable content grouping"
-        },
+        "add_content_section_order": "Position",
+        "add_content_section_order_help": "The chapter is inserted at this position and later items move down.",
+        "add_content_no_sections": "This course has no chapters yet. Create a chapter first, then add lessons to it.",
+        "add_content_lesson_label": "Lesson (optional)",
+        "add_content_no_lesson": "Not linked to a lesson",
         "body_header": "No lessons yet",
         "body_content": "Share your knowledge with the world by creating engaging lessons. Start by clicking on the Add button.",
         "student_body_content": "No lessons have been added to this course yet. Check back later.",
@@ -2417,8 +2426,6 @@
         "general_card_title": "General",
         "content_card_title": "Content",
         "access_card_title": "Access",
-        "content_grouping_title": "Content grouping",
-        "content_grouping_description": "Group lessons and exercises by section in the content list.",
         "progression_mode_title": "Student progression",
         "progression_mode_description": "Control whether students can access all unlocked content or must complete items in order. Video watch completion only tracks uploaded videos.",
         "progression_mode_free": "Free — unlocked content is accessible",
@@ -2448,10 +2455,10 @@
         "completion_deadline_label": "Course Completion Deadline",
         "completion_deadline_helper": "Students must complete the course before this datetime (local time). Leave empty for no deadline.",
         "locked_content": {
-          "title": "{count} course item(s) are locked",
-          "description": "Enrolled students won't be able to take locked lessons or exercises until you unlock them.",
-          "description_live": "Locked lessons and exercises stay hidden from students until you unlock them — useful if you release content week by week.",
-          "unlock_all": "Unlock all"
+          "title": "{count} course item(s) are hidden from students",
+          "description": "Enrolled students won't see hidden lessons or exercises until you show them.",
+          "description_live": "Hidden lessons and exercises stay out of students' view until you show them — useful if you release content week by week.",
+          "unlock_all": "Show all"
         },
         "type": "Course type",
         "course_type_desc": "Update the course type for a more personalized experience.",
@@ -3149,9 +3156,6 @@
       "url_copied": "Course URL copied",
       "url_copy_failed": "Could not copy URL"
     },
-    "view_as_student": {
-      "failed": "Couldn't open the student view. Please try again."
-    },
     "something": "Something went wrong - Please try later",
     "update_failed": "Update failed",
     "media_manager": {
@@ -3215,10 +3219,8 @@
     },
     "course_settings": {
       "success": {
-        "unlocked_all_content": "All course items unlocked",
-        "all_content_already_unlocked": "All content is already unlocked",
-        "content_grouping_enabled": "Content grouping enabled",
-        "content_grouping_disabled": "Content grouping disabled",
+        "unlocked_all_content": "All course items are now visible to students",
+        "all_content_already_unlocked": "All content is already visible to students",
         "saved": "Saved successfully",
         "update_successful": "Update successful"
       },
@@ -3532,6 +3534,10 @@
     }
   },
   "ai_assistant": {
+    "sessions": {
+      "recent_heading": "Recent chats",
+      "delete": "Delete chat"
+    },
     "empty_state": "Ask me to help with your course content — draft lessons, generate questions, or plan a course from a document.",
     "student_empty_state": "Ask me anything about this course — get explanations, quiz yourself, or summarize what you're reading.",
     "messages_used_label": "messages this month",
@@ -3775,9 +3781,7 @@
   },
   "course_templates": {
     "row": {
-      "heading": "Create a new course",
       "gallery": "Template gallery",
-      "yours": "Your courses",
       "blank": "Blank course",
       "blank_subtitle": "Start from scratch"
     },

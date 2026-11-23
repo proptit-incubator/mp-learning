@@ -115,6 +115,8 @@ export function computeProgressionAccess<T extends CourseProgressionItem>(
 
     accessById.set(item.id, { accessible, lockReason });
 
+    if (teacherLocked) continue;
+
     const itemComplete = isComplete ? isComplete(item) : Boolean(item.isComplete);
     const policy = getCompletionPolicy ? getCompletionPolicy(item) : item.completionPolicy;
     const blocks = itemBlocksProgression(item.type, policy);

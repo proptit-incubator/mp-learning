@@ -1,4 +1,4 @@
-import { and, eq, desc } from 'drizzle-orm';
+import { and, eq, desc, ne } from 'drizzle-orm';
 import * as schema from '@db/schema';
 import { db } from '@db/drizzle';
 
@@ -31,6 +31,47 @@ export async function listChatConversations(courseId: string, userId: string): P
   } catch (error) {
     console.error('listChatConversations error:', error);
     throw new Error('Failed to list chat conversations');
+  }
+}
+
+const MAX_RECENT_CONVERSATIONS = 50;
+
+export interface RecentChatConversation extends ChatConversationSummary {
+  courseId: string;
+  courseTitle: string;
+}
+
+/**
+ * The user's latest AI chats across every live course in one organization, newest first.
+ */
+export async function listRecentChatConversations(orgId: string, userId: string): Promise<RecentChatConversation[]> {
+  try {
+    const rows = await db
+      .select({
+        id: schema.aiChatConversation.id,
+        title: schema.aiChatConversation.title,
+        createdAt: schema.aiChatConversation.createdAt,
+        updatedAt: schema.aiChatConversation.updatedAt,
+        courseId: schema.aiChatConversation.courseId,
+        courseTitle: schema.course.title
+      })
+      .from(schema.aiChatConversation)
+      .innerJoin(schema.course, eq(schema.course.id, schema.aiChatConversation.courseId))
+      .innerJoin(schema.group, eq(schema.group.id, schema.course.groupId))
+      .where(
+        and(
+          eq(schema.aiChatConversation.userId, userId),
+          eq(schema.group.organizationId, orgId),
+          ne(schema.course.status, 'DELETED')
+        )
+      )
+      .orderBy(desc(schema.aiChatConversation.updatedAt))
+      .limit(MAX_RECENT_CONVERSATIONS);
+
+    return rows;
+  } catch (error) {
+    console.error('listRecentChatConversations error:', error);
+    throw new Error('Failed to list recent chat conversations');
   }
 }
 
