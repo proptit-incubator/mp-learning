@@ -19,6 +19,8 @@
   let sidebarProviderElement = $state<HTMLDivElement | null>(null);
   const isSettingsRoute = $derived(/\/settings(?:\/|$)/.test(page.url.pathname));
   const isCoursesList = $derived(/\/courses\/?$/.test(page.url.pathname));
+  const isStudio = $derived(page.route.id === '/(app)/org/[slug]');
+  const isFullWidth = $derived(isCoursesList || isStudio);
   const contentWidth = $derived(/\/employees\/?$/.test(page.url.pathname) ? 'max-w-[1600px]' : 'max-w-6xl');
 
   function redirect(siteName: string | null) {
@@ -62,7 +64,7 @@
     {/if}
 
     <div
-      class={isCoursesList
+      class={isFullWidth
         ? 'flex w-full flex-1 flex-col'
         : `mx-auto flex w-full ${contentWidth} flex-1 flex-col gap-4 px-4 md:px-8`}
     >

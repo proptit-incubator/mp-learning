@@ -622,6 +622,7 @@
       "updated_at": "Cập nhật"
     },
     "actions": {
+      "preview": "Xem",
       "edit": "Sửa",
       "where_used": "Nơi sử dụng",
       "download": "Tải xuống",
@@ -695,6 +696,10 @@
       "table": {
         "added": "Ngày thêm"
       }
+    },
+    "preview": {
+      "unsupported": "Định dạng này chưa xem trực tiếp được. Hãy tải tệp xuống để mở.",
+      "unavailable": "Không tải được nội dung. Hãy thử lại hoặc tải tệp xuống."
     }
   },
   "tags_admin": {
@@ -4259,12 +4264,17 @@
       "active_employees": "Đang làm / tổng",
       "save": "Lưu",
       "delete": "Xóa phòng ban",
+      "add": "Thêm phòng ban",
+      "count": "{count} phòng ban",
+      "new_placeholder": "Tên phòng ban mới",
+      "created": "Đã thêm phòng ban",
       "merge_hint": "Đổi tên trùng với một phòng ban khác sẽ gộp hai phòng ban làm một. Chỉ xóa được phòng ban không còn nhân viên.",
       "renamed": "Đã đổi tên phòng ban",
       "merged": "Đã gộp vào phòng ban có cùng tên",
       "deleted": "Đã xóa phòng ban",
       "errors": {
         "missing": "Không tìm thấy phòng ban",
+        "duplicate": "Phòng ban này đã có trong danh sách",
         "not_empty": "Phòng ban vẫn còn nhân viên nên không xóa được"
       }
     }

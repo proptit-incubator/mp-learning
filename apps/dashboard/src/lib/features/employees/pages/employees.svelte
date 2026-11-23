@@ -34,37 +34,15 @@
   import { Button } from '@cio/ui/base/button';
   import { Skeleton } from '@cio/ui/base/skeleton';
   import { UserAvatar } from '@cio/ui/custom/user-avatar';
-  import BookPlusIcon from '@lucide/svelte/icons/book-plus';
   import Building2Icon from '@lucide/svelte/icons/building-2';
-  import DepartmentsDialog from '../components/departments-dialog.svelte';
-  import { SvelteSet } from 'svelte/reactivity';
-  import { AssignCoursesModal, EnrollmentStateBadge } from '$features/enrollment';
+  import * as Tabs from '@cio/ui/base/tabs';
+  import DepartmentsPanel from '../components/departments-panel.svelte';
+  import { DepartmentsApi } from '../api/departments.svelte';
+  import { EnrollmentStateBadge } from '$features/enrollment';
 
   const api = new EmployeesApi();
-  const selectedIds = new SvelteSet<string>();
-  let assignOpen = $state(false);
-  let assignEmployeeIds = $state<string[]>([]);
-  let assignLabel = $state<string | undefined>(undefined);
-  const visibleIds = $derived(api.roster?.rows.map((row) => row.id) ?? []);
-  const allVisibleSelected = $derived(visibleIds.length > 0 && visibleIds.every((id) => selectedIds.has(id)));
-
-  function openAssign(employeeIds: string[], label?: string) {
-    assignEmployeeIds = employeeIds;
-    assignLabel = label;
-    assignOpen = true;
-  }
-
-  function toggleAllVisible(checked: boolean) {
-    for (const id of visibleIds) {
-      if (checked) selectedIds.add(id);
-      else selectedIds.delete(id);
-    }
-  }
-
-  function afterAssign() {
-    selectedIds.clear();
-    if (api.detailOpen && api.details) void api.view(api.details.employee);
-  }
+  const departmentsApi = new DepartmentsApi();
+  let activeTab = $state<'directory' | 'departments'>('directory');
   let loadedLocation = '';
   const search = new DebouncedSearch({
     onApply: (value) => {
@@ -82,8 +60,14 @@
   });
   const canGrantRoles = $derived(api.roster?.access.canGrantRoles ?? false);
   const canManagePeople = $derived(api.roster?.access.canManagePeople ?? false);
-  let departmentsOpen = $state(false);
-  const canAssign = $derived(api.roster?.access.canAssignTraining ?? false);
+  const departmentNames = $derived(
+    [
+      ...new Set([
+        ...departmentsApi.departments.map((department) => department.name),
+        ...(api.options?.departments ?? [])
+      ])
+    ].sort((left, right) => left.localeCompare(right, 'vi'))
+  );
 
   function canChangeEmployee(staff: { roles: readonly string[] }) {
     return canManagePeople && (canGrantRoles || staff.roles.length === 0);
@@ -139,6 +123,7 @@
     await api.load();
     const access = api.roster?.access;
     if (!api.options && (access?.canManagePeople || access?.canAssignTraining)) await api.loadOptions();
+    if (access?.canManagePeople) void departmentsApi.load();
     if (loadedLocation !== location) return;
 
     if (api.profileId && api.roster?.rows[0]) await api.view(api.roster.rows[0]);
@@ -171,298 +156,292 @@
       <Page.Title class="text-3xl font-semibold tracking-tight">{$t('employees.title')}</Page.Title>
       <Page.Subtitle>{$t('employees.subtitle')}</Page.Subtitle>
     </Page.HeaderContent>
-    {#if api.roster}
-      <Page.Action class="flex-wrap">
-        <Button variant="outline" disabled={api.exporting || api.isLoading} onclick={() => api.exportEmployees()}
-          ><DownloadIcon size={16} />{$t('employees.export')}</Button
-        >
-        {#if canManagePeople}
-          <Button variant="outline" onclick={() => (departmentsOpen = true)} testId="employee-departments"
-            ><Building2Icon size={16} />{$t('employees.departments.title')}</Button
-          >
-          <Button variant="outline" onclick={openImport} disabled={api.isLoading}
-            ><UploadIcon size={16} />{$t('employees.import')}</Button
-          >
-        {/if}
-        {#if canAssign}
-          <Button variant="outline" onclick={() => openAssign([...selectedIds])} disabled={!selectedIds.size}
-            ><BookPlusIcon size={16} />{$t('enrollment.assign_button')}{selectedIds.size
-              ? ` (${selectedIds.size})`
-              : ''}</Button
-          >
-        {/if}
-        {#if canManagePeople}
-          <Button onclick={() => api.openCreate()} disabled={api.isLoading} testId="employee-create"
-            ><PlusIcon size={17} />{$t('employees.add')}</Button
-          >
-        {/if}
-      </Page.Action>
-    {/if}
   </Page.Header>
   <Page.Body>
     {#snippet child()}
-      <section class="employee-directory">
-        <div class="directory-heading">
-          <div>
-            <h2>{$t('employees.directory')}</h2>
-            <p>{$t('employees.directory_hint')}</p>
-          </div>
-          {#if api.roster}<span class="directory-count">{$t('employees.total', { count: api.roster.total })}</span>{/if}
-        </div>
-        <div class="directory-tabs" role="group" aria-label={$t('employees.status_label')}>
-          {#each ['ALL', ...EMPLOYEE_STATUSES] as status (status)}<button
-              type="button"
-              class:tab-active={(api.status || 'ALL') === status}
-              aria-pressed={(api.status || 'ALL') === status}
-              onclick={() => filterStatus(status)}
-              >{$t(status === 'ALL' ? 'employees.all' : `employees.status.${status}`)}</button
-            >{/each}
-        </div>
-        <div class="directory-toolbar">
-          <div class="directory-search">
-            <SearchIcon size={17} class="search-symbol" /><Input
-              id="employee-search"
-              class="pl-10"
-              aria-label={$t('employees.search')}
-              placeholder={$t('employees.search')}
-              value={search.draft}
-              oninput={(event) => search.input(event.currentTarget.value)}
-            />
-          </div>
-          {#if api.options?.departments.length}<Select.Root
-              type="single"
-              value={api.department}
-              onValueChange={(value) => {
-                api.department = value ?? '';
-                api.page = 1;
-                void api.load();
-              }}
+      <Tabs.Root bind:value={activeTab} class="gap-4">
+        {#if canManagePeople}
+          <Tabs.List class="employee-page-tabs">
+            <Tabs.Trigger value="directory" data-testid="employee-tab-directory"
+              ><UsersIcon size={16} />{$t('employees.directory')}</Tabs.Trigger
             >
-              <Select.Trigger
-                id="employee-department-filter"
-                class="department-filter"
-                aria-label={$t('employees.department')}
-                data-testid="employee-department-filter"
-                ><span class:ui:text-muted-foreground={!api.department} class="truncate"
-                  >{api.department || $t('learning_analytics.departments.all')}</span
-                ></Select.Trigger
-              >
-              <Select.Content>
-                <Select.Item value="">{$t('learning_analytics.departments.all')}</Select.Item>
-                {#each api.options?.departments ?? [] as name (name)}
-                  <Select.Item value={name}
-                    >{name}<span class="ui:text-muted-foreground ml-auto pl-3 text-xs tabular-nums"
-                      >{api.options?.departmentCounts[name] ?? 0}</span
-                    ></Select.Item
-                  >
-                {/each}
-              </Select.Content>
-            </Select.Root>{/if}
-          <Input
-            id="employee-job-title-filter"
-            class="department-filter"
-            aria-label={$t('employees.job_title')}
-            placeholder={$t('employees.job_title')}
-            value={jobTitle.draft}
-            oninput={(event) => jobTitle.input(event.currentTarget.value)}
-          />
-          {#if api.profileId || api.search || api.department || api.jobTitle || api.status || Object.values(api.learningFilters).some(Boolean)}<Button
-              size="sm"
-              variant="secondary"
-              onclick={() => {
-                api.profileId = undefined;
-                api.learningFilters = {};
-                api.search = '';
-                api.department = '';
-                api.jobTitle = '';
-                api.status = '';
-                api.page = 1;
-                search.reset();
-                jobTitle.reset();
-                void api.load();
-              }}>{$t('employees.clear_filters')}</Button
-            >{/if}
-        </div>
-        {#if api.learningFilters.enrollment || api.learningFilters.completion || api.learningFilters.certificate}
-          <div class="flex flex-wrap gap-2 px-6 pb-4" aria-live="polite">
-            {#if api.learningFilters.enrollment}<span class="directory-count"
-                >{$t(`audience.filter.${api.learningFilters.enrollment}`)}</span
-              >{/if}
-            {#if api.learningFilters.completion}<span class="directory-count"
-                >{$t(`audience.filter.${api.learningFilters.completion}`)}</span
-              >{/if}
-            {#if api.learningFilters.certificate}<span class="directory-count"
-                >{$t(`audience.filter.certificate_${api.learningFilters.certificate}`)}</span
-              >{/if}
-          </div>
+            <Tabs.Trigger value="departments" data-testid="employee-tab-departments"
+              ><Building2Icon size={16} />{$t('employees.departments.title')}</Tabs.Trigger
+            >
+          </Tabs.List>
         {/if}
-        {#if api.message}<p role="alert" class="ui:text-destructive px-6 py-4 text-sm">{$t(api.message)}</p>{/if}
-        {#if !api.roster && !api.message}
-          <div class="space-y-4 p-6">
-            {#each [0, 1, 2, 3] as index (index)}<Skeleton class="h-16 w-full rounded-lg" />{/each}
-          </div>
-        {:else if api.roster}
-          <Table.Root class="employee-table">
-            <Table.Header
-              ><Table.Row
-                >{#if canAssign}<Table.Head class="w-10"
-                    ><Checkbox
-                      aria-label={$t('enrollment.select_all')}
-                      checked={allVisibleSelected}
-                      onCheckedChange={(checked) => toggleAllVisible(!!checked)}
-                    /></Table.Head
-                  >{/if}<Table.Head>{$t('employees.name')}</Table.Head><Table.Head>{$t('employees.code')}</Table.Head
-                ><Table.Head>{$t('employees.department')}</Table.Head><Table.Head
-                  >{$t('employees.role_label')}</Table.Head
-                ><Table.Head>{$t('employees.status_label')}</Table.Head><Table.Head>{$t('employees.start')}</Table.Head
-                ><Table.Head class="w-16"><span class="sr-only">{$t('employees.actions')}</span></Table.Head></Table.Row
-              ></Table.Header
-            >
-            <Table.Body>
-              {#each api.roster.rows as staff (staff.id)}
-                <Table.Row class="employee-row">
-                  {#if canAssign}<Table.Cell
-                      ><Checkbox
-                        aria-label={staff.fullname}
-                        checked={selectedIds.has(staff.id)}
-                        onCheckedChange={(checked) => {
-                          if (checked) selectedIds.add(staff.id);
-                          else selectedIds.delete(staff.id);
-                        }}
-                      /></Table.Cell
-                    >{/if}
-                  <Table.Cell
-                    ><div class="employee-identity">
-                      <UserAvatar src={staff.avatarUrl} alt={staff.fullname} class="size-10 shrink-0" />
-                      <div class="min-w-0">
-                        <button type="button" class="employee-name" onclick={() => api.view(staff)}
-                          >{staff.fullname}</button
-                        >
-                        <p class="employee-email">{staff.email}</p>
-                        <div class="employee-mobile-meta">
-                          <span class="employee-code">{staff.employeeCode}</span>
-                          <span class="employee-status" data-status={staff.status}
-                            ><span aria-hidden="true"></span>{$t(`employees.status.${staff.status}`)}</span
-                          >
-                        </div>
-                      </div>
-                    </div></Table.Cell
+        <Tabs.Content value="directory">
+          <section class="employee-directory">
+            <div class="directory-heading">
+              <div>
+                <h2>{$t('employees.directory')}</h2>
+                <p>{$t('employees.directory_hint')}</p>
+              </div>
+              <div class="directory-actions">
+                {#if api.roster}<span class="directory-count">{$t('employees.total', { count: api.roster.total })}</span
                   >
-                  <Table.Cell><span class="employee-code">{staff.employeeCode}</span></Table.Cell>
-                  <Table.Cell
-                    ><div class="employee-department">{staff.department || $t('employees.unassigned')}</div>
-                    <p class="employee-email">{staff.jobTitle}</p></Table.Cell
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={api.exporting || api.isLoading}
+                    onclick={() => api.exportEmployees()}><DownloadIcon size={15} />{$t('employees.export')}</Button
                   >
-                  <Table.Cell><span class="employee-role">{employeeRoleLabel(staff.roles, $t)}</span></Table.Cell>
-                  <Table.Cell
-                    ><span class="employee-status" data-status={staff.status}
-                      ><span aria-hidden="true"></span>{$t(`employees.status.${staff.status}`)}</span
-                    ></Table.Cell
-                  >
-                  <Table.Cell class="ui:text-muted-foreground text-sm whitespace-nowrap"
-                    >{staff.startDate
-                      ? new Intl.DateTimeFormat($locale, { dateStyle: 'medium' }).format(
-                          new Date(`${staff.startDate}T00:00:00`)
-                        )
-                      : '—'}</Table.Cell
-                  >
-                  <Table.Cell>
-                    <DropdownMenu.Root
-                      ><DropdownMenu.Trigger
-                        >{#snippet child({ props })}<Button
-                            {...props}
-                            variant="secondary"
-                            size="icon"
-                            aria-label={`${$t('employees.actions')} · ${staff.fullname}`}
-                            ><MoreHorizontalIcon size={18} /></Button
-                          >{/snippet}</DropdownMenu.Trigger
-                      ><DropdownMenu.Content align="end" class="w-56">
-                        <DropdownMenu.Item onclick={() => api.view(staff)}>{$t('employees.details')}</DropdownMenu.Item>
-                        {#if canAssign}<DropdownMenu.Item onclick={() => openAssign([staff.id], staff.fullname)}
-                            >{$t('enrollment.assign_button')}</DropdownMenu.Item
-                          >{/if}
-                        {#if canChangeEmployee(staff)}<DropdownMenu.Item onclick={() => api.openEdit(staff)}
-                            >{$t('employees.edit')}</DropdownMenu.Item
-                          >
-                          {#if staff.status === 'DRAFT' || staff.status === 'INVITED'}<DropdownMenu.Item
-                              disabled={api.isLoading}
-                              onclick={() => api.resend(staff)}>{$t('employees.send')}</DropdownMenu.Item
-                            >{/if}
-                          {#if staff.memberId !== $currentOrg.memberId}<DropdownMenu.Separator />
-                            {#if staff.status === 'ACTIVE'}<DropdownMenu.Item
-                                onclick={() => api.openStatus(staff, 'SUSPENDED')}
-                                >{$t('employees.suspend')}</DropdownMenu.Item
-                              >{/if}
-                            {#if staff.status === 'SUSPENDED' || staff.status === 'LEFT'}<DropdownMenu.Item
-                                onclick={() => api.openStatus(staff, 'ACTIVE')}
-                                >{$t('employees.restore')}</DropdownMenu.Item
-                              >{/if}
-                            {#if staff.status !== 'LEFT'}<DropdownMenu.Item
-                                variant="destructive"
-                                onclick={() => api.openStatus(staff, 'LEFT')}>{$t('employees.leave')}</DropdownMenu.Item
-                              >{/if}
-                          {/if}
-                        {/if}
-                      </DropdownMenu.Content></DropdownMenu.Root
+                  {#if canManagePeople}
+                    <Button variant="outline" size="sm" onclick={openImport} disabled={api.isLoading}
+                      ><UploadIcon size={15} />{$t('employees.import')}</Button
                     >
-                  </Table.Cell>
-                </Table.Row>
-              {:else}<Table.Row
-                  ><Table.Cell colspan={canAssign ? 8 : 7}
-                    ><div class="directory-empty">
-                      <span class="empty-icon"><UsersIcon size={28} /></span>
-                      <h3>{$t('employees.empty')}</h3>
-                      <p>{$t('employees.empty_hint')}</p>
-                      {#if canManagePeople}<Button variant="outline" onclick={() => api.openCreate()}
-                          ><PlusIcon size={16} />{$t('employees.add')}</Button
-                        >{/if}
-                    </div></Table.Cell
-                  ></Table.Row
-                >{/each}
-            </Table.Body>
-          </Table.Root>
-          <div class="directory-footer">
-            <p>{$t('employees.total', { count: api.roster.total })}</p>
-            <div class="flex items-center gap-3">
-              <span
-                >{$t('employees.page_label', {
-                  page: api.page,
-                  pages: Math.max(1, Math.ceil(api.roster.total / 25))
-                })}</span
-              ><Button
-                size="icon"
-                variant="secondary"
-                aria-label={$t('employees.previous')}
-                disabled={api.page <= 1 || api.isLoading}
-                onclick={() => {
-                  api.page--;
-                  void api.load();
-                }}><ChevronLeftIcon size={16} /></Button
-              ><Button
-                size="icon"
-                variant="secondary"
-                aria-label={$t('employees.next')}
-                disabled={api.page * 25 >= api.roster.total || api.isLoading}
-                onclick={() => {
-                  api.page++;
-                  void api.load();
-                }}><ChevronRightIcon size={16} /></Button
-              >
+                    <Button size="sm" onclick={() => api.openCreate()} disabled={api.isLoading} testId="employee-create"
+                      ><PlusIcon size={16} />{$t('employees.add')}</Button
+                    >
+                  {/if}
+                {/if}
+              </div>
             </div>
-          </div>
+            <div class="directory-tabs" role="group" aria-label={$t('employees.status_label')}>
+              {#each ['ALL', ...EMPLOYEE_STATUSES] as status (status)}<button
+                  type="button"
+                  class:tab-active={(api.status || 'ALL') === status}
+                  aria-pressed={(api.status || 'ALL') === status}
+                  onclick={() => filterStatus(status)}
+                  >{$t(status === 'ALL' ? 'employees.all' : `employees.status.${status}`)}</button
+                >{/each}
+            </div>
+            <div class="directory-toolbar">
+              <div class="directory-search">
+                <SearchIcon size={17} class="search-symbol" /><Input
+                  id="employee-search"
+                  class="pl-10"
+                  aria-label={$t('employees.search')}
+                  placeholder={$t('employees.search')}
+                  value={search.draft}
+                  oninput={(event) => search.input(event.currentTarget.value)}
+                />
+              </div>
+              {#if api.options?.departments.length}<Select.Root
+                  type="single"
+                  value={api.department}
+                  onValueChange={(value) => {
+                    api.department = value ?? '';
+                    api.page = 1;
+                    void api.load();
+                  }}
+                >
+                  <Select.Trigger
+                    id="employee-department-filter"
+                    class="department-filter"
+                    aria-label={$t('employees.department')}
+                    data-testid="employee-department-filter"
+                    ><span class:ui:text-muted-foreground={!api.department} class="truncate"
+                      >{api.department || $t('learning_analytics.departments.all')}</span
+                    ></Select.Trigger
+                  >
+                  <Select.Content>
+                    <Select.Item value="">{$t('learning_analytics.departments.all')}</Select.Item>
+                    {#each api.options?.departments ?? [] as name (name)}
+                      <Select.Item value={name}
+                        >{name}<span class="ui:text-muted-foreground ml-auto pl-3 text-xs tabular-nums"
+                          >{api.options?.departmentCounts[name] ?? 0}</span
+                        ></Select.Item
+                      >
+                    {/each}
+                  </Select.Content>
+                </Select.Root>{/if}
+              <Input
+                id="employee-job-title-filter"
+                class="department-filter"
+                aria-label={$t('employees.job_title')}
+                placeholder={$t('employees.job_title')}
+                value={jobTitle.draft}
+                oninput={(event) => jobTitle.input(event.currentTarget.value)}
+              />
+              {#if api.profileId || api.search || api.department || api.jobTitle || api.status || Object.values(api.learningFilters).some(Boolean)}<Button
+                  size="sm"
+                  variant="secondary"
+                  onclick={() => {
+                    api.profileId = undefined;
+                    api.learningFilters = {};
+                    api.search = '';
+                    api.department = '';
+                    api.jobTitle = '';
+                    api.status = '';
+                    api.page = 1;
+                    search.reset();
+                    jobTitle.reset();
+                    void api.load();
+                  }}>{$t('employees.clear_filters')}</Button
+                >{/if}
+            </div>
+            {#if api.learningFilters.enrollment || api.learningFilters.completion || api.learningFilters.certificate}
+              <div class="flex flex-wrap gap-2 px-6 pb-4" aria-live="polite">
+                {#if api.learningFilters.enrollment}<span class="directory-count"
+                    >{$t(`audience.filter.${api.learningFilters.enrollment}`)}</span
+                  >{/if}
+                {#if api.learningFilters.completion}<span class="directory-count"
+                    >{$t(`audience.filter.${api.learningFilters.completion}`)}</span
+                  >{/if}
+                {#if api.learningFilters.certificate}<span class="directory-count"
+                    >{$t(`audience.filter.certificate_${api.learningFilters.certificate}`)}</span
+                  >{/if}
+              </div>
+            {/if}
+            {#if api.message}<p role="alert" class="ui:text-destructive px-6 py-4 text-sm">{$t(api.message)}</p>{/if}
+            {#if !api.roster && !api.message}
+              <div class="space-y-4 p-6">
+                {#each [0, 1, 2, 3] as index (index)}<Skeleton class="h-16 w-full rounded-lg" />{/each}
+              </div>
+            {:else if api.roster}
+              <Table.Root class="employee-table">
+                <Table.Header
+                  ><Table.Row
+                    ><Table.Head>{$t('employees.name')}</Table.Head><Table.Head>{$t('employees.code')}</Table.Head
+                    ><Table.Head>{$t('employees.department')}</Table.Head><Table.Head
+                      >{$t('employees.role_label')}</Table.Head
+                    ><Table.Head>{$t('employees.status_label')}</Table.Head><Table.Head
+                      >{$t('employees.start')}</Table.Head
+                    ><Table.Head class="w-16"><span class="sr-only">{$t('employees.actions')}</span></Table.Head
+                    ></Table.Row
+                  ></Table.Header
+                >
+                <Table.Body>
+                  {#each api.roster.rows as staff (staff.id)}
+                    <Table.Row class="employee-row">
+                      <Table.Cell
+                        ><div class="employee-identity">
+                          <UserAvatar src={staff.avatarUrl} alt={staff.fullname} class="size-10 shrink-0" />
+                          <div class="min-w-0">
+                            <button type="button" class="employee-name" onclick={() => api.view(staff)}
+                              >{staff.fullname}</button
+                            >
+                            <p class="employee-email">{staff.email}</p>
+                            <div class="employee-mobile-meta">
+                              <span class="employee-code">{staff.employeeCode}</span>
+                              <span class="employee-status" data-status={staff.status}
+                                ><span aria-hidden="true"></span>{$t(`employees.status.${staff.status}`)}</span
+                              >
+                            </div>
+                          </div>
+                        </div></Table.Cell
+                      >
+                      <Table.Cell><span class="employee-code">{staff.employeeCode}</span></Table.Cell>
+                      <Table.Cell
+                        ><div class="employee-department">{staff.department || $t('employees.unassigned')}</div>
+                        <p class="employee-email">{staff.jobTitle}</p></Table.Cell
+                      >
+                      <Table.Cell><span class="employee-role">{employeeRoleLabel(staff.roles, $t)}</span></Table.Cell>
+                      <Table.Cell
+                        ><span class="employee-status" data-status={staff.status}
+                          ><span aria-hidden="true"></span>{$t(`employees.status.${staff.status}`)}</span
+                        ></Table.Cell
+                      >
+                      <Table.Cell class="ui:text-muted-foreground text-sm whitespace-nowrap"
+                        >{staff.startDate
+                          ? new Intl.DateTimeFormat($locale, { dateStyle: 'medium' }).format(
+                              new Date(`${staff.startDate}T00:00:00`)
+                            )
+                          : '—'}</Table.Cell
+                      >
+                      <Table.Cell>
+                        <DropdownMenu.Root
+                          ><DropdownMenu.Trigger
+                            >{#snippet child({ props })}<Button
+                                {...props}
+                                variant="secondary"
+                                size="icon"
+                                aria-label={`${$t('employees.actions')} · ${staff.fullname}`}
+                                ><MoreHorizontalIcon size={18} /></Button
+                              >{/snippet}</DropdownMenu.Trigger
+                          ><DropdownMenu.Content align="end" class="w-56">
+                            <DropdownMenu.Item onclick={() => api.view(staff)}
+                              >{$t('employees.details')}</DropdownMenu.Item
+                            >
+                            {#if canChangeEmployee(staff)}<DropdownMenu.Item onclick={() => api.openEdit(staff)}
+                                >{$t('employees.edit')}</DropdownMenu.Item
+                              >
+                              {#if staff.status === 'DRAFT' || staff.status === 'INVITED'}<DropdownMenu.Item
+                                  disabled={api.isLoading}
+                                  onclick={() => api.resend(staff)}>{$t('employees.send')}</DropdownMenu.Item
+                                >{/if}
+                              {#if staff.memberId !== $currentOrg.memberId}<DropdownMenu.Separator />
+                                {#if staff.status === 'ACTIVE'}<DropdownMenu.Item
+                                    onclick={() => api.openStatus(staff, 'SUSPENDED')}
+                                    >{$t('employees.suspend')}</DropdownMenu.Item
+                                  >{/if}
+                                {#if staff.status === 'SUSPENDED' || staff.status === 'LEFT'}<DropdownMenu.Item
+                                    onclick={() => api.openStatus(staff, 'ACTIVE')}
+                                    >{$t('employees.restore')}</DropdownMenu.Item
+                                  >{/if}
+                                {#if staff.status !== 'LEFT'}<DropdownMenu.Item
+                                    variant="destructive"
+                                    onclick={() => api.openStatus(staff, 'LEFT')}
+                                    >{$t('employees.leave')}</DropdownMenu.Item
+                                  >{/if}
+                              {/if}
+                            {/if}
+                          </DropdownMenu.Content></DropdownMenu.Root
+                        >
+                      </Table.Cell>
+                    </Table.Row>
+                  {:else}<Table.Row
+                      ><Table.Cell colspan={7}
+                        ><div class="directory-empty">
+                          <span class="empty-icon"><UsersIcon size={28} /></span>
+                          <h3>{$t('employees.empty')}</h3>
+                          <p>{$t('employees.empty_hint')}</p>
+                          {#if canManagePeople}<Button variant="outline" onclick={() => api.openCreate()}
+                              ><PlusIcon size={16} />{$t('employees.add')}</Button
+                            >{/if}
+                        </div></Table.Cell
+                      ></Table.Row
+                    >{/each}
+                </Table.Body>
+              </Table.Root>
+              <div class="directory-footer">
+                <p>{$t('employees.total', { count: api.roster.total })}</p>
+                <div class="flex items-center gap-3">
+                  <span
+                    >{$t('employees.page_label', {
+                      page: api.page,
+                      pages: Math.max(1, Math.ceil(api.roster.total / 25))
+                    })}</span
+                  ><Button
+                    size="icon"
+                    variant="secondary"
+                    aria-label={$t('employees.previous')}
+                    disabled={api.page <= 1 || api.isLoading}
+                    onclick={() => {
+                      api.page--;
+                      void api.load();
+                    }}><ChevronLeftIcon size={16} /></Button
+                  ><Button
+                    size="icon"
+                    variant="secondary"
+                    aria-label={$t('employees.next')}
+                    disabled={api.page * 25 >= api.roster.total || api.isLoading}
+                    onclick={() => {
+                      api.page++;
+                      void api.load();
+                    }}><ChevronRightIcon size={16} /></Button
+                  >
+                </div>
+              </div>
+            {/if}
+          </section>
+        </Tabs.Content>
+        {#if canManagePeople}
+          <Tabs.Content value="departments">
+            <DepartmentsPanel
+              api={departmentsApi}
+              onChanged={() => {
+                void api.load();
+                void api.loadOptions();
+              }}
+            />
+          </Tabs.Content>
         {/if}
-      </section>
+      </Tabs.Root>
     {/snippet}
   </Page.Body>
 </Page.Root>
-
-<DepartmentsDialog
-  bind:open={departmentsOpen}
-  onChanged={() => {
-    void api.load();
-    void api.loadOptions();
-  }}
-/>
 
 <Dialog.Root bind:open={api.editorOpen}>
   <Dialog.Content class="max-h-[90vh] overflow-y-auto sm:max-w-3xl">
@@ -515,7 +494,7 @@
               bind:value={api.fields.department}
               maxlength={150}
             /><datalist id="employee-department-options"
-              >{#each api.options?.departments ?? [] as name (name)}<option value={name}></option>{/each}</datalist
+              >{#each departmentNames as name (name)}<option value={name}></option>{/each}</datalist
             ></Field.Field
           >
           <Field.Field
@@ -728,12 +707,6 @@
     {/if}
     <div class="ui:border-border mt-6 flex items-center justify-between gap-3 border-b pb-3">
       <h3 class="text-base font-semibold">{$t('enrollment.employee_courses')}</h3>
-      {#if canAssign && api.details}<Button
-          size="sm"
-          variant="outline"
-          onclick={() => openAssign([api.details!.employee.id], api.details!.employee.fullname)}
-          ><BookPlusIcon size={15} />{$t('enrollment.assign_button')}</Button
-        >{/if}
     </div>
     <Table.Root
       ><Table.Header
@@ -819,13 +792,6 @@
   </Dialog.Content>
 </Dialog.Root>
 
-<AssignCoursesModal
-  bind:open={assignOpen}
-  employeeIds={assignEmployeeIds}
-  employeeLabel={assignLabel}
-  onAssigned={afterAssign}
-/>
-
 <style>
   :global(.employee-workspace) {
     --employee-accent: #175cd3;
@@ -836,6 +802,22 @@
   :global(.employee-profile[data-slot='sheet-content']) {
     width: min(100%, 768px);
     max-width: 768px;
+  }
+  :global(.employee-page-tabs[data-slot='tabs-list']) {
+    height: 44px;
+    padding: 4px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+  }
+  :global(.employee-page-tabs [data-slot='tabs-trigger']) {
+    padding: 0 14px;
+    color: var(--muted-foreground);
+  }
+  :global(.employee-page-tabs [data-slot='tabs-trigger'][data-state='active']) {
+    background: color-mix(in srgb, var(--employee-accent) 10%, transparent);
+    color: var(--employee-accent);
+    box-shadow: none;
   }
   .employee-eyebrow {
     color: var(--employee-accent);
@@ -868,6 +850,13 @@
     color: var(--muted-foreground);
     font-size: 13px;
     margin-top: 5px;
+  }
+  .directory-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 8px;
   }
   .directory-count {
     border: 1px solid var(--border);
@@ -1088,6 +1077,13 @@
     .directory-footer {
       padding-left: 16px;
       padding-right: 16px;
+    }
+    .directory-heading {
+      flex-direction: column;
+      align-items: stretch;
+    }
+    .directory-actions {
+      justify-content: flex-start;
     }
     .directory-tabs {
       padding: 0 16px;

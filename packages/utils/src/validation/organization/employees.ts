@@ -65,4 +65,6 @@ export type EmployeeRole = (typeof EMPLOYEE_ROLES)[number];
 export type EmployeeStatus = (typeof EMPLOYEE_STATUSES)[number];
 export const ZRenameDepartment = z.object({ name: z.string().trim().min(1).max(150) });
 export type RenameDepartment = z.infer<typeof ZRenameDepartment>;
+export const ZCreateDepartment = ZRenameDepartment;
+export type CreateDepartment = z.infer<typeof ZCreateDepartment>;
 export const ZDepartmentParam = z.object({ departmentId: z.uuid() });

@@ -150,3 +150,35 @@ export function formatUsageDate(value: string | null | undefined): string {
     day: 'numeric'
   }).format(date);
 }
+
+export type AssetPreviewKind = 'video' | 'pdf' | 'office' | 'image' | 'audio' | 'unsupported';
+
+const OFFICE_EXTENSIONS = new Set(['ppt', 'pptx', 'doc', 'docx', 'xls', 'xlsx']);
+const OFFICE_MIME_PATTERN = /officedocument|msword|ms-powerpoint|ms-excel/;
+
+function getFileExtension(value: string | null | undefined): string {
+  const match = value?.toLowerCase().match(/\.([a-z0-9]+)(?:[?#].*)?$/);
+
+  return match?.[1] ?? '';
+}
+
+/**
+ * Picks the viewer that can render the asset in the media library preview.
+ */
+export function getAssetPreviewKind(asset: OrganizationAsset): AssetPreviewKind {
+  if (asset.kind === 'video') return 'video';
+  if (asset.kind === 'image') return 'image';
+  if (asset.kind === 'audio') return 'audio';
+
+  const mimeType = asset.mimeType?.toLowerCase() ?? '';
+  const extension =
+    getFileExtension(asset.storageKey) || getFileExtension(asset.title) || getFileExtension(asset.sourceUrl);
+
+  if (mimeType === 'application/pdf' || extension === 'pdf') return 'pdf';
+  if (OFFICE_MIME_PATTERN.test(mimeType) || OFFICE_EXTENSIONS.has(extension)) return 'office';
+  if (mimeType.startsWith('image/')) return 'image';
+  if (mimeType.startsWith('video/')) return 'video';
+  if (mimeType.startsWith('audio/')) return 'audio';
+
+  return 'unsupported';
+}

@@ -6,6 +6,7 @@
 
   import DownloadIcon from '@lucide/svelte/icons/download';
   import EllipsisVerticalIcon from '@lucide/svelte/icons/ellipsis-vertical';
+  import EyeIcon from '@lucide/svelte/icons/eye';
   import ImageIcon from '@lucide/svelte/icons/image';
   import LinkIcon from '@lucide/svelte/icons/link';
   import PencilIcon from '@lucide/svelte/icons/pencil';
@@ -24,6 +25,7 @@
   interface Props {
     asset: OrganizationAsset;
     downloadingAssetId?: string | null;
+    onPreview?: (asset: OrganizationAsset) => void;
     onEdit?: (asset: OrganizationAsset) => void;
     onUsage?: (asset: OrganizationAsset) => void;
     onDownload?: (asset: OrganizationAsset) => void;
@@ -34,6 +36,7 @@
   let {
     asset,
     downloadingAssetId = null,
+    onPreview = () => {},
     onEdit = () => {},
     onUsage = () => {},
     onDownload = () => {},
@@ -45,11 +48,11 @@
 <Item.Root
   variant="outline"
   class="group relative w-full! max-w-75 cursor-pointer p-4!"
-  onclick={() => onEdit(asset)}
+  onclick={() => onPreview(asset)}
   onkeydown={(event) => {
     if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
-      onEdit(asset);
+      onPreview(asset);
     }
   }}
 >
@@ -64,6 +67,12 @@
         </Button>
       </DropdownMenu.Trigger>
       <DropdownMenu.Content align="end" onclick={(event) => event.stopPropagation()}>
+        <DropdownMenu.Item onclick={() => onPreview(asset)}>
+          <span class="flex items-center gap-2">
+            <EyeIcon size={14} />
+            {$t('media_manager.actions.preview')}
+          </span>
+        </DropdownMenu.Item>
         <DropdownMenu.Item onclick={() => onEdit(asset)}>
           <span class="flex items-center gap-2">
             <PencilIcon size={14} />

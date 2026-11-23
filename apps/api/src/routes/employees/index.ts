@@ -12,11 +12,17 @@ import {
   ZEmployeeStatus,
   ZEmployeeToken,
   ZImportEmployees,
+  ZCreateDepartment,
   ZDepartmentParam,
   ZRenameDepartment,
   ZUpdateEmployee
 } from '@cio/utils/validation/organization';
-import { getDepartments, removeDepartment, renameOrMergeDepartment } from '@api/services/organization/departments';
+import {
+  addDepartment,
+  getDepartments,
+  removeDepartment,
+  renameOrMergeDepartment
+} from '@api/services/organization/departments';
 import { ZAssignCourses, ZAssignmentPreview } from '@cio/utils/validation/course/enrollment';
 import { assignCourses, previewAssignment } from '@api/services/course/enrollment';
 import {
@@ -81,6 +87,18 @@ export const employeesRouter = new Hono()
   .get('/departments', async (context) => {
     try {
       const data = await getDepartments(context.req.header('cio-org-id') ?? '', context.get('user')!.id);
+      return context.json({ success: true as const, data });
+    } catch (error) {
+      return handleError(context, error, 'employees.errors.generic');
+    }
+  })
+  .post('/departments', zValidator('json', ZCreateDepartment), async (context) => {
+    try {
+      const data = await addDepartment(
+        context.req.header('cio-org-id') ?? '',
+        context.get('user')!.id,
+        context.req.valid('json')
+      );
       return context.json({ success: true as const, data });
     } catch (error) {
       return handleError(context, error, 'employees.errors.generic');

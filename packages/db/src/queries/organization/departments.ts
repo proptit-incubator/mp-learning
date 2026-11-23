@@ -61,6 +61,18 @@ export async function findDepartment(orgId: string, departmentId: string, client
   return row ?? null;
 }
 
+/** Adds a department. Returns null when the organization already has one with the same normalized name. */
+export async function createDepartment(orgId: string, name: string, client: DbOrTxClient = db) {
+  const normalized = normalizeDepartmentName(name);
+  const nameKey = departmentNameKey(normalized);
+  const [row] = await client
+    .insert(schema.department)
+    .values({ organizationId: orgId, name: normalized, nameKey })
+    .onConflictDoNothing({ target: [schema.department.organizationId, schema.department.nameKey] })
+    .returning({ id: schema.department.id, name: schema.department.name });
+  return row ?? null;
+}
+
 /**
  * Renames a department. When another department already has the new name, its employees stay there and this
  * department's employees move into it, so renaming "Ke toan" to "Kế toán" also merges the two. Returns the id that

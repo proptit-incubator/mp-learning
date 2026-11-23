@@ -622,6 +622,7 @@
       "updated_at": "Updated"
     },
     "actions": {
+      "preview": "View",
       "edit": "Edit",
       "where_used": "Where used",
       "download": "Download",
@@ -695,6 +696,10 @@
       "table": {
         "added": "Added"
       }
+    },
+    "preview": {
+      "unsupported": "This file type can't be opened here. Download the file to open it.",
+      "unavailable": "Couldn't load the file. Try again or download it."
     }
   },
   "tags_admin": {
@@ -4259,12 +4264,17 @@
       "active_employees": "Active / total",
       "save": "Save",
       "delete": "Delete department",
+      "add": "Add department",
+      "count": "{count} departments",
+      "new_placeholder": "New department name",
+      "created": "Department added",
       "merge_hint": "Renaming a department to another department's name merges them. Only departments without employees can be deleted.",
       "renamed": "Department renamed",
       "merged": "Merged into the department with that name",
       "deleted": "Department deleted",
       "errors": {
         "missing": "Department not found",
+        "duplicate": "This department already exists",
         "not_empty": "This department still has employees"
       }
     }

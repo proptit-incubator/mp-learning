@@ -12,6 +12,7 @@
 
   import {
     AssetCard,
+    AssetPreviewDialog,
     AssetUsageDialog,
     DeleteAssetDialog,
     EditAssetDialog,
@@ -37,6 +38,7 @@
   let isRefreshing = $state(false);
   let isLoadingMore = $state(false);
   let editOpen = $state(false);
+  let previewOpen = $state(false);
   let usageOpen = $state(false);
   let manageThumbsOpen = $state(false);
   let deleteOpen = $state(false);
@@ -166,6 +168,11 @@
   export async function refreshMediaData() {
     const pagesToLoad = Math.max(pagination?.page ?? 1, 1);
     await Promise.all([loadAssetPages(pagesToLoad), refreshStorageSummary()]);
+  }
+
+  function openPreview(asset: OrganizationAsset) {
+    selectedAsset = asset;
+    previewOpen = true;
   }
 
   function openEditAsset(asset: OrganizationAsset) {
@@ -301,6 +308,7 @@
       <AssetCard
         {asset}
         {downloadingAssetId}
+        onPreview={openPreview}
         onEdit={openEditAsset}
         onUsage={openUsage}
         onDownload={downloadAsset}
@@ -318,6 +326,13 @@
     </Button>
   </div>
 {/if}
+
+<AssetPreviewDialog
+  bind:open={previewOpen}
+  asset={selectedAsset}
+  isDownloading={downloadingAssetId === selectedAsset?.id}
+  onDownload={downloadAsset}
+/>
 
 <EditAssetDialog bind:open={editOpen} asset={selectedAsset} isSaving={isSavingAsset} onSave={saveAsset} />
 

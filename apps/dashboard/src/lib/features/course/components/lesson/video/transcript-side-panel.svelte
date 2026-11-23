@@ -41,6 +41,41 @@
   let draft = $state<TranscriptSegment[]>([]);
 
   const canEdit = $derived(Boolean($isOrgTeamMember) && Boolean(assetId) && segments.length > 0);
+  const activeSegmentIndex = $derived(segments.findIndex((segment, index) => isActiveSegment(segment, index)));
+
+  const MANUAL_SCROLL_PAUSE_MS = 4000;
+
+  let segmentList = $state<HTMLDivElement | null>(null);
+  let lastManualScrollAt = 0;
+
+  function markManualScroll() {
+    lastManualScrollAt = Date.now();
+  }
+
+  function scrollSegmentIntoView(index: number) {
+    if (!segmentList) return;
+
+    const segmentElement = segmentList.querySelector<HTMLElement>(`[data-segment-index="${index}"]`);
+    if (!segmentElement) return;
+
+    const listRect = segmentList.getBoundingClientRect();
+    const segmentRect = segmentElement.getBoundingClientRect();
+    const segmentCenter = segmentRect.top - listRect.top + segmentList.scrollTop + segmentRect.height / 2;
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    segmentList.scrollTo({
+      top: segmentCenter - segmentList.clientHeight / 2,
+      behavior: reduceMotion ? 'auto' : 'smooth'
+    });
+  }
+
+  $effect(() => {
+    const index = activeSegmentIndex;
+    if (index < 0 || editing) return;
+    if (Date.now() - lastManualScrollAt < MANUAL_SCROLL_PAUSE_MS) return;
+
+    scrollSegmentIntoView(index);
+  });
 
   function isActiveSegment(segment: TranscriptSegment, index: number): boolean {
     const isLast = index === segments.length - 1;
@@ -188,7 +223,12 @@
     <Separator />
   {/if}
 
-  <div class="min-h-0 flex-1 overflow-y-auto p-3">
+  <div
+    bind:this={segmentList}
+    class="min-h-0 flex-1 overflow-y-auto p-3"
+    onwheel={markManualScroll}
+    ontouchmove={markManualScroll}
+  >
     {#if editing}
       {#each draft as segment, index (index)}
         <div class="mb-3 last:mb-0">
@@ -207,13 +247,14 @@
       {/each}
     {:else if segments.length}
       {#each segments as segment, index (segment.start + segment.end + index)}
-        {@const active = isActiveSegment(segment, index)}
+        {@const active = index === activeSegmentIndex}
         <button
           type="button"
           class="ui:text-foreground ui:hover:bg-muted/80 ui:focus-visible:ring-ring mb-1 w-full rounded-md px-2 py-1.5 text-left text-sm leading-snug transition-colors last:mb-0 focus:outline-none focus-visible:ring-2 {active
             ? 'ui:bg-primary/10 font-medium'
             : ''}"
           data-active={active ? 'true' : undefined}
+          data-segment-index={index}
           onclick={() => lessonVideoBus.seek(segment.start)}
           onkeydown={(e) => handleKeydown(e, segment.start)}
         >

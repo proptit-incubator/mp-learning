@@ -286,9 +286,9 @@
     </div>
   </div>
 {:else}
-  <div class="flex min-h-[90vh]">
+  <div class="flex min-h-[calc(100svh-3.5rem)]">
     <ChatSessionSidebar
-      class="ui:bg-card ui:shadow-card sticky top-4 my-4 ms-4 hidden h-[calc(100svh-6rem)] w-64 shrink-0 rounded-2xl border lg:flex"
+      class="sticky top-14 hidden h-[calc(100svh-3.5rem)] w-64 shrink-0 lg:flex"
       heading={$t('ai_assistant.sessions.recent_heading')}
       sessions={recentSessions}
       loading={aiAssistantApi.recentConversations === null}

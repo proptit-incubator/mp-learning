@@ -1,12 +1,18 @@
 import { db } from '@cio/db/drizzle';
 import {
+  createDepartment,
   deleteEmptyDepartment,
   findDepartment,
   listDepartments,
   lockEmployeeOrganization,
   renameDepartment
 } from '@cio/db/queries/organization';
-import { ZRenameDepartment, type RenameDepartment } from '@cio/utils/validation/organization';
+import {
+  ZCreateDepartment,
+  ZRenameDepartment,
+  type CreateDepartment,
+  type RenameDepartment
+} from '@cio/utils/validation/organization';
 import { AppError, ErrorCodes } from '@api/utils/errors';
 import { requireEmployeeAccess } from './employees';
 
@@ -17,6 +23,18 @@ function rejectDepartment(key: string, status = 400): never {
 export async function getDepartments(orgId: string, actorId: string) {
   await requireEmployeeAccess(orgId, actorId);
   return listDepartments(orgId);
+}
+
+export async function addDepartment(orgId: string, actorId: string, input: CreateDepartment) {
+  const { name } = ZCreateDepartment.parse(input);
+  return db.transaction(async (tx) => {
+    await lockEmployeeOrganization(orgId, tx);
+    await requireEmployeeAccess(orgId, actorId, true, tx);
+    const created = await createDepartment(orgId, name, tx);
+    if (!created) rejectDepartment('duplicate', 409);
+
+    return created;
+  });
 }
 
 /** Renames a department, merging it into another one that already has the new name. */

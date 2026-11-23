@@ -93,11 +93,20 @@
   {#if notFound}
     <Empty title={$t('practice.errors.call_not_found')} icon={PhoneOffIcon} variant="page" />
   {:else if !call}
-    <div class="grid gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
+    <div class="grid gap-6 xl:grid-cols-[minmax(0,1fr)_400px]">
+      <Skeleton class="h-40 w-full rounded-2xl" />
+      <Skeleton class="h-40 w-full rounded-2xl" />
+    </div>
+    <div class="grid gap-6 xl:grid-cols-[minmax(0,1fr)_400px]">
       <Skeleton class="h-[560px] w-full rounded-2xl" />
       <Skeleton class="h-64 w-full rounded-2xl" />
     </div>
   {:else}
+    <div class="grid gap-6 xl:grid-cols-[minmax(0,1fr)_400px]">
+      <ScenarioBriefCard scenario={call.scenario} />
+      <CallInfoCard {call} />
+    </div>
+
     <div class="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_400px]">
       <div class="flex min-w-0 flex-col gap-6">
         <section
@@ -137,13 +146,11 @@
             </footer>
           {/if}
         </section>
-        <ScenarioBriefCard scenario={call.scenario} />
       </div>
 
       <aside class="flex min-w-0 flex-col gap-6">
         <CallFeedbackCard {call} onUpdated={(updated) => (call = updated)} />
         <CallReviewCard {call} canReview={call.canReview} onSaved={(updated) => (call = updated)} />
-        <CallInfoCard {call} />
       </aside>
     </div>
   {/if}

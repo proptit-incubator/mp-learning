@@ -1,11 +1,18 @@
 import { BaseApi, classroomio } from '$lib/utils/services/api';
 import { snackbar } from '$features/ui/snackbar/store';
 import { employeeErrorKey } from '../utils/employee-utils';
-import type { DeleteDepartmentRequest, Department, DepartmentsRequest, RenameDepartmentRequest } from '../utils/types';
+import type {
+  CreateDepartmentRequest,
+  DeleteDepartmentRequest,
+  Department,
+  DepartmentsRequest,
+  RenameDepartmentRequest
+} from '../utils/types';
 
 export class DepartmentsApi extends BaseApi {
   departments = $state<Department[]>([]);
   savingId = $state('');
+  isCreating = $state(false);
 
   async load() {
     const response = await this.execute<DepartmentsRequest>({
@@ -13,6 +20,22 @@ export class DepartmentsApi extends BaseApi {
       logContext: 'loading departments'
     });
     if (response) this.departments = response.data;
+  }
+
+  /** Adds a department. Returns true on success. */
+  async create(name: string) {
+    this.isCreating = true;
+    const response = await this.execute<CreateDepartmentRequest>({
+      requestFn: () => classroomio.employees.departments.$post({ json: { name } }),
+      logContext: 'creating department',
+      onError: (error) => snackbar.error(employeeErrorKey(error))
+    });
+    this.isCreating = false;
+    if (!response) return false;
+
+    snackbar.success('employees.departments.created');
+    await this.load();
+    return true;
   }
 
   /** Renames a department; a name another department already uses merges the two. Returns true on success. */
