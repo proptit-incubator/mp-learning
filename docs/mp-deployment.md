@@ -47,7 +47,7 @@ Mỗi chu kỳ hoàn thành có một chứng chỉ với mã tra cứu 10 ký t
 
 ## HTTPS và mạng
 
-Các cổng PostgreSQL, Redis, API, dashboard và storage được bind localhost. Đặt reverse proxy HTTPS trên host: LMS trỏ tới `127.0.0.1:3082`, storage trỏ tới `127.0.0.1:9000`. Chuyển tiếp host/protocol đúng; cấu hình giới hạn request đủ cho video. Không expose cổng 5432/6379/3081 ra Internet. Nếu reverse proxy chạy trong Docker, nối nó vào cùng network và dùng tên service thay vì localhost.
+Các cổng PostgreSQL, Redis, API, dashboard và storage được bind localhost. Đặt reverse proxy HTTPS trên host: LMS trỏ tới `127.0.0.1:3082`, storage trỏ tới `127.0.0.1:19000`. Chuyển tiếp host/protocol đúng; cấu hình giới hạn request đủ cho video. Không expose cổng 5432/16379/3081 ra Internet. Cổng host đổi được qua `POSTGRES_HOST_PORT`, `REDIS_HOST_PORT`, `STORAGE_HOST_PORT`, `API_HOST_PORT`, `DASHBOARD_HOST_PORT` trong `.env`. Nếu reverse proxy chạy trong Docker, nối nó vào cùng network và dùng tên service thay vì localhost.
 
 Reverse proxy phải ghi đè header `X-Forwarded-For` bằng IP thật của người dùng (nginx: `proxy_set_header X-Forwarded-For $remote_addr;`). Sau đó đặt `ADDRESS_HEADER=X-Forwarded-For` trong `.env`. Nếu bỏ qua bước này, mọi người dùng sẽ có chung IP của proxy và giới hạn tần suất đăng nhập sẽ áp lên cả công ty. Ngược lại, không đặt `ADDRESS_HEADER` khi không có proxy, vì khi đó trình duyệt có thể tự khai IP giả.
 

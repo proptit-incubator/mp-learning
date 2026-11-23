@@ -13,7 +13,7 @@ services:
     # Bound to localhost only so host tools (pnpm api:dev, db:setup) can reach it
     # without exposing the database to the LAN.
     ports:
-      - '127.0.0.1:5432:5432'
+      - '127.0.0.1:${POSTGRES_HOST_PORT:-5432}:5432'
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-classroomio}
       POSTGRES_USER: ${POSTGRES_USER:-postgres}
@@ -40,7 +40,7 @@ services:
     logging: *logging
     # Bound to localhost only (see postgres note above).
     ports:
-      - '127.0.0.1:6379:6379'
+      - '127.0.0.1:${REDIS_HOST_PORT:-16379}:6379'
     command: ['redis-server', '--appendonly', 'yes']
     volumes:
       - redis-data:/data
@@ -51,7 +51,8 @@ services:
       retries: 10
       start_period: 5s
 
-  # Bundled S3-compatible storage (SeaweedFS). Only 9000 is published: its other ports have no auth.
+  # Bundled S3-compatible storage (SeaweedFS). Only 9000 is published (host port STORAGE_HOST_PORT,
+  # default 19000 because 9000 is commonly taken by MinIO): its other ports have no auth.
   storage:
     image: chrislusf/seaweedfs:4.48
     container_name: cio-storage
@@ -68,7 +69,7 @@ services:
         EOF
         exec /entrypoint.sh server -s3 -s3.port=9000 -s3.config=/etc/seaweedfs/s3.json -s3.allowedOrigins=*
     ports:
-      - '127.0.0.1:9000:9000'
+      - '127.0.0.1:${STORAGE_HOST_PORT:-19000}:9000'
     environment:
       OBJECT_STORAGE_ACCESS_KEY_ID: ${OBJECT_STORAGE_ACCESS_KEY_ID:-classroomio}
       OBJECT_STORAGE_SECRET_ACCESS_KEY: ${OBJECT_STORAGE_SECRET_ACCESS_KEY:-classroomio-local-dev-secret}
@@ -117,7 +118,7 @@ services:
       dockerfile: docker/Dockerfile.api
     container_name: cio-api
     ports:
-      - '127.0.0.1:3081:3081'
+      - '127.0.0.1:${API_HOST_PORT:-3081}:3081'
     depends_on:
       postgres:
         condition: service_healthy
@@ -198,7 +199,7 @@ services:
         PUBLIC_IS_SELFHOSTED: ${PUBLIC_IS_SELFHOSTED:-true}
     container_name: cio-dashboard
     ports:
-      - '127.0.0.1:3082:3082'
+      - '127.0.0.1:${DASHBOARD_HOST_PORT:-3082}:3082'
     depends_on:
       api:
         condition: service_healthy

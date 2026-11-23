@@ -168,7 +168,7 @@ Container names: `cio-postgres`, `cio-redis`, `cio-api`, `cio-dashboard`, `cio-j
 
 An S3-compatible store ([SeaweedFS](https://github.com/seaweedfs/seaweedfs)) is included by default as the `storage` service. The startup script auto-configures env vars, starts it, and creates the `videos`, `documents`, and `media` buckets. `media` is public-read; the other two need the key pair or a presigned URL.
 
-- **S3 API Endpoint (Port 9000):** `http://localhost:9000` (used for `OBJECT_STORAGE_ENDPOINT` and browser presigned uploads). This is the only published port: SeaweedFS's internal master/volume/filer ports have no auth and stay on the compose network.
+- **S3 API Endpoint (container port 9000, host port 19000 via `STORAGE_HOST_PORT`):** `http://localhost:19000` (used for `OBJECT_STORAGE_ENDPOINT` and browser presigned uploads). This is the only published port: SeaweedFS's internal master/volume/filer ports have no auth and stay on the compose network.
 - **No web console.** Browse buckets with any S3 client (`rclone`, AWS CLI) using `OBJECT_STORAGE_ACCESS_KEY_ID` / `OBJECT_STORAGE_SECRET_ACCESS_KEY` from `.env`.
 - **CORS:** all origins are allowed, so browser presigned uploads work from any dashboard origin.
 - **App version:** browser uploads to the bundled store need app images built after the SeaweedFS switch. If you pin an older `CIO_VERSION`, uploads fail with `BadDigest`; upgrade the pin.
@@ -222,10 +222,10 @@ succeed in the UI but no email is delivered (`ECONNREFUSED` in logs).
 The bundled store is fine for a single host. Two things matter for a real deployment:
 
 1. **Public media URLs must point at your domain, not `localhost`.** Media URLs are embedded in
-   pages served to browsers, so `http://localhost:9000/...` breaks for every remote visitor. The
+   pages served to browsers, so `http://localhost:19000/...` breaks for every remote visitor. The
    startup script derives `OBJECT_STORAGE_PUBLIC_ENDPOINT` and
    `OBJECT_STORAGE_MEDIA_PUBLIC_BASE_URL` from `DASHBOARD_ORIGIN` when it is a real domain. Make
-   sure your reverse proxy routes `<your-domain>/media` to the `storage` service on port 9000 (or set those two
+   sure your reverse proxy routes `<your-domain>/media` to the `storage` service (host port 19000) (or set those two
    variables explicitly).
 2. **External S3 / Cloudflare R2 instead of the bundled store.** Run with `--no-storage` and set the
    `OBJECT_STORAGE_*` variables (endpoint, public endpoint, access key, secret, buckets) to your

@@ -39,7 +39,7 @@ into both files.
 **`apps/api/.env`**
 ```bash
 DATABASE_URL="postgresql://postgres:postgres@localhost:5432/classroomio"
-REDIS_URL="redis://localhost:6379"
+REDIS_URL="redis://localhost:16379"
 PUBLIC_SERVER_URL="http://localhost:3002"
 TRUSTED_ORIGINS="http://localhost:5173"        # the dashboard dev origin
 BETTER_AUTH_SECRET="<generate-with-openssl-rand-hex-32>"
@@ -148,8 +148,8 @@ enough — developing costs nothing.
 | API         | http://localhost:3002 | backend (`API_PORT` default)     |
 | Dashboard   | http://localhost:5173 | Vite dev server                  |
 | Postgres    | localhost:5432        | Docker container `cio-postgres`  |
-| Redis       | localhost:6379        | Docker container `cio-redis`     |
-| Storage     | localhost:9000        | SeaweedFS, only if started (optional) |
+| Redis       | localhost:16379       | Docker container `cio-redis` (`REDIS_HOST_PORT`) |
+| Storage     | localhost:19000       | SeaweedFS, only if started (optional, `STORAGE_HOST_PORT`) |
 | jobs-worker | (none)                | background worker, no HTTP port  |
 
 ## 4. Demo accounts
@@ -174,7 +174,7 @@ Seeded accounts use password **`123456`** (verified against the seed's bcrypt ha
 | `Failed to resolve entry for package "@cio/*"` | shared packages not built (`dist/` missing) | `pnpm build`, then re-run the dev commands |
 | `'rm'/'cp' is not recognized` or `spawn EINVAL` (Windows) | Unix command / `.cmd` spawn in a script | Already fixed in-repo (rimraf, Node copy, `shell:true`). Run `pnpm i` to get latest. |
 | `invalid task configuration … N persistent tasks … concurrency` | `pnpm dev` starts the whole monorepo past turbo's cap | Use scoped `pnpm api:dev` + `pnpm dashboard:dev` instead |
-| `ZodError … REDIS_URL ... expected string, received undefined` | `apps/jobs/.env` missing `REDIS_URL` | `cp apps/api/.env apps/jobs/.env` and set `REDIS_URL=redis://localhost:6379` |
+| `ZodError … REDIS_URL ... expected string, received undefined` | `apps/jobs/.env` missing `REDIS_URL` | `cp apps/api/.env apps/jobs/.env` and set `REDIS_URL=redis://localhost:16379` |
 | `API upstream not configured` (502) on login | dashboard SSR proxy has no upstream | Set `PRIVATE_SERVER_URL=http://localhost:3002` in `apps/dashboard/.env`, restart dashboard |
 | Login `Invalid email or password` | wrong demo password | Use `admin@test.com` / **`123456`** |
 | Login still fails after upstream fix | API auth env empty | Fill `BETTER_AUTH_SECRET`, `TRUSTED_ORIGINS=http://localhost:5173`, `PUBLIC_SERVER_URL` in `apps/api/.env`, restart API |

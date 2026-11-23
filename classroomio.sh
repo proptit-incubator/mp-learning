@@ -234,7 +234,7 @@ is_local_origin() {
 }
 
 # Point browser-facing storage URLs at the public domain when DASHBOARD_ORIGIN is not
-# localhost. Bundled media is served on :9000 — operators must reverse-proxy /media to it.
+# localhost. Bundled media is served on host port 19000 — operators must reverse-proxy /media to it.
 # `mode` is "bundled" (ensure_bundled_storage_env) or "external" (ensure_storage_env's
 # --no-storage path). For bundled storage, OBJECT_STORAGE_MEDIA_PUBLIC_BASE_URL is script-owned, so we
 # keep it in sync with DASHBOARD_ORIGIN on every run — otherwise changing DASHBOARD_ORIGIN
@@ -259,7 +259,7 @@ derive_public_storage_urls() {
       if [[ "${media_base}" != "${derived}" ]]; then
         upsert_env_value OBJECT_STORAGE_MEDIA_PUBLIC_BASE_URL "${derived}"
         echo "Derived OBJECT_STORAGE_MEDIA_PUBLIC_BASE_URL from DASHBOARD_ORIGIN (${derived})."
-        echo "  -> Ensure your reverse proxy routes ${origin}/media to the storage service (port 9000)."
+        echo "  -> Ensure your reverse proxy routes ${origin}/media to the storage service (host port ${STORAGE_HOST_PORT:-19000})."
         echo "  -> For presigned access to the videos/documents buckets behind a domain, expose"
         echo "     the storage S3 API on its own route and set OBJECT_STORAGE_PUBLIC_ENDPOINT explicitly."
       fi
@@ -273,10 +273,10 @@ derive_public_storage_urls() {
   else
     # Local demo: ensure localhost defaults are present.
     if [[ -z "${public_endpoint}" ]]; then
-      upsert_env_value OBJECT_STORAGE_PUBLIC_ENDPOINT "http://localhost:9000"
+      upsert_env_value OBJECT_STORAGE_PUBLIC_ENDPOINT "http://localhost:19000"
     fi
     if [[ -z "${media_base}" ]]; then
-      upsert_env_value OBJECT_STORAGE_MEDIA_PUBLIC_BASE_URL "http://localhost:9000/media"
+      upsert_env_value OBJECT_STORAGE_MEDIA_PUBLIC_BASE_URL "http://localhost:19000/media"
     fi
   fi
 }
