@@ -67,7 +67,8 @@ services:
         cat > /etc/seaweedfs/s3.json <<EOF
         {"identities":[{"name":"admin","credentials":[{"accessKey":"$$(esc "$$OBJECT_STORAGE_ACCESS_KEY_ID")","secretKey":"$$(esc "$$OBJECT_STORAGE_SECRET_ACCESS_KEY")"}],"actions":["Admin","Read","Write","List","Tagging"]},{"name":"anonymous","actions":["Read:$${OBJECT_STORAGE_BUCKET_MEDIA}"]}]}
         EOF
-        exec /entrypoint.sh server -s3 -s3.port=9000 -s3.config=/etc/seaweedfs/s3.json -s3.allowedOrigins=*
+        # SeaweedFS caps volumes at free disk / volume size and reserves 7 per bucket; 1 GB volumes leave no slot for the third bucket on small disks.
+        exec /entrypoint.sh server -master.volumeSizeLimitMB=256 -s3 -s3.port=9000 -s3.config=/etc/seaweedfs/s3.json -s3.allowedOrigins=*
     ports:
       - '127.0.0.1:${STORAGE_HOST_PORT:-19000}:9000'
     environment:
