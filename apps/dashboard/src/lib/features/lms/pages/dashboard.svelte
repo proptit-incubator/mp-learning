@@ -157,18 +157,18 @@
             fill="none"
             aria-hidden="true"
           >
-            <circle cx="310" cy="175" r="145" stroke="white" stroke-opacity=".12" /><circle
+            <circle cx="310" cy="175" r="145" stroke="white" stroke-opacity=".3" /><circle
               cx="310"
               cy="175"
               r="105"
               stroke="white"
-              stroke-opacity=".12"
-            /><circle cx="310" cy="175" r="65" stroke="white" stroke-opacity=".12" />
-            <path d="m170 340 100-340h65L235 340z" fill="white" fill-opacity=".04" /><path
+              stroke-opacity=".3"
+            /><circle cx="310" cy="175" r="65" stroke="white" stroke-opacity=".3" />
+            <path d="m170 340 100-340h65L235 340z" fill="white" fill-opacity=".2" /><path
               d="m235 340 100-340h30L265 340z"
-              fill="#65d5f5"
-              fill-opacity=".16"
-            /><circle cx="212" cy="68" r="7" fill="#65d5f5" /><circle
+              fill="#d82676"
+              fill-opacity=".5"
+            /><circle cx="212" cy="68" r="7" fill="white" /><circle
               cx="371"
               cy="217"
               r="5"
@@ -177,8 +177,8 @@
             />
           </svg>
           <div class="relative flex flex-1 flex-col items-start gap-5 p-6 sm:p-8">
-            <span class="flex items-center gap-2 text-[11px] font-medium tracking-[.12em] text-white/75 uppercase"
-              ><span class="size-1.5 rounded-full bg-cyan-200"></span>{$t(
+            <span class="flex items-center gap-2 text-[11px] font-medium tracking-[.12em] text-white/90 uppercase"
+              ><span class="size-1.5 rounded-full bg-white"></span>{$t(
                 heroCourse ? 'mp_workspace.next_up' : 'mp_learning.eyebrow'
               )}</span
             >
@@ -206,7 +206,7 @@
                     >{/if}
                 </div>
               {:else}
-                <p class="max-w-md text-sm leading-relaxed text-white/75">
+                <p class="max-w-md text-sm leading-relaxed text-white/90">
                   {$t(
                     learningApi.enrolledCourses.length
                       ? 'lms_home.hero_all_done_description'
@@ -225,18 +225,18 @@
                   aria-valuemin={0}
                   aria-valuemax={100}
                 >
-                  <div class="h-full rounded-full bg-cyan-200" style:width={`${heroProgress}%`}></div>
+                  <div class="h-full rounded-full bg-white" style:width={`${heroProgress}%`}></div>
                 </div>
                 <span class="text-xs font-medium tabular-nums">{heroProgress}%</span>
               </div>
               <Button
                 href={getStudentCourseContinuePath(heroCourse.id)}
-                class="ui:text-brand-navy ui:bg-white ui:hover:bg-white/90 gap-3"
+                class="ui:text-brand-blue ui:bg-white ui:hover:bg-white/90 gap-3"
                 testId="learning-continue"
                 ><PlayIcon class="size-4" />{$t('dashboard.continue_learning')}<ArrowRightIcon class="size-4" /></Button
               >
             {:else}
-              <Button href="/lms/explore" class="ui:text-brand-navy ui:bg-white ui:hover:bg-white/90 mt-auto gap-3"
+              <Button href="/lms/explore" class="ui:text-brand-blue ui:bg-white ui:hover:bg-white/90 mt-auto gap-3"
                 ><LibraryBigIcon class="size-4" />{$t('lms_home.open_library')}<ArrowRightIcon class="size-4" /></Button
               >
             {/if}
@@ -398,7 +398,7 @@
 
 <style>
   .learning-focus {
-    background: linear-gradient(115deg, #102d60, #164e9b);
+    background: linear-gradient(110deg, var(--brand-blue) 0%, var(--brand-blue) 40%, var(--brand-cyan) 100%);
   }
   .metric-icon {
     display: grid;

@@ -83,32 +83,36 @@
   </Page.Header>
   <Page.Body>
     {#snippet child()}
-      <section class="ui:bg-brand-navy relative overflow-hidden rounded-2xl p-6 text-white md:p-8">
+      <section
+        class="relative overflow-hidden rounded-2xl p-6 text-white md:p-8"
+        style="background-image: linear-gradient(100deg, var(--brand-blue) 0%, var(--brand-blue) 42%, var(--brand-cyan) 100%)"
+      >
         <svg
-          class="pointer-events-none absolute inset-y-0 right-0 h-full w-72 opacity-20"
+          class="pointer-events-none absolute inset-y-0 right-0 h-full w-72"
           viewBox="0 0 280 180"
           fill="none"
           aria-hidden="true"
-          ><path d="M80 180 140 0h55l-60 180z" fill="#38bdf8" /><path
+          ><path d="M80 180 140 0h55l-60 180z" fill="white" fill-opacity=".22" /><path
             d="M145 180 205 0h30l-60 180z"
-            fill="white"
-          /><circle cx="245" cy="90" r="74" stroke="white" /></svg
+            fill="#d82676"
+            fill-opacity=".55"
+          /><circle cx="245" cy="90" r="74" stroke="white" stroke-opacity=".35" /></svg
         >
         <div class="relative flex flex-wrap items-center justify-between gap-6">
           <div class="max-w-xl space-y-2">
-            <p class="text-[10px] font-medium tracking-[.14em] text-cyan-200 uppercase">
+            <p class="text-[10px] font-semibold tracking-[.14em] text-white/85 uppercase">
               MP TRANSFORMATION · {$t('mp_learning.context_admin')}
             </p>
             <h2 class="text-xl leading-snug font-semibold tracking-tight sm:text-2xl">
               {$t('mp_workspace.operations_title')}
             </h2>
-            <p class="max-w-lg text-sm leading-relaxed text-white/70">{$t('mp_workspace.operations_description')}</p>
+            <p class="max-w-lg text-sm leading-relaxed text-white/90">{$t('mp_workspace.operations_description')}</p>
           </div>
           <Button
             variant="secondary"
             size="sm"
             href={`${$currentOrgPath}/courses`}
-            class="ui:bg-white ui:text-brand-navy ui:hover:bg-white/90 shrink-0"
+            class="ui:bg-white ui:text-brand-blue ui:hover:bg-white/90 shrink-0"
           >
             <BookOpenIcon class="size-4" />{$t('dashboard.view_courses')}<ArrowUpRightIcon class="size-4" />
           </Button>
