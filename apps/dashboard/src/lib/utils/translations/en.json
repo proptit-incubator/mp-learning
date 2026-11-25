@@ -3955,7 +3955,6 @@
   "mp_learning": {
     "eyebrow": "Employee learning portal",
     "headline": "Learn today.\nTransform tomorrow.",
-    "description": "A shared space to build skills, put knowledge into practice, and grow together at MP Transformation.",
     "internal": "For MP Transformation employees",
     "sign_in_description": "Sign in with your approved work account to continue learning.",
     "feature_paths": "Structured learning paths",
@@ -5106,7 +5105,18 @@
         "ai_draft": "Draft levels with AI",
         "job_context": "Job context (helps AI write realistic levels)",
         "job_context_placeholder": "Call center agent for a telecom provider",
-        "name_required_for_ai": "Enter the skill name before asking AI."
+        "name_required_for_ai": "Enter the skill name before asking AI.",
+        "icon": "Icon",
+        "category_new": "New category…",
+        "category_new_name": "New category name",
+        "category_starters": {
+          "communication": "Communication",
+          "sales": "Sales",
+          "handling": "Problem solving",
+          "product": "Product",
+          "process": "Process and compliance",
+          "systems": "Systems"
+        }
       },
       "show_archived": "Show {count} archived skills",
       "no_category": "No category",
@@ -5114,7 +5124,14 @@
       "used_roles": "{count} roles",
       "used_scenarios": "{count} practice scenarios",
       "no_scenarios": "No practice scenario yet",
-      "no_results": "No skills match."
+      "no_results": "No skills match.",
+      "detail": {
+        "view": "View details",
+        "close": "Close",
+        "scenarios": "Practice scenarios graded on this skill",
+        "no_descriptor": "This level has no description yet.",
+        "no_roles": "No job role needs this skill yet. Add it to a role on the Job roles tab."
+      }
     },
     "roles": {
       "saved": "Job role saved",
@@ -5136,7 +5153,20 @@
         "skills_hint": "Core skills count toward the role's readiness rate.",
         "target": "Target level",
         "target_short": "Target: {level}",
-        "core": "Core"
+        "core": "Core",
+        "identity": "Identity and pay",
+        "image": "Cover image or logo",
+        "image_hint": "An image of the project or company so employees recognise the role. Click the image to choose one.",
+        "image_remove": "Remove image",
+        "image_failed": "Could not upload the image. Try again.",
+        "salary_min": "Income from (million VND/month)",
+        "salary_max": "To (million VND/month)",
+        "salary_order": "The upper amount must be at least the lower amount.",
+        "jd": "Job description file (JD)",
+        "jd_upload": "Drop a PDF or Word file here, or click to choose one",
+        "jd_uploading": "Uploading…",
+        "jd_remove": "Remove the JD file",
+        "jd_failed": "Could not upload the JD file. Try again."
       },
       "members": {
         "title": "Employees in {role}",
@@ -5152,7 +5182,15 @@
       },
       "no_skills": "No skills yet. Add skills so employees have targets.",
       "employee_count": "{count} employees",
-      "edit_skills": "Edit skills"
+      "edit_skills": "Edit role",
+      "salary": {
+        "range": "{min}–{max} million VND/month",
+        "exact": "{min} million VND/month",
+        "from": "From {min} million VND/month",
+        "up_to": "Up to {max} million VND/month"
+      },
+      "jd_open": "View JD",
+      "jd_unavailable": "Could not open the JD file. Try again."
     },
     "course": {
       "title": "Course skills",
@@ -5205,14 +5243,24 @@
       },
       "column_met": "{met}/{total} at target",
       "overview": {
-        "ready": "At every target",
-        "ready_hint": "employees at target on all of their role's skills",
+        "ready": "Ready for their role",
+        "ready_hint": "at target on every core skill, shown on a practice call",
         "met_rate": "Skills at target",
         "rated_rate": "Rated so far",
         "rated_hint": "of skill cells have data",
         "weakest": "Skill to prioritize",
         "weakest_hint": "{met} of {total} people at target",
         "no_weakest": "Every skill is at target."
+      },
+      "readiness": {
+        "title": "Readiness by job role",
+        "hint": "Ready means every core skill is at target on a practice call, graded by AI or a reviewer. Select a role to see who is missing what.",
+        "count": "{ready}/{total} ready",
+        "unverified": "{count} unverified",
+        "status": {
+          "READY": "Ready",
+          "UNVERIFIED": "Unverified"
+        }
       }
     },
     "profile": {
@@ -5235,7 +5283,16 @@
       "other_skills": "Other rated skills",
       "below_target": "Below target",
       "practice_cta": "{count} skills are not at target yet. Call practice is the fastest way up.",
-      "practice_cta_action": "Practise"
+      "practice_cta_action": "Practise",
+      "paths": {
+        "title": "Job roles these skills unlock",
+        "hint": "Reach the target on a role's core skills in practice calls to be ready for it.",
+        "current": "Current role",
+        "ready": "Ready for this role",
+        "unverified": "At target; one practice call is needed to verify it",
+        "progress": "{met}/{total} core skills at target",
+        "missing": "Still missing: {skills}"
+      }
     },
     "my": {
       "title": "My skills",

@@ -45,6 +45,6 @@
     {/each}
   </span>
   {#if !barOnly}
-    <span class="text-xs font-medium whitespace-nowrap {TEXT[tone]}">{levelName}</span>
+    <span class="w-22 shrink-0 text-xs font-medium whitespace-nowrap {TEXT[tone]}">{levelName}</span>
   {/if}
 </span>

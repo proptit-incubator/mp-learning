@@ -51,14 +51,17 @@ export async function createOrganizationJobRole(orgId: string, data: TJobRoleCre
 
   const skills = await validateRoleSkills(orgId, data.skills);
 
-  return insertJobRole(orgId, { name: data.name, description: data.description }, skills);
+  const { skills: _skills, ...values } = data;
+
+  return insertJobRole(orgId, values, skills);
 }
 
 export async function updateOrganizationJobRole(orgId: string, jobRoleId: string, data: TJobRoleUpdate) {
   if (data.name && (await isJobRoleNameTaken(orgId, data.name, jobRoleId))) nameTaken();
 
   const skills = data.skills ? await validateRoleSkills(orgId, data.skills) : undefined;
-  const role = await updateJobRole(orgId, jobRoleId, { name: data.name, description: data.description }, skills);
+  const { skills: _skills, ...values } = data;
+  const role = await updateJobRole(orgId, jobRoleId, values, skills);
   if (!role) notFound();
 
   return role;

@@ -8,6 +8,7 @@
   import { currentOrg } from '$lib/utils/store/org';
   import { t } from '$lib/utils/functions/translations';
   import { skillsApi } from '../api/skills.svelte';
+  import RoleReadiness from '../components/role-readiness.svelte';
   import SkillHeatmap from '../components/skill-heatmap.svelte';
   import TeamActions from '../components/team-actions.svelte';
 
@@ -63,6 +64,9 @@
       {:else if skillsApi.team.columns.length === 0}
         <Empty title={$t('skills.map.empty_title')} description={$t('skills.map.empty_description')} icon={UsersRoundIcon} />
       {:else}
+        {#if jobRoleId === ALL_ROLES && skillsApi.team.readiness.length > 1}
+          <RoleReadiness readiness={skillsApi.team.readiness} onselect={(selectedId) => (jobRoleId = selectedId)} />
+        {/if}
         <TeamActions actions={skillsApi.team.actions} />
         <SkillHeatmap team={skillsApi.team} memberHref={(profileId) => `/lms/skills/${profileId}`} />
       {/if}

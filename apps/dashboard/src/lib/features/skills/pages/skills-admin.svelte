@@ -23,13 +23,24 @@
   import { skillsApi } from '../api/skills.svelte';
   import type { JobRole, Skill } from '../utils/types';
   import JobRoleDialog from '../components/job-role-dialog.svelte';
+  import JobRoleFacts from '../components/job-role-facts.svelte';
+  import JobRoleImage from '../components/job-role-image.svelte';
   import RoleMembersDialog from '../components/role-members-dialog.svelte';
+  import RoleReadiness from '../components/role-readiness.svelte';
+  import SkillDetailDialog from '../components/skill-detail-dialog.svelte';
   import SkillFormDialog from '../components/skill-form-dialog.svelte';
   import SkillHeatmap from '../components/skill-heatmap.svelte';
+  import SkillIcon from '../components/skill-icon.svelte';
   import SkillLevelMeter from '../components/skill-level-meter.svelte';
   import TeamActions from '../components/team-actions.svelte';
 
+  interface SkillUsage {
+    roles: { name: string; targetLevel: number; isCore: boolean }[];
+    scenarioTitles: string[];
+  }
+
   const ALL_ROLES = 'all';
+  const UNUSED: SkillUsage = { roles: [], scenarioTitles: [] };
 
   let activeTab = $state('library');
   let search = $state('');
@@ -37,6 +48,8 @@
   let skillDialogOpen = $state(false);
   let editingSkill = $state<Skill | null>(null);
   let skillDialogKey = $state(0);
+  let viewingSkill = $state<Skill | null>(null);
+  let detailOpen = $state(false);
   let roleDialogOpen = $state(false);
   let editingRole = $state<JobRole | null>(null);
   let roleDialogKey = $state(0);
@@ -50,20 +63,27 @@
   const allSkills = $derived(skillsApi.skills ?? []);
   const activeSkills = $derived(allSkills.filter((skill) => skill.status === 'ACTIVE'));
   const archivedCount = $derived(allSkills.length - activeSkills.length);
-  const skillNames = $derived(new Map(allSkills.map((skill) => [skill.id, skill.name])));
+  const skillById = $derived(new Map(allSkills.map((skill) => [skill.id, skill])));
   const usage = $derived.by(() => {
-    const counts = new Map<string, { roles: number; scenarios: number }>();
-    const bump = (skillId: string, key: 'roles' | 'scenarios') => {
-      const entry = counts.get(skillId) ?? { roles: 0, scenarios: 0 };
-      entry[key] += 1;
+    const counts = new Map<string, SkillUsage>();
+    const entryOf = (skillId: string) => {
+      const entry = counts.get(skillId) ?? { roles: [], scenarioTitles: [] };
       counts.set(skillId, entry);
+
+      return entry;
     };
     for (const role of skillsApi.roles ?? []) {
-      for (const roleSkill of role.skills) bump(roleSkill.skillId, 'roles');
+      for (const roleSkill of role.skills) {
+        entryOf(roleSkill.skillId).roles.push({
+          name: role.name,
+          targetLevel: roleSkill.targetLevel,
+          isCore: roleSkill.isCore
+        });
+      }
     }
     for (const scenario of practiceApi.managedScenarios ?? []) {
       if (!scenario.isPublished) continue;
-      for (const skillId of scenario.skillIds) bump(skillId, 'scenarios');
+      for (const skillId of scenario.skillIds) entryOf(skillId).scenarioTitles.push(scenario.title);
     }
 
     return counts;
@@ -82,6 +102,7 @@
 
     return [...byCategory].map(([category, skills]) => ({ category, skills }));
   });
+  const categories = $derived([...new Set(allSkills.map((skill) => skill.category).filter(Boolean))]);
   const mapRoleLabel = $derived(
     mapRole === ALL_ROLES
       ? $t('skills.map.all_roles')
@@ -109,6 +130,16 @@
     editingSkill = skill;
     skillDialogKey += 1;
     skillDialogOpen = true;
+  }
+
+  function viewSkill(skill: Skill) {
+    viewingSkill = skill;
+    detailOpen = true;
+  }
+
+  function editViewedSkill() {
+    detailOpen = false;
+    openSkill(viewingSkill);
   }
 
   function openRole(role: JobRole | null) {
@@ -205,14 +236,15 @@
                 <ul class="ui:bg-card divide-y overflow-hidden rounded-xl border">
                   {#each group.skills as skill (skill.id)}
                     {@const described = skill.levelDescriptors.filter((text) => text.trim()).length}
-                    {@const used = usage.get(skill.id) ?? { roles: 0, scenarios: 0 }}
+                    {@const used = usage.get(skill.id) ?? UNUSED}
                     <li
                       class="ui:hover:bg-muted/40 flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 {skill.status ===
                       'ARCHIVED'
                         ? 'opacity-60'
                         : ''}"
                     >
-                      <button type="button" class="min-w-0 flex-1 basis-72 text-left" onclick={() => openSkill(skill)}>
+                      <SkillIcon icon={skill.icon} size={18} badge />
+                      <button type="button" class="min-w-0 flex-1 basis-72 text-left" onclick={() => viewSkill(skill)}>
                         <span class="block font-medium hover:underline">
                           {skill.name}
                           {#if skill.status === 'ARCHIVED'}
@@ -231,11 +263,11 @@
                             <TriangleAlertIcon size={13} />{$t('skills.library.levels_missing', { count: 4 - described })}
                           </span>
                         {/if}
-                        <span class={used.roles ? '' : 'ui:text-muted-foreground'}>
-                          {$t('skills.library.used_roles', { count: used.roles })}
+                        <span class={used.roles.length ? '' : 'ui:text-muted-foreground'}>
+                          {$t('skills.library.used_roles', { count: used.roles.length })}
                         </span>
-                        {#if used.scenarios}
-                          <span>{$t('skills.library.used_scenarios', { count: used.scenarios })}</span>
+                        {#if used.scenarioTitles.length}
+                          <span>{$t('skills.library.used_scenarios', { count: used.scenarioTitles.length })}</span>
                         {:else if skill.status === 'ACTIVE'}
                           <span class="inline-flex items-center gap-1 text-amber-600">
                             <TriangleAlertIcon size={13} />{$t('skills.library.no_scenarios')}
@@ -251,6 +283,9 @@
                           {/snippet}
                         </DropdownMenu.Trigger>
                         <DropdownMenu.Content align="end">
+                          <DropdownMenu.Item onclick={() => viewSkill(skill)}>
+                            {$t('skills.library.detail.view')}
+                          </DropdownMenu.Item>
                           <DropdownMenu.Item onclick={() => openSkill(skill)}>{$t('skills.actions.edit')}</DropdownMenu.Item>
                           <DropdownMenu.Item
                             onclick={() => skillsApi.setSkillArchived(skill.id, skill.status === 'ACTIVE')}
@@ -288,11 +323,22 @@
               {#each skillsApi.roles as role (role.id)}
                 <article class="ui:bg-card flex flex-col rounded-2xl border p-5">
                   <div class="flex items-start justify-between gap-2">
-                    <div class="min-w-0">
-                      <h3 class="truncate text-base font-semibold">{role.name}</h3>
-                      {#if role.description}
-                        <p class="ui:text-muted-foreground mt-0.5 line-clamp-2 text-sm">{role.description}</p>
-                      {/if}
+                    <div class="flex min-w-0 items-start gap-3">
+                      <JobRoleImage imageUrl={role.imageUrl} size={52} />
+                      <div class="min-w-0">
+                        <h3 class="truncate text-base font-semibold">{role.name}</h3>
+                        {#if role.description}
+                          <p class="ui:text-muted-foreground mt-0.5 line-clamp-2 text-sm">{role.description}</p>
+                        {/if}
+                        <div class="mt-2">
+                          <JobRoleFacts
+                            salaryMin={role.salaryMin}
+                            salaryMax={role.salaryMax}
+                            jdFileKey={role.jdFileKey}
+                            jdFileName={role.jdFileName}
+                          />
+                        </div>
+                      </div>
                     </div>
                     <DropdownMenu.Root>
                       <DropdownMenu.Trigger>
@@ -319,11 +365,12 @@
                   {#if role.skills.length}
                     <ul class="mt-4 space-y-2">
                       {#each role.skills as roleSkill (roleSkill.skillId)}
-                        <li class="flex items-center justify-between gap-3 text-sm">
-                          <span class="min-w-0 truncate">
-                            {skillNames.get(roleSkill.skillId) ?? '—'}
+                        <li class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-sm">
+                          <span class="flex min-w-0 flex-1 basis-48 items-center gap-2">
+                            <SkillIcon icon={skillById.get(roleSkill.skillId)?.icon} />
+                            <span class="truncate">{skillById.get(roleSkill.skillId)?.name ?? '—'}</span>
                             {#if roleSkill.isCore}
-                              <span class="ui:text-muted-foreground text-xs">· {$t('skills.profile.core')}</span>
+                              <span class="ui:text-muted-foreground shrink-0 text-xs">· {$t('skills.profile.core')}</span>
                             {/if}
                           </span>
                           <SkillLevelMeter level={roleSkill.targetLevel} />
@@ -377,6 +424,9 @@
           {:else if !skillsApi.team || skillsApi.team.columns.length === 0}
             <Empty title={$t('skills.map.empty_title')} description={$t('skills.map.empty_description')} icon={TargetIcon} />
           {:else}
+            {#if mapRole === ALL_ROLES && skillsApi.team.readiness.length}
+              <RoleReadiness readiness={skillsApi.team.readiness} onselect={(jobRoleId) => (mapRole = jobRoleId)} />
+            {/if}
             <TeamActions actions={skillsApi.team.actions} />
             <SkillHeatmap team={skillsApi.team} memberHref={(profileId) => `/lms/skills/${profileId}`} />
           {/if}
@@ -387,8 +437,18 @@
 </Page.Root>
 
 {#key skillDialogKey}
-  <SkillFormDialog bind:open={skillDialogOpen} skill={editingSkill} />
+  <SkillFormDialog bind:open={skillDialogOpen} skill={editingSkill} {categories} />
 {/key}
+{#if viewingSkill}
+  {@const viewed = usage.get(viewingSkill.id) ?? UNUSED}
+  <SkillDetailDialog
+    bind:open={detailOpen}
+    skill={viewingSkill}
+    roles={viewed.roles}
+    scenarioTitles={viewed.scenarioTitles}
+    onedit={editViewedSkill}
+  />
+{/if}
 {#key roleDialogKey}
   <JobRoleDialog bind:open={roleDialogOpen} role={editingRole} skills={activeSkills} />
 {/key}

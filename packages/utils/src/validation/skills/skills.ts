@@ -11,6 +11,41 @@ export type TSkillStatus = (typeof SKILL_STATUSES)[number];
 export const SKILL_RATING_SOURCES = ['REVIEW', 'PRACTICE', 'MANAGER', 'SELF'] as const;
 export type TSkillRatingSource = (typeof SKILL_RATING_SOURCES)[number];
 
+/** Sources that observe behavior on a call. Only these count toward readiness for a job role. */
+export const SKILL_VERIFIED_SOURCES: readonly TSkillRatingSource[] = ['REVIEW', 'PRACTICE'];
+
+/** Icons a skill can carry, as Lucide icon names. An empty icon means the skill shows the default one. */
+export const SKILL_ICONS = [
+  'target',
+  'ear',
+  'message-circle',
+  'megaphone',
+  'smile',
+  'heart-handshake',
+  'flame',
+  'handshake',
+  'door-open',
+  'badge-dollar-sign',
+  'lightbulb',
+  'search',
+  'list-checks',
+  'shield-check',
+  'scale',
+  'package',
+  'monitor',
+  'calculator',
+  'phone',
+  'headset',
+  'clock',
+  'zap',
+  'pen-line',
+  'users-round',
+  'graduation-cap',
+  'sparkles'
+] as const;
+export type TSkillIcon = (typeof SKILL_ICONS)[number];
+const ZSkillIcon = z.enum(SKILL_ICONS).or(z.literal(''));
+
 export const SKILL_MAX_PER_ROLE = 30;
 export const SKILL_MAX_PER_COURSE = 12;
 export const SKILL_MAX_PER_SCENARIO = 6;
@@ -25,6 +60,7 @@ export type TSkillParam = z.infer<typeof ZSkillParam>;
 export const ZSkillCreate = z.object({
   name: z.string().trim().min(1).max(120),
   category: z.string().trim().max(60).default(''),
+  icon: ZSkillIcon.default(''),
   description: z.string().trim().max(1000).default(''),
   levelDescriptors: ZLevelDescriptors.default(['', '', '', ''])
 });
@@ -33,6 +69,7 @@ export type TSkillCreate = z.infer<typeof ZSkillCreate>;
 export const ZSkillUpdate = z.object({
   name: z.string().trim().min(1).max(120).optional(),
   category: z.string().trim().max(60).optional(),
+  icon: ZSkillIcon.optional(),
   description: z.string().trim().max(1000).optional(),
   levelDescriptors: ZLevelDescriptors.optional(),
   status: z.enum(SKILL_STATUSES).optional()
@@ -70,18 +107,41 @@ export const ZJobRoleSkillInput = z.object({
 });
 export type TJobRoleSkillInput = z.infer<typeof ZJobRoleSkillInput>;
 
-export const ZJobRoleCreate = z.object({
-  name: z.string().trim().min(1).max(120),
-  description: z.string().trim().max(1000).default(''),
-  skills: z.array(ZJobRoleSkillInput).max(SKILL_MAX_PER_ROLE).default([])
-});
+/** Monthly income in VND. */
+const ZSalary = z.number().int().min(0).max(2_000_000_000).nullable();
+
+function isSalaryRangeOrdered(role: { salaryMin?: number | null; salaryMax?: number | null }): boolean {
+  return role.salaryMin == null || role.salaryMax == null || role.salaryMax >= role.salaryMin;
+}
+
+const SALARY_RANGE_ISSUE = { path: ['salaryMax'], message: 'Maximum income must not be below the minimum' };
+
+export const ZJobRoleCreate = z
+  .object({
+    name: z.string().trim().min(1).max(120),
+    description: z.string().trim().max(1000).default(''),
+    imageUrl: z.union([z.literal(''), z.url().max(2000)]).default(''),
+    salaryMin: ZSalary.default(null),
+    salaryMax: ZSalary.default(null),
+    jdFileKey: z.string().max(500).default(''),
+    jdFileName: z.string().trim().max(255).default(''),
+    skills: z.array(ZJobRoleSkillInput).max(SKILL_MAX_PER_ROLE).default([])
+  })
+  .refine(isSalaryRangeOrdered, SALARY_RANGE_ISSUE);
 export type TJobRoleCreate = z.infer<typeof ZJobRoleCreate>;
 
-export const ZJobRoleUpdate = z.object({
-  name: z.string().trim().min(1).max(120).optional(),
-  description: z.string().trim().max(1000).optional(),
-  skills: z.array(ZJobRoleSkillInput).max(SKILL_MAX_PER_ROLE).optional()
-});
+export const ZJobRoleUpdate = z
+  .object({
+    name: z.string().trim().min(1).max(120).optional(),
+    description: z.string().trim().max(1000).optional(),
+    imageUrl: z.union([z.literal(''), z.url().max(2000)]).optional(),
+    salaryMin: ZSalary.optional(),
+    salaryMax: ZSalary.optional(),
+    jdFileKey: z.string().max(500).optional(),
+    jdFileName: z.string().trim().max(255).optional(),
+    skills: z.array(ZJobRoleSkillInput).max(SKILL_MAX_PER_ROLE).optional()
+  })
+  .refine(isSalaryRangeOrdered, SALARY_RANGE_ISSUE);
 export type TJobRoleUpdate = z.infer<typeof ZJobRoleUpdate>;
 
 export const ZJobRoleEmployeesUpdate = z.object({

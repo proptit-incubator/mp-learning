@@ -8,6 +8,9 @@
   import ChevronDownIcon from '@lucide/svelte/icons/chevron-down';
   import PhoneCallIcon from '@lucide/svelte/icons/phone-call';
   import BookOpenIcon from '@lucide/svelte/icons/book-open';
+  import BriefcaseIcon from '@lucide/svelte/icons/briefcase';
+  import CircleCheckIcon from '@lucide/svelte/icons/circle-check';
+  import LockOpenIcon from '@lucide/svelte/icons/lock-open';
   import TargetIcon from '@lucide/svelte/icons/target';
   import { SKILL_RATING_SOURCES } from '@cio/utils/validation/skills';
 
@@ -16,7 +19,10 @@
   import { skillLevelKey, skillSourceKey } from '../utils/skill-levels';
   import type { SkillProfile, SkillProfileEntry } from '../utils/types';
   import { practiceApi } from '$features/practice/api/practice.svelte';
+  import JobRoleFacts from './job-role-facts.svelte';
+  import JobRoleImage from './job-role-image.svelte';
   import RateSkillDialog from './rate-skill-dialog.svelte';
+  import SkillIcon from './skill-icon.svelte';
   import SkillLevelMeter from './skill-level-meter.svelte';
 
   interface Props {
@@ -44,6 +50,16 @@
   });
   const canRate = $derived(profile.viewer.isSelf || profile.viewer.canRateAsManager);
   const recommendationsBySkill = $derived(new Map(profile.recommendations.map((item) => [item.skillId, item])));
+
+  const pathSkillById = $derived(new Map(profile.pathSkills.map((skill) => [skill.id, skill])));
+  const rolesBySkill = $derived.by(() => {
+    const names: Record<string, string[]> = {};
+    for (const path of profile.rolePaths) {
+      for (const skillId of path.skillIds) names[skillId] = [...(names[skillId] ?? []), path.name];
+    }
+
+    return names;
+  });
 
   const assignedScenarioIds = $derived(new Set(profile.assignments.map((assignment) => assignment.scenarioId)));
 
@@ -122,6 +138,73 @@
     </a>
   {/if}
 
+  {#if profile.rolePaths.length}
+    <section data-testid="skill-role-paths">
+      <h2 class="flex items-center gap-2 text-sm font-semibold">
+        <LockOpenIcon size={16} class="ui:text-primary" />{$t('skills.profile.paths.title')}
+      </h2>
+      <p class="ui:text-muted-foreground mt-0.5 text-xs">{$t('skills.profile.paths.hint')}</p>
+      <ul class="mt-3 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+        {#each profile.rolePaths as path (path.id)}
+          {@const met = path.skillIds.length - path.missingSkillIds.length}
+          {@const isReady = path.readiness === 'READY'}
+          <li
+            class="flex flex-col rounded-2xl border p-4 {isReady
+              ? 'border-emerald-300 bg-emerald-50 dark:border-emerald-800 dark:bg-emerald-950/30'
+              : 'ui:bg-card'}"
+          >
+            <div class="flex items-start justify-between gap-2">
+              <p class="flex min-w-0 items-center gap-2.5 font-semibold">
+                <JobRoleImage imageUrl={path.imageUrl} size={36} />
+                <span class="truncate">{path.name}</span>
+              </p>
+              {#if path.isCurrent}
+                <Badge variant="secondary" class="shrink-0">{$t('skills.profile.paths.current')}</Badge>
+              {/if}
+            </div>
+            <div class="mt-3 flex flex-wrap items-center gap-1" aria-hidden="true">
+              {#each path.skillIds as skillId (skillId)}
+                <SkillIcon
+                  icon={pathSkillById.get(skillId)?.icon}
+                  size={13}
+                  badge
+                  class={path.missingSkillIds.includes(skillId) ? 'opacity-30 grayscale' : ''}
+                />
+              {/each}
+            </div>
+            <div class="mt-3">
+              <JobRoleFacts
+                salaryMin={path.salaryMin}
+                salaryMax={path.salaryMax}
+                jdFileKey={path.jdFileKey}
+                jdFileName={path.jdFileName}
+              />
+            </div>
+            <Progress value={(met / path.skillIds.length) * 100} class="mt-3 h-1.5" />
+            <p class="mt-2 text-xs">
+              {#if isReady}
+                <span class="inline-flex items-center gap-1 font-medium text-emerald-700 dark:text-emerald-300">
+                  <CircleCheckIcon size={13} />{$t('skills.profile.paths.ready')}
+                </span>
+              {:else if path.readiness === 'UNVERIFIED'}
+                <span class="text-amber-600">{$t('skills.profile.paths.unverified')}</span>
+              {:else}
+                <span class="font-medium">
+                  {$t('skills.profile.paths.progress', { met, total: path.skillIds.length })}
+                </span>
+                <span class="ui:text-muted-foreground block">
+                  {$t('skills.profile.paths.missing', {
+                    skills: path.missingSkillIds.map((skillId) => pathSkillById.get(skillId)?.name ?? '').join(', ')
+                  })}
+                </span>
+              {/if}
+            </p>
+          </li>
+        {/each}
+      </ul>
+    </section>
+  {/if}
+
   {#if profile.assignments.length}
     <section class="rounded-lg border p-4" data-testid="skill-profile-assignments">
       <h2 class="text-sm font-semibold">{$t('practice.assign.open_title')}</h2>
@@ -160,11 +243,13 @@
           onclick={() => (expanded = isOpen ? null : entry.skill.id)}
         >
           <ChevronDownIcon size={16} class="shrink-0 transition-transform {isOpen ? 'rotate-180' : ''}" />
+          <SkillIcon icon={entry.skill.icon} badge />
           <span class="min-w-0">
             <span class="block truncate font-medium">{entry.skill.name}</span>
             <span class="ui:text-muted-foreground block truncate text-xs">
               {entry.skill.category}{entry.isCore ? ` · ${$t('skills.profile.core')}` : ''}
             </span>
+
           </span>
         </button>
         <div class="flex w-56 flex-col items-start gap-1">
@@ -189,6 +274,18 @@
           <div class="space-y-3">
             {#if entry.skill.description}
               <p>{entry.skill.description}</p>
+            {/if}
+            {#if rolesBySkill[entry.skill.id]}
+              <div data-testid="skill-roles">
+                <p class="mb-1 text-xs font-medium">{$t('skills.profile.paths.title')}</p>
+                <ul class="flex flex-wrap gap-1.5">
+                  {#each rolesBySkill[entry.skill.id] as roleName (roleName)}
+                    <li class="ui:bg-primary/10 ui:text-primary inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium">
+                      <BriefcaseIcon size={12} />{roleName}
+                    </li>
+                  {/each}
+                </ul>
+              </div>
             {/if}
             <div>
               <p class="mb-1 text-xs font-medium">{$t('skills.profile.by_source')}</p>

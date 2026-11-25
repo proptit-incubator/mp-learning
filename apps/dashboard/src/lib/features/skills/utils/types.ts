@@ -34,6 +34,7 @@ export type TeamSkillColumn = TeamSkills['columns'][number];
 export interface SkillDraft {
   name: string;
   category: string;
+  icon: string;
   description: string;
   levelDescriptors: string[];
 }
@@ -41,5 +42,10 @@ export interface SkillDraft {
 export interface JobRoleDraft {
   name: string;
   description: string;
+  imageUrl: string;
+  salaryMin: number | null;
+  salaryMax: number | null;
+  jdFileKey: string;
+  jdFileName: string;
   skills: { skillId: string; targetLevel: number; isCore: boolean }[];
 }

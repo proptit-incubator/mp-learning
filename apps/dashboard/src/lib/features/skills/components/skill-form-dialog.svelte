@@ -2,22 +2,31 @@
   import { untrack } from 'svelte';
   import * as Dialog from '@cio/ui/base/dialog';
   import * as Field from '@cio/ui/base/field';
+  import * as Select from '@cio/ui/base/select';
   import { Button } from '@cio/ui/base/button';
   import { InputField } from '@cio/ui/custom/input-field';
   import { TextareaField } from '@cio/ui/custom/textarea-field';
+  import { SKILL_ICONS } from '@cio/utils/validation/skills';
   import SparklesIcon from '@lucide/svelte/icons/sparkles';
 
   import { t } from '$lib/utils/functions/translations';
   import { skillsApi } from '../api/skills.svelte';
   import { SKILL_LEVEL_VALUES, skillLevelKey } from '../utils/skill-levels';
   import type { Skill, SkillDraft } from '../utils/types';
+  import SkillIcon from './skill-icon.svelte';
 
   interface Props {
     open: boolean;
     skill: Skill | null;
+    /** Categories already used in the library, offered next to the starter ones. */
+    categories: string[];
   }
 
-  let { open = $bindable(), skill }: Props = $props();
+  const STARTER_CATEGORY_KEYS = ['communication', 'sales', 'handling', 'product', 'process', 'systems'] as const;
+  const NEW_CATEGORY = '__new__';
+  const NO_CATEGORY = '__none__';
+
+  let { open = $bindable(), skill, categories }: Props = $props();
 
   const draft = $state<SkillDraft>(
     untrack(() =>
@@ -25,13 +34,28 @@
         ? {
             name: skill.name,
             category: skill.category,
+            icon: skill.icon,
             description: skill.description,
             levelDescriptors: [...skill.levelDescriptors, '', '', '', ''].slice(0, 4)
           }
-        : { name: '', category: '', description: '', levelDescriptors: ['', '', '', ''] }
+        : { name: '', category: '', icon: '', description: '', levelDescriptors: ['', '', '', ''] }
     )
   );
   let jobContext = $state('');
+  let isAddingCategory = $state(false);
+
+  const categoryOptions = $derived.by(() => {
+    const starters = STARTER_CATEGORY_KEYS.map((key) => $t(`skills.library.form.category_starters.${key}`));
+    const known = [...new Set([...categories, ...starters])].filter(Boolean);
+
+    return known.sort((a, b) => a.localeCompare(b, 'vi'));
+  });
+  const categoryValue = $derived(isAddingCategory ? NEW_CATEGORY : draft.category || NO_CATEGORY);
+
+  function selectCategory(value: string) {
+    isAddingCategory = value === NEW_CATEGORY;
+    draft.category = value === NEW_CATEGORY || value === NO_CATEGORY ? '' : value;
+  }
 
   function handleOpenChange(nextOpen: boolean) {
     open = nextOpen;
@@ -75,13 +99,55 @@
           isRequired
           testId="skill-name"
         />
+        <Field.Field>
+          <Field.Label>{$t('skills.library.form.category')}</Field.Label>
+          <Select.Root type="single" value={categoryValue} onValueChange={selectCategory}>
+            <Select.Trigger class="w-full" data-testid="skill-category">
+              {#if isAddingCategory}
+                {$t('skills.library.form.category_new')}
+              {:else}
+                {draft.category || $t('skills.library.no_category')}
+              {/if}
+            </Select.Trigger>
+            <Select.Content>
+              <Select.Item value={NO_CATEGORY}>{$t('skills.library.no_category')}</Select.Item>
+              {#each categoryOptions as category (category)}
+                <Select.Item value={category}>{category}</Select.Item>
+              {/each}
+              <Select.Separator />
+              <Select.Item value={NEW_CATEGORY}>{$t('skills.library.form.category_new')}</Select.Item>
+            </Select.Content>
+          </Select.Root>
+        </Field.Field>
+      </div>
+      {#if isAddingCategory}
         <InputField
-          label={$t('skills.library.form.category')}
+          label={$t('skills.library.form.category_new_name')}
           placeholder={$t('skills.library.form.category_placeholder')}
           bind:value={draft.category}
           errorMessage={skillsApi.errors.category}
+          testId="skill-category-new"
         />
-      </div>
+      {/if}
+      <Field.Field>
+        <Field.Label>{$t('skills.library.form.icon')}</Field.Label>
+        <div class="flex flex-wrap gap-1.5" role="group" aria-label={$t('skills.library.form.icon')}>
+          {#each SKILL_ICONS as icon (icon)}
+            {@const isSelected = (draft.icon || 'target') === icon}
+            <button
+              type="button"
+              class="rounded-lg p-0.5 transition {isSelected
+                ? 'ui:ring-primary ring-2 ring-offset-1'
+                : 'opacity-70 hover:opacity-100'}"
+              aria-pressed={isSelected}
+              aria-label={icon}
+              onclick={() => (draft.icon = icon)}
+            >
+              <SkillIcon {icon} size={17} badge />
+            </button>
+          {/each}
+        </div>
+      </Field.Field>
       <TextareaField
         label={$t('skills.library.form.summary')}
         bind:value={draft.description}

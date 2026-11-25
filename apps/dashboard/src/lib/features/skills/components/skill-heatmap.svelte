@@ -2,6 +2,7 @@
   import { t } from '$lib/utils/functions/translations';
   import type { TeamSkillMember, TeamSkills } from '../utils/types';
   import { SKILL_TONE_CLASS, skillGapTone } from '../utils/skill-levels';
+  import SkillIcon from './skill-icon.svelte';
   import SkillLevelBadge from './skill-level-badge.svelte';
 
   interface Props {
@@ -41,8 +42,8 @@
     })
   );
   const overview = $derived.by(() => {
-    const withRole = rows.filter((row) => row.stats.total > 0);
-    const ready = withRole.filter((row) => row.stats.met === row.stats.total).length;
+    const judged = team.members.filter((member) => member.readiness !== null);
+    const ready = judged.filter((member) => member.readiness === 'READY').length;
     const cells = columnSummary.reduce((sum, column) => sum + column.total, 0);
     const metCells = columnSummary.reduce((sum, column) => sum + column.met, 0);
     const rated = team.members.reduce(
@@ -54,7 +55,7 @@
       .sort((a, b) => a.met / a.total - b.met / b.total);
 
     return {
-      people: withRole.length,
+      people: judged.length,
       ready,
       metRate: cells ? Math.round((metCells / cells) * 100) : 0,
       ratedRate: cells ? Math.round((rated / cells) * 100) : 0,
@@ -105,6 +106,7 @@
         </th>
         {#each columnSummary as column, index (column.id)}
           <th class="w-32 min-w-28 px-2 py-2.5 text-left align-bottom text-xs font-medium" title={team.columns[index].description}>
+            <SkillIcon icon={team.columns[index].icon} size={15} class="mb-1" />
             <span class="line-clamp-2">{column.name}</span>
             <span class="ui:bg-muted mt-1.5 block h-1 overflow-hidden rounded-full">
               <span
@@ -148,6 +150,15 @@
               <span class={stats.met === stats.total ? 'font-medium text-emerald-700 dark:text-emerald-300' : ''}>
                 {stats.met}/{stats.total}
               </span>
+              {#if member.readiness === 'READY' || member.readiness === 'UNVERIFIED'}
+                <span
+                  class="mt-0.5 block text-[11px] {member.readiness === 'READY'
+                    ? 'text-emerald-700 dark:text-emerald-300'
+                    : 'text-amber-600'}"
+                >
+                  {$t(`skills.team.readiness.status.${member.readiness}`)}
+                </span>
+              {/if}
             {:else}
               <span class="ui:text-muted-foreground">—</span>
             {/if}

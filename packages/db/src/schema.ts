@@ -4169,6 +4169,7 @@ export const skill = pgTable(
       .references(() => organization.id),
     name: text().notNull(),
     category: text().notNull().default(''),
+    icon: varchar({ length: 40 }).notNull().default(''),
     description: text().notNull().default(''),
     levelDescriptors: jsonb('level_descriptors')
       .$type<string[]>()
@@ -4196,6 +4197,11 @@ export const jobRole = pgTable(
       .references(() => organization.id),
     name: text().notNull(),
     description: text().notNull().default(''),
+    imageUrl: text('image_url').notNull().default(''),
+    salaryMin: integer('salary_min'),
+    salaryMax: integer('salary_max'),
+    jdFileKey: text('jd_file_key').notNull().default(''),
+    jdFileName: text('jd_file_name').notNull().default(''),
     createdAt: timestamp('created_at', { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'string' }).defaultNow().notNull()
   },

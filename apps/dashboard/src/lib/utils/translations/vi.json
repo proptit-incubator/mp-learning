@@ -3955,7 +3955,6 @@
   "mp_learning": {
     "eyebrow": "Cổng học tập nội bộ",
     "headline": "Học hôm nay.\nChuyển mình ngày mai.",
-    "description": "Không gian học tập chung để nâng cao năng lực, áp dụng kiến thức và cùng phát triển tại MP Transformation.",
     "internal": "Dành cho nhân viên MP Transformation",
     "sign_in_description": "Đăng nhập bằng tài khoản công việc đã được cấp để tiếp tục học tập.",
     "feature_paths": "Khóa học theo lộ trình",
@@ -5106,7 +5105,18 @@
         "ai_draft": "AI soạn mô tả mức",
         "job_context": "Bối cảnh công việc (để AI viết sát thực tế)",
         "job_context_placeholder": "Tư vấn viên tổng đài chăm sóc khách hàng viễn thông",
-        "name_required_for_ai": "Nhập tên kỹ năng trước khi nhờ AI soạn."
+        "name_required_for_ai": "Nhập tên kỹ năng trước khi nhờ AI soạn.",
+        "icon": "Biểu tượng",
+        "category_new": "Nhóm mới…",
+        "category_new_name": "Tên nhóm mới",
+        "category_starters": {
+          "communication": "Giao tiếp",
+          "sales": "Bán hàng",
+          "handling": "Xử lý",
+          "product": "Sản phẩm",
+          "process": "Quy trình và tuân thủ",
+          "systems": "Hệ thống"
+        }
       },
       "show_archived": "Hiện {count} kỹ năng đã lưu trữ",
       "no_category": "Chưa phân nhóm",
@@ -5114,7 +5124,14 @@
       "used_roles": "{count} vị trí",
       "used_scenarios": "{count} tình huống luyện",
       "no_scenarios": "Chưa có tình huống luyện",
-      "no_results": "Không có kỹ năng nào khớp."
+      "no_results": "Không có kỹ năng nào khớp.",
+      "detail": {
+        "view": "Xem chi tiết",
+        "close": "Đóng",
+        "scenarios": "Tình huống luyện gọi chấm kỹ năng này",
+        "no_descriptor": "Chưa có mô tả cho mức này.",
+        "no_roles": "Chưa có vị trí nào cần kỹ năng này. Gắn kỹ năng vào vị trí ở tab Vị trí công việc."
+      }
     },
     "roles": {
       "saved": "Đã lưu vị trí",
@@ -5136,7 +5153,20 @@
         "skills_hint": "Kỹ năng cốt lõi được tính khi đo tỷ lệ đạt chuẩn của vị trí.",
         "target": "Mức mục tiêu",
         "target_short": "Mục tiêu: {level}",
-        "core": "Cốt lõi"
+        "core": "Cốt lõi",
+        "identity": "Nhận diện và quyền lợi",
+        "image": "Ảnh bìa hoặc logo",
+        "image_hint": "Ảnh của dự án hoặc công ty để nhân viên dễ nhận ra vị trí. Bấm vào ảnh để chọn.",
+        "image_remove": "Bỏ ảnh",
+        "image_failed": "Không tải được ảnh. Hãy thử lại.",
+        "salary_min": "Thu nhập từ (triệu đồng/tháng)",
+        "salary_max": "Đến (triệu đồng/tháng)",
+        "salary_order": "Mức đến phải bằng hoặc cao hơn mức từ.",
+        "jd": "File mô tả công việc (JD)",
+        "jd_upload": "Kéo thả hoặc bấm để chọn file PDF, Word",
+        "jd_uploading": "Đang tải file lên…",
+        "jd_remove": "Bỏ file JD",
+        "jd_failed": "Không tải được file JD. Hãy thử lại."
       },
       "members": {
         "title": "Nhân viên của vị trí {role}",
@@ -5152,7 +5182,15 @@
       },
       "no_skills": "Chưa có kỹ năng nào. Thêm kỹ năng để nhân viên có mục tiêu.",
       "employee_count": "{count} nhân viên",
-      "edit_skills": "Sửa kỹ năng"
+      "edit_skills": "Sửa vị trí",
+      "salary": {
+        "range": "{min}–{max} triệu/tháng",
+        "exact": "{min} triệu/tháng",
+        "from": "Từ {min} triệu/tháng",
+        "up_to": "Đến {max} triệu/tháng"
+      },
+      "jd_open": "Xem JD",
+      "jd_unavailable": "Không mở được file JD. Hãy thử lại."
     },
     "course": {
       "title": "Kỹ năng của khóa học",
@@ -5205,14 +5243,24 @@
       },
       "column_met": "{met}/{total} đạt",
       "overview": {
-        "ready": "Đạt mọi mục tiêu",
-        "ready_hint": "nhân viên đạt tất cả kỹ năng của vị trí",
+        "ready": "Sẵn sàng cho vị trí",
+        "ready_hint": "đạt mọi kỹ năng cốt lõi qua cuộc gọi luyện tập",
         "met_rate": "Tỷ lệ kỹ năng đạt mục tiêu",
         "rated_rate": "Đã có đánh giá",
         "rated_hint": "số ô kỹ năng đã có dữ liệu",
         "weakest": "Kỹ năng cần ưu tiên",
         "weakest_hint": "{met}/{total} người đạt mục tiêu",
         "no_weakest": "Mọi kỹ năng đều đạt mục tiêu."
+      },
+      "readiness": {
+        "title": "Mức sẵn sàng theo vị trí",
+        "hint": "Sẵn sàng khi mọi kỹ năng cốt lõi đạt mục tiêu qua cuộc gọi luyện tập, do AI hoặc người chấm. Bấm vào vị trí để xem ai còn thiếu gì.",
+        "count": "{ready}/{total} sẵn sàng",
+        "unverified": "{count} người chưa xác thực",
+        "status": {
+          "READY": "Sẵn sàng",
+          "UNVERIFIED": "Chưa xác thực"
+        }
       }
     },
     "profile": {
@@ -5235,7 +5283,16 @@
       "other_skills": "Kỹ năng khác đã được đánh giá",
       "below_target": "Dưới mục tiêu",
       "practice_cta": "Còn {count} kỹ năng chưa đạt mục tiêu. Luyện gọi là cách nhanh nhất để lên mức.",
-      "practice_cta_action": "Luyện tiếp"
+      "practice_cta_action": "Luyện tiếp",
+      "paths": {
+        "title": "Vị trí công việc mở ra",
+        "hint": "Đạt mục tiêu ở các kỹ năng cốt lõi qua cuộc gọi luyện tập để sẵn sàng cho vị trí.",
+        "current": "Vị trí hiện tại",
+        "ready": "Đã sẵn sàng cho vị trí này",
+        "unverified": "Đã đạt mục tiêu, cần một cuộc gọi luyện tập để xác thực",
+        "progress": "Đạt {met}/{total} kỹ năng cốt lõi",
+        "missing": "Còn thiếu: {skills}"
+      }
     },
     "my": {
       "title": "Kỹ năng của tôi",

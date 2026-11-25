@@ -92,12 +92,18 @@ integration('skills layer on an isolated PostgreSQL database', () => {
     const listening = await library.createOrganizationSkill(organizationId, people.lnd, {
       name: `Lắng nghe ${randomUUID().slice(0, 6)}`,
       category: 'Giao tiếp',
+      icon: 'ear',
       description: '',
       levelDescriptors: ['một', 'hai', 'ba', 'bốn']
     });
     const role = await roles.createOrganizationJobRole(organizationId, {
       name: `Tư vấn viên ${randomUUID().slice(0, 6)}`,
       description: '',
+      imageUrl: '',
+      salaryMin: 8_000_000,
+      salaryMax: 12_000_000,
+      jdFileKey: '',
+      jdFileName: '',
       skills: [{ skillId: listening.id, targetLevel: 3, isCore: true }]
     });
     await roles.setJobRoleEmployees(organizationId, role!.id, {
@@ -113,6 +119,7 @@ integration('skills layer on an isolated PostgreSQL database', () => {
     await library.createOrganizationSkill(organizationId, people.lnd, {
       name,
       category: '',
+      icon: '',
       description: '',
       levelDescriptors: ['', '', '', '']
     });
@@ -121,6 +128,7 @@ integration('skills layer on an isolated PostgreSQL database', () => {
       library.createOrganizationSkill(organizationId, people.lnd, {
         name: name.toUpperCase(),
         category: '',
+        icon: '',
         description: '',
         levelDescriptors: ['', '', '', '']
       })
@@ -174,6 +182,48 @@ integration('skills layer on an isolated PostgreSQL database', () => {
       statusCode: 403
     });
     await expect(profile.getTeamSkills(organizationId, people.agent, {})).rejects.toMatchObject({ statusCode: 403 });
+  });
+
+  it('counts a person as ready for a job role only on call-based evidence', async () => {
+    const { listening, role } = await skillAndRole();
+    const { insertSkillRatings } = await import('@cio/db/queries/skills');
+    const readinessOfRole = async () => {
+      const team = await profile.getTeamSkills(organizationId, people.manager, { jobRoleId: role.id });
+
+      return team.readiness;
+    };
+
+    await profile.rateSkill(organizationId, people.manager, {
+      profileId: people.agent,
+      skillId: listening.id,
+      level: 3,
+      comment: ''
+    });
+    expect(await readinessOfRole()).toEqual([
+      { jobRoleId: role.id, name: role.name, total: 2, ready: 0, unverified: 1 }
+    ]);
+
+    await insertSkillRatings([
+      { organizationId, profileId: people.agent, skillId: listening.id, level: 3, source: 'PRACTICE' }
+    ]);
+    expect(await readinessOfRole()).toEqual([
+      { jobRoleId: role.id, name: role.name, total: 2, ready: 1, unverified: 0 }
+    ]);
+
+    const view = await profile.getSkillProfile(organizationId, people.peer, people.peer);
+    expect(view.rolePaths.find((path) => path.id === role.id)).toMatchObject({
+      salaryMin: 8_000_000,
+      salaryMax: 12_000_000,
+      isCurrent: true,
+      readiness: 'NOT_READY',
+      skillIds: [listening.id],
+      missingSkillIds: [listening.id]
+    });
+
+    const team = await profile.getTeamSkills(organizationId, people.manager, { jobRoleId: role.id });
+    expect(team.columns.find((column) => column.id === listening.id)?.icon).toBe('ear');
+    expect(team.members.find((member) => member.profileId === people.agent)?.readiness).toBe('READY');
+    expect(team.members.find((member) => member.profileId === people.peer)?.readiness).toBe('NOT_READY');
   });
 
   it('caps AI practice grades by difficulty and lets a reviewer outrank them', async () => {

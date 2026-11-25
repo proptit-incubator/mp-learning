@@ -9,6 +9,7 @@
   import { t } from '$lib/utils/functions/translations';
   import { foldVietnamese } from '@cio/utils/functions/vietnamese';
   import type { Skill } from '../utils/types';
+  import SkillIcon from './skill-icon.svelte';
 
   interface Props {
     skills: Skill[];
@@ -76,6 +77,7 @@
             <li>
               <label class="ui:hover:bg-muted flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-sm">
                 <Checkbox checked={selected.includes(skill.id)} onCheckedChange={() => toggle(skill.id)} />
+                <SkillIcon icon={skill.icon} size={14} />
                 <span class="min-w-0 flex-1 truncate">{skill.name}</span>
                 {#if skill.category}
                   <span class="ui:text-muted-foreground shrink-0 text-xs">{skill.category}</span>

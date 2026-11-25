@@ -1,6 +1,9 @@
+import type { TSkillIcon } from '@cio/utils/validation/skills';
+
 export interface SampleSkill {
   name: string;
   category: string;
+  icon: TSkillIcon;
   description: string;
   levelDescriptors: [string, string, string, string];
 }
@@ -10,6 +13,7 @@ export const PRACTICE_SAMPLE_SKILLS: SampleSkill[] = [
   {
     name: 'Lắng nghe và làm rõ nhu cầu',
     category: 'Giao tiếp',
+    icon: 'ear',
     description: 'Để khách nói hết, hỏi lại đúng chỗ và xác nhận mình đã hiểu đúng vấn đề trước khi xử lý.',
     levelDescriptors: [
       'Ngắt lời khách hoặc trả lời ngay khi chưa rõ vấn đề; không hỏi lại điều còn mơ hồ.',
@@ -21,6 +25,7 @@ export const PRACTICE_SAMPLE_SKILLS: SampleSkill[] = [
   {
     name: 'Xử lý khách bức xúc',
     category: 'Giao tiếp',
+    icon: 'flame',
     description: 'Giữ bình tĩnh, xoa dịu cảm xúc và đưa khách đang tức giận về hướng giải quyết.',
     levelDescriptors: [
       'Tranh luận lại, đổ lỗi hoặc im lặng khi khách lớn tiếng; hứa điều ngoài thẩm quyền để khách dịu đi.',
@@ -32,6 +37,7 @@ export const PRACTICE_SAMPLE_SKILLS: SampleSkill[] = [
   {
     name: 'Giải thích rõ ràng, dễ hiểu',
     category: 'Giao tiếp',
+    icon: 'message-circle',
     description: 'Nói bằng ngôn ngữ đời thường, có số liệu cụ thể, đúng với trình độ của người nghe.',
     levelDescriptors: [
       'Dùng thuật ngữ nội bộ hoặc nói vòng vo; khách phải hỏi lại nhiều lần.',
@@ -43,6 +49,7 @@ export const PRACTICE_SAMPLE_SKILLS: SampleSkill[] = [
   {
     name: 'Đưa giải pháp và cam kết cụ thể',
     category: 'Xử lý',
+    icon: 'handshake',
     description: 'Đề xuất phương án đúng quy định, nói rõ ai làm gì, khi nào, và khách sẽ nhận được gì.',
     levelDescriptors: [
       'Không đưa được phương án, hoặc hứa hẹn chung chung như "em sẽ báo lại".',
@@ -54,6 +61,7 @@ export const PRACTICE_SAMPLE_SKILLS: SampleSkill[] = [
   {
     name: 'Giữ chân khách muốn hủy',
     category: 'Bán hàng',
+    icon: 'heart-handshake',
     description: 'Tìm lý do thật sau yêu cầu hủy và đưa ra lý do đủ thuyết phục để khách ở lại.',
     levelDescriptors: [
       'Làm thủ tục hủy ngay hoặc nài nỉ khách ở lại mà không hỏi lý do.',
@@ -65,6 +73,7 @@ export const PRACTICE_SAMPLE_SKILLS: SampleSkill[] = [
   {
     name: 'Mở đầu và vượt qua từ chối',
     category: 'Bán hàng',
+    icon: 'door-open',
     description: 'Giành được sự chú ý trong những giây đầu của cuộc gọi bán hàng và đi tiếp sau lời từ chối đầu tiên.',
     levelDescriptors: [
       'Đọc kịch bản một mạch; bỏ cuộc hoặc cố nói tiếp khi khách từ chối.',

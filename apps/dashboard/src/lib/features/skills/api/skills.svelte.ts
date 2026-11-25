@@ -7,6 +7,7 @@ import {
 } from '@cio/utils/validation/skills';
 import { mapZodErrorsToTranslations } from '$lib/utils/validation';
 import { snackbar } from '$features/ui/snackbar/store';
+import { presignApi } from '$features/course/api';
 import type {
   CourseSkill,
   CreateJobRoleRequest,
@@ -119,6 +120,33 @@ class SkillsApi extends BaseApiWithErrors {
     await this.listSkills(true);
 
     return true;
+  }
+
+  /** Uploads a job description file and returns its storage key, or null after reporting the failure. */
+  async uploadJobDescription(file: File): Promise<string | null> {
+    const target = await presignApi.getDocumentUploadUrl(file.name, file.type, file.size);
+    const uploaded = target
+      ? await fetch(target.url, { method: 'PUT', body: file, headers: { 'Content-Type': file.type } }).catch(() => null)
+      : null;
+    if (!target || !uploaded?.ok) {
+      snackbar.error('skills.roles.form.jd_failed');
+
+      return null;
+    }
+
+    return target.fileKey;
+  }
+
+  async openJobDescription(fileKey: string) {
+    const urls = await presignApi.getDocumentDownloadUrls([fileKey]);
+    const url = urls[fileKey];
+    if (!url) {
+      snackbar.error('skills.roles.jd_unavailable');
+
+      return;
+    }
+
+    window.open(url, '_blank', 'noopener');
   }
 
   async setSkillArchived(skillId: string, archived: boolean) {

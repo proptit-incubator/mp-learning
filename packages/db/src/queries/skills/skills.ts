@@ -1,11 +1,16 @@
-import type { TNewSkillRating, TSkill } from '@db/types';
+import type { TJobRole, TNewSkillRating, TSkill } from '@db/types';
 import { and, asc, count, desc, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
 
 import * as schema from '@db/schema';
 import { db, type DbOrTxClient } from '@db/drizzle';
 import { reportingLineSql } from '@db/queries/organization/employees';
 
-export type SkillValues = Pick<TSkill, 'name' | 'category' | 'description' | 'levelDescriptors'>;
+export type SkillValues = Pick<TSkill, 'name' | 'category' | 'icon' | 'description' | 'levelDescriptors'>;
+
+export type JobRoleValues = Pick<
+  TJobRole,
+  'name' | 'description' | 'imageUrl' | 'salaryMin' | 'salaryMax' | 'jdFileKey' | 'jdFileName'
+>;
 
 export interface JobRoleSkillValues {
   skillId: string;
@@ -164,7 +169,7 @@ async function replaceRoleSkills(client: DbOrTxClient, jobRoleId: string, skills
 
 export async function insertJobRole(
   orgId: string,
-  values: { name: string; description: string },
+  values: JobRoleValues,
   skills: JobRoleSkillValues[]
 ) {
   return db.transaction(async (tx) => {
@@ -181,7 +186,7 @@ export async function insertJobRole(
 export async function updateJobRole(
   orgId: string,
   jobRoleId: string,
-  values: { name?: string; description?: string },
+  values: Partial<JobRoleValues>,
   skills: JobRoleSkillValues[] | undefined
 ) {
   return db.transaction(async (tx) => {
