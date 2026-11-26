@@ -8,9 +8,7 @@
   import { currentOrg } from '$lib/utils/store/org';
   import { t } from '$lib/utils/functions/translations';
   import { skillsApi } from '../api/skills.svelte';
-  import RoleReadiness from '../components/role-readiness.svelte';
-  import SkillHeatmap from '../components/skill-heatmap.svelte';
-  import TeamActions from '../components/team-actions.svelte';
+  import TeamSkillsBoard from '../components/team-skills-board.svelte';
 
   const ALL_ROLES = 'all';
 
@@ -45,6 +43,7 @@
   <Page.Body>
     {#snippet child()}
       <div class="mb-4 flex flex-wrap items-center gap-3">
+        <span class="ui:text-muted-foreground text-sm">{$t('skills.map.role_filter')}</span>
         <Select.Root type="single" bind:value={jobRoleId}>
           <Select.Trigger class="w-64">{roleLabel}</Select.Trigger>
           <Select.Content>
@@ -54,21 +53,29 @@
             {/each}
           </Select.Content>
         </Select.Root>
-        <p class="ui:text-muted-foreground text-sm">{$t('skills.team.hint')}</p>
       </div>
 
       {#if skillsApi.isLoadingTeam && !skillsApi.team}
         <Skeleton class="h-64 w-full rounded-md" />
       {:else if !skillsApi.team || skillsApi.team.members.length === 0}
-        <Empty title={$t('skills.team.empty_title')} description={$t('skills.team.empty_description')} icon={UsersRoundIcon} />
+        <Empty
+          title={$t('skills.team.empty_title')}
+          description={$t('skills.team.empty_description')}
+          icon={UsersRoundIcon}
+        />
       {:else if skillsApi.team.columns.length === 0}
-        <Empty title={$t('skills.map.empty_title')} description={$t('skills.map.empty_description')} icon={UsersRoundIcon} />
+        <Empty
+          title={$t('skills.map.empty_title')}
+          description={$t('skills.map.empty_description')}
+          icon={UsersRoundIcon}
+        />
       {:else}
-        {#if jobRoleId === ALL_ROLES && skillsApi.team.readiness.length > 1}
-          <RoleReadiness readiness={skillsApi.team.readiness} onselect={(selectedId) => (jobRoleId = selectedId)} />
-        {/if}
-        <TeamActions actions={skillsApi.team.actions} />
-        <SkillHeatmap team={skillsApi.team} memberHref={(profileId) => `/lms/skills/${profileId}`} />
+        <TeamSkillsBoard
+          team={skillsApi.team}
+          showReadiness={jobRoleId === ALL_ROLES && skillsApi.team.readiness.length > 1}
+          onSelectRole={(selectedId) => (jobRoleId = selectedId)}
+          memberHref={(profileId) => `/lms/skills/${profileId}`}
+        />
       {/if}
     {/snippet}
   </Page.Body>

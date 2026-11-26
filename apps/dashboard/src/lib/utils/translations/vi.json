@@ -5318,7 +5318,7 @@
     },
     "map": {
       "all_roles": "Tất cả vị trí",
-      "hint": "Mỗi ô: mức hiện tại / mức mục tiêu.",
+      "role_filter": "Vị trí",
       "empty_title": "Chưa có dữ liệu để vẽ bản đồ",
       "empty_description": "Gán nhân viên vào vị trí có kỹ năng để thấy bản đồ kỹ năng."
     },
@@ -5326,7 +5326,6 @@
       "title": "Bản đồ kỹ năng",
       "subtitle_org": "Năng lực của nhân viên so với mục tiêu của vị trí.",
       "subtitle_reports": "Năng lực của những người bạn quản lý so với mục tiêu của vị trí.",
-      "hint": "Bấm vào tên để xem chi tiết và đánh giá.",
       "empty_title": "Chưa có nhân viên",
       "empty_description": "Không có nhân viên nào trong phạm vi bạn được xem.",
       "employee": "Nhân viên",
@@ -5337,6 +5336,7 @@
         "close": "Thiếu 1 mức",
         "far": "Thiếu từ 2 mức",
         "none": "Chưa có đánh giá",
+        "not_required": "Vị trí không yêu cầu",
         "format": "Số trong ô: mức hiện tại/mục tiêu (1 Đang học · 2 Cơ bản · 3 Thành thạo · 4 Xuất sắc)."
       },
       "actions": {
@@ -5348,19 +5348,26 @@
         "review_title": "Cuộc gọi chờ nghe lại"
       },
       "column_met": "{met}/{total} đạt",
+      "matrix": {
+        "title": "Kỹ năng của từng nhân viên",
+        "hint": "Mỗi ô là mức hiện tại/mức mục tiêu của vị trí. Bấm vào tên để xem chi tiết và đánh giá.",
+        "people": "{count} nhân viên",
+        "not_required": "vị trí không yêu cầu"
+      },
       "overview": {
         "ready": "Sẵn sàng cho vị trí",
         "ready_hint": "đạt mọi kỹ năng cốt lõi qua cuộc gọi luyện tập",
         "met_rate": "Tỷ lệ kỹ năng đạt mục tiêu",
+        "met_hint": "{met}/{total} ô trong bảng đạt mục tiêu",
         "rated_rate": "Đã có đánh giá",
-        "rated_hint": "số ô kỹ năng đã có dữ liệu",
+        "rated_hint": "{rated}/{total} ô trong bảng đã có đánh giá",
         "weakest": "Kỹ năng cần ưu tiên",
         "weakest_hint": "{met}/{total} người đạt mục tiêu",
         "no_weakest": "Mọi kỹ năng đều đạt mục tiêu."
       },
       "readiness": {
         "title": "Mức sẵn sàng theo vị trí",
-        "hint": "Sẵn sàng khi mọi kỹ năng cốt lõi đạt mục tiêu qua cuộc gọi luyện tập, do AI hoặc người chấm. Bấm vào vị trí để xem ai còn thiếu gì.",
+        "hint": "Sẵn sàng khi mọi kỹ năng cốt lõi đạt mục tiêu qua cuộc gọi luyện tập. Bấm vào vị trí để xem ai còn thiếu gì.",
         "count": "{ready}/{total} sẵn sàng",
         "unverified": "{count} người chưa xác thực",
         "status": {

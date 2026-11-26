@@ -26,13 +26,11 @@
   import JobRoleFacts from '../components/job-role-facts.svelte';
   import JobRoleImage from '../components/job-role-image.svelte';
   import RoleMembersDialog from '../components/role-members-dialog.svelte';
-  import RoleReadiness from '../components/role-readiness.svelte';
   import SkillDetailDialog from '../components/skill-detail-dialog.svelte';
   import SkillFormDialog from '../components/skill-form-dialog.svelte';
-  import SkillHeatmap from '../components/skill-heatmap.svelte';
   import SkillIcon from '../components/skill-icon.svelte';
   import SkillLevelMeter from '../components/skill-level-meter.svelte';
-  import TeamActions from '../components/team-actions.svelte';
+  import TeamSkillsBoard from '../components/team-skills-board.svelte';
 
   interface SkillUsage {
     roles: { name: string; targetLevel: number; isCore: boolean }[];
@@ -408,6 +406,7 @@
 
         <UnderlineTabs.Content value="map" class="mt-4">
           <div class="mb-4 flex flex-wrap items-center gap-3">
+            <span class="ui:text-muted-foreground text-sm">{$t('skills.map.role_filter')}</span>
             <Select.Root type="single" bind:value={mapRole}>
               <Select.Trigger class="w-64">{mapRoleLabel}</Select.Trigger>
               <Select.Content>
@@ -417,18 +416,18 @@
                 {/each}
               </Select.Content>
             </Select.Root>
-            <p class="ui:text-muted-foreground text-sm">{$t('skills.team.hint')}</p>
           </div>
           {#if skillsApi.isLoadingTeam && !skillsApi.team}
             <Skeleton class="h-64 w-full rounded-md" />
           {:else if !skillsApi.team || skillsApi.team.columns.length === 0}
             <Empty title={$t('skills.map.empty_title')} description={$t('skills.map.empty_description')} icon={TargetIcon} />
           {:else}
-            {#if mapRole === ALL_ROLES && skillsApi.team.readiness.length}
-              <RoleReadiness readiness={skillsApi.team.readiness} onselect={(jobRoleId) => (mapRole = jobRoleId)} />
-            {/if}
-            <TeamActions actions={skillsApi.team.actions} />
-            <SkillHeatmap team={skillsApi.team} memberHref={(profileId) => `/lms/skills/${profileId}`} />
+            <TeamSkillsBoard
+              team={skillsApi.team}
+              showReadiness={mapRole === ALL_ROLES && skillsApi.team.readiness.length > 0}
+              onSelectRole={(jobRoleId) => (mapRole = jobRoleId)}
+              memberHref={(profileId) => `/lms/skills/${profileId}`}
+            />
           {/if}
         </UnderlineTabs.Content>
       </UnderlineTabs.Root>

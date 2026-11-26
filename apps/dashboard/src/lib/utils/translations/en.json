@@ -5318,7 +5318,7 @@
     },
     "map": {
       "all_roles": "All roles",
-      "hint": "Each cell: current level / target level.",
+      "role_filter": "Job role",
       "empty_title": "Nothing to map yet",
       "empty_description": "Assign employees to roles with skills to see the skills map."
     },
@@ -5326,7 +5326,6 @@
       "title": "Skills map",
       "subtitle_org": "Employees' proficiency against their role targets.",
       "subtitle_reports": "Your reports' proficiency against their role targets.",
-      "hint": "Select a name to see details and rate.",
       "empty_title": "No employees",
       "empty_description": "There are no employees in the scope you can see.",
       "employee": "Employee",
@@ -5337,6 +5336,7 @@
         "close": "One level short",
         "far": "Two or more short",
         "none": "Not rated",
+        "not_required": "Not required for the role",
         "format": "Cell value: current/target (1 Learning · 2 Basic · 3 Proficient · 4 Expert)."
       },
       "actions": {
@@ -5348,19 +5348,26 @@
         "review_title": "Calls waiting for review"
       },
       "column_met": "{met}/{total} at target",
+      "matrix": {
+        "title": "Skills by employee",
+        "hint": "Each cell is the current level/the role's target level. Select a name to see details and rate.",
+        "people": "{count} employees",
+        "not_required": "not required for the role"
+      },
       "overview": {
         "ready": "Ready for their role",
         "ready_hint": "at target on every core skill, shown on a practice call",
         "met_rate": "Skills at target",
+        "met_hint": "{met} of {total} cells in the table at target",
         "rated_rate": "Rated so far",
-        "rated_hint": "of skill cells have data",
+        "rated_hint": "{rated} of {total} cells in the table rated",
         "weakest": "Skill to prioritize",
         "weakest_hint": "{met} of {total} people at target",
         "no_weakest": "Every skill is at target."
       },
       "readiness": {
         "title": "Readiness by job role",
-        "hint": "Ready means every core skill is at target on a practice call, graded by AI or a reviewer. Select a role to see who is missing what.",
+        "hint": "Ready means every core skill is at target on a practice call. Select a role to see who is missing what.",
         "count": "{ready}/{total} ready",
         "unverified": "{count} unverified",
         "status": {
