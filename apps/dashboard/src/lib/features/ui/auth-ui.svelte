@@ -111,7 +111,6 @@
           <span class:mp-headline-accent={index > 0}>{line}</span>
         {/each}
       </h1>
-      <p class="mp-description">{$t('mp_learning.description')}</p>
       <ul class="mp-features">
         {#each features as feature (feature.titleKey)}
           {@const Icon = feature.icon}
@@ -253,12 +252,6 @@
   }
   .mp-headline-accent {
     color: #9be3ff;
-  }
-  .mp-description {
-    max-width: 480px;
-    font-size: 1.05rem;
-    line-height: 1.7;
-    color: rgb(255 255 255 / 80%);
   }
   .mp-features {
     display: grid;

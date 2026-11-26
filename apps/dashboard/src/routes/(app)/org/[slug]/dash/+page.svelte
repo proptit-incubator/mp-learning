@@ -206,17 +206,19 @@
                         </p>
                       </div>
 
-                      <div class="hidden w-52 shrink-0 grid-cols-2 gap-4 sm:grid">
+                      <div class="hidden w-64 shrink-0 grid-cols-2 gap-4 sm:grid">
                         <div class="space-y-1.5">
                           <div class="flex items-baseline justify-between gap-1">
-                            <span class="ui:text-muted-foreground text-[11px]">{$t('dashboard.completion')}</span>
+                            <span class="ui:text-muted-foreground text-[11px] whitespace-nowrap"
+                              >{$t('dashboard.completion_label')}</span
+                            >
                             <span class="text-xs font-semibold tabular-nums">{course.completion}%</span>
                           </div>
                           <Progress value={course.completion} class="h-1.5" />
                         </div>
                         <div class="space-y-1.5">
                           <div class="flex items-baseline justify-between gap-1">
-                            <span class="ui:text-muted-foreground text-[11px]">
+                            <span class="ui:text-muted-foreground text-[11px] whitespace-nowrap">
                               {$t('dashboard.certification_rate')}
                             </span>
                             <span class="text-xs font-semibold tabular-nums">{course.certification}%</span>
