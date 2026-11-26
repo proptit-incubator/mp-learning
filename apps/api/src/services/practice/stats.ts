@@ -3,6 +3,7 @@ import {
   listPracticeCriterionAverages,
   listPracticeDailyCalls,
   listPracticeLearnerStats,
+  listPracticeQaCriteria,
   listPracticeScoreBuckets,
   listRecentPracticeScores,
   type PracticeScoreBucketRow,
@@ -66,14 +67,15 @@ export async function getOrganizationPracticeStats(orgId: string, range: TPracti
   const activityDays = rangeDays ?? ALL_TIME_ACTIVITY_DAYS;
   const filter: PracticeStatsFilter = { since };
 
-  const [totals, bucketRows, criteria, activity, learners] = await Promise.all([
+  const [totals, bucketRows, criteria, activity, learners, qaCriteria] = await Promise.all([
     getPracticeStatsTotals(orgId, filter),
     listPracticeScoreBuckets(orgId, filter),
     listPracticeCriterionAverages(orgId, CRITERIA_LIMIT, filter),
     listPracticeDailyCalls(orgId, activityDays, filter),
-    listPracticeLearnerStats(orgId, LEARNER_LIMIT, filter)
+    listPracticeLearnerStats(orgId, LEARNER_LIMIT, filter),
+    listPracticeQaCriteria(orgId, CRITERIA_LIMIT, since)
   ]);
   const scoreBuckets = fillScoreBuckets(bucketRows);
 
-  return { range, totals, scoreBuckets, criteria, activity, learners };
+  return { range, totals, scoreBuckets, criteria, activity, learners, qaCriteria };
 }

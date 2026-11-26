@@ -1,8 +1,33 @@
 import { AppError, ErrorCodes } from '@api/utils/errors';
 import { assertContentRefsInCourse } from '@api/services/course/access';
-import { getAttendanceByCourseId, getAttendanceByStudentAndLesson, upsertAttendance } from '@cio/db/queries/attendance';
+import {
+  getAttendanceByCourseId,
+  getEligibleAttendanceStudentIds,
+  isEndedLiveAttendanceLesson,
+  lockAttendanceActorMembership,
+  lockAttendanceLesson,
+  recordUnmarkedAttendance,
+  upsertAttendance
+} from '@cio/db/queries/attendance';
+import { db } from '@cio/db/drizzle';
+import {
+  getGroupMemberIdByCourseAndProfile,
+  isCourseTeamMemberOrOrgAdmin,
+  isUserCourseMemberOrOrgAdmin
+} from '@cio/db/queries/group';
 import type { TGroupAttendance, TNewGroupAttendance } from '@cio/db/types';
-import type { TAttendanceUpsert } from '@cio/utils/validation/attendance';
+import type { TAttendancePresentSelection, TAttendanceUpsert } from '@cio/utils/validation/attendance';
+
+export async function projectCourseAttendance(courseId: string, profileId: string, attendance: TGroupAttendance[]) {
+  const canManageAttendance = await isCourseTeamMemberOrOrgAdmin(courseId, profileId);
+  if (canManageAttendance) return { canManageAttendance, attendance };
+
+  const isMember = await isUserCourseMemberOrOrgAdmin(courseId, profileId);
+  const memberId = isMember ? await getGroupMemberIdByCourseAndProfile(courseId, profileId) : null;
+  const ownAttendance = memberId ? attendance.filter((record) => record.studentId === memberId) : [];
+
+  return { canManageAttendance, attendance: ownAttendance };
+}
 
 /**
  * Lists attendance records for a course
@@ -45,4 +70,33 @@ export async function upsertAttendanceService(courseId: string, data: TAttendanc
       500
     );
   }
+}
+
+export async function recordPresentSelection(
+  orgId: string,
+  courseId: string,
+  actorId: string,
+  data: TAttendancePresentSelection
+) {
+  return db.transaction(async (tx) => {
+    await lockAttendanceLesson(courseId, data.lessonId, tx);
+    const activeMembership = await lockAttendanceActorMembership(orgId, courseId, actorId, tx);
+    if (!activeMembership) throw new AppError('Unauthorized', ErrorCodes.FORBIDDEN, 403);
+
+    const allowed = await isCourseTeamMemberOrOrgAdmin(courseId, actorId, tx);
+    if (!allowed) throw new AppError('Unauthorized', ErrorCodes.FORBIDDEN, 403);
+
+    const liveLesson = await isEndedLiveAttendanceLesson(orgId, courseId, data.lessonId, tx);
+    if (!liveLesson) throw new AppError('Live lesson unavailable', ErrorCodes.NOT_FOUND, 404);
+
+    const eligible = await getEligibleAttendanceStudentIds(orgId, courseId, data.studentIds, tx);
+    if (eligible.size !== data.studentIds.length) {
+      throw new AppError('Selected learners are unavailable', ErrorCodes.NOT_FOUND, 404);
+    }
+
+    const saved = await recordUnmarkedAttendance(courseId, data.lessonId, data.studentIds, tx);
+    if (!saved) throw new AppError('Attendance has changed. Refresh the roster.', ErrorCodes.CONFLICT, 409);
+
+    return saved;
+  });
 }

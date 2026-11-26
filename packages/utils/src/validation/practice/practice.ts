@@ -103,9 +103,30 @@ export const ZPracticeCallParam = z.object({
 });
 export type TPracticeCallParam = z.infer<typeof ZPracticeCallParam>;
 
+export const ZPracticeFeedbackSeen = z
+  .object({
+    reviewedAt: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}(?::?\d{2})?)$/)
+      .refine((value) => Number.isFinite(Date.parse(value)))
+  })
+  .strict();
+
+export const PRACTICE_REVIEW_CHECKLIST_LIMIT = 8;
+export const ZPracticeReviewMark = z.enum(['ACHIEVED', 'NEEDS_COACHING', 'NOT_OBSERVED']);
+export const ZPracticeReviewChecklistItem = z
+  .object({
+    label: z.string().min(1).max(6000),
+    mark: ZPracticeReviewMark.nullable()
+  })
+  .strict();
+export type TPracticeReviewChecklistItem = z.infer<typeof ZPracticeReviewChecklistItem>;
+
 export const ZPracticeCallReview = z.object({
   score: z.number().int().min(0).max(100).nullable(),
   comment: z.string().trim().max(2000),
+  playbackSeconds: z.number().int().min(0).nullable().optional(),
+  checklist: z.array(ZPracticeReviewChecklistItem).min(1).max(PRACTICE_REVIEW_CHECKLIST_LIMIT).optional(),
   skillLevels: z.array(ZPracticeSkillLevelInput).max(SKILL_MAX_PER_SCENARIO).default([])
 });
 export type TPracticeCallReview = z.infer<typeof ZPracticeCallReview>;
@@ -117,6 +138,23 @@ export const ZPracticeStatsQuery = z.object({
   range: z.enum(PRACTICE_STATS_RANGES).default('30d')
 });
 export type TPracticeStatsQuery = z.infer<typeof ZPracticeStatsQuery>;
+
+const ZPracticeResultsPageQuery = z.object({
+  page: z
+    .string()
+    .regex(/^[1-9]\d*$/)
+    .default('1')
+    .transform(Number)
+    .pipe(z.number().int().safe().positive())
+});
+
+export const ZPracticePendingResultsQuery = ZPracticeResultsPageQuery.extend({
+  scenarioId: z.uuid().optional(),
+  waiting48h: z.enum(['true', 'false']).optional().transform((value) => value === 'true')
+});
+export type TPracticePendingResultsQuery = z.infer<typeof ZPracticePendingResultsQuery>;
+
+export const ZPracticeCoachingFeedbackQuery = ZPracticeResultsPageQuery.strict();
 
 export const ZPracticeTurn = z.object({
   speaker: z.enum(PRACTICE_SPEAKERS),
@@ -156,9 +194,41 @@ export const ZPracticeAssignmentCreate = z.object({
 });
 export type TPracticeAssignmentCreate = z.infer<typeof ZPracticeAssignmentCreate>;
 
+export const ZPracticeAssignmentUpdate = z
+  .object({
+    dueDate: z.iso.date().nullable().optional(),
+    note: z.string().trim().max(500).optional()
+  })
+  .strict()
+  .refine((value) => value.dueDate !== undefined || value.note !== undefined, {
+    message: 'At least one field is required'
+  });
+export type TPracticeAssignmentUpdate = z.infer<typeof ZPracticeAssignmentUpdate>;
+
+export const ZPracticeCallReassign = ZPracticeAssignmentCreate.pick({ dueDate: true, note: true }).strict();
+export type TPracticeCallReassign = z.infer<typeof ZPracticeCallReassign>;
+
 export const ZPracticeAssignmentParam = z.object({
   assignmentId: z.uuid()
 });
+
+export const ZMyPracticeAssignmentsQuery = z.object({
+  limit: z
+    .string()
+    .regex(/^[1-9]\d*$/)
+    .transform(Number)
+    .pipe(z.number().int().min(1).max(25))
+    .optional()
+});
+
+export const PRACTICE_FOLLOW_UP_STATUSES = ['awaiting', 'overdue', 'completed'] as const;
+export type TPracticeFollowUpStatus = (typeof PRACTICE_FOLLOW_UP_STATUSES)[number];
+
+export const ZPracticeFollowUpQuery = z.object({
+  status: z.enum(PRACTICE_FOLLOW_UP_STATUSES).default('awaiting'),
+  page: ZPracticePendingResultsQuery.shape.page
+});
+export type TPracticeFollowUpQuery = z.infer<typeof ZPracticeFollowUpQuery>;
 
 export const ZPracticeSocketMessage = z.discriminatedUnion('type', [
   z.object({ type: z.literal('text'), text: z.string().trim().min(1).max(2000) }),

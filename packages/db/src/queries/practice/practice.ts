@@ -1,8 +1,8 @@
 import type { TNewPracticeCall, TNewPracticeScenario, TPracticeCall, TPracticeScenario } from '@db/types';
-import { and, asc, avg, count, desc, eq, isNotNull, isNull, lt } from 'drizzle-orm';
+import { and, asc, avg, count, desc, eq, exists, isNotNull, isNull, lt, ne, or, sql } from 'drizzle-orm';
 
 import * as schema from '@db/schema';
-import { db } from '@db/drizzle';
+import { db, type DbOrTxClient, type TxClient } from '@db/drizzle';
 
 const learnerScenarioColumns = {
   id: schema.practiceScenario.id,
@@ -29,6 +29,13 @@ const callSummaryColumns = {
   reviewedAt: schema.practiceCall.reviewedAt,
   startedAt: schema.practiceCall.startedAt,
   durationSeconds: schema.practiceCall.durationSeconds
+};
+
+const organizationCallSummaryColumns = {
+  ...callSummaryColumns,
+  profileId: schema.practiceCall.profileId,
+  learnerName: schema.profile.fullname,
+  learnerEmail: schema.profile.email
 };
 
 function activeScenario(orgId: string) {
@@ -84,9 +91,12 @@ export async function getPracticeScenario(orgId: string, scenarioId: string): Pr
 }
 
 /** The scenario behind a call, even when it was deleted after the call took place. */
-export async function getPracticeScenarioById(scenarioId: string): Promise<TPracticeScenario | null> {
+export async function getPracticeScenarioById(
+  scenarioId: string,
+  client: DbOrTxClient = db
+): Promise<TPracticeScenario | null> {
   try {
-    const [scenario] = await db
+    const [scenario] = await client
       .select()
       .from(schema.practiceScenario)
       .where(eq(schema.practiceScenario.id, scenarioId))
@@ -180,9 +190,11 @@ export async function createPracticeCall(data: TNewPracticeCall): Promise<TPract
   }
 }
 
-export async function getPracticeCall(callId: string): Promise<TPracticeCall | null> {
+export async function getPracticeCall(callId: string, transaction?: TxClient): Promise<TPracticeCall | null> {
   try {
-    const [call] = await db.select().from(schema.practiceCall).where(eq(schema.practiceCall.id, callId)).limit(1);
+    const client = transaction ?? db;
+    const query = client.select().from(schema.practiceCall).where(eq(schema.practiceCall.id, callId)).limit(1);
+    const [call] = await (transaction ? query.for('update') : query);
 
     return call ?? null;
   } catch (error) {
@@ -260,15 +272,117 @@ export async function listPracticeCallsForProfile(orgId: string, profileId: stri
   }
 }
 
+export async function markPracticeFeedbackSeen(orgId: string, profileId: string, callId: string, reviewedAt: string) {
+  const call = schema.practiceCall;
+  const member = schema.organizationmember;
+  const employee = schema.employee;
+  const scenario = schema.practiceScenario;
+  const eligible = and(
+    eq(call.id, callId),
+    eq(call.organizationId, orgId),
+    eq(call.profileId, profileId),
+    eq(call.status, 'ENDED'),
+    isNotNull(call.reviewedAt),
+    isNotNull(call.reviewedBy),
+    ne(call.reviewedBy, call.profileId),
+    sql`exists (select 1 from ${scenario} where ${scenario.id} = ${call.scenarioId} and ${scenario.organizationId} = ${call.organizationId})`,
+    sql`exists (select 1 from ${member} where ${member.organizationId} = ${call.organizationId} and ${member.profileId} = ${call.profileId} and ${member.status} = 'ACTIVE' and not exists (select 1 from ${employee} where ${employee.memberId} = ${member.id} and ${employee.status} <> 'ACTIVE'))`
+  );
+  try {
+    const [updated] = await db
+      .update(call)
+      .set({ feedbackSeenRevision: sql`${call.reviewedAt}` })
+      .where(and(eligible, eq(call.reviewedAt, reviewedAt)))
+      .returning({ reviewedAt: call.reviewedAt });
+    if (updated) return { status: 'saved' as const, reviewedAt: updated.reviewedAt! };
+
+    const [current] = await db.select({ id: call.id }).from(call).where(eligible).limit(1);
+    return { status: current ? ('conflict' as const) : ('missing' as const) };
+  } catch (error) {
+    console.error('markPracticeFeedbackSeen error:', error);
+    throw new Error('Failed to mark coaching feedback seen');
+  }
+}
+
+export async function savePracticeCallReview(
+  callId: string,
+  data: Partial<TNewPracticeCall>,
+  client: DbOrTxClient = db
+) {
+  const call = schema.practiceCall;
+  try {
+    const [updated] = await client
+      .update(call)
+      .set({
+        ...data,
+        reviewedAt: sql`greatest(date_trunc('milliseconds', clock_timestamp()), ${call.reviewedAt} + interval '1 millisecond')`
+      })
+      .where(eq(call.id, callId))
+      .returning();
+    return updated ?? null;
+  } catch (error) {
+    console.error('savePracticeCallReview error:', error);
+    throw new Error('Failed to save practice call review');
+  }
+}
+
+export async function listReviewedPracticeCallsForProfile(
+  orgId: string,
+  profileId: string,
+  requestedPage: number,
+  limit: number
+) {
+  try {
+    const reviewed = and(
+      eq(schema.practiceCall.organizationId, orgId),
+      eq(schema.practiceCall.profileId, profileId),
+      eq(schema.practiceCall.status, 'ENDED'),
+      eq(schema.practiceScenario.organizationId, orgId),
+      isNotNull(schema.practiceCall.reviewedAt),
+      isNotNull(schema.practiceCall.reviewedBy),
+      ne(schema.practiceCall.reviewedBy, schema.practiceCall.profileId)
+    );
+
+    return await db.transaction(
+      async (tx) => {
+        const [summary] = await tx
+          .select({ total: count() })
+          .from(schema.practiceCall)
+          .innerJoin(schema.practiceScenario, eq(schema.practiceCall.scenarioId, schema.practiceScenario.id))
+          .where(reviewed);
+
+        const total = summary.total;
+        const totalPages = Math.max(1, Math.ceil(total / limit));
+        const page = Math.min(requestedPage, totalPages);
+        const calls = await tx
+          .select({
+            id: schema.practiceCall.id,
+            scenarioTitle: schema.practiceScenario.title,
+            reviewedAt: schema.practiceCall.reviewedAt,
+            reviewScore: schema.practiceCall.reviewScore,
+            seen: sql<boolean>`coalesce(${schema.practiceCall.feedbackSeenRevision} = ${schema.practiceCall.reviewedAt}, false)`
+          })
+          .from(schema.practiceCall)
+          .innerJoin(schema.practiceScenario, eq(schema.practiceCall.scenarioId, schema.practiceScenario.id))
+          .where(reviewed)
+          .orderBy(desc(schema.practiceCall.reviewedAt), desc(schema.practiceCall.id))
+          .limit(limit)
+          .offset((page - 1) * limit);
+
+        return { calls, total, page, totalPages };
+      },
+      { isolationLevel: 'repeatable read', accessMode: 'read only' }
+    );
+  } catch (error) {
+    console.error('listReviewedPracticeCallsForProfile error:', error);
+    throw new Error('Failed to list coaching feedback');
+  }
+}
+
 export async function listPracticeCallsForOrganization(orgId: string, limit: number) {
   try {
     return await db
-      .select({
-        ...callSummaryColumns,
-        profileId: schema.practiceCall.profileId,
-        learnerName: schema.profile.fullname,
-        learnerEmail: schema.profile.email
-      })
+      .select(organizationCallSummaryColumns)
       .from(schema.practiceCall)
       .innerJoin(schema.practiceScenario, eq(schema.practiceScenario.id, schema.practiceCall.scenarioId))
       .innerJoin(schema.profile, eq(schema.profile.id, schema.practiceCall.profileId))
@@ -278,6 +392,74 @@ export async function listPracticeCallsForOrganization(orgId: string, limit: num
   } catch (error) {
     console.error('listPracticeCallsForOrganization error:', error);
     throw new Error('Failed to list practice calls');
+  }
+}
+
+export async function listPendingPracticeCallsForOrganization(
+  orgId: string,
+  requestedPage: number,
+  limit: number,
+  filters: { scenarioId?: string; waiting48h?: boolean } = {}
+) {
+  try {
+    const pending = and(
+      eq(schema.practiceCall.organizationId, orgId),
+      eq(schema.practiceCall.status, 'ENDED'),
+      isNull(schema.practiceCall.reviewedAt),
+      eq(schema.practiceScenario.organizationId, orgId),
+      filters.scenarioId ? eq(schema.practiceCall.scenarioId, filters.scenarioId) : undefined,
+      filters.waiting48h ? sql`${schema.practiceCall.endedAt} <= current_timestamp - interval '48 hours'` : undefined
+    );
+
+    return await db.transaction(
+      async (tx) => {
+        const [summary] = await tx
+          .select({ total: count() })
+          .from(schema.practiceCall)
+          .innerJoin(schema.practiceScenario, eq(schema.practiceScenario.id, schema.practiceCall.scenarioId))
+          .innerJoin(schema.profile, eq(schema.profile.id, schema.practiceCall.profileId))
+          .where(pending);
+
+        const total = summary.total;
+        const totalPages = Math.max(1, Math.ceil(total / limit));
+        const page = Math.min(requestedPage, totalPages);
+        const calls = await tx
+          .select(organizationCallSummaryColumns)
+          .from(schema.practiceCall)
+          .innerJoin(schema.practiceScenario, eq(schema.practiceScenario.id, schema.practiceCall.scenarioId))
+          .innerJoin(schema.profile, eq(schema.profile.id, schema.practiceCall.profileId))
+          .where(pending)
+          .orderBy(asc(schema.practiceCall.startedAt), asc(schema.practiceCall.id))
+          .limit(limit)
+          .offset((page - 1) * limit);
+
+        const historicalCalls = tx
+          .select({ id: schema.practiceCall.id })
+          .from(schema.practiceCall)
+          .where(
+            and(
+              eq(schema.practiceCall.scenarioId, schema.practiceScenario.id),
+              eq(schema.practiceCall.organizationId, schema.practiceScenario.organizationId)
+            )
+          );
+        const scenarioOptions = await tx
+          .select({ id: schema.practiceScenario.id, title: schema.practiceScenario.title })
+          .from(schema.practiceScenario)
+          .where(
+            and(
+              eq(schema.practiceScenario.organizationId, orgId),
+              or(isNull(schema.practiceScenario.deletedAt), exists(historicalCalls))
+            )
+          )
+          .orderBy(asc(schema.practiceScenario.title), asc(schema.practiceScenario.id));
+
+        return { calls, total, page, totalPages, scenarioOptions };
+      },
+      { isolationLevel: 'repeatable read', accessMode: 'read only' }
+    );
+  } catch (error) {
+    console.error('listPendingPracticeCallsForOrganization error:', error);
+    throw new Error('Failed to list pending practice calls');
   }
 }
 

@@ -459,6 +459,7 @@
         allowMultipleAttempts,
         maxAttempts: allowMultipleAttempts ? ($questionnaire.maxAttempts ?? null) : null,
         answerVisibility: $questionnaire.answerVisibility ?? 'after_completion',
+        shuffleAnswerChoices: $questionnaire.shuffleAnswerChoices ?? false,
         completionPolicy,
         passThreshold
       });

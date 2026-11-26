@@ -6,9 +6,15 @@ import type {
   CreateCommentRequest,
   CreateCommunityQuestionRequest,
   UpdateQuestionRequest,
-  UpvotePostRequest
+  UpvotePostRequest,
+  VerifyCommunityAnswerRequest
 } from '../utils/types';
-import { ZCommunityComment, ZCommunityQuestionUpdate, ZCreateCommunityQuestion } from '@cio/utils/validation/community';
+import {
+  ZCommunityComment,
+  ZCommunityQuestionUpdate,
+  ZCreateCommunityQuestion,
+  ZVerifyCommunityAnswer
+} from '@cio/utils/validation/community';
 import { basePath, isStudentExperience } from '$lib/utils/store/app';
 
 import type { TCreateCommunityQuestion } from '@cio/utils/validation/community';
@@ -39,6 +45,11 @@ type DeleteCommentState = {
 class CommunityApi extends BaseApiWithErrors {
   questions: CommunityQuestionsSuccess['data'] = $state([]);
   question: CommunityQuestionSuccess['data'] | null = $state(null);
+  questionContext = $state('');
+  questionUnavailable = $state(false);
+  verificationPending = $state(false);
+  private questionLoadVersion = 0;
+  private questionContextVersion = 0;
   courses = $state<{ title: string; id: string }[]>([]);
   isEditMode = $state(false);
   isEditing = $state(false);
@@ -85,28 +96,124 @@ class CommunityApi extends BaseApiWithErrors {
     });
   }
 
-  /**
-   * Fetches a single community question by slug
-   * Handles API call, success/error handling, navigation, and store updates
-   * @param slug Question slug
-   */
-  async fetchCommunityQuestion({ slug }: { slug: string }) {
-    await this.execute<(typeof classroomio.community)[':slug']['$get']>({
-      requestFn: () => classroomio.community[':slug'].$get({ param: { slug } }),
-      logContext: 'fetching community question',
-      onSuccess: (response) => {
-        if (response.data) {
-          this.question = response.data;
+  matchesQuestionContext(slug: string, organizationId: string, profileId: string) {
+    return this.questionContext === JSON.stringify([organizationId, profileId, slug]);
+  }
 
-          currentCommunityQuestion.set({ title: response.data.title });
-        }
-      },
-      onError: (result) => {
-        const isStudent = get(isStudentExperience);
-        console.error(`[${isStudent ? 'LMS' : 'ORG'}] Error loading community`, result);
-        goto(resolve(`${get(basePath)}/community`, {}));
-      }
+  openQuestion(
+    slug: string,
+    organizationId: string,
+    profileId: string,
+    initial?: CommunityQuestionSuccess['data'] | null
+  ) {
+    this.questionContextVersion++;
+    this.questionContext = JSON.stringify([organizationId, profileId, slug]);
+    this.questionUnavailable = false;
+    this.verificationPending = false;
+    this.isCommenting = false;
+    this.isEditing = false;
+    this.exitEditMode();
+    this.deleteCommentState.shouldDelete = false;
+    this.deleteCommentState.commentId = '';
+    this.comment = '';
+    this.question =
+      initial?.organizationId === organizationId && initial.viewerProfileId === profileId && initial.slug === slug
+        ? initial
+        : null;
+    currentCommunityQuestion.set({ title: this.question?.title ?? '' });
+    void this.fetchCommunityQuestion({ slug });
+  }
+
+  closeQuestion(slug: string, organizationId: string, profileId: string) {
+    if (!this.matchesQuestionContext(slug, organizationId, profileId)) return;
+
+    this.questionLoadVersion++;
+    this.questionContextVersion++;
+    this.questionContext = '';
+    this.question = null;
+    this.verificationPending = false;
+    currentCommunityQuestion.set({ title: '' });
+  }
+
+  async fetchCommunityQuestion({ slug }: { slug: string }) {
+    const organizationId = get(currentOrgStore).id;
+    const profileId = get(profileStore).id;
+    if (!organizationId || !profileId || !this.matchesQuestionContext(slug, organizationId, profileId)) return;
+
+    const version = ++this.questionLoadVersion;
+    this.questionUnavailable = false;
+    const response = await this.execute<(typeof classroomio.community)[':slug']['$get']>({
+      requestFn: () => classroomio.community[':slug'].$get({ param: { slug } }),
+      logContext: 'fetching community question'
     });
+    if (
+      version !== this.questionLoadVersion ||
+      !this.matchesQuestionContext(slug, get(currentOrgStore).id, get(profileStore).id ?? '')
+    ) {
+      return;
+    }
+
+    const data = response?.data;
+    if (!data || data.organizationId !== organizationId || data.viewerProfileId !== profileId || data.slug !== slug) {
+      this.question = null;
+      this.questionUnavailable = true;
+      currentCommunityQuestion.set({ title: '' });
+      return;
+    }
+
+    this.question = data;
+    currentCommunityQuestion.set({ title: data.title });
+  }
+
+  async verifyAnswer(answerId: string | null) {
+    const question = this.question;
+    const organizationId = get(currentOrgStore).id;
+    const profileId = get(profileStore).id;
+    if (
+      !question?.canVerifyAnswer ||
+      !question.slug ||
+      !profileId ||
+      !this.matchesQuestionContext(question.slug, organizationId, profileId) ||
+      this.verificationPending
+    ) {
+      return;
+    }
+
+    const result = ZVerifyCommunityAnswer.safeParse({ answerId });
+    if (!result.success) {
+      snackbar.error('community.verification.failed');
+      return;
+    }
+
+    const contextVersion = this.questionContextVersion;
+    this.verificationPending = true;
+    const response = await this.execute<VerifyCommunityAnswerRequest>({
+      requestFn: () =>
+        classroomio.community[':id']['verified-answer'].$put({
+          param: { id: String(question.id) },
+          json: result.data
+        }),
+      logContext: 'verifying community answer'
+    });
+    if (
+      contextVersion !== this.questionContextVersion ||
+      !this.matchesQuestionContext(question.slug, get(currentOrgStore).id, get(profileStore).id ?? '')
+    ) {
+      return;
+    }
+
+    this.verificationPending = false;
+    if (!response?.data) {
+      snackbar.error('community.verification.failed');
+      void this.fetchCommunityQuestion({ slug: question.slug });
+      return;
+    }
+
+    if (this.question?.id === question.id) {
+      this.question.acceptedAnswerId = response.data.acceptedAnswerId;
+      snackbar.success(response.data.acceptedAnswerId ? 'community.verification.saved' : 'community.verification.cleared');
+      void this.fetchCommunityQuestion({ slug: question.slug });
+    }
   }
 
   /**
@@ -177,6 +284,7 @@ class CommunityApi extends BaseApiWithErrors {
    * @param onSuccess Optional callback to execute on successful comment creation
    */
   async createComment(questionId: number, onSuccess?: () => void) {
+    const contextVersion = this.questionContextVersion;
     const profile = get(profileStore);
     if (!profile?.id) {
       snackbar.error('snackbar.community.error.missing_context');
@@ -207,6 +315,8 @@ class CommunityApi extends BaseApiWithErrors {
         }),
       logContext: 'submitting comment',
       onSuccess: (response) => {
+        if (contextVersion !== this.questionContextVersion) return;
+
         if (response.data) {
           this.answer = response.data;
 
@@ -228,6 +338,8 @@ class CommunityApi extends BaseApiWithErrors {
         this.isCommenting = false;
       },
       onError: (result) => {
+        if (contextVersion !== this.questionContextVersion) return;
+
         console.error('Error creating comment:', result);
         snackbar.error('snackbar.community.error.comment_failed');
         if (typeof result !== 'string' && 'error' in result) {
@@ -283,6 +395,7 @@ class CommunityApi extends BaseApiWithErrors {
    * @param fields User-provided fields (title, body, courseId)
    */
   async updateQuestion(questionId: number, fields: { title: string; body: string; courseId?: string }) {
+    const contextVersion = this.questionContextVersion;
     const result = ZCommunityQuestionUpdate.safeParse({
       title: fields.title,
       body: fields.body,
@@ -307,6 +420,8 @@ class CommunityApi extends BaseApiWithErrors {
         }),
       logContext: 'updating community question',
       onSuccess: () => {
+        if (contextVersion !== this.questionContextVersion) return;
+
         if (this.question) {
           this.question = { ...this.question, ...result.data };
         }
@@ -325,6 +440,8 @@ class CommunityApi extends BaseApiWithErrors {
         this.isEditing = false;
       },
       onError: (result) => {
+        if (contextVersion !== this.questionContextVersion) return;
+
         console.error('Error updating question:', result);
         snackbar.error('snackbar.community.error.update_failed');
         if (typeof result !== 'string' && 'error' in result) {
@@ -394,6 +511,7 @@ class CommunityApi extends BaseApiWithErrors {
    * @param commentId Comment ID
    */
   async deleteComment(commentId: string) {
+    const contextVersion = this.questionContextVersion;
     await this.execute<(typeof classroomio.community)[':id']['comment']['$delete']>({
       requestFn: () =>
         classroomio.community[':id'].comment.$delete({
@@ -401,9 +519,13 @@ class CommunityApi extends BaseApiWithErrors {
         }),
       logContext: 'deleting community comment',
       onSuccess: () => {
+        if (contextVersion !== this.questionContextVersion) return;
+
         // Remove comment from local state
         if (this.question) {
           this.question.comments = this.question.comments.filter((comment) => String(comment.id) !== commentId);
+          if (this.question.acceptedAnswerId === commentId) this.question.acceptedAnswerId = null;
+          if (this.question.slug) void this.fetchCommunityQuestion({ slug: this.question.slug });
         }
 
         // Reset delete comment state

@@ -11,6 +11,14 @@ export type TSkillStatus = (typeof SKILL_STATUSES)[number];
 export const SKILL_RATING_SOURCES = ['REVIEW', 'PRACTICE', 'MANAGER', 'SELF'] as const;
 export type TSkillRatingSource = (typeof SKILL_RATING_SOURCES)[number];
 
+export const SKILL_ASSESSMENT_HISTORY_PAGE_SIZE = 20;
+export const ZSkillAssessmentHistoryQuery = z.strictObject({
+  skillId: z.uuid().optional(),
+  source: z.enum(SKILL_RATING_SOURCES).optional(),
+  before: z.uuid().optional()
+});
+export type TSkillAssessmentHistoryQuery = z.infer<typeof ZSkillAssessmentHistoryQuery>;
+
 /** Sources that observe behavior on a call. Only these count toward readiness for a job role. */
 export const SKILL_VERIFIED_SOURCES: readonly TSkillRatingSource[] = ['REVIEW', 'PRACTICE'];
 
@@ -47,6 +55,7 @@ export type TSkillIcon = (typeof SKILL_ICONS)[number];
 const ZSkillIcon = z.enum(SKILL_ICONS).or(z.literal(''));
 
 export const SKILL_MAX_PER_ROLE = 30;
+export const PERSONAL_SKILL_PLAN_LIMIT = 5;
 export const SKILL_MAX_PER_COURSE = 12;
 export const SKILL_MAX_PER_SCENARIO = 6;
 
@@ -56,6 +65,13 @@ export const ZSkillParam = z.object({
   skillId: z.uuid()
 });
 export type TSkillParam = z.infer<typeof ZSkillParam>;
+
+export const ZPersonalSkillPlanTargetDate = z.strictObject({
+  targetDate: z.iso
+    .date()
+    .refine((value) => !value.startsWith('0000-'))
+    .nullable()
+});
 
 export const ZSkillCreate = z.object({
   name: z.string().trim().min(1).max(120),
@@ -89,9 +105,7 @@ export const ZSkillDraft = z.object({
   levelDescriptors: z
     .array(z.string())
     .length(SKILL_LEVEL_COUNT)
-    .describe(
-      'Đúng 4 câu mô tả hành vi quan sát được, theo thứ tự mức 1 Đang học, 2 Cơ bản, 3 Thành thạo, 4 Xuất sắc'
-    )
+    .describe('Đúng 4 câu mô tả hành vi quan sát được, theo thứ tự mức 1 Đang học, 2 Cơ bản, 3 Thành thạo, 4 Xuất sắc')
 });
 export type TSkillDraft = z.infer<typeof ZSkillDraft>;
 

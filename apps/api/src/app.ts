@@ -15,6 +15,7 @@ import { Hono } from '@api/utils/hono';
 import { ErrorCodes, handlePublicApiError } from '@api/utils/errors';
 import { accountRouter } from '@api/routes/account';
 import { employeesRouter } from '@api/routes/employees';
+import { learningPathsRouter } from '@api/routes/learning-paths';
 import { resolveEmployeeSignInRequest } from '@api/utils/employee-sign-in';
 import { changesManagedIdentity } from '@api/utils/managed-identity';
 import {
@@ -284,6 +285,7 @@ export const app = new Hono()
   })
   .route('/account', accountRouter)
   .route('/employees', employeesRouter)
+  .route('/learning-paths', learningPathsRouter)
   .route('/course', courseRouter)
   .route('/certificate', certificateRouter)
   .route('/hls', hlsRouter)

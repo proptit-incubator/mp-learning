@@ -3,7 +3,8 @@ import {
   getStudentCourseDueDate,
   getStudentCourseProgressPercent,
   isStudentCourseAssigned,
-  isStudentCourseComplete
+  isStudentCourseComplete,
+  isStudentCourseOverdue
 } from '$features/course/utils/student-course-progress';
 import { CourseSortBy } from '$features/course/utils/constants';
 
@@ -63,7 +64,7 @@ export function getLearningSummary(courses: UserEnrolledCourses, now: number) {
   const completed = courses.filter(isStudentCourseComplete);
   const pending = prioritizeLearningCourses(courses.filter((course) => !isStudentCourseComplete(course)));
   const mandatory = pending.filter(isStudentCourseAssigned);
-  const overdue = mandatory.filter((course) => getLearningDeadline(course) < now);
+  const overdue = mandatory.filter((course) => isStudentCourseOverdue(course, now));
   const completedItems = courses.reduce(
     (total, course) => total + (course.progressRate ?? 0) + (course.exercisesCompleted ?? 0),
     0

@@ -91,16 +91,19 @@ export async function createCourse(session: AdminSession, title: string) {
  * Creates an employee and an activation link for them, as HR would send by email. Returns the token for the
  * activation page.
  */
-export async function createEmployee(session: AdminSession, employee: { code: string; name: string; email: string }) {
+export async function createEmployee(
+  session: AdminSession,
+  employee: { code: string; name: string; email: string; managerId?: string; roles?: ('ADMIN' | 'LND' | 'HR')[] }
+) {
   const created = await apiCall<{ data: { employee: { id: string } } }>(session, 'post', '/employees', {
     employeeCode: employee.code,
     fullname: employee.name,
     email: employee.email,
     department: 'Kiểm thử',
     jobTitle: 'Nhân viên',
-    managerId: null,
+    managerId: employee.managerId ?? null,
     startDate: '',
-    roles: [],
+    roles: employee.roles ?? [],
     sendActivation: false
   });
   const employeeId = created.data.employee.id;

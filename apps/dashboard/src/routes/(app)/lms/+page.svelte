@@ -4,8 +4,6 @@
   import { getGreeting } from '$lib/utils/functions/date';
   import { t } from '$lib/utils/functions/translations';
   import { profile } from '$lib/utils/store/user';
-  import { Button } from '@cio/ui/base/button';
-  import LibraryBigIcon from '@lucide/svelte/icons/library-big';
   import * as Page from '@cio/ui/base/page';
 
   const todayLabel = new Intl.DateTimeFormat(getIntlLocale(), {
@@ -24,13 +22,7 @@
     <Page.HeaderContent>
       <Page.Eyebrow class="first-letter:uppercase">{todayLabel}</Page.Eyebrow>
       <Page.Title>{$t(getGreeting())}, {firstName}</Page.Title>
-      <Page.Subtitle>{$t('mp_workspace.welcome')}</Page.Subtitle>
     </Page.HeaderContent>
-    <Page.Action
-      ><Button variant="outline" size="sm" href="/lms/explore"
-        ><LibraryBigIcon class="size-4" />{$t('page_titles.explore')}</Button
-      ></Page.Action
-    >
   </Page.Header>
   <Page.Body>{#snippet child()}<DashboardPage />{/snippet}</Page.Body>
 </Page.Root>

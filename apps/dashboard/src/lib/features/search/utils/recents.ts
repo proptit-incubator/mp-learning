@@ -32,7 +32,7 @@ export function getRecents(orgId?: string | null, scope: SearchScope = 'org'): S
 }
 
 export function addRecent(orgId: string | null | undefined, item: SearchResultItem, scope: SearchScope = 'org') {
-  if (!orgId || !canUseStorage()) {
+  if (item.kind === 'quick-reference' || !orgId || !canUseStorage()) {
     return;
   }
 

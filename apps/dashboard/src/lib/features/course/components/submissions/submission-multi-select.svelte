@@ -3,6 +3,7 @@
   import { Button } from '@cio/ui/base/button';
   import { Checkbox } from '@cio/ui/base/checkbox';
   import { Input } from '@cio/ui/base/input';
+  import { Label } from '@cio/ui/base/label';
   import ChevronDownIcon from '@lucide/svelte/icons/chevron-down';
   import type { SubmissionFilterOption } from '$features/course/utils/submission-board-filters';
 
@@ -82,8 +83,8 @@
 <Popover.Root {open} onOpenChange={handleOpenChange}>
   <Popover.Trigger>
     {#snippet child({ props })}
-      <Button {...props} type="button" variant="outline" size="sm" {testId}>
-        <span class="max-w-56 truncate">{triggerLabel}</span>
+      <Button {...props} type="button" variant="outline" size="sm" {testId} class="h-auto! min-h-11 max-w-full py-2">
+        <span class="min-w-0 max-w-56 text-left whitespace-normal wrap-anywhere">{triggerLabel}</span>
         {#if extraCount > 0}
           <span class="shrink-0">+{extraCount}</span>
         {/if}
@@ -91,21 +92,25 @@
       </Button>
     {/snippet}
   </Popover.Trigger>
-  <Popover.Content align="start" class="ui:bg-popover ui:text-popover-foreground ui:border-border w-80 border p-0">
+  <Popover.Content
+    align="start"
+    class="ui:bg-popover ui:text-popover-foreground ui:border-border w-80 max-w-[calc(100vw-2rem)] border p-0"
+  >
     <div class="ui:border-border space-y-2 border-b p-3">
-      <Input bind:value={search} placeholder={searchPlaceholder} />
+      <Input bind:value={search} placeholder={searchPlaceholder} aria-label={searchPlaceholder} class="min-h-11" />
       <div class="flex items-center justify-between gap-2">
-        <button type="button" class="ui:text-primary text-xs font-medium" onclick={selectAll}>
+        <Button variant="ghost" size="sm" class="ui:text-primary min-h-11" onclick={selectAll}>
           {selectAllLabel}
-        </button>
-        <button
-          type="button"
-          class="ui:text-muted-foreground ui:hover:text-foreground text-xs disabled:opacity-40"
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          class="ui:text-muted-foreground min-h-11"
           disabled={selectedIds.length === 0}
           onclick={() => onSelectedIdsChange([])}
         >
           {clearLabel}
-        </button>
+        </Button>
       </div>
     </div>
     <div class="max-h-64 space-y-1 overflow-y-auto p-2">
@@ -113,22 +118,25 @@
         <p class="ui:text-muted-foreground px-2 py-3 text-sm">{emptyLabel}</p>
       {:else}
         {#each visibleOptions as option (option.id)}
-          <div class="group ui:hover:bg-muted flex items-center gap-2 rounded-md px-2 py-1.5">
-            <Checkbox
-              aria-label={option.label}
-              checked={selectedIds.includes(option.id)}
-              onCheckedChange={(checked) => toggle(option.id, checked === true)}
-            />
-            <span class="min-w-0 flex-1 truncate text-sm">{option.label}</span>
+          <div class="group ui:hover:bg-muted flex items-center gap-2 rounded-md px-2">
+            <Label class="min-h-11 min-w-0 flex-1 py-2 font-normal leading-normal wrap-anywhere">
+              <Checkbox
+                aria-label={option.label}
+                checked={selectedIds.includes(option.id)}
+                onCheckedChange={(checked) => toggle(option.id, checked === true)}
+              />
+              <span class="min-w-0 flex-1">{option.label}</span>
+            </Label>
             <span class="ui:text-muted-foreground text-xs">{option.count}</span>
-            <button
-              type="button"
-              class="ui:text-primary pointer-events-none text-xs font-medium opacity-0 group-focus-within:pointer-events-auto group-focus-within:opacity-100 group-hover:pointer-events-auto group-hover:opacity-100 focus-visible:pointer-events-auto focus-visible:opacity-100"
+            <Button
+              variant="ghost"
+              size="sm"
+              class="ui:text-primary min-h-11 min-w-11 text-xs"
               aria-label={`${onlyLabel} ${option.label}`}
               onclick={() => onSelectedIdsChange([option.id])}
             >
               {onlyLabel}
-            </button>
+            </Button>
           </div>
         {/each}
       {/if}

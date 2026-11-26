@@ -30,6 +30,9 @@ import {
   updateExerciseSection
 } from '@db/queries';
 
+import { getEmployeeAccess } from '@cio/db/queries/organization';
+import { readPublishedQuickReference, writeQuickReference } from '@cio/db/queries/course/quick-reference';
+import { AppError, ErrorCodes } from '@api/utils/errors';
 import { ROLE } from '@cio/utils/constants';
 import { invalidateOrgStats } from '@cio/core/utils/redis/org-stats-cache';
 import { captureServerEvent } from '@cio/core/services/posthog';
@@ -47,6 +50,7 @@ export type CloneCourseOptions = {
   isPublished?: boolean;
   templateId?: string | null;
   setSourceIds?: boolean;
+  internalDraft?: boolean;
 };
 
 function collectAssetIds(value: unknown): string[] {
@@ -248,12 +252,23 @@ async function cloneCourseWithClient(
 ): Promise<{ course: TCourse; organizationId: string | null }> {
   const [course] = await getCourseById(courseId, tx);
   if (!course) {
+    if (options.internalDraft) throw new AppError('Course not found', ErrorCodes.COURSE_NOT_FOUND, 404);
+
     throw new Error('Course not found');
   }
 
   const sourceOrgId = await getCourseOrganizationId(courseId, tx);
   const targetOrgId = options.organizationId ?? sourceOrgId ?? undefined;
   const crossOrg = Boolean(sourceOrgId && targetOrgId && sourceOrgId !== targetOrgId);
+  if (options.internalDraft) {
+    if (!sourceOrgId || sourceOrgId !== options.organizationId || course.isTemplate || course.publicForAll || course.status === 'DELETED') {
+      throw new AppError('Course not found', ErrorCodes.COURSE_NOT_FOUND, 404);
+    }
+
+    const access = await getEmployeeAccess(sourceOrgId, options.userId, tx);
+    if (!access?.canManageCourses) throw new AppError('Unauthorized', ErrorCodes.FORBIDDEN, 403);
+  }
+
   const syncedAt = new Date().toISOString();
   const preserveSchedule = options.isTemplate === true || options.setSourceIds === true;
 
@@ -313,9 +328,9 @@ async function cloneCourseWithClient(
       slug: options.slug ?? null,
       metadata: metadataWithoutReviews(courseCopy.metadata),
       bannerImage: courseCopy.bannerImage,
-      isPublished: options.isPublished ?? false,
+      isPublished: options.internalDraft ? false : (options.isPublished ?? false),
       certificate: courseCopy.certificate,
-      status: courseCopy.status,
+      status: options.internalDraft ? 'ACTIVE' : courseCopy.status,
       recertificationMonths: courseCopy.recertificationMonths
     },
     tx
@@ -363,13 +378,13 @@ async function cloneCourseWithClient(
             slides: lesson.slides,
             courseId: newCourse.id,
             title: lesson.title,
-            public: lesson.public,
-            lessonAt: lesson.lessonAt,
-            teacherId: crossOrg ? null : lesson.teacherId,
+            public: options.internalDraft ? false : lesson.public,
+            lessonAt: options.internalDraft ? null : lesson.lessonAt,
+            teacherId: crossOrg || options.internalDraft ? null : lesson.teacherId,
             isComplete: false,
-            callUrl: crossOrg ? null : lesson.callUrl,
-            sessionDurationMinutes: lesson.sessionDurationMinutes,
-            recordingUrl: crossOrg ? null : lesson.recordingUrl,
+            callUrl: crossOrg || options.internalDraft ? null : lesson.callUrl,
+            sessionDurationMinutes: options.internalDraft ? null : lesson.sessionDurationMinutes,
+            recordingUrl: crossOrg || options.internalDraft ? null : lesson.recordingUrl,
             order: lesson.order,
             isUnlocked: lesson.isUnlocked,
             completionPolicy: lesson.completionPolicy,
@@ -425,6 +440,7 @@ async function cloneCourseWithClient(
             allowMultipleAttempts: exercise.allowMultipleAttempts,
             maxAttempts: exercise.maxAttempts,
             answerVisibility: exercise.answerVisibility,
+            shuffleAnswerChoices: exercise.shuffleAnswerChoices,
             completionPolicy: exercise.completionPolicy,
             passThreshold: exercise.passThreshold,
             slug: exercise.slug,
@@ -539,6 +555,11 @@ async function cloneCourseWithClient(
       },
       tx
     );
+  }
+
+  if (options.internalDraft) {
+    const { card } = await readPublishedQuickReference(courseId, tx);
+    if (card) await writeQuickReference(newCourse.id, { action: 'save', card }, tx);
   }
 
   return { course: newCourse, organizationId: targetOrgId ?? newGroup.organizationId };

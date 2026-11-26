@@ -20,13 +20,15 @@ import {
   uniqueIndex,
   uuid,
   varchar,
-  type AnyPgColumn
+  type AnyPgColumn,
+  type PgTableExtraConfigValue
 } from 'drizzle-orm/pg-core';
 
 import type { AnswerData } from '@cio/question-types';
 import type { CourseProgressionMode } from '@cio/utils/functions/course-progression';
+import type { TCourseQuickReference, TLiveTrainingRsvpResponse } from '@cio/utils/validation/course';
 import type { EmployeeRole } from '@cio/utils/validation/organization';
-import type { TPracticeFeedback, TPracticeTurn } from '@cio/utils/validation/practice';
+import type { TPracticeFeedback, TPracticeReviewChecklistItem, TPracticeTurn } from '@cio/utils/validation/practice';
 import { LESSON_VERSION_KIND_VALUES } from '@cio/utils/constants/lesson-version';
 import type { LessonSlide } from '@cio/utils/functions/slide-embed';
 import {
@@ -941,6 +943,49 @@ export const courseTemplateSettingSync = pgTable(
   (table) => [primaryKey({ columns: [table.courseId, table.settingKey] })]
 );
 
+export const courseQuickReference = pgTable('course_quick_reference', {
+  courseId: uuid('course_id')
+    .primaryKey()
+    .references(() => course.id, { onDelete: 'cascade' }),
+  draft: jsonb().$type<TCourseQuickReference>().notNull(),
+  published: jsonb().$type<TCourseQuickReference>(),
+  publishedAt: timestamp('published_at', { withTimezone: true }),
+  reviewedAt: timestamp('reviewed_at', { withTimezone: true }),
+  reviewDueDate: date('review_due_date'),
+  draftReviewDueDate: date('draft_review_due_date'),
+  publishedRevision: uuid('published_revision')
+});
+
+export const quickReferenceFavorite = pgTable(
+  'quick_reference_favorite',
+  {
+    organizationId: uuid('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    profileId: uuid('profile_id')
+      .notNull()
+      .references(() => profile.id, { onDelete: 'cascade' }),
+    courseId: uuid('course_id')
+      .notNull()
+      .references(() => courseQuickReference.courseId, { onDelete: 'cascade' }),
+    savedAt: timestamp('saved_at', { withTimezone: true, mode: 'string' }).notNull().defaultNow()
+  },
+  (table) => [
+    primaryKey({ name: 'quick_reference_favorite_pk', columns: [table.organizationId, table.profileId, table.courseId] }),
+    index('quick_reference_favorite_course_idx').on(table.courseId)
+  ]
+);
+
+export const renewalDiagnosticConfig = pgTable('renewal_diagnostic_config', {
+  courseId: uuid('course_id')
+    .primaryKey()
+    .references(() => course.id, { onDelete: 'cascade' }),
+  revision: uuid().notNull(),
+  config: jsonb().$type<import('@cio/utils/validation/course').RenewalDiagnosticConfig | null>(),
+  updatedBy: uuid('updated_by').references(() => profile.id, { onDelete: 'set null' }),
+  updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'string' }).defaultNow().notNull()
+});
+
 export const courseCompletionRecord = pgTable(
   'course_completion_record',
   {
@@ -981,6 +1026,63 @@ export const courseCompletionRecord = pgTable(
     index('idx_course_completion_record_profile_id').on(table.profileId),
     index('idx_course_completion_record_valid_until').on(table.validUntil)
   ]
+);
+
+export const courseTrainingFeedback = pgTable(
+  'course_training_feedback',
+  {
+    completionId: uuid('completion_id').primaryKey(),
+    usefulness: integer().notNull(),
+    confidence: integer().notNull()
+  },
+  (table) => [
+    foreignKey({
+      columns: [table.completionId],
+      foreignColumns: [courseCompletionRecord.id],
+      name: 'course_training_feedback_completion_id_fkey'
+    }).onDelete('cascade'),
+    check('course_training_feedback_usefulness_check', sql`${table.usefulness} between 1 and 5`),
+    check('course_training_feedback_confidence_check', sql`${table.confidence} between 1 and 5`)
+  ]
+);
+
+export const courseApplicationFeedback = pgTable(
+  'course_application_feedback',
+  {
+    completionId: uuid('completion_id').primaryKey(),
+    frequency: integer().notNull(),
+    answeredAt: timestamp('answered_at', { withTimezone: true, mode: 'string' }).defaultNow().notNull()
+  },
+  (table) => [
+    foreignKey({
+      columns: [table.completionId],
+      foreignColumns: [courseCompletionRecord.id],
+      name: 'course_application_feedback_completion_id_fkey'
+    }).onDelete('cascade'),
+    check('course_application_feedback_frequency_check', sql`${table.frequency} between 0 and 5`)
+  ]
+);
+
+export const renewalDiagnosticResult = pgTable(
+  'renewal_diagnostic_result',
+  {
+    id: uuid().defaultRandom().primaryKey(),
+    courseId: uuid('course_id')
+      .notNull()
+      .references(() => course.id, { onDelete: 'cascade' }),
+    profileId: uuid('profile_id')
+      .notNull()
+      .references(() => profile.id, { onDelete: 'cascade' }),
+    cycleId: uuid('cycle_id')
+      .notNull()
+      .references(() => courseCompletionRecord.id, { onDelete: 'cascade' }),
+    revision: uuid().notNull(),
+    recommendations: jsonb()
+      .notNull()
+      .$type<import('@cio/utils/functions/renewal-study-plan').RenewalStudyRecommendation[]>(),
+    createdAt: timestamp('created_at', { withTimezone: true, mode: 'string' }).defaultNow().notNull()
+  },
+  (table) => [unique('renewal_diagnostic_result_unique').on(table.cycleId, table.revision)]
 );
 
 export const courseCycleArchive = pgTable(
@@ -1131,10 +1233,12 @@ export const lesson = pgTable(
     title: varchar().notNull(),
     public: boolean().default(false),
     lessonAt: timestamp('lesson_at', { withTimezone: true, mode: 'string' }).defaultNow(),
+    sessionRevision: uuid('session_revision').defaultRandom().notNull(),
     teacherId: uuid('teacher_id'),
     isComplete: boolean('is_complete').default(false),
     callUrl: text('call_url'),
     sessionDurationMinutes: integer('session_duration_minutes'),
+    sessionConfirmationCapacity: integer('session_confirmation_capacity'),
     recordingUrl: text('recording_url'),
     // You can use { mode: "bigint" } if numbers are exceeding js number limitations
     order: bigint({ mode: 'number' }).notNull(),
@@ -1193,6 +1297,7 @@ export const lesson = pgTable(
       foreignColumns: [profile.id],
       name: 'lesson_teacher_id_fkey'
     }),
+    check('lesson_session_confirmation_capacity_check', sql`${table.sessionConfirmationCapacity} between 1 and 500`),
     index('idx_lesson_course_slug').on(table.courseId, table.slug),
     index('lesson_source_id_idx')
       .on(table.sourceId)
@@ -1367,6 +1472,7 @@ export const exercise = pgTable(
     isUnlocked: boolean('is_unlocked').default(true),
     dueBy: timestamp('due_by', { mode: 'string' }),
     allowMultipleAttempts: boolean('allow_multiple_attempts').default(false).notNull(),
+    shuffleAnswerChoices: boolean('shuffle_answer_choices').default(false).notNull(),
     maxAttempts: integer('max_attempts'),
     answerVisibility: varchar('answer_visibility', { length: 24 })
       .$type<'never' | 'after_completion' | 'after_submit'>()
@@ -1505,6 +1611,31 @@ export const courseEnrollment = pgTable(
     check('course_enrollment_status_check', sql`${table.status} in ('ACTIVE', 'WAIVED', 'REVOKED')`)
   ]
 );
+export const liveTrainingRsvp = pgTable(
+  'live_training_rsvp',
+  {
+    lessonId: uuid('lesson_id')
+      .notNull()
+      .references(() => lesson.id, { onDelete: 'cascade' }),
+    employeeId: uuid('employee_id')
+      .notNull()
+      .references(() => employee.id, { onDelete: 'cascade' }),
+    startsAt: timestamp('starts_at', { withTimezone: true, mode: 'string' }).notNull(),
+    revision: uuid().notNull(),
+    response: varchar({ length: 20 }).notNull().$type<TLiveTrainingRsvpResponse>(),
+    waitingSince: timestamp('waiting_since', { withTimezone: true, mode: 'string' })
+  },
+  (table) => [
+    primaryKey({ columns: [table.lessonId, table.employeeId] }),
+    index('live_training_rsvp_employee_idx').on(table.employeeId),
+    index('live_training_rsvp_waiting_idx')
+      .on(table.lessonId, table.revision, table.startsAt, table.waitingSince, table.employeeId)
+      .where(sql`${table.response} = 'waiting'`),
+    check('live_training_rsvp_response_check', sql`${table.response} in ('attending', 'unable', 'waiting')`),
+    check('live_training_rsvp_waiting_since_check', sql`(${table.response} = 'waiting') = (${table.waitingSince} is not null)`)
+  ]
+);
+
 export const courseInvite = pgTable(
   'course_invite',
   {
@@ -1845,7 +1976,7 @@ export const communityAnswer = pgTable(
     votes: bigint({ mode: 'number' }),
     authorProfileId: uuid('author_profile_id')
   },
-  (table) => [
+  (table): PgTableExtraConfigValue[] => [
     foreignKey({
       columns: [table.authorId],
       foreignColumns: [organizationmember.id],
@@ -1885,9 +2016,10 @@ export const communityQuestion = pgTable(
     organizationId: uuid('organization_id'),
     slug: text(),
     authorProfileId: uuid('author_profile_id'),
+    acceptedAnswerId: uuid('accepted_answer_id'),
     courseId: uuid('course_id').notNull()
   },
-  (table) => [
+  (table): PgTableExtraConfigValue[] => [
     foreignKey({
       columns: [table.authorId],
       foreignColumns: [organizationmember.id],
@@ -1903,6 +2035,11 @@ export const communityQuestion = pgTable(
       foreignColumns: [course.id],
       name: 'community_question_course_id_fkey'
     }),
+    foreignKey({
+      columns: [table.acceptedAnswerId],
+      foreignColumns: [communityAnswer.id],
+      name: 'community_question_accepted_answer_id_fkey'
+    }).onDelete('set null'),
     foreignKey({
       columns: [table.organizationId],
       foreignColumns: [organization.id],
@@ -4145,8 +4282,11 @@ export const practiceCall = pgTable(
     recordingDeletedAt: timestamp('recording_deleted_at', { withTimezone: true, mode: 'string' }),
     reviewScore: integer('review_score'),
     reviewComment: text('review_comment').notNull().default(''),
+    reviewPlaybackSeconds: integer('review_playback_seconds'),
+    reviewChecklist: jsonb('review_checklist').$type<TPracticeReviewChecklistItem[]>(),
     reviewedBy: uuid('reviewed_by').references(() => profile.id),
-    reviewedAt: timestamp('reviewed_at', { withTimezone: true, mode: 'string' })
+    reviewedAt: timestamp('reviewed_at', { withTimezone: true, mode: 'string' }),
+    feedbackSeenRevision: timestamp('feedback_seen_revision', { withTimezone: true, mode: 'string' })
   },
   (table) => [
     index('practice_call_profile_idx').on(table.organizationId, table.profileId, table.startedAt),
@@ -4156,6 +4296,10 @@ export const practiceCall = pgTable(
     check(
       'practice_call_review_score_check',
       sql`${table.reviewScore} IS NULL OR ${table.reviewScore} BETWEEN 0 AND 100`
+    ),
+    check(
+      'practice_call_review_playback_check',
+      sql`${table.reviewPlaybackSeconds} IS NULL OR (${table.status} = 'ENDED' AND ${table.endedAt} IS NOT NULL AND ${table.durationSeconds} IS NOT NULL AND ${table.reviewPlaybackSeconds} BETWEEN 0 AND ${table.durationSeconds})`
     )
   ]
 );
@@ -4291,6 +4435,30 @@ export const skillRating = pgTable(
   ]
 );
 
+export const personalSkillPlanItem = pgTable(
+  'personal_skill_plan_item',
+  {
+    organizationId: uuid('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    profileId: uuid('profile_id')
+      .notNull()
+      .references(() => profile.id, { onDelete: 'cascade' }),
+    skillId: uuid('skill_id')
+      .notNull()
+      .references(() => skill.id, { onDelete: 'cascade' }),
+    addedAt: timestamp('added_at', { withTimezone: true, mode: 'string' }).notNull().defaultNow(),
+    targetDate: date('target_date', { mode: 'string' })
+  },
+  (table) => [
+    primaryKey({
+      name: 'personal_skill_plan_item_pk',
+      columns: [table.organizationId, table.profileId, table.skillId]
+    }),
+    index('personal_skill_plan_item_skill_idx').on(table.skillId)
+  ]
+);
+
 export const practiceAssignment = pgTable(
   'practice_assignment',
   {
@@ -4307,6 +4475,8 @@ export const practiceAssignment = pgTable(
     assignedBy: uuid('assigned_by').references(() => profile.id),
     note: text().notNull().default(''),
     dueDate: date('due_date'),
+    requiresFreshAttempt: boolean('requires_fresh_attempt').notNull().default(false),
+    sourceCallId: uuid('source_call_id').references(() => practiceCall.id, { onDelete: 'set null' }),
     createdAt: timestamp('created_at', { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
     completedAt: timestamp('completed_at', { withTimezone: true, mode: 'string' }),
     completedCallId: uuid('completed_call_id').references(() => practiceCall.id, { onDelete: 'set null' })
@@ -4316,5 +4486,266 @@ export const practiceAssignment = pgTable(
       .on(table.scenarioId, table.profileId)
       .where(sql`${table.completedAt} IS NULL`),
     index('practice_assignment_profile_idx').on(table.organizationId, table.profileId, table.completedAt)
+  ]
+);
+
+export const courseLibrarySave = pgTable(
+  'course_library_save',
+  {
+    organizationId: uuid('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    profileId: uuid('profile_id')
+      .notNull()
+      .references(() => profile.id, { onDelete: 'cascade' }),
+    courseId: uuid('course_id')
+      .notNull()
+      .references(() => course.id, { onDelete: 'cascade' }),
+    savedAt: timestamp('saved_at', { withTimezone: true, mode: 'string' }).notNull().defaultNow()
+  },
+  (table) => [
+    primaryKey({ name: 'course_library_save_pk', columns: [table.organizationId, table.profileId, table.courseId] }),
+    index('course_library_save_course_idx').on(table.courseId)
+  ]
+);
+
+export const lessonBookmark = pgTable(
+  'lesson_bookmark',
+  {
+    organizationId: uuid('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    profileId: uuid('profile_id')
+      .notNull()
+      .references(() => profile.id, { onDelete: 'cascade' }),
+    lessonId: uuid('lesson_id')
+      .notNull()
+      .references(() => lesson.id, { onDelete: 'cascade' }),
+    savedAt: timestamp('saved_at', { withTimezone: true, mode: 'string' }).notNull().defaultNow()
+  },
+  (table) => [
+    primaryKey({ name: 'lesson_bookmark_pk', columns: [table.organizationId, table.profileId, table.lessonId] }),
+    index('lesson_bookmark_lesson_idx').on(table.lessonId)
+  ]
+);
+
+export const learningPath = pgTable(
+  'learning_path',
+  {
+    id: uuid().defaultRandom().primaryKey(),
+    organizationId: uuid('organization_id')
+      .notNull()
+      .references(() => organization.id),
+    title: varchar({ length: 160 }).notNull(),
+    description: text().notNull().default(''),
+    sequential: boolean().notNull().default(true),
+    practiceScenarioId: uuid('practice_scenario_id').references(() => practiceScenario.id),
+    basedOnPathId: uuid('based_on_path_id'),
+    evaluationEnabled: boolean('evaluation_enabled').notNull().default(false),
+    deadlineRemindersEnabled: boolean('deadline_reminders_enabled').notNull().default(false),
+    archivedAt: timestamp('archived_at', { withTimezone: true, mode: 'string' }),
+    archivedBy: uuid('archived_by').references(() => profile.id, { onDelete: 'set null' }),
+    createdBy: uuid('created_by').references(() => profile.id, { onDelete: 'set null' }),
+    createdAt: timestamp('created_at', { withTimezone: true, mode: 'string' }).defaultNow().notNull()
+  },
+  (table) => [
+    index('learning_path_org_idx').on(table.organizationId, table.createdAt),
+    unique('learning_path_id_org_unique').on(table.id, table.organizationId),
+    foreignKey({
+      name: 'learning_path_based_on_org_fk',
+      columns: [table.basedOnPathId, table.organizationId],
+      foreignColumns: [table.id, table.organizationId]
+    }),
+    check('learning_path_title_check', sql`btrim(${table.title}) <> ''`)
+  ]
+);
+
+export const learningPathCourse = pgTable(
+  'learning_path_course',
+  {
+    id: uuid().defaultRandom().primaryKey(),
+    pathId: uuid('path_id')
+      .notNull()
+      .references(() => learningPath.id, { onDelete: 'cascade' }),
+    courseId: uuid('course_id').references(() => course.id, { onDelete: 'set null' }),
+    position: integer().notNull(),
+    required: boolean().notNull().default(true)
+  },
+  (table) => [
+    unique('learning_path_course_unique').on(table.pathId, table.courseId),
+    unique('learning_path_course_position_unique').on(table.pathId, table.position),
+    index('learning_path_course_course_idx').on(table.courseId),
+    check('learning_path_course_position_check', sql`${table.position} between 1 and 50`)
+  ]
+);
+
+export const learningPathRoleRule = pgTable(
+  'learning_path_role_rule',
+  {
+    id: uuid().defaultRandom().primaryKey(),
+    pathId: uuid('path_id')
+      .notNull()
+      .references(() => learningPath.id, { onDelete: 'cascade' }),
+    jobRoleId: uuid('job_role_id').references(() => jobRole.id, { onDelete: 'set null' }),
+    enabled: boolean().notNull().default(true),
+    dueDays: integer('due_days'),
+    createdBy: uuid('created_by').references(() => profile.id, { onDelete: 'set null' }),
+    updatedBy: uuid('updated_by').references(() => profile.id, { onDelete: 'set null' }),
+    createdAt: timestamp('created_at', { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'string' }).defaultNow().notNull()
+  },
+  (table) => [
+    unique('learning_path_role_rule_unique').on(table.pathId, table.jobRoleId),
+    index('learning_path_role_rule_role_idx')
+      .on(table.jobRoleId)
+      .where(sql`${table.enabled}`),
+    check('learning_path_role_rule_due_check', sql`${table.dueDays} BETWEEN 1 AND 365`)
+  ]
+);
+
+export const learningPathAssignment = pgTable(
+  'learning_path_assignment',
+  {
+    id: uuid().defaultRandom().primaryKey(),
+    pathId: uuid('path_id')
+      .notNull()
+      .references(() => learningPath.id, { onDelete: 'cascade' }),
+    employeeId: uuid('employee_id')
+      .notNull()
+      .references(() => employee.id, { onDelete: 'cascade' }),
+    assignedBy: uuid('assigned_by').references(() => profile.id, { onDelete: 'set null' }),
+    roleRuleId: uuid('role_rule_id').references(() => learningPathRoleRule.id, { onDelete: 'set null' }),
+    dueDate: timestamp('due_date', { withTimezone: true, mode: 'string' }),
+    dueRevision: integer('due_revision').notNull().default(0),
+    createdAt: timestamp('created_at', { withTimezone: true, mode: 'string' }).defaultNow().notNull()
+  },
+  (table) => [
+    unique('learning_path_assignment_unique').on(table.pathId, table.employeeId),
+    index('learning_path_assignment_employee_idx').on(table.employeeId, table.createdAt),
+    index('learning_path_assignment_due_idx')
+      .on(table.dueDate)
+      .where(sql`${table.dueDate} IS NOT NULL`),
+    check('learning_path_assignment_due_revision_check', sql`${table.dueRevision} >= 0`)
+  ]
+);
+
+export const learningPathDeadlineChange = pgTable(
+  'learning_path_deadline_change',
+  {
+    id: uuid().defaultRandom().primaryKey(),
+    assignmentId: uuid('assignment_id')
+      .notNull()
+      .references(() => learningPathAssignment.id, { onDelete: 'cascade' }),
+    changedBy: uuid('changed_by').references(() => profile.id, { onDelete: 'set null' }),
+    previousDueDate: timestamp('previous_due_date', { withTimezone: true, mode: 'string' }),
+    dueDate: timestamp('due_date', { withTimezone: true, mode: 'string' }),
+    reason: varchar({ length: 300 }).notNull(),
+    changedAt: timestamp('changed_at', { withTimezone: true, mode: 'string' }).notNull().defaultNow()
+  },
+  (table) => [
+    index('learning_path_deadline_history_idx').on(table.assignmentId, table.changedAt.desc()),
+    check('learning_path_deadline_reason_check', sql`btrim(${table.reason}) <> ''`),
+    check('learning_path_deadline_distinct_check', sql`${table.previousDueDate} IS DISTINCT FROM ${table.dueDate}`)
+  ]
+);
+
+export const learningPathQaDecision = pgTable(
+  'learning_path_qa_decision',
+  {
+    id: uuid().defaultRandom().primaryKey(),
+    assignmentId: uuid('assignment_id')
+      .notNull()
+      .references(() => learningPathAssignment.id, { onDelete: 'cascade' }),
+    callId: uuid('call_id')
+      .notNull()
+      .references(() => practiceCall.id),
+    reviewerId: uuid('reviewer_id').references(() => profile.id, { onDelete: 'set null' }),
+    callReviewedAt: timestamp('call_reviewed_at', { withTimezone: true, mode: 'string' }).notNull(),
+    decision: varchar({ length: 16 }).$type<'approved' | 'retry'>().notNull(),
+    note: varchar({ length: 1000 }).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true, mode: 'string' }).defaultNow().notNull()
+  },
+  (table) => [
+    unique('learning_path_qa_attempt_unique').on(table.assignmentId, table.callId),
+    index('learning_path_qa_recent_idx').on(table.assignmentId, table.createdAt.desc()),
+    check('learning_path_qa_decision_check', sql`${table.decision} IN ('approved', 'retry')`),
+    check('learning_path_qa_note_check', sql`btrim(${table.note}) <> ''`)
+  ]
+);
+
+export const trainingCollection = pgTable(
+  'training_collection',
+  {
+    id: uuid().defaultRandom().primaryKey(),
+    organizationId: uuid('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    title: varchar({ length: 120 }).notNull(),
+    description: varchar({ length: 500 }).notNull(),
+    published: boolean().notNull().default(false),
+    revision: integer().notNull().default(1),
+    createdAt: timestamp('created_at', { withTimezone: true, mode: 'string' }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'string' }).notNull().defaultNow(),
+    updatedBy: uuid('updated_by').references(() => profile.id, { onDelete: 'set null' })
+  },
+  (table) => [index('training_collection_org_idx').on(table.organizationId, table.createdAt)]
+);
+
+export const trainingCollectionCourse = pgTable(
+  'training_collection_course',
+  {
+    collectionId: uuid('collection_id')
+      .notNull()
+      .references(() => trainingCollection.id, { onDelete: 'cascade' }),
+    courseId: uuid('course_id')
+      .notNull()
+      .references(() => course.id, { onDelete: 'cascade' }),
+    position: integer().notNull()
+  },
+  (table) => [
+    primaryKey({ columns: [table.collectionId, table.courseId], name: 'training_collection_course_pk' }),
+    unique('training_collection_course_position_key').on(table.collectionId, table.position),
+    check('training_collection_course_position_check', sql`${table.position} between 1 and 12`),
+    index('training_collection_course_course_idx').on(table.courseId)
+  ]
+);
+
+export const trainingCollectionSave = pgTable(
+  'training_collection_save',
+  {
+    employeeId: uuid('employee_id')
+      .notNull()
+      .references(() => employee.id, { onDelete: 'cascade' }),
+    collectionId: uuid('collection_id')
+      .notNull()
+      .references(() => trainingCollection.id, { onDelete: 'cascade' })
+  },
+  (table) => [
+    primaryKey({ name: 'training_collection_save_pk', columns: [table.employeeId, table.collectionId] }),
+    index('training_collection_save_collection_idx').on(table.collectionId)
+  ]
+);
+
+export const learningPathEvaluation = pgTable(
+  'learning_path_evaluation',
+  {
+    id: uuid().defaultRandom().primaryKey(),
+    assignmentId: uuid('assignment_id')
+      .notNull()
+      .references(() => learningPathAssignment.id, { onDelete: 'cascade' }),
+    cycleKey: varchar('cycle_key', { length: 32 }).notNull(),
+    phase: varchar({ length: 16 }).$type<'after_learning' | 'on_the_job'>().notNull(),
+    score: integer(),
+    submittedAt: timestamp('submitted_at', { withTimezone: true, mode: 'string' }).defaultNow().notNull()
+  },
+  (table) => [
+    unique('learning_path_evaluation_cycle_unique').on(table.assignmentId, table.cycleKey, table.phase),
+    check('learning_path_evaluation_phase_check', sql`${table.phase} IN ('after_learning', 'on_the_job')`),
+    check(
+      'learning_path_evaluation_score_check',
+      sql`(${table.score} IS NOT NULL AND ${table.score} BETWEEN 1 AND 5)
+        OR (${table.score} IS NULL AND ${table.phase} = 'on_the_job')`
+    ),
+    index('learning_path_evaluation_history_idx').on(table.assignmentId, table.phase, table.submittedAt.desc())
   ]
 );

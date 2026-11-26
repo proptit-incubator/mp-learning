@@ -8,7 +8,9 @@ import {
   ZGetCommunityCommentQuestionId,
   ZNewCommunityQuestion,
   ZUpvotePost,
-  ZUpvotePostParam
+  ZUpvotePostParam,
+  ZVerifyCommunityAnswer,
+  ZVerifyCommunityAnswerParam
 } from '@cio/utils/validation/community';
 import {
   createComment,
@@ -19,7 +21,8 @@ import {
   editQuestion,
   fetchCommunityQuestion,
   fetchCommunityQuestions,
-  upvote
+  upvote,
+  verifyCommunityAnswer
 } from '@api/services/community';
 
 import { Hono } from '@api/utils/hono';
@@ -60,13 +63,31 @@ export const communityRouter = new Hono()
     try {
       const { slug } = c.req.valid('param');
 
-      const result = await fetchCommunityQuestion({ slug });
+      const result = await fetchCommunityQuestion(slug, c.get('orgId')!, c.get('user')!.id);
 
       return c.json({ success: true, data: result }, 200);
     } catch (error) {
       return handleError(c, error, 'Failed to load community post');
     }
   })
+  .put(
+    '/:id/verified-answer',
+    authMiddleware,
+    orgMemberMiddleware,
+    zValidator('param', ZVerifyCommunityAnswerParam),
+    zValidator('json', ZVerifyCommunityAnswer),
+    async (c) => {
+      try {
+        const { id } = c.req.valid('param');
+        const { answerId } = c.req.valid('json');
+        const result = await verifyCommunityAnswer(c.get('orgId')!, c.get('user')!.id, id, answerId);
+
+        return c.json({ success: true, data: result }, 200);
+      } catch (error) {
+        return handleError(c, error, 'Failed to verify community answer');
+      }
+    }
+  )
   .post('/', authMiddleware, orgMemberMiddleware, zValidator('json', ZNewCommunityQuestion), async (c) => {
     try {
       const { title, body, courseId, organizationId, authorProfileId, votes, slug } = c.req.valid('json');

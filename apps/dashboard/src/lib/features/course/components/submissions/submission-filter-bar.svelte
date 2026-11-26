@@ -46,7 +46,7 @@
   }
 </script>
 
-<div class="mb-4 flex flex-col gap-3">
+<div class="flex min-w-0 flex-col gap-2">
   <div class="flex flex-wrap items-center gap-2">
     <FilterIcon class="ui:text-muted-foreground size-4 shrink-0" aria-hidden="true" />
     <SubmissionMultiSelect
@@ -80,7 +80,7 @@
       variant="ghost"
       size="sm"
       testId="submissions-filter-reset"
-      class="underline underline-offset-4"
+      class="min-h-11 min-w-11 underline underline-offset-4"
       disabled={!hasFilters}
       onclick={onReset}
     >

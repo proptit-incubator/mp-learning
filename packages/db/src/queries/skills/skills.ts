@@ -1,5 +1,7 @@
+import { ASSIGNABLE_EMPLOYEE_STATUSES } from '@db/queries/course/enrollment';
+import { courseLearningMembershipSql, courseLibraryVisibilitySql } from '@db/queries/course/library';
 import type { TJobRole, TNewSkillRating, TSkill } from '@db/types';
-import { and, asc, count, desc, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, inArray, isNull, ne, or, sql } from 'drizzle-orm';
 
 import * as schema from '@db/schema';
 import { db, type DbOrTxClient } from '@db/drizzle';
@@ -213,12 +215,23 @@ export async function deleteJobRole(orgId: string, jobRoleId: string) {
 }
 
 /** Moves employees onto `jobRoleId` and clears it from others; only touches employees of `orgId`. */
-export async function assignEmployeesToJobRole(orgId: string, jobRoleId: string, add: string[], remove: string[]) {
-  return db.transaction(async (tx) => {
+export async function assignEmployeesToJobRole(orgId: string, jobRoleId: string, add: string[], remove: string[], tx: DbOrTxClient) {
     let added = 0;
     let removed = 0;
+    let entrants: string[] = [];
 
     if (add.length) {
+      const removedIds = new Set(remove);
+      const candidates = await tx.select({ id: schema.employee.id })
+        .from(schema.employee)
+        .where(and(
+          eq(schema.employee.organizationId, orgId),
+          inArray(schema.employee.id, add),
+          inArray(schema.employee.status, ASSIGNABLE_EMPLOYEE_STATUSES),
+          or(isNull(schema.employee.jobRoleId), ne(schema.employee.jobRoleId, jobRoleId))
+        ))
+        .for('update');
+      entrants = candidates.map(({ id }) => id).filter((id) => !removedIds.has(id));
       const rows = await tx
         .update(schema.employee)
         .set({ jobRoleId })
@@ -242,8 +255,7 @@ export async function assignEmployeesToJobRole(orgId: string, jobRoleId: string,
       removed = rows.length;
     }
 
-    return { added, removed };
-  });
+    return { added, removed, entrants };
 }
 
 /** Employees who hold `jobRoleId`, for the role's member list. */
@@ -324,13 +336,19 @@ export async function insertSkillRatings(rows: TNewSkillRating[]) {
 }
 
 /** Replaces the ratings a practice call produced from one source, so regrading or re-reviewing never doubles them. */
-export async function replaceCallSkillRatings(callId: string, source: 'PRACTICE' | 'REVIEW', rows: TNewSkillRating[]) {
-  await db.transaction(async (tx) => {
-    await tx
+export async function replaceCallSkillRatings(callId: string, source: 'PRACTICE' | 'REVIEW', rows: TNewSkillRating[], client?: DbOrTxClient) {
+  const replace = async (transaction: DbOrTxClient) => {
+    await transaction
       .delete(schema.skillRating)
       .where(and(eq(schema.skillRating.practiceCallId, callId), eq(schema.skillRating.source, source)));
-    if (rows.length) await tx.insert(schema.skillRating).values(rows);
-  });
+    if (rows.length) await transaction.insert(schema.skillRating).values(rows);
+  };
+  if (client) {
+    await replace(client);
+    return;
+  }
+
+  await db.transaction(replace);
 }
 
 export async function listCallSkillRatings(callId: string) {
@@ -338,7 +356,10 @@ export async function listCallSkillRatings(callId: string) {
     .select({
       skillId: schema.skillRating.skillId,
       level: schema.skillRating.level,
-      source: schema.skillRating.source
+      source: schema.skillRating.source,
+      organizationId: schema.skillRating.organizationId,
+      profileId: schema.skillRating.profileId,
+      ratedBy: schema.skillRating.ratedBy
     })
     .from(schema.skillRating)
     .where(eq(schema.skillRating.practiceCallId, callId));
@@ -387,8 +408,8 @@ const skillEmployeeColumns = {
 };
 
 /** The employee record behind a profile in `orgId`, or null for people without one. */
-export async function getSkillEmployeeByProfile(orgId: string, profileId: string) {
-  const [row] = await db
+export async function getSkillEmployeeByProfile(orgId: string, profileId: string, client: DbOrTxClient = db) {
+  const [row] = await client
     .select(skillEmployeeColumns)
     .from(schema.employee)
     .innerJoin(schema.organizationmember, eq(schema.organizationmember.id, schema.employee.memberId))
@@ -449,7 +470,7 @@ export async function listScenariosForSkills(orgId: string, skillIds: string[]) 
 }
 
 /** Published, non-template courses of `orgId` that build any of the skills. */
-export async function listCoursesForSkills(orgId: string, skillIds: string[]) {
+export async function listCoursesForSkills(orgId: string, profileId: string, skillIds: string[], viewerId = profileId) {
   if (!skillIds.length) return [];
 
   return db
@@ -462,14 +483,19 @@ export async function listCoursesForSkills(orgId: string, skillIds: string[]) {
       logo: schema.course.logo
     })
     .from(schema.courseSkill)
+    .innerJoin(schema.skill, eq(schema.skill.id, schema.courseSkill.skillId))
     .innerJoin(schema.course, eq(schema.course.id, schema.courseSkill.courseId))
     .innerJoin(schema.group, eq(schema.group.id, schema.course.groupId))
     .where(
       and(
         inArray(schema.courseSkill.skillId, skillIds),
+        eq(schema.skill.organizationId, orgId),
+        eq(schema.skill.status, 'ACTIVE'),
         eq(schema.group.organizationId, orgId),
+        eq(schema.course.status, 'ACTIVE'),
         eq(schema.course.isPublished, true),
-        eq(schema.course.isTemplate, false)
+        eq(schema.course.isTemplate, false),
+        sql`(${courseLibraryVisibilitySql()} or (${courseLearningMembershipSql(profileId)} and ${viewerId === profileId ? sql`true` : courseLearningMembershipSql(viewerId)}))`
       )
     )
     .orderBy(asc(schema.course.title));

@@ -132,6 +132,84 @@ integration('learner course publication visibility', () => {
     expect(entries[0].enrollment?.kind).toBe('ASSIGNED');
   });
 
+  it('returns persisted completion and certificate dates only for the enrolled learner and visible courses', async () => {
+    const completed = await createCourse(true);
+    const pending = await createCourse(true);
+    await assign([completed.courseId, pending.courseId]);
+    const [pendingLesson] = await database.db
+      .select({ id: database.lesson.id })
+      .from(database.lesson)
+      .where(database.eq(database.lesson.courseId, pending.courseId));
+    await database.db
+      .insert(database.lesson)
+      .values({ courseId: pending.courseId, title: 'Second lesson', slug: 'second-lesson', order: 2 });
+    await database.db
+      .insert(database.lessonCompletion)
+      .values({ profileId, lessonId: pendingLesson.id, isComplete: true });
+
+    const [member] = await database.db
+      .select()
+      .from(database.groupmember)
+      .where(database.eq(database.groupmember.groupId, completed.groupId));
+    const completedAt = '2026-01-01T08:00:00.000Z';
+    const earnedAt = '2026-01-02T08:00:00.000Z';
+    const record = await enrollment.recordCourseCompletion({
+      courseId: completed.courseId,
+      groupMemberId: member.id,
+      profileId,
+      completedAt,
+      recertificationMonths: null
+    });
+    if (!record) throw new Error('Expected completion record');
+
+    const [certificate] = await database.db
+      .insert(database.courseCertificateIssue)
+      .values({
+        courseId: completed.courseId,
+        profileId,
+        courseCompletionRecordId: record.id,
+        cycleNumber: record.cycle_number,
+        issuedAt: earnedAt,
+        code: randomUUID().replace(/-/g, '').slice(0, 10).toUpperCase()
+      })
+      .returning();
+    await database.db
+      .update(database.groupmember)
+      .set({ certificateEarnedAt: earnedAt })
+      .where(database.eq(database.groupmember.id, member.id));
+
+    const courses = await getEnrolledCourses({ orgId: organizationId, profileId });
+    expect(courses.find((course) => course.id === completed.courseId)).toMatchObject({
+      enrollment: { state: 'completed', completedAt },
+      certificateEarnedAt: expect.any(String),
+      certificateRevoked: false
+    });
+    const earned = courses.find((course) => course.id === completed.courseId)?.certificateEarnedAt;
+    expect(new Date(earned!).toISOString()).toBe(earnedAt);
+    expect(courses.find((course) => course.id === pending.courseId)).toMatchObject({
+      enrollment: { state: 'in_progress', completedAt: null },
+      certificateEarnedAt: null
+    });
+    expect(await getEnrolledCourses({ orgId: organizationId, profileId: randomUUID() })).toEqual([]);
+
+    await database.db
+      .update(database.courseCertificateIssue)
+      .set({ status: 'revoked', revokedAt: new Date().toISOString() })
+      .where(database.eq(database.courseCertificateIssue.id, certificate.id));
+    const afterRevocation = await getEnrolledCourses({ orgId: organizationId, profileId });
+    expect(afterRevocation.find((course) => course.id === completed.courseId)).toMatchObject({
+      enrollment: { state: 'completed', completedAt },
+      certificateEarnedAt: earned,
+      certificateRevoked: true
+    });
+
+    await database.db
+      .update(database.course)
+      .set({ isPublished: false })
+      .where(database.eq(database.course.id, completed.courseId));
+    expect(await listedIds()).not.toContain(completed.courseId);
+  });
+
   it('keeps draft content protected while allowing an enrolled learner to open a published course', async () => {
     const draft = await createCourse(false);
     const published = await createCourse(true);

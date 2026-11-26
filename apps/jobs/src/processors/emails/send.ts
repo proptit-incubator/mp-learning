@@ -1,13 +1,27 @@
 import { deliverEmail, sendEmail, type EmailId } from '@cio/email';
-import { ZSendEmailPayload } from '@cio/jobs';
+import { ZSendEmailPayload, type TSendTemplateEmailPayload } from '@cio/jobs';
 import { getStudentEmailSendContext } from '@cio/core/services/email/localization';
 import { DEFAULT_EMAIL_LOCALE } from '@cio/utils/email';
 import { isReminderDeliveryClaimedBy, markReminderDeliverySent } from '@cio/db/queries/course';
+import { EmailPreferenceLookupCache, listLearningPathDeadlineReminders } from '@cio/db/queries/notifications';
 
 import { log } from '../../utils/logger';
 
 interface SendResult {
   providerId: string;
+}
+
+async function getCurrentPathReminder(payload: TSendTemplateEmailPayload) {
+  const context = payload.learningPathReminder;
+  if (!context) return null;
+  const [row] = await listLearningPathDeadlineReminders(undefined, undefined, context.assignmentId);
+  return row &&
+    row.organizationId === payload.organizationId &&
+    row.email === payload.to &&
+    row.dueDate === context.dueDate &&
+    row.daysUntilDue === context.daysUntilDue
+    ? row
+    : null;
 }
 
 /**
@@ -20,6 +34,19 @@ export async function processSendEmail(rawPayload: unknown, bullmqJobId?: string
   const payload = ZSendEmailPayload.parse(rawPayload);
 
   if (payload.kind === 'template') {
+    if (payload.template === 'learningPathDueReminder') {
+      const row = await getCurrentPathReminder(payload);
+      if (!row) return { providerId: '' };
+      if (
+        !(await new EmailPreferenceLookupCache().shouldSend({
+          emailId: 'learningPathDueReminder',
+          organizationId: row.organizationId,
+          recipientEmail: row.email,
+          recipientProfileId: row.profileId
+        }))
+      )
+        return { providerId: '' };
+    }
     const reminderClaim =
       payload.reminderDeliveryId && bullmqJobId ? { deliveryId: payload.reminderDeliveryId, bullmqJobId } : null;
     if (reminderClaim && !(await isReminderDeliveryClaimedBy(reminderClaim.deliveryId, reminderClaim.bullmqJobId))) {
@@ -34,6 +61,11 @@ export async function processSendEmail(rawPayload: unknown, bullmqJobId?: string
           payload.locale ?? DEFAULT_EMAIL_LOCALE
         )
       : { locale: payload.locale ?? DEFAULT_EMAIL_LOCALE, templateOverride: undefined };
+    // A deadline can change while rendering preferences/template context. Recheck after those reads and
+    // immediately before the handoff to the provider, without holding a DB lock during a network call.
+    if (payload.template === 'learningPathDueReminder' && !(await getCurrentPathReminder(payload))) {
+      return { providerId: '' };
+    }
     const responses = await sendEmail(payload.template as EmailId, {
       to: payload.to,
       // Re-validated by `sendEmail` against the registered template schema; the

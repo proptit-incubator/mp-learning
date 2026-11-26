@@ -1,4 +1,12 @@
-import { listCourseLibrary, getCourseLibraryDetails } from '@api/services/course/library';
+import { listCourseLibrary, getCourseLibraryDetails, setCourseLibrarySaved } from '@api/services/course/library';
+import { lessonBookmarksRouter } from '@api/routes/organization/lesson-bookmarks';
+import { listAgendaSessions } from '@api/services/course/agenda-sessions';
+import { getOwnApplicationFeedbackSuggestion } from '@api/services/course/training-feedback';
+import { getOwnTrainingRecord } from '@api/services/course/training-record';
+import { quickReferenceLibraryRouter } from '@api/routes/organization/quick-reference';
+import { trainingCollectionRouter } from '@api/routes/organization/training-collection';
+import { getOrganizationLiveTraining } from '@api/services/course/live-training';
+import { getOrganizationLiveTrainingRsvpRoster } from '@api/services/course/live-training-rsvp';
 import {
   ZAssignAudienceCourses,
   ZAudienceInviteByEmail,
@@ -11,6 +19,7 @@ import {
   ZGetUserAnalytics,
   ZImportAudienceMembers,
   ZLMSExercisesParam,
+  ZLiveTrainingQuery,
   ZRemoveTeamMember,
   ZUndoBulkAudienceAction,
   ZUpdateOrganization
@@ -67,10 +76,81 @@ import { quizRouter } from '@api/routes/organization/quiz';
 import { searchRouter } from '@api/routes/organization/search';
 import { tagsRouter } from '@api/routes/organization/tags';
 import { zValidator } from '@hono/zod-validator';
-import { ZCourseLibraryParam, ZGetRecommendedCourses } from '@cio/utils/validation/course';
+import {
+  ZCourseLibraryParam,
+  ZCourseLibrarySave,
+  ZGetRecommendedCourses,
+  ZLiveTrainingRsvpRosterQuery
+} from '@cio/utils/validation/course';
 import { studentEmailTemplatesRouter } from '@api/routes/organization/email-templates';
 
 export const organizationRouter = new Hono()
+  .get(
+    '/application-feedback',
+    async (c, next) => {
+      c.header('Cache-Control', 'private, no-store');
+      await next();
+    },
+    authMiddleware,
+    orgMemberMiddleware,
+    async (c) => {
+      try {
+        const data = await getOwnApplicationFeedbackSuggestion(c.get('orgId')!, c.get('user')!.id);
+        return c.json({ success: true, data });
+      } catch (error) {
+        return handleError(c, error, 'Failed to load own application feedback suggestion');
+      }
+    }
+  )
+  .get('/agenda-sessions', async (c, next) => {
+    c.header('Cache-Control', 'private, no-store');
+    await next();
+  }, authMiddleware, orgMemberMiddleware, async (c) => {
+    try {
+      const data = await listAgendaSessions(c.req.header('cio-org-id')!, c.get('user')!.id);
+      return c.json({ success: true, data });
+    } catch (error) {
+      return handleError(c, error, 'Failed to load agenda sessions');
+    }
+  })
+  .route('/lesson-bookmarks', lessonBookmarksRouter)
+  .route('/quick-reference', quickReferenceLibraryRouter)
+  .route('/training-collections', trainingCollectionRouter)
+  .get(
+    '/live-training',
+    authMiddleware,
+    orgTeamMemberMiddleware,
+    zValidator('query', ZLiveTrainingQuery),
+    async (c) => {
+      try {
+        const { mode } = c.req.valid('query');
+        const data = await getOrganizationLiveTraining(c.req.header('cio-org-id')!, c.get('user')!.id, mode);
+        c.header('Cache-Control', 'private, no-store');
+        return c.json({ success: true, data }, 200);
+      } catch (error) {
+        return handleError(c, error, 'Failed to load live training schedule');
+      }
+    }
+  )
+  .get(
+    '/live-training/roster',
+    authMiddleware,
+    orgTeamMemberMiddleware,
+    zValidator('query', ZLiveTrainingRsvpRosterQuery),
+    async (c) => {
+      c.header('Cache-Control', 'private, no-store');
+      try {
+        const data = await getOrganizationLiveTrainingRsvpRoster(
+          c.req.header('cio-org-id')!,
+          c.get('user')!.id,
+          c.req.valid('query')
+        );
+        return c.json({ success: true, data }, 200);
+      } catch (error) {
+        return handleError(c, error, 'Failed to load live training confirmation roster');
+      }
+    }
+  )
   /**
    * GET /organization
    * Gets organizations with optional filters
@@ -417,6 +497,37 @@ export const organizationRouter = new Hono()
       }
     }
   )
+  .put(
+    '/courses/library/:courseId/saved',
+    authMiddleware,
+    orgMemberMiddleware,
+    zValidator('param', ZCourseLibraryParam),
+    zValidator('json', ZCourseLibrarySave),
+    async (c) => {
+      try {
+        const organizationId = c.req.header('cio-org-id')!;
+        const { courseId } = c.req.valid('param');
+        const data = await setCourseLibrarySaved(
+          organizationId,
+          c.get('user')!.id,
+          courseId,
+          c.req.valid('json').saved
+        );
+        return c.json({ success: true, data });
+      } catch (error) {
+        return handleError(c, error, 'Failed to update saved course');
+      }
+    }
+  )
+  .get('/training-record', authMiddleware, orgMemberMiddleware, async (c) => {
+    c.header('Cache-Control', 'private, no-store');
+    try {
+      const data = await getOwnTrainingRecord(c.get('orgId')!, c.get('user')!.id);
+      return c.json({ success: true, data }, 200);
+    } catch (error) {
+      return handleError(c, error, 'Failed to load personal training record');
+    }
+  })
   .get('/courses/enrolled', authMiddleware, orgMemberMiddleware, async (c) => {
     try {
       const user = c.get('user')!;

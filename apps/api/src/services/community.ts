@@ -7,13 +7,19 @@ import {
   deleteQuestionByQuestionId,
   editCommunityQuestion,
   getCommunityQuestion,
+  getCommunityQuestionScope,
   getCommunityQuestions,
+  setCommunityAcceptedAnswer,
   submitComment,
   upvoteAnswer,
   upvoteQuestion,
   type CommunityQuestionQueryResult
 } from '@cio/db/queries/community';
 import { getEnrolledCourses, getOrgCourses } from '@cio/db/queries/course';
+import { db, type DbOrTxClient } from '@cio/db/drizzle';
+import { isCourseTeamMemberOrOrgAdmin, isUserCourseMemberOrOrgAdmin } from '@cio/db/queries/group';
+import { getOrganizationMemberRoleId } from '@cio/db/queries/organization';
+import { assertEnrolledStudentCourseAccess } from './course/access';
 
 import { ROLE } from '@cio/utils/constants';
 
@@ -66,12 +72,51 @@ export async function fetchCommunityQuestions(
   }
 }
 
-export async function fetchCommunityQuestion({ slug }: Partial<TCommunityQuestion>) {
+async function canVerifyCommunityAnswer(
+  organizationId: string,
+  courseId: string,
+  profileId: string,
+  client: DbOrTxClient = db
+) {
+  const role = await getOrganizationMemberRoleId(organizationId, profileId, client);
+  if (role !== ROLE.ADMIN && role !== ROLE.TUTOR) return false;
+
+  return isCourseTeamMemberOrOrgAdmin(courseId, profileId, client);
+}
+
+export async function verifyCommunityAnswer(
+  organizationId: string,
+  profileId: string,
+  id: number,
+  answerId: string | null
+) {
+  return db.transaction(async (transaction) => {
+    const scope = await getCommunityQuestionScope({ id }, organizationId, transaction, true);
+    if (!scope) throw new AppError('Community question not found', ErrorCodes.COMMUNITY_QUESTION_NOT_FOUND, 404);
+
+    const canVerify = await canVerifyCommunityAnswer(organizationId, scope.courseId, profileId, transaction);
+    if (!canVerify) throw new AppError('Only authorized course staff can verify an answer', ErrorCodes.FORBIDDEN, 403);
+
+    const result = await setCommunityAcceptedAnswer(id, organizationId, scope.courseId, answerId, transaction);
+    if (!result) throw new AppError('Answer not found in this question', ErrorCodes.NOT_FOUND, 404);
+
+    return result;
+  });
+}
+
+export async function fetchCommunityQuestion(slug: string, organizationId: string, profileId: string) {
   try {
     if (!slug) {
       throw new AppError('Slug is required', ErrorCodes.COMMUNITY_QUESTION_NOT_FOUND, 400);
     }
-    const result = await getCommunityQuestion(slug);
+    const scope = await getCommunityQuestionScope({ slug }, organizationId);
+    if (!scope || !(await isUserCourseMemberOrOrgAdmin(scope.courseId, profileId))) {
+      throw new AppError('Community question not found', ErrorCodes.COMMUNITY_QUESTION_NOT_FOUND, 404);
+    }
+
+    const canVerifyAnswer = await canVerifyCommunityAnswer(organizationId, scope.courseId, profileId);
+    if (!canVerifyAnswer) await assertEnrolledStudentCourseAccess({ courseId: scope.courseId, profileId });
+    const result = await getCommunityQuestion(scope.id, organizationId, scope.courseId);
 
     if (!result) {
       throw new AppError('Community question not found', ErrorCodes.COMMUNITY_QUESTION_NOT_FOUND, 404);
@@ -90,6 +135,9 @@ export async function fetchCommunityQuestion({ slug }: Partial<TCommunityQuestio
       authorFullname: result.author.fullname,
       authorAvatarUrl: result.author.avatarUrl,
       organizationId: result.organizationId,
+      acceptedAnswerId: result.acceptedAnswerId,
+      canVerifyAnswer,
+      viewerProfileId: profileId,
       comments: result.comments
     };
   } catch (error) {

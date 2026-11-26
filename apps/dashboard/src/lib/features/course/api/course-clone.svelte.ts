@@ -2,12 +2,9 @@ import { BaseApiWithErrors, classroomio } from '$lib/utils/services/api';
 import { copyCourseModal, copyCourseModalInitialState } from '../utils/store';
 
 import type { CloneCourseRequest } from '../utils/types';
-import type { TCourseClone } from '@cio/utils/validation/course';
-import { ZCourseClone } from '@cio/utils/validation/course';
-import { currentOrg } from '$lib/utils/store/org';
+import { ZInternalCourseDraftCopy } from '@cio/utils/validation/course';
 import { orgNavCountsApi } from '$features/ui/sidebar/org-sidebar/org-nav-counts.svelte';
 import { generateSlug } from '@cio/utils/functions';
-import { get } from 'svelte/store';
 import { goto } from '$app/navigation';
 import { mapZodErrorsToTranslations } from '$lib/utils/validation';
 import { resolve } from '$app/paths';
@@ -30,15 +27,14 @@ export class CourseCloneApi extends BaseApiWithErrors {
     const slug = generateSlug(title, { appendTimestamp: true });
 
     // Prepare data for validation
-    const data: TCourseClone = {
+    const data = {
       title,
       description,
-      slug,
-      organizationId: get(currentOrg).id
+      slug
     };
 
     // Client-side validation
-    const result = ZCourseClone.safeParse(data);
+    const result = ZInternalCourseDraftCopy.safeParse(data);
     if (!result.success) {
       this.errors = mapZodErrorsToTranslations(result.error, 'course');
       return null;
@@ -46,7 +42,7 @@ export class CourseCloneApi extends BaseApiWithErrors {
 
     await this.execute<CloneCourseRequest>({
       requestFn: () =>
-        classroomio.course[':courseId'].clone.$post({
+        classroomio.course[':courseId']['copy-draft'].$post({
           param: { courseId },
           json: result.data
         }),

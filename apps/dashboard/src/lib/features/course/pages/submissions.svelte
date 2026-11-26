@@ -21,6 +21,8 @@
   import { t } from '$lib/utils/functions/translations';
 
   import { Chip } from '@cio/ui/custom/chip';
+  import { Badge } from '@cio/ui/base/badge';
+  import { Button } from '@cio/ui/base/button';
   import { UserAvatar } from '@cio/ui/custom/user-avatar';
   import MarkExerciseModal from '$features/course/components/exercise/mark-exercise-modal.svelte';
   import SubmissionFilterBar from '$features/course/components/submissions/submission-filter-bar.svelte';
@@ -39,6 +41,7 @@
   let submissionIdData = $state<Record<string, SubmissionIdData>>({});
   let isGradeWithAI = $state(false);
   let isSaving = $state(false);
+  let view = $state<'list' | 'board'>('list');
   let selectedStudentIds = new SvelteSet<string>(parseIdParam(page.url.searchParams.get('students')));
   let selectedExerciseIds = new SvelteSet<string>(parseIdParam(page.url.searchParams.get('exercises')));
 
@@ -170,6 +173,40 @@
       items: section.items.filter((item) => matchesBoardItem(item))
     }))
   );
+  const statusLabels = $derived({
+    [STATUS.SUBMITTED]: $t('course.navItem.submissions.submission_status.submitted'),
+    [STATUS.IN_PROGRESS]: $t('course.navItem.submissions.submission_status.in_progress'),
+    [STATUS.GRADED]: $t('course.navItem.submissions.submission_status.graded')
+  });
+  const visibleItems = $derived(visibleSections.flatMap((section) => section.items));
+  const inProgressItems = $derived(visibleItems.filter((item) => item.statusId === STATUS.IN_PROGRESS));
+  const listGroups = $derived([
+    {
+      id: 'manual',
+      title: $t('course.navItem.submissions.list.needs_review'),
+      items: inProgressItems.filter((item) => item.gradingState === 'awaiting_manual')
+    },
+    {
+      id: 'failed',
+      title: $t('course.navItem.submissions.list.failed'),
+      items: inProgressItems.filter((item) => item.gradingState === 'failed')
+    },
+    {
+      id: 'submitted',
+      title: statusLabels[STATUS.SUBMITTED],
+      items: visibleItems.filter((item) => item.statusId === STATUS.SUBMITTED)
+    },
+    {
+      id: 'processing',
+      title: statusLabels[STATUS.IN_PROGRESS],
+      items: inProgressItems.filter((item) => item.gradingState !== 'awaiting_manual' && item.gradingState !== 'failed')
+    },
+    {
+      id: 'graded',
+      title: statusLabels[STATUS.GRADED],
+      items: visibleItems.filter((item) => item.statusId === STATUS.GRADED)
+    }
+  ]);
   const totalCount = $derived(sections.reduce((sum, section) => sum + section.items.length, 0));
   const visibleCount = $derived(visibleSections.reduce((sum, section) => sum + section.items.length, 0));
   const selectedStudentIdList = $derived([...selectedStudentIds]);
@@ -360,6 +397,27 @@
   {isSaving}
 />
 
+<div role="group" aria-label={$t('course.navItem.submissions.view.label')} class="flex flex-wrap gap-2">
+  <Button
+    variant={view === 'list' ? 'default' : 'outline'}
+    aria-pressed={view === 'list'}
+    testId="submissions-view-list"
+    class="min-h-11 min-w-11"
+    onclick={() => (view = 'list')}
+  >
+    {$t('course.navItem.submissions.view.list')}
+  </Button>
+  <Button
+    variant={view === 'board' ? 'default' : 'outline'}
+    aria-pressed={view === 'board'}
+    testId="submissions-view-board"
+    class="min-h-11 min-w-11"
+    onclick={() => (view = 'board')}
+  >
+    {$t('course.navItem.submissions.view.board')}
+  </Button>
+</div>
+
 <SubmissionFilterBar
   {studentOptions}
   {exerciseOptions}
@@ -372,6 +430,62 @@
   onReset={resetFilters}
 />
 
+{#if view === 'list'}
+  <div class="min-w-0 space-y-5" data-testid="submissions-list">
+    {#if visibleCount === 0}
+      <p class="ui:text-muted-foreground py-4 text-sm">
+        {selectedStudentIdList.length || selectedExerciseIdList.length
+          ? $t('course.navItem.submissions.filter.no_matches')
+          : $t('course.navItem.submissions.list.empty')}
+      </p>
+    {/if}
+    {#each listGroups as group (group.id)}
+      {#if group.items.length > 0}
+        <section aria-label={group.title} class="min-w-0 space-y-2">
+          <h2 class="flex flex-wrap items-center gap-2 text-base font-semibold">
+            {group.title}
+            <Chip value={group.items.length} />
+          </h2>
+          <ul class="space-y-2">
+            {#each group.items as item (item.id)}
+              {@const student = studentDisplayName(item.student) || $t('course.navItem.submissions.filter.unknown_student')}
+              {@const actionLabel = $t('course.navItem.submissions.list.open')}
+              <li
+                class="ui:border-border ui:bg-card flex min-w-0 flex-col gap-3 rounded-lg border p-3 sm:flex-row sm:items-center sm:justify-between sm:p-4"
+                data-testid="submissions-list-item"
+              >
+                <div class="min-w-0 space-y-1 wrap-anywhere">
+                  <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <p class="font-semibold">{student}</p>
+                    <Badge variant="outline">{statusLabels[item.statusId]}</Badge>
+                  </div>
+                  <p class="text-sm font-medium">{item.exercise.title}</p>
+                  {#if item.lesson}
+                    <p class="ui:text-muted-foreground text-sm">{item.lesson.title}</p>
+                  {/if}
+                  {#if getWorkflowHintKey(item)}
+                    <p class="ui:text-muted-foreground text-sm">{$t(getWorkflowHintKey(item))}</p>
+                  {/if}
+                </div>
+                <Button
+                  href={gradingHref(item.id)}
+                  class="min-h-11 w-full sm:w-auto"
+                  aria-label={$t('course.navItem.submissions.list.open_label', {
+                    action: actionLabel,
+                    student,
+                    exercise: item.exercise.title
+                  })}
+                >
+                  {actionLabel}
+                </Button>
+              </li>
+            {/each}
+          </ul>
+        </section>
+      {/if}
+    {/each}
+  </div>
+{:else}
 <div class="flex items-center overflow-x-scroll">
   {#each visibleSections as { id, title, items }, idx (id)}
     <div
@@ -430,6 +544,7 @@
     </div>
   {/each}
 </div>
+{/if}
 
 <style>
   .section {

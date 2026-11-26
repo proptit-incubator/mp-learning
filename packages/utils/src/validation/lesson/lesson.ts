@@ -85,6 +85,8 @@ export const ZLessonSessionDurationMinutes = z
   .min(MIN_SESSION_DURATION_MINUTES)
   .max(MAX_SESSION_DURATION_MINUTES);
 
+export const ZLessonSessionConfirmationCapacity = z.number().int().min(1).max(500);
+
 // Lesson Schemas
 export const ZLessonCreate = z.object({
   title: z.string().min(1),
@@ -109,6 +111,7 @@ export const ZLessonUpdate = z.object({
   callUrl: z.string().nullable().optional(),
   lessonAt: z.string().nullable().optional(),
   sessionDurationMinutes: ZLessonSessionDurationMinutes.nullable().optional(),
+  sessionConfirmationCapacity: ZLessonSessionConfirmationCapacity.nullable().optional(),
   recordingUrl: ZLessonRecordingUrl.nullable().optional(),
   teacherId: z.string().optional(),
   isUnlocked: z.boolean().optional(),

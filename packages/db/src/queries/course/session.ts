@@ -1,10 +1,12 @@
 import * as schema from '@db/schema';
 
-import { and, eq, gt, inArray, isNotNull, lt, sql } from 'drizzle-orm';
+import { and, desc, eq, gt, inArray, isNotNull, lt, sql } from 'drizzle-orm';
 
 import { ROLE } from '@cio/utils/constants';
 import { DEFAULT_SESSION_DURATION_MINUTES } from '@cio/utils/functions/live-session';
+import type { TLiveTrainingMode } from '@cio/utils/validation/organization';
 import { db } from '@db/drizzle';
+import { liveTrainingRsvpCountsSql } from './live-training-rsvp';
 
 export type UpcomingSessionReminderRow = {
   courseId: string;
@@ -153,8 +155,79 @@ export type CourseUpcomingSession = {
   lessonTitle: string;
   callUrl: string;
   lessonAt: string;
+  sessionDurationMinutes: number | null;
   sessionTimezone: string | null;
 };
+
+export async function listOrganizationLiveTraining(
+  orgId: string,
+  actorId: string,
+  now: Date,
+  boundary: Date,
+  mode: TLiveTrainingMode
+) {
+  try {
+    const sessionEndsAt = sql`${schema.lesson.lessonAt} + make_interval(mins => coalesce(${schema.lesson.sessionDurationMinutes}, ${DEFAULT_SESSION_DURATION_MINUTES})::int)`;
+    const windowFilter =
+      mode === 'recently-ended'
+        ? and(
+            sql`${sessionEndsAt} >= ${boundary.toISOString()}::timestamptz`,
+            sql`${sessionEndsAt} <= ${now.toISOString()}::timestamptz`
+          )
+        : and(
+            sql`${sessionEndsAt} > ${now.toISOString()}::timestamptz`,
+            lt(schema.lesson.lessonAt, boundary.toISOString())
+          );
+
+    const rows = await db
+      .select({
+        courseId: schema.course.id,
+        courseTitle: schema.course.title,
+        coursePublished: schema.course.isPublished,
+        lessonId: schema.lesson.id,
+        lessonTitle: schema.lesson.title,
+        lessonUnlocked: schema.lesson.isUnlocked,
+        lessonAt: schema.lesson.lessonAt,
+        sessionDurationMinutes: schema.lesson.sessionDurationMinutes,
+        sessionConfirmationCapacity: schema.lesson.sessionConfirmationCapacity,
+        sessionRevision: schema.lesson.sessionRevision,
+        rsvpCounts: mode === 'upcoming' ? liveTrainingRsvpCountsSql() : sql<null>`null`
+      })
+      .from(schema.lesson)
+      .innerJoin(schema.course, eq(schema.lesson.courseId, schema.course.id))
+      .innerJoin(schema.group, eq(schema.course.groupId, schema.group.id))
+      .innerJoin(
+        schema.organizationmember,
+        and(
+          eq(schema.organizationmember.organizationId, schema.group.organizationId),
+          eq(schema.organizationmember.profileId, actorId),
+          eq(schema.organizationmember.status, 'ACTIVE'),
+          inArray(schema.organizationmember.roleId, [ROLE.ADMIN, ROLE.TUTOR])
+        )
+      )
+      .where(
+        and(
+          eq(schema.group.organizationId, orgId),
+          eq(schema.course.status, 'ACTIVE'),
+          eq(schema.course.isTemplate, false),
+          isNotNull(schema.lesson.callUrl),
+          sql`length(trim(${schema.lesson.callUrl})) > 0`,
+          isNotNull(schema.lesson.lessonAt),
+          windowFilter
+        )
+      )
+      .orderBy(
+        mode === 'recently-ended' ? desc(sessionEndsAt) : schema.lesson.lessonAt,
+        schema.course.id,
+        schema.lesson.id
+      );
+
+    return rows;
+  } catch (error) {
+    console.error('listOrganizationLiveTraining error:', error);
+    throw new Error('Failed to list organization live training');
+  }
+}
 
 /**
  * The next live session (earliest lesson with a `callUrl` that starts in the future) for each of the given course
@@ -176,7 +249,8 @@ export async function getUpcomingSessionsForCourseIds(
         lessonId: schema.lesson.id,
         lessonTitle: schema.lesson.title,
         callUrl: schema.lesson.callUrl,
-        lessonAt: schema.lesson.lessonAt
+        lessonAt: schema.lesson.lessonAt,
+        sessionDurationMinutes: schema.lesson.sessionDurationMinutes
       })
       .from(schema.lesson)
       .innerJoin(schema.course, eq(schema.lesson.courseId, schema.course.id))
@@ -201,6 +275,7 @@ export async function getUpcomingSessionsForCourseIds(
         lessonTitle: row.lessonTitle,
         callUrl: row.callUrl,
         lessonAt: row.lessonAt,
+        sessionDurationMinutes: row.sessionDurationMinutes,
         sessionTimezone: row.courseMetadata?.sessionTimezone ?? null
       });
     }

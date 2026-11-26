@@ -386,6 +386,188 @@
       "when": 1795538108291,
       "tag": "0057_skill_icon",
       "breakpoints": true
+    },
+    {
+      "idx": 58,
+      "version": "7",
+      "when": 1795591384043,
+      "tag": "0058_learning_paths",
+      "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "7",
+      "when": 1795603100000,
+      "tag": "0059_learning_path_evaluation_no_opportunity",
+      "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "7",
+      "when": 1795605200000,
+      "tag": "0060_learning_path_deadline_reminders",
+      "breakpoints": true
+    },
+    {
+      "idx": 61,
+      "version": "7",
+      "when": 1795606650000,
+      "tag": "0061_course_library_saves",
+      "breakpoints": true
+    },
+    {
+      "idx": 62,
+      "version": "7",
+      "when": 1795607250000,
+      "tag": "0062_learning_path_deadline_history",
+      "breakpoints": true
+    },
+    {
+      "idx": 63,
+      "version": "7",
+      "when": 1795616869610,
+      "tag": "0063_renewal_diagnostic",
+      "breakpoints": true
+    },
+    {
+      "idx": 64,
+      "version": "7",
+      "when": 1795621741293,
+      "tag": "0064_personal_skill_plan",
+      "breakpoints": true
+    },
+    {
+      "idx": 65,
+      "version": "7",
+      "when": 1795627448398,
+      "tag": "0065_practice_assignment_fresh_attempt",
+      "breakpoints": true
+    },
+    {
+      "idx": 66,
+      "version": "7",
+      "when": 1795628647602,
+      "tag": "0066_lesson_bookmarks",
+      "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "7",
+      "when": 1795629453322,
+      "tag": "0067_practice_assignment_source_call",
+      "breakpoints": true
+    },
+    {
+      "idx": 68,
+      "version": "7",
+      "when": 1795630041609,
+      "tag": "0068_practice_review_playback",
+      "breakpoints": true
+    },
+    {
+      "idx": 69,
+      "version": "7",
+      "when": 1795637371551,
+      "tag": "0069_practice_feedback_seen",
+      "breakpoints": true
+    },
+    {
+      "idx": 70,
+      "version": "7",
+      "when": 1795639129507,
+      "tag": "0070_practice_review_checklist",
+      "breakpoints": true
+    },
+    {
+      "idx": 71,
+      "version": "7",
+      "when": 1795641021688,
+      "tag": "0071_live_training_rsvp",
+      "breakpoints": true
+    },
+    {
+      "idx": 72,
+      "version": "7",
+      "when": 1795642860437,
+      "tag": "0072_personal_skill_plan_target_date",
+      "breakpoints": true
+    },
+    {
+      "idx": 73,
+      "version": "7",
+      "when": 1795648124618,
+      "tag": "0073_course_training_feedback",
+      "breakpoints": true
+    },
+    {
+      "idx": 74,
+      "version": "7",
+      "when": 1795650308584,
+      "tag": "0074_course_quick_reference",
+      "breakpoints": true
+    },
+    {
+      "idx": 75,
+      "version": "7",
+      "when": 1795652311009,
+      "tag": "0075_live_training_capacity",
+      "breakpoints": true
+    },
+    {
+      "idx": 76,
+      "version": "7",
+      "when": 1795654826255,
+      "tag": "0076_exercise_shuffle_answer_choices",
+      "breakpoints": true
+    },
+    {
+      "idx": 77,
+      "version": "7",
+      "when": 1795658813027,
+      "tag": "0077_training_collections",
+      "breakpoints": true
+    },
+    {
+      "idx": 78,
+      "version": "7",
+      "when": 1795659559031,
+      "tag": "0078_live_training_waitlist",
+      "breakpoints": true
+    },
+    {
+      "idx": 79,
+      "version": "7",
+      "when": 1795660015478,
+      "tag": "0079_community_verified_answer",
+      "breakpoints": true
+    },
+    {
+      "idx": 80,
+      "version": "7",
+      "when": 1795660737319,
+      "tag": "0080_quick_reference_review",
+      "breakpoints": true
+    },
+    {
+      "idx": 81,
+      "version": "7",
+      "when": 1795665342313,
+      "tag": "0081_quick_reference_favorites",
+      "breakpoints": true
+    },
+    {
+      "idx": 82,
+      "version": "7",
+      "when": 1795667196574,
+      "tag": "0082_course_application_feedback",
+      "breakpoints": true
+    },
+    {
+      "idx": 83,
+      "version": "7",
+      "when": 1795679728563,
+      "tag": "0083_training_collection_saves",
+      "breakpoints": true
     }
   ]
 }

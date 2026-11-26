@@ -9,7 +9,8 @@ export const load = async ({ params, parent, cookies }) => {
   const questionResult = await safeServerApi<CommunityQuestionSuccess>(() =>
     classroomio.community[':slug'].$get({ param: { slug } }, getApiHeaders(cookies, orgId))
   );
-  const question = questionResult.ok ? questionResult.body.data : null;
+  const question =
+    questionResult.ok && questionResult.body.data.organizationId === orgId ? questionResult.body.data : null;
 
   return {
     slug,

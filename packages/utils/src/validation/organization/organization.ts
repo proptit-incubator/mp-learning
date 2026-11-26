@@ -18,6 +18,9 @@ export const ZGetOrganizations = z.object({
 
 export type TGetOrganizations = z.infer<typeof ZGetOrganizations>;
 
+export const ZLiveTrainingQuery = z.object({ mode: z.enum(['upcoming', 'recently-ended']).optional() }).strict();
+export type TLiveTrainingMode = NonNullable<z.infer<typeof ZLiveTrainingQuery>['mode']>;
+
 export const ZGetCoursesBySiteName = z.object({
   siteName: z.string().min(1),
   tags: z.string().optional(),

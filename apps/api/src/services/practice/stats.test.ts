@@ -8,6 +8,7 @@ const listPracticeScoreBuckets = vi.fn(async () => [
 const listPracticeCriterionAverages = vi.fn(async () => []);
 const listPracticeDailyCalls = vi.fn(async () => []);
 const listPracticeLearnerStats = vi.fn(async () => []);
+const listPracticeQaCriteria = vi.fn(async () => []);
 const listRecentPracticeScores = vi.fn(async () => []);
 
 vi.mock('@cio/db/queries/practice', () => ({
@@ -16,10 +17,11 @@ vi.mock('@cio/db/queries/practice', () => ({
   listPracticeCriterionAverages,
   listPracticeDailyCalls,
   listPracticeLearnerStats,
+  listPracticeQaCriteria,
   listRecentPracticeScores
 }));
 
-const { getOrganizationPracticeStats, rangeStart } = await import('./stats');
+const { getMyPracticeStats, getOrganizationPracticeStats, rangeStart } = await import('./stats');
 
 describe('practice stats', () => {
   beforeEach(() => {
@@ -39,5 +41,14 @@ describe('practice stats', () => {
     expect(stats.scoreBuckets).toEqual([0, 0, 0, 0, 2, 0, 0, 0, 0, 5]);
     expect(getPracticeStatsTotals).toHaveBeenCalledWith('org-1', { since: null });
     expect(listPracticeDailyCalls).toHaveBeenCalledWith('org-1', 90, { since: null });
+    expect(listPracticeQaCriteria).toHaveBeenCalledWith('org-1', 8, null);
+    expect(stats.qaCriteria).toEqual([]);
+  });
+
+  it('does not load QA aggregates for personal statistics', async () => {
+    const stats = await getMyPracticeStats('org-1', 'profile-1');
+
+    expect(listPracticeQaCriteria).not.toHaveBeenCalled();
+    expect(stats).not.toHaveProperty('qaCriteria');
   });
 });

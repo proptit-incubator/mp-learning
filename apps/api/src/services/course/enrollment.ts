@@ -3,8 +3,10 @@ import {
   cancelEnrollmentWaiver as cancelEnrollmentWaiverRow,
   createEnrollments,
   findEmployeeByProfile,
+  findWithdrawalHistoryCourse,
   getEnrollmentById,
   listCourseEnrollments as listCourseEnrollmentRows,
+  listCourseWithdrawalHistory as listCourseWithdrawalHistoryRows,
   listFullyAssignedEmployeeIds,
   previewEnrollmentTargets,
   resolveEmployeeIds,
@@ -241,6 +243,31 @@ export async function assignCourseLearners(
 export async function listCourseEnrollments(courseId: string, actorId: string) {
   await requireTrainingManager(courseId, actorId);
   return listCourseEnrollmentRows(courseId);
+}
+
+export async function canViewCourseWithdrawalHistory(courseId: string, organizationId: string | undefined, actorId: string) {
+  if (!organizationId) return false;
+
+  const course = await findWithdrawalHistoryCourse(courseId, organizationId);
+  if (!course?.title.trim()) return false;
+
+  const access = await getEmployeeAccess(organizationId, actorId);
+  if (!access?.canAssignTraining) return false;
+
+  return isCourseTeamMemberOrOrgAdmin(courseId, actorId);
+}
+
+export async function listCourseWithdrawalHistory(
+  courseId: string,
+  organizationId: string | undefined,
+  actorId: string,
+  page: number
+) {
+  if (!organizationId || !(await canViewCourseWithdrawalHistory(courseId, organizationId, actorId))) {
+    throw new AppError('Unauthorized', ErrorCodes.FORBIDDEN, 403);
+  }
+
+  return listCourseWithdrawalHistoryRows(courseId, organizationId, page);
 }
 
 async function requireCourseEnrollment(courseId: string, enrollmentId: string, actorId: string) {

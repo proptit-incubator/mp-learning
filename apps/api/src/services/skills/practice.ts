@@ -6,6 +6,7 @@ import {
   replaceScenarioSkills
 } from '@cio/db/queries/skills';
 import type { TPracticeCall, TPracticeScenario, TSkill } from '@cio/db/types';
+import type { DbOrTxClient } from '@cio/db/drizzle';
 import { capPracticeLevel } from '@cio/utils/functions/skill-level';
 import type { TPracticeFeedback } from '@cio/utils/validation/practice';
 import type { TPracticeSkillLevelInput } from '@cio/utils/validation/skills';
@@ -14,9 +15,9 @@ import { AppError, ErrorCodes } from '@api/utils/errors';
 import { requireActiveSkills } from './library';
 
 /** The active skills a scenario assesses, in name order. */
-export async function getScenarioSkills(scenario: TPracticeScenario): Promise<TSkill[]> {
-  const skillIds = (await listScenarioSkillIds([scenario.id])).get(scenario.id) ?? [];
-  const skills = await getSkillsByIds(scenario.organizationId, skillIds);
+export async function getScenarioSkills(scenario: TPracticeScenario, client?: DbOrTxClient): Promise<TSkill[]> {
+  const skillIds = (await listScenarioSkillIds([scenario.id], client)).get(scenario.id) ?? [];
+  const skills = await getSkillsByIds(scenario.organizationId, skillIds, client);
 
   return skills.filter((skill) => skill.status === 'ACTIVE').sort((a, b) => a.name.localeCompare(b.name, 'vi'));
 }
@@ -66,9 +67,10 @@ export async function recordReviewSkillLevels(
   scenario: TPracticeScenario,
   reviewerId: string,
   skillLevels: TPracticeSkillLevelInput[],
-  comment: string
+  comment: string,
+  client?: DbOrTxClient
 ) {
-  const assessed = new Set((await getScenarioSkills(scenario)).map((skill) => skill.id));
+  const assessed = new Set((await getScenarioSkills(scenario, client)).map((skill) => skill.id));
   if (skillLevels.some((entry) => !assessed.has(entry.skillId))) {
     throw new AppError('Skill is not assessed in this scenario', ErrorCodes.VALIDATION_ERROR, 400, 'skillLevels');
   }
@@ -85,19 +87,33 @@ export async function recordReviewSkillLevels(
       ratedBy: reviewerId,
       practiceCallId: call.id,
       comment
-    }))
+    })),
+    client
   );
 }
 
 /** The skills a call assesses with the AI's and the reviewer's level for each, for the call detail. */
 export async function getCallSkillLevels(call: TPracticeCall, scenario: TPracticeScenario) {
+  return (await getCallSkillAssessment(call, scenario)).skills;
+}
+
+export async function getCallSkillAssessment(call: TPracticeCall, scenario: TPracticeScenario) {
   const [skills, ratings] = await Promise.all([getScenarioSkills(scenario), listCallSkillRatings(call.id)]);
 
-  return skills.map((skill) => ({
-    skillId: skill.id,
-    name: skill.name,
-    levelDescriptors: skill.levelDescriptors,
-    aiLevel: ratings.find((rating) => rating.skillId === skill.id && rating.source === 'PRACTICE')?.level ?? null,
-    reviewLevel: ratings.find((rating) => rating.skillId === skill.id && rating.source === 'REVIEW')?.level ?? null
-  }));
+  return {
+    skills: skills.map((skill) => ({
+      skillId: skill.id,
+      name: skill.name,
+      levelDescriptors: skill.levelDescriptors,
+      aiLevel: ratings.find((rating) => rating.skillId === skill.id && rating.source === 'PRACTICE')?.level ?? null,
+      reviewLevel: ratings.find((rating) => rating.skillId === skill.id && rating.source === 'REVIEW')?.level ?? null
+    })),
+    hasReviewSkillLevel: ratings.some(
+      (rating) =>
+        rating.source === 'REVIEW' &&
+        rating.organizationId === call.organizationId &&
+        rating.profileId === call.profileId &&
+        rating.ratedBy === call.reviewedBy
+    )
+  };
 }

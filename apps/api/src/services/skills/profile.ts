@@ -12,7 +12,12 @@ import { listOpenPracticeAssignments, listUnreviewedPracticeCalls } from '@cio/d
 import type { TSkill } from '@cio/db/types';
 import { summarizeSkillRatings, type SkillLevelSummary } from '@cio/utils/functions/skill-level';
 import { requiredForRole, roleReadiness } from '@cio/utils/functions/skill-readiness';
-import type { TSkillRatingCreate, TSkillRatingSource, TSkillTeamQuery } from '@cio/utils/validation/skills';
+import {
+  SKILL_RATING_SOURCES,
+  type TSkillRatingCreate,
+  type TSkillRatingSource,
+  type TSkillTeamQuery
+} from '@cio/utils/validation/skills';
 
 import { AppError, ErrorCodes } from '@api/utils/errors';
 import { resolveProfileAccess, resolveSkillScope } from './access';
@@ -94,6 +99,11 @@ export async function getSkillProfile(orgId: string, actorId: string, profileId:
         }
       );
       const missing = required.filter((requirement) => (requirement.level ?? 0) < requirement.targetLevel);
+      const targetEvidenceSources = SKILL_RATING_SOURCES.filter((source) =>
+        required.some(
+          (requirement) => requirement.source === source && (requirement.level ?? 0) >= requirement.targetLevel
+        )
+      );
 
       return {
         id: candidate.id,
@@ -106,7 +116,14 @@ export async function getSkillProfile(orgId: string, actorId: string, profileId:
         isCurrent: candidate.id === employee.jobRoleId,
         readiness: roleReadiness(required),
         skillIds: required.map((requirement) => requirement.skillId),
-        missingSkillIds: missing.map((requirement) => requirement.skillId)
+        missingSkillIds: missing.map((requirement) => requirement.skillId),
+        unratedSkillIds: missing
+          .filter((requirement) => requirement.level === null)
+          .map((requirement) => requirement.skillId),
+        belowTargetSkillIds: missing
+          .filter((requirement) => requirement.level !== null)
+          .map((requirement) => requirement.skillId),
+        targetEvidenceSources
       };
     })
     .filter((path) => path.skillIds.length > 0)
@@ -143,7 +160,7 @@ export async function getSkillProfile(orgId: string, actorId: string, profileId:
   const gapSkillIds = entries.filter((entry) => (entry.gap ?? 0) > 0).map((entry) => entry.skill.id);
   const [scenarios, courses] = await Promise.all([
     listScenariosForSkills(orgId, gapSkillIds),
-    listCoursesForSkills(orgId, gapSkillIds)
+    listCoursesForSkills(orgId, profileId, gapSkillIds, actorId)
   ]);
 
   const recommendations = gapSkillIds.map((skillId) => ({
@@ -273,6 +290,7 @@ export async function getTeamSkills(orgId: string, actorId: string, filter: TSki
       profileId: employee.profileId!,
       fullname: employee.fullname,
       employeeCode: employee.employeeCode,
+      isDirectReport: managerEmployeeId !== null && employee.managerId === managerEmployeeId,
       jobRoleId: role?.id ?? null,
       jobRoleName: role?.name ?? null,
       departmentId: employee.departmentId,
@@ -303,7 +321,12 @@ export async function getTeamSkills(orgId: string, actorId: string, filter: TSki
         return (cell.level ?? 0) < (cell.targetLevel ?? 0);
       });
 
-      return { skillId: column.id, name: column.name, below: below.map((member) => member.profileId), total: targeted.length };
+      return {
+        skillId: column.id,
+        name: column.name,
+        below: below.map((member) => member.profileId),
+        total: targeted.length
+      };
     })
     .filter((item) => item.total >= 2 && item.below.length * 2 >= item.total)
     .sort((a, b) => b.below.length / b.total - a.below.length / a.total)

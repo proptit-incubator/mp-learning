@@ -17,12 +17,16 @@
   <Command.Group {heading}>
     {#each items as item (item.kind + item.id)}
       {@const Icon = item.icon ?? fallbackIcon}
-      <Command.Item value={`${item.kind}:${item.id}`} onSelect={() => onSelect(item)}>
-        <Icon class="size-4" />
+      <Command.Item
+        value={`${item.kind}:${item.id}`}
+        class={item.kind === 'quick-reference' ? 'min-h-11' : undefined}
+        onSelect={() => onSelect(item)}
+      >
+        <Icon class="size-4" aria-hidden="true" />
         <div class="min-w-0 flex-1">
-          <div class="truncate font-medium">{item.title}</div>
+          <div class={item.kind === 'quick-reference' ? 'break-words font-medium' : 'truncate font-medium'}>{item.title}</div>
           {#if item.subtitle}
-            <div class="ui:text-muted-foreground truncate text-xs">{item.subtitle}</div>
+            <div class="ui:text-muted-foreground text-xs" class:truncate={item.kind !== 'quick-reference'} class:break-words={item.kind === 'quick-reference'}>{item.subtitle}</div>
           {/if}
         </div>
       </Command.Item>

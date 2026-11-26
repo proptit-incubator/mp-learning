@@ -103,15 +103,15 @@ export class PeopleApi extends BaseApiWithErrors {
    * @param courseId Course ID
    * @returns Array of course members with profile data
    */
-  async list(courseId: string, query: ListPeopleQuery) {
+  async list(courseId: string, query: ListPeopleQuery, organizationId: string) {
     const requestQuery = toPeopleRequestQuery(query);
 
     return this.execute<ListPeopleRequest>({
       requestFn: () =>
-        classroomio.course[':courseId']['members'].$get({
-          param: { courseId },
-          query: requestQuery
-        }),
+        classroomio.course[':courseId']['members'].$get(
+          { param: { courseId }, query: requestQuery },
+          { headers: { 'cio-org-id': organizationId } }
+        ),
       logContext: 'listing course members',
       onSuccess: (response) => {
         if (response.data) {

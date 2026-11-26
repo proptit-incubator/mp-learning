@@ -9,6 +9,8 @@ export const ZGetRecommendedCourses = z.object({
   limit: z.string().transform(Number).pipe(z.number().int().min(1).max(50)).optional(),
   page: z.string().transform(Number).pipe(z.number().int().min(1)).optional(),
   search: z.string().trim().max(200).optional(),
+  skill: z.uuid().toLowerCase().optional(),
+  saved: z.literal('1').optional(),
   sort: z.enum(['date_created', 'last_updated_at', 'published', 'lessons']).optional()
 });
 export type TGetRecommendedCourses = z.infer<typeof ZGetRecommendedCourses>;
@@ -19,6 +21,9 @@ export const ZCourseClone = z.object({
   slug: z.string().min(1),
   organizationId: z.string().min(1)
 });
+export const ZInternalCourseDraftCopy = ZCourseClone.omit({ organizationId: true }).strict();
+export const ZInternalCourseDraftCopyParam = z.object({ courseId: z.uuid() });
+
 export type TCourseClone = z.infer<typeof ZCourseClone>;
 
 export const ZCourseCloneParam = z.object({
@@ -51,6 +56,9 @@ export const ZCourseEnrollBody = z.object({
 });
 export const ZInternalCourseEnrollBody = z.strictObject({});
 export const ZCourseLibraryParam = z.object({ courseId: z.uuid() });
+export const ZCourseLibrarySave = z.strictObject({ saved: z.boolean() });
+export const ZCourseRecertificationParam = z.object({ courseId: z.uuid() });
+export const ZCourseRecertificationBody = z.strictObject({});
 export type TCourseEnrollBody = z.infer<typeof ZCourseEnrollBody>;
 
 export const ZCourseDownloadParam = z.object({
@@ -508,6 +516,8 @@ export const ZCourseUpdateParam = z.object({
   courseId: z.string().min(1)
 });
 export type TCourseUpdateParam = z.infer<typeof ZCourseUpdateParam>;
+
+export const ZCourseUnpublishImpactParam = z.object({ courseId: z.uuid() });
 
 export const ZCourseLandingPageUpdate = z.object({
   title: z.string().min(1).optional(),

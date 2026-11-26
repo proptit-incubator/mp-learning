@@ -10,6 +10,7 @@ import { env } from '../config/env';
 import { log } from '../utils/logger';
 import {
   processAssignmentDueReminderScan,
+  processLearningPathDueReminderScan,
   processNotifyCourseExercise,
   processNotifyCourseSessionUpdate,
   processRecertificationExpiryScan,
@@ -35,6 +36,8 @@ const worker = new Worker(
         return processSessionReminderScan();
       case JOB_NAMES.notifications.assignmentDueReminderScan:
         return processAssignmentDueReminderScan();
+      case JOB_NAMES.notifications.learningPathDueReminderScan:
+        return processLearningPathDueReminderScan();
       case JOB_NAMES.notifications.recertificationExpiryScan:
         return processRecertificationExpiryScan();
       case JOB_NAMES.notifications.notifyCourseSessionUpdate:
@@ -68,6 +71,11 @@ async function registerSchedulers(): Promise<void> {
       'assignment-due-reminder-scan-scheduler',
       { pattern: '0 8 * * *', tz: 'Asia/Ho_Chi_Minh' },
       { name: JOB_NAMES.notifications.assignmentDueReminderScan, data: {} }
+    );
+    await notificationsQueue.upsertJobScheduler(
+      'learning-path-due-reminder-scan-scheduler',
+      { pattern: '5 8 * * *', tz: 'Asia/Ho_Chi_Minh' },
+      { name: JOB_NAMES.notifications.learningPathDueReminderScan, data: {} }
     );
     log.info('learning-reminder-schedulers-registered');
   } catch (err) {

@@ -29,6 +29,10 @@ export const ZWaiveEnrollment = z.object({
 });
 
 export const ZCourseEnrollmentParam = z.object({ courseId: z.uuid(), enrollmentId: z.uuid() });
+export const ZWithdrawalHistoryParam = z.object({ courseId: z.uuid() });
+export const ZWithdrawalHistoryQuery = z.object({
+  page: z.coerce.number().int().min(1).max(10000).default(1)
+});
 
 export const ENROLLMENT_STATE_VALUES = [
   'not_started',

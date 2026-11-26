@@ -43,7 +43,9 @@
     void practiceApi.loadOrgStats(range);
   });
 
-  const stats = $derived(practiceApi.orgStats);
+  const statsKey = $derived(`${$currentOrg.id}:${range}`);
+  const stats = $derived(practiceApi.orgStatsKey === statsKey ? practiceApi.orgStats : null);
+  const statsFailed = $derived(practiceApi.orgStatsKey === statsKey && !practiceApi.isLoadingOrgStats && !stats);
   const totals = $derived(stats?.totals);
   const activityMaximum = $derived(Math.max(0, ...(stats?.activity ?? []).map((day) => day.calls)));
   const bucketMaximum = $derived(Math.max(0, ...(stats?.scoreBuckets ?? [])));
@@ -213,6 +215,50 @@
         {/each}
       </ul>
     {/if}
+  </SectionCard>
+
+  <SectionCard title={$t('practice.stats.qa_title')} description={$t('practice.stats.qa_description')}>
+    <div data-testid="practice-qa-criteria" class="min-w-0">
+      {#if statsFailed}
+        <p class="ui:text-muted-foreground py-6 text-center text-sm" role="status">
+          {$t('practice.errors.load_failed')}
+        </p>
+      {:else if !stats}
+        <Skeleton class="h-32 w-full rounded-lg" />
+      {:else if stats.qaCriteria.length === 0}
+        <p class="ui:text-muted-foreground py-6 text-center text-sm" role="status">
+          {$t('practice.stats.qa_empty')}
+        </p>
+      {:else}
+        <ul class="grid gap-3 lg:grid-cols-2">
+          {#each stats.qaCriteria as criterion (`${criterion.scenarioId}:${criterion.label}`)}
+            <li data-testid="practice-qa-criterion" class="min-w-0 space-y-3 rounded-lg border p-3">
+              <div class="space-y-1">
+                <p class="ui:text-muted-foreground text-xs break-words">{criterion.scenarioTitle}</p>
+                <p class="text-sm font-medium break-words">{criterion.label}</p>
+                <p class="ui:text-muted-foreground text-xs">
+                  {$t('practice.stats.qa_sample', { learners: criterion.learnerCount, count: criterion.markedCount })}
+                </p>
+              </div>
+              <dl class="grid gap-1.5 text-sm">
+                <div class="ui:bg-muted flex items-baseline justify-between gap-2 rounded-md px-2 py-1.5">
+                  <dt>{$t('practice.review_checklist.needs_coaching')}</dt>
+                  <dd class="font-semibold tabular-nums">{criterion.needsCoachingCount}</dd>
+                </div>
+                <div class="flex items-baseline justify-between gap-2 px-2">
+                  <dt>{$t('practice.review_checklist.achieved')}</dt>
+                  <dd class="tabular-nums">{criterion.achievedCount}</dd>
+                </div>
+                <div class="flex items-baseline justify-between gap-2 px-2">
+                  <dt>{$t('practice.review_checklist.not_observed')}</dt>
+                  <dd class="tabular-nums">{criterion.notObservedCount}</dd>
+                </div>
+              </dl>
+            </li>
+          {/each}
+        </ul>
+      {/if}
+    </div>
   </SectionCard>
 
   <SectionCard title={$t('practice.stats.learners_title')} description={$t('practice.stats.learners_description')}>

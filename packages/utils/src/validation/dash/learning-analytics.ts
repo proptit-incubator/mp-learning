@@ -23,3 +23,7 @@ export const ZLearningAssignmentsQuery = z.object({
 });
 
 export type LearningAssignmentsQuery = z.infer<typeof ZLearningAssignmentsQuery>;
+
+export const ZCourseFeedbackReportQuery = z.strictObject({
+  quarterOffset: z.enum(['0', '1', '2', '3']).default('0').transform(Number)
+});

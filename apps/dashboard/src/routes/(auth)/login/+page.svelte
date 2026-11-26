@@ -39,7 +39,6 @@
     }
 
     const validationRes = authValidation(fields, { skipPassword: true, allowEmployeeCode: true });
-    console.log('validationRes', validationRes);
 
     if (Object.keys(validationRes).length) {
       errors = Object.assign(errors, validationRes);
@@ -49,7 +48,7 @@
     try {
       loading = true;
 
-      const { data, error } = await authClient.signIn.email(
+      const { error } = await authClient.signIn.email(
         {
           email: fields.email,
           password: fields.password
@@ -60,8 +59,6 @@
           }
         }
       );
-
-      console.log('data', data);
 
       if (error) throw error;
     } catch (error) {

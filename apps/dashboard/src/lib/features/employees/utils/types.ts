@@ -30,3 +30,11 @@ export type Department = Extract<InferResponseType<DepartmentsRequest>, { succes
 export type CreateDepartmentRequest = typeof classroomio.employees.departments.$post;
 export type RenameDepartmentRequest = (typeof classroomio.employees.departments)[':departmentId']['$patch'];
 export type DeleteDepartmentRequest = (typeof classroomio.employees.departments)[':departmentId']['$delete'];
+export type ListLearningPathsRequest = (typeof classroomio)['learning-paths']['$get'];
+export type LearningPaths = Extract<InferResponseType<ListLearningPathsRequest>, { success: true }>['data'];
+export type LearningPath = LearningPaths[number];
+export type LearningPathCourseDetailsRequest = (typeof classroomio)['learning-paths'][':pathId']['progress'][':employeeId']['courses']['$get'];
+export type LearningPathCourseDetails = Extract<
+  InferResponseType<LearningPathCourseDetailsRequest>,
+  { success: true }
+>['data'];

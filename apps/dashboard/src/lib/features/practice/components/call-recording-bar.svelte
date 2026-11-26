@@ -10,11 +10,27 @@
     call: PracticeCallDetail;
     currentTime?: number;
     paused?: boolean;
+    media?: HTMLAudioElement;
+    mediaDuration?: number;
   }
 
-  let { call, currentTime = $bindable(0), paused = $bindable(true) }: Props = $props();
+  let {
+    call,
+    currentTime = $bindable(0),
+    paused = $bindable(true),
+    media = $bindable(),
+    mediaDuration = $bindable(0)
+  }: Props = $props();
 
   const intlLocale = getIntlLocale();
+
+  function updateMediaDuration() {
+    mediaDuration = media && !media.error && media.readyState >= 1 && Number.isFinite(media.duration) ? media.duration : 0;
+  }
+
+  function resetMediaDuration() {
+    mediaDuration = 0;
+  }
 </script>
 
 <div
@@ -27,7 +43,20 @@
   </span>
 
   {#if call.recordingUrl}
-    <audio class="h-9 min-w-0 flex-1" controls preload="metadata" src={call.recordingUrl} bind:currentTime bind:paused>
+    <audio
+      class="h-9 min-w-0 flex-1"
+      controls
+      preload="metadata"
+      src={call.recordingUrl}
+      bind:this={media}
+      bind:currentTime
+      bind:paused
+      onloadedmetadata={updateMediaDuration}
+      ondurationchange={updateMediaDuration}
+      onloadstart={resetMediaDuration}
+      onemptied={resetMediaDuration}
+      onerror={resetMediaDuration}
+    >
       <track kind="captions" />
     </audio>
     {#if call.recordingExpiresAt}

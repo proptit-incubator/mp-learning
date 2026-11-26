@@ -8,6 +8,7 @@ export const EMAIL_IDS = [
   'newsfeedPost',
   'onPasswordReset',
   'assignmentDueReminder',
+  'learningPathDueReminder',
   'recertificationReopened',
   'quizAssigned',
   'sessionReminder',

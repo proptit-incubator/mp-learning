@@ -1,4 +1,5 @@
 import { searchLmsCourses, searchOrgAudience, searchOrgCourses, searchOrgTagsAndGroups } from '@cio/db/queries';
+import { searchLearnerQuickReferences } from '@cio/db/queries/course/quick-reference';
 
 export async function searchOrganization(orgId: string, search: string, limit: number, includeAudience: boolean) {
   const audiencePromise = includeAudience ? searchOrgAudience(orgId, search, limit) : Promise.resolve([]);
@@ -16,9 +17,13 @@ export async function searchOrganization(orgId: string, search: string, limit: n
 }
 
 export async function searchLmsOrganization(orgId: string, profileId: string, search: string, limit: number) {
-  const courses = await searchLmsCourses(orgId, profileId, search, limit);
+  const [courses, quickReferences] = await Promise.all([
+    searchLmsCourses(orgId, profileId, search, limit),
+    searchLearnerQuickReferences(orgId, profileId, search, limit)
+  ]);
 
   return {
-    courses
+    courses,
+    quickReferences
   };
 }

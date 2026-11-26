@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   getCourseById: vi.fn(),
   getCourseCertificationRow: vi.fn(),
   getCourseProgress: vi.fn(),
+  getLatestRecertificationCycle: vi.fn(),
   getCourseOrganizationId: vi.fn(),
   getActiveOrganizationPlan: vi.fn(),
   claimMemberCertificateEarned: vi.fn(),
@@ -41,6 +42,9 @@ vi.mock('@cio/db/drizzle', () => ({
 }));
 vi.mock('@cio/db/queries/course/enrollment', () => ({
   recordCourseCompletion: mocks.recordCourseCompletion
+}));
+vi.mock('@cio/db/queries/course/recertification', () => ({
+  getLatestRecertificationCycle: mocks.getLatestRecertificationCycle
 }));
 
 vi.mock('@cio/core/services/webhook/emit', () => ({ emitWebhookEvent: mocks.emitWebhookEvent }));
@@ -116,6 +120,7 @@ describe('evaluateCourseCertification webhooks', () => {
     mocks.getCourseProgress.mockResolvedValue(completedProgress);
     mocks.getCourseCertificationRow.mockResolvedValue({ orgId: 'org-1', certificate: {}, recertificationMonths: null });
     mocks.claimMemberCompleted.mockResolvedValue(true);
+    mocks.getLatestRecertificationCycle.mockResolvedValue(null);
     mocks.recordCourseCompletion.mockResolvedValue({ id: 'cycle-1', cycle_number: 1 });
     mocks.claimMemberCertificateEarned.mockResolvedValue(true);
   });
@@ -167,6 +172,24 @@ describe('evaluateCourseCertification webhooks', () => {
       expect.anything()
     );
     expect(mocks.claimMemberCompleted).toHaveBeenCalledWith('member-1', expect.any(String), expect.anything());
+  });
+
+  it('does not credit progress read before a recertification cycle was reopened', async () => {
+    mocks.getCourseCertificationRow.mockResolvedValue({ orgId: 'org-1', certificate: {}, recertificationMonths: 12 });
+    mocks.getCourseProgress
+      .mockResolvedValueOnce({ ...completedProgress, certificateEarnedAt: '2025-09-01T00:00:00Z' })
+      .mockResolvedValueOnce({ ...completedProgress, lessonsCompleted: 0 });
+    mocks.getLatestRecertificationCycle.mockResolvedValue({ reopened: true });
+
+    expect(await evaluateCourseCertification('course-1', 'ada')).toMatchObject({
+      eligibleForCertificate: false,
+      hasCompletedAllContent: false,
+      certificateEarnedAt: null,
+      isNewCompletion: false
+    });
+    expect(mocks.recordCourseCompletion).not.toHaveBeenCalled();
+    expect(mocks.claimMemberCertificateEarned).not.toHaveBeenCalled();
+    expect(mocks.emitWebhookEvent).not.toHaveBeenCalled();
   });
 
   it('opens a new cycle for a learner whose earlier completion flag is still set', async () => {

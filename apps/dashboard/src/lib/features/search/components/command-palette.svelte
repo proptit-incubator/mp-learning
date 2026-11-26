@@ -4,9 +4,11 @@
   import * as Command from '@cio/ui/base/command';
   import { Button } from '@cio/ui/base/button';
   import { Spinner } from '@cio/ui/base/spinner';
-  import { BookOpen, Boxes, Clock, Settings, Tag, UserRound } from '@lucide/svelte';
+  import { BookOpen, Boxes, ClipboardList, Clock, Settings, Tag, UserRound } from '@lucide/svelte';
+  import { untrack } from 'svelte';
   import { t } from '$lib/utils/functions/translations';
   import { currentOrg, currentOrgPath, isOrgAdmin } from '$lib/utils/store/org';
+  import { profile } from '$lib/utils/store/user';
   import { searchApi } from '../api/search.svelte';
   import { searchStore } from '../store/search-store.svelte';
   import { addRecent, clearRecents, getRecents } from '../utils/recents';
@@ -15,7 +17,9 @@
   import SearchResultGroup from './search-result-group.svelte';
 
   let query = $state('');
+  let activeResult = $state('');
   let recents = $state<SearchResultItem[]>([]);
+  let searchIdentity = '';
 
   const scope = $derived(searchStore.scope);
   const translate = (key: string) => t.get(key);
@@ -35,8 +39,17 @@
   const filteredStaticCatalog = $derived(filterStaticCatalog(staticCatalog, query));
   const filteredRecents = $derived(filterStaticCatalog(recents, query));
   const hasQuery = $derived(query.trim().length > 0);
+  const quickReferences = $derived(
+    searchStore.isOpen && scope === 'lms'
+      ? searchApi.getQuickReferences(query, $currentOrg.id, $profile.id)
+      : []
+  );
+  const isLoading = $derived(scope === 'lms' ? searchApi.lmsLoading : searchApi.isLoading);
   const hasServerResults = $derived(
-    searchApi.results.course.length > 0 || searchApi.results.tag.length > 0 || searchApi.results.audience.length > 0
+    quickReferences.length > 0 ||
+      searchApi.results.course.length > 0 ||
+      searchApi.results.tag.length > 0 ||
+      searchApi.results.audience.length > 0
   );
   const hasVisibleResults = $derived(
     hasQuery
@@ -46,9 +59,12 @@
 
   $effect(() => {
     if (!searchStore.isOpen) {
-      searchApi.cancelSearch();
-      searchApi.clearResults();
+      untrack(() => {
+        searchApi.cancelSearch();
+        searchApi.clearResults();
+      });
       query = '';
+      activeResult = '';
       return;
     }
 
@@ -57,17 +73,51 @@
 
   $effect(() => {
     if (!searchStore.isOpen) {
+      searchIdentity = '';
       return;
     }
 
-    searchApi.runSearch(query, $currentOrgPath, scope);
+    const organizationId = scope === 'lms' ? $currentOrg.id : '';
+    const profileId = scope === 'lms' ? $profile.id : '';
+    const currentQuery = query;
+    const currentPath = $currentOrgPath;
+    const currentScope = scope;
+    const identity = currentScope === 'lms' ? `lms:${organizationId}:${profileId}` : 'org';
+    if (searchIdentity && searchIdentity !== identity) {
+      searchIdentity = identity;
+      query = '';
+      activeResult = '';
+      untrack(() => {
+        searchApi.cancelSearch();
+        searchApi.clearResults();
+      });
+      return;
+    }
+
+    searchIdentity = identity;
+    if (untrack(() => activeResult.startsWith('quick-reference:'))) activeResult = '';
+    untrack(() => searchApi.runSearch(currentQuery, currentPath, currentScope, organizationId, profileId));
+    return () => untrack(() => searchApi.cancelSearch());
+  });
+
+  $effect(() => {
+    if (quickReferences.length) activeResult = `quick-reference:${quickReferences[0].id}`;
   });
 
   function handleSelect(item: SearchResultItem) {
+    if (item.kind === 'quick-reference' && !quickReferences.includes(item)) return;
+
     addRecent($currentOrg.id, item, scope);
     recents = getRecents($currentOrg.id, scope);
+    searchApi.cancelSearch();
     searchStore.close();
-    void goto(resolve(item.url, {}));
+    const url = resolve(item.url, {});
+    if (item.kind === 'quick-reference' && url === `${window.location.pathname}${window.location.search}`) {
+      window.location.assign(url);
+      return;
+    }
+
+    void goto(url);
   }
 
   function handleClearRecents() {
@@ -82,21 +132,22 @@
 
 <Command.Dialog
   bind:open={searchStore.isOpen}
+  bind:value={activeResult}
   shouldFilter={false}
   title={$t('app.search.command_palette.title')}
   {description}
 >
-  <Command.Input bind:value={query} {placeholder} />
+  <Command.Input bind:value={query} {placeholder} autocomplete="off" />
 
   <Command.List class="max-h-[460px] p-2">
-    {#if searchApi.isLoading}
+    {#if isLoading}
       <div class="ui:text-muted-foreground flex items-center gap-2 px-3 py-3 text-sm">
         <Spinner class="size-4" />
         {$t('app.search.command_palette.loading')}
       </div>
     {/if}
 
-    {#if !hasVisibleResults && !searchApi.isLoading}
+    {#if !hasVisibleResults && !isLoading}
       <Command.Empty>{$t('app.search.command_palette.empty')}</Command.Empty>
     {/if}
 
@@ -122,6 +173,14 @@
     {/if}
 
     {#if hasQuery}
+      {#if scope === 'lms'}
+        <SearchResultGroup
+          heading={$t('app.search.command_palette.groups.quick_references')}
+          items={quickReferences}
+          fallbackIcon={ClipboardList}
+          onSelect={handleSelect}
+        />
+      {/if}
       <SearchResultGroup
         heading={$t('app.search.command_palette.groups.courses')}
         items={groupItems('course')}

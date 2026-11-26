@@ -29,3 +29,7 @@ export type LearningAssignmentRow = LearningAssignmentsPage['rows'][number];
 export type LearningDepartment = LearningReport['snapshot']['departments'][number];
 export type LearningBatch = LearningReport['snapshot']['batches'][number];
 export type LearningState = LearningAssignmentRow['state'];
+
+export type CourseFeedbackReportRequest = (typeof classroomio.dash)['learning-analytics']['course-feedback']['$get'];
+export type CourseFeedbackReport = Extract<InferResponseType<CourseFeedbackReportRequest>, { success: true }>['data'];
+export type CourseFeedbackQuarter = '0' | '1' | '2' | '3';

@@ -3,11 +3,11 @@
   import TargetIcon from '@lucide/svelte/icons/target';
 
   import { t } from '$lib/utils/functions/translations';
-  import type { PracticeCallScenario } from '$features/practice/utils/types';
+  import type { ScenarioBrief } from '$features/practice/utils/types';
   import { skillLevelKey } from '$features/skills/utils/skill-levels';
 
   interface Props {
-    scenario: PracticeCallScenario;
+    scenario: ScenarioBrief;
     /** Skills the call is graded on. */
     skills?: { id: string; name: string }[];
     passLevel?: number | null;
@@ -16,7 +16,7 @@
   let { scenario, skills = [], passLevel = null }: Props = $props();
 </script>
 
-<section class="ui:bg-card rounded-2xl border p-5">
+<section class="ui:bg-card min-w-0 rounded-2xl border p-5 wrap-break-word">
   <p class="text-sm font-semibold">{$t('practice.brief.title')}</p>
   <p class="ui:text-muted-foreground mt-3 text-sm leading-relaxed whitespace-pre-line">{scenario.persona}</p>
 

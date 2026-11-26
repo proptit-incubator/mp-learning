@@ -1,4 +1,5 @@
 import {
+  listMyOpenPracticeAssignments,
   listOpenPracticeAssignments,
   listPracticeScenarioProgress,
   listPublishedPracticeScenarios
@@ -21,6 +22,12 @@ import type { TSkillRatingSource } from '@cio/utils/validation/skills';
 const RECOMMENDATION_LIMIT = 3;
 const RECENT_PASS_DAYS = 7;
 const DAY_MS = 86_400_000;
+
+const ASSIGNMENT_PREVIEW_LIMIT = 3;
+
+export async function getMyPracticeAssignments(orgId: string, profileId: string, limit = ASSIGNMENT_PREVIEW_LIMIT) {
+  return listMyOpenPracticeAssignments(orgId, profileId, limit);
+}
 
 /**
  * Everything the learner's practice page shows: scenarios with the skills they assess and the learner's own

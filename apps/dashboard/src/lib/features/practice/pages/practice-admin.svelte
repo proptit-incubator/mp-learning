@@ -1,23 +1,28 @@
 <script lang="ts">
-  import { onDestroy, onMount } from 'svelte';
-  import { goto } from '$app/navigation';
+  import { onDestroy, onMount, untrack } from 'svelte';
+  import { goto, replaceState } from '$app/navigation';
+  import { resolve } from '$app/paths';
+  import { page } from '$app/state';
   import * as DropdownMenu from '@cio/ui/base/dropdown-menu';
   import * as Page from '@cio/ui/base/page';
+  import * as Select from '@cio/ui/base/select';
   import * as Table from '@cio/ui/base/table';
   import * as UnderlineTabs from '@cio/ui/custom/underline-tabs';
   import { Badge } from '@cio/ui/base/badge';
   import { Button } from '@cio/ui/base/button';
+  import { Input } from '@cio/ui/base/input';
+  import { Label } from '@cio/ui/base/label';
   import { Skeleton } from '@cio/ui/base/skeleton';
   import { Switch } from '@cio/ui/base/switch';
   import { Empty } from '@cio/ui/custom/empty';
   import { IconButton } from '@cio/ui/custom/icon-button';
   import EllipsisVerticalIcon from '@lucide/svelte/icons/ellipsis-vertical';
   import PhoneCallIcon from '@lucide/svelte/icons/phone-call';
+  import SearchIcon from '@lucide/svelte/icons/search';
   import { isMobileStore } from '@cio/ui/hooks/is-mobile.svelte';
 
   import { DeleteModal } from '$features/ui';
   import { currentOrg } from '$lib/utils/store/org';
-  import { calDateDiff } from '$lib/utils/functions/date';
   import { t } from '$lib/utils/functions/translations';
   import { practiceApi } from '$features/practice/api/practice.svelte';
   import { skillsApi } from '$features/skills/api/skills.svelte';
@@ -33,36 +38,89 @@
     PracticeStatsOverview,
     ScenarioFormDialog
   } from '$features/practice/components';
-  import { formatCallDuration, scoreToneClass } from '$features/practice/utils/practice-utils';
-  import type { ManagedPracticeScenario, PracticeScenarioDraft } from '$features/practice/utils/types';
+  import PracticeResults from '$features/practice/components/practice-results.svelte';
+  import { scenarioToDraft, scoreToneClass } from '$features/practice/utils/practice-utils';
+  import { DEFAULT_SCENARIO_LIBRARY_FILTERS, filterScenarioLibrary } from '$features/practice/utils/scenario-library';
+  import {
+    PRACTICE_RESULTS_QUERY_KEYS,
+    practiceResultsSearch,
+    readPracticeResultsSelection
+  } from '$features/practice/utils/practice-results-context';
+  import type {
+    ManagedPracticeScenario,
+    PracticeResultsFilters,
+    PracticeResultsMode,
+    PracticeScenarioDraft,
+    ScenarioLibraryFilters,
+    ScenarioFormMode
+  } from '$features/practice/utils/types';
 
-  let activeTab = $state('scenarios');
+  const resultsSelection = $derived(readPracticeResultsSelection(page.url.searchParams));
+  let activeTab = $state(untrack(() => (resultsSelection ? 'results' : 'scenarios')));
   let isFormOpen = $state(false);
   let formKey = $state(0);
   let editingScenario = $state<ManagedPracticeScenario | null>(null);
   let formDraft = $state<PracticeScenarioDraft | null>(null);
+  let formMode = $state<ScenarioFormMode>('manual');
   let deletingScenario = $state<ManagedPracticeScenario | null>(null);
   let isDeleteOpen = $state(false);
   let loadedOrgId = '';
+  let filters = $state<ScenarioLibraryFilters>({ ...DEFAULT_SCENARIO_LIBRARY_FILTERS });
+  let searchDraft = $state('');
+  let isComposing = false;
 
-  let onlyPendingReview = $state(false);
-
-  const pendingResults = $derived(
-    (practiceApi.results ?? []).filter((result) => result.status === 'ENDED' && !result.reviewedAt)
+  const managedScenarios = $derived(
+    $currentOrg.id && practiceApi.managedScenariosOrgId === $currentOrg.id ? practiceApi.managedScenarios : null
   );
-  const visibleResults = $derived(onlyPendingReview ? pendingResults : (practiceApi.results ?? []));
-  const skillNames = $derived(new Map((skillsApi.skills ?? []).map((skill) => [skill.id, skill.name])));
+  const skillsReady = $derived(Boolean($currentOrg.id) && skillsApi.skillsOrgId === $currentOrg.id);
+  const skillOptions = $derived(
+    skillsReady ? [...(skillsApi.skills ?? [])].sort((a, b) => a.name.localeCompare(b.name, 'vi')) : []
+  );
+  const skillNames = $derived(new Map(skillOptions.map((skill) => [skill.id, skill.name])));
+  const visibleScenarios = $derived(filterScenarioLibrary(managedScenarios ?? [], filters));
+  const hasFilters = $derived(
+    Boolean(searchDraft || filters.publication !== 'ALL' || filters.difficulty !== 'ALL' || filters.skillId)
+  );
+  const publicationOptions = [
+    { value: 'ALL', labelKey: 'practice.admin.library.all_publications' },
+    { value: 'PUBLISHED', labelKey: 'practice.admin.library.published' },
+    { value: 'DRAFT', labelKey: 'practice.admin.library.draft' }
+  ] as const;
+  const difficultyOptions = [
+    { value: 'ALL', labelKey: 'practice.admin.library.all_difficulties' },
+    { value: 'EASY', labelKey: 'practice.difficulty.easy' },
+    { value: 'MEDIUM', labelKey: 'practice.difficulty.medium' },
+    { value: 'HARD', labelKey: 'practice.difficulty.hard' }
+  ] as const;
 
   $effect(() => {
     const organizationId = $currentOrg.id;
-    if (!organizationId || organizationId === loadedOrgId) return;
+    if (organizationId === loadedOrgId) return;
 
+    const previousOrgId = loadedOrgId;
     loadedOrgId = organizationId;
-    void practiceApi.listManagedScenarios();
-    void practiceApi.listResults();
-    void skillsApi.listSkills();
-    if (!practiceApi.capabilities) void practiceApi.loadCapabilities();
+    untrack(() => {
+      resetFilters();
+      if (previousOrgId) {
+        isFormOpen = false;
+        editingScenario = null;
+        formDraft = null;
+        isDeleteOpen = false;
+        deletingScenario = null;
+      }
+      if (!organizationId) return;
+
+      void practiceApi.listManagedScenarios();
+      void skillsApi.listSkills(true);
+      if (!practiceApi.capabilities) void practiceApi.loadCapabilities();
+    });
   });
+
+  function resetFilters() {
+    searchDraft = '';
+    isComposing = false;
+    Object.assign(filters, DEFAULT_SCENARIO_LIBRARY_FILTERS);
+  }
 
   sidePanel.register(practiceAssistantPanelDefinition);
 
@@ -83,21 +141,35 @@
     openAssistant();
   }
 
-  function openForm(scenario: ManagedPracticeScenario | null, draft: PracticeScenarioDraft | null = null) {
+  function openForm(
+    scenario: ManagedPracticeScenario | null,
+    draft: PracticeScenarioDraft | null = null,
+    mode: ScenarioFormMode = 'manual'
+  ) {
     practiceApi.resetErrors();
     editingScenario = scenario;
     formDraft = draft;
+    formMode = mode;
     formKey += 1;
     isFormOpen = true;
   }
 
   function openAssistantDraft() {
     const draftCopy = { ...scenarioAssistant.draft };
-    openForm(scenarioAssistant.scenario, draftCopy);
+    openForm(scenarioAssistant.scenario, draftCopy, 'assistant');
   }
 
-  function handleFormSaved(title: string) {
-    if (formDraft) scenarioAssistant.finish(title);
+  function openDuplicate(scenario: ManagedPracticeScenario) {
+    if (!skillsReady) return;
+
+    const draft = scenarioToDraft(scenario);
+    const activeSkillIds = new Set(
+      (skillsApi.skills ?? []).filter((skill) => skill.status === 'ACTIVE').map((skill) => skill.id)
+    );
+    draft.title = t.get('practice.admin.form.copy_title', { title: draft.title }).slice(0, 160);
+    draft.skillIds = scenario.skillIds.filter((id) => activeSkillIds.has(id));
+    draft.isPublished = false;
+    openForm(null, draft, 'duplicate');
   }
 
   function askDelete(scenario: ManagedPracticeScenario) {
@@ -119,13 +191,34 @@
     const successKey = isPublished ? 'practice.admin.snackbar.published' : 'practice.admin.snackbar.unpublished';
     void practiceApi.updateScenario(scenario.id, { isPublished }, successKey);
   }
+
+  function updateResultsSelection(mode: PracticeResultsMode | null, pendingPage = 1, filters: PracticeResultsFilters = {}) {
+    const url = new URL(page.url);
+    for (const key of PRACTICE_RESULTS_QUERY_KEYS) url.searchParams.delete(key);
+    if (mode) {
+      for (const [key, value] of new URLSearchParams(practiceResultsSearch(mode, pendingPage, filters))) {
+        url.searchParams.set(key, value);
+      }
+    }
+
+    if (url.search === page.url.search) return;
+
+    replaceState(resolve(`${url.pathname}${url.search}${url.hash}`, {}), page.state);
+  }
+
+  function selectTab(value: string) {
+    activeTab = value;
+    if (value === 'results') {
+      updateResultsSelection(resultsSelection?.mode ?? 'pending', resultsSelection?.page ?? 1, resultsSelection?.filters);
+    } else updateResultsSelection(null);
+  }
 </script>
 
 <svelte:head>
   <title>{$t('practice.admin.title')}</title>
 </svelte:head>
 
-<Page.Root class="w-full">
+<Page.Root class="w-full min-w-0">
   <Page.Header>
     <Page.HeaderContent>
       <Page.Title>{$t('practice.admin.title')}</Page.Title>
@@ -148,17 +241,92 @@
 
   <Page.Body>
     {#snippet child()}
-      <UnderlineTabs.Root bind:value={activeTab} class="min-w-0">
+      <UnderlineTabs.Root value={activeTab} onValueChange={selectTab} class="min-w-0">
         <UnderlineTabs.List>
           <UnderlineTabs.Trigger value="scenarios">{$t('practice.admin.tabs.scenarios')}</UnderlineTabs.Trigger>
           <UnderlineTabs.Trigger value="results">{$t('practice.admin.tabs.results')}</UnderlineTabs.Trigger>
           <UnderlineTabs.Trigger value="stats">{$t('practice.admin.tabs.stats')}</UnderlineTabs.Trigger>
         </UnderlineTabs.List>
 
-        <UnderlineTabs.Content value="scenarios" class="mt-4">
-          {#if practiceApi.managedScenarios === null}
+        <UnderlineTabs.Content value="scenarios" class="mt-4 min-w-0">
+          {#if managedScenarios === null}
             <Skeleton class="h-48 w-full rounded-md" />
-          {:else if practiceApi.managedScenarios.length === 0}
+          {:else}
+            <div class="mb-4 flex min-w-0 flex-col gap-3">
+              <div class="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                <div class="grid min-w-0 gap-1.5">
+                  <Label for="practice-scenario-search">{$t('practice.admin.library.search')}</Label>
+                  <Input
+                    id="practice-scenario-search"
+                    data-testid="practice-scenario-search"
+                    type="search"
+                    placeholder={$t('practice.admin.library.search_placeholder')}
+                    bind:value={searchDraft}
+                    oncompositionstart={() => (isComposing = true)}
+                    oncompositionend={(event) => {
+                      isComposing = false;
+                      filters.search = event.currentTarget.value;
+                    }}
+                    oninput={(event) => {
+                      if (!isComposing && (!(event instanceof InputEvent) || !event.isComposing)) {
+                        filters.search = event.currentTarget.value;
+                      }
+                    }}
+                  />
+                </div>
+                <div class="grid min-w-0 gap-1.5">
+                  <Label for="practice-scenario-publication">{$t('practice.admin.library.publication')}</Label>
+                  <Select.Root type="single" bind:value={filters.publication}>
+                    <Select.Trigger id="practice-scenario-publication" class="w-full max-w-full">
+                      {$t(publicationOptions.find((option) => option.value === filters.publication)?.labelKey ?? 'practice.admin.library.all_publications')}
+                    </Select.Trigger>
+                    <Select.Content>
+                      {#each publicationOptions as option (option.value)}
+                        <Select.Item value={option.value}>{$t(option.labelKey)}</Select.Item>
+                      {/each}
+                    </Select.Content>
+                  </Select.Root>
+                </div>
+                <div class="grid min-w-0 gap-1.5">
+                  <Label for="practice-scenario-difficulty">{$t('practice.admin.table.difficulty')}</Label>
+                  <Select.Root type="single" bind:value={filters.difficulty}>
+                    <Select.Trigger id="practice-scenario-difficulty" class="w-full max-w-full">
+                      {$t(difficultyOptions.find((option) => option.value === filters.difficulty)?.labelKey ?? 'practice.admin.library.all_difficulties')}
+                    </Select.Trigger>
+                    <Select.Content>
+                      {#each difficultyOptions as option (option.value)}
+                        <Select.Item value={option.value}>{$t(option.labelKey)}</Select.Item>
+                      {/each}
+                    </Select.Content>
+                  </Select.Root>
+                </div>
+                <div class="grid min-w-0 gap-1.5">
+                  <Label for="practice-scenario-skill">{$t('practice.admin.library.linked_skill')}</Label>
+                  <Select.Root type="single" bind:value={filters.skillId} disabled={!skillsReady}>
+                    <Select.Trigger id="practice-scenario-skill" class="w-full max-w-full">
+                      {skillNames.get(filters.skillId) ?? $t('practice.catalog.all_skills')}
+                    </Select.Trigger>
+                    <Select.Content>
+                      <Select.Item value="">{$t('practice.catalog.all_skills')}</Select.Item>
+                      {#each skillOptions as skill (skill.id)}
+                        <Select.Item value={skill.id}>{skill.name}</Select.Item>
+                      {/each}
+                    </Select.Content>
+                  </Select.Root>
+                </div>
+              </div>
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <p class="ui:text-muted-foreground text-sm tabular-nums" role="status" data-testid="practice-scenario-count">
+                  {$t('practice.admin.library.count', { count: visibleScenarios.length, total: managedScenarios.length })}
+                </p>
+                <Button variant="outline" size="sm" onclick={resetFilters} disabled={!hasFilters} testId="practice-scenario-reset">
+                  {$t('practice.admin.library.reset')}
+                </Button>
+              </div>
+            </div>
+          {/if}
+
+          {#if managedScenarios !== null && managedScenarios.length === 0}
             <Empty
               title={$t('practice.admin.empty.title')}
               description={$t('practice.admin.empty.description')}
@@ -176,8 +344,18 @@
                 <Button onclick={() => openForm(null)}>{$t('practice.admin.add')}</Button>
               </div>
             </Empty>
-          {:else}
-            <div class="ui:bg-card rounded-xl border">
+          {:else if managedScenarios !== null && visibleScenarios.length === 0}
+            <Empty
+              title={$t('practice.admin.library.no_matches')}
+              description={$t('practice.admin.library.no_matches_description')}
+              icon={SearchIcon}
+              variant="page"
+              data-testid="practice-scenario-no-matches"
+            >
+              <Button variant="outline" onclick={resetFilters}>{$t('practice.admin.library.reset')}</Button>
+            </Empty>
+          {:else if managedScenarios !== null}
+            <div class="ui:bg-card min-w-0 rounded-xl border">
               <Table.Root>
                 <Table.Header>
                   <Table.Row>
@@ -190,7 +368,7 @@
                   </Table.Row>
                 </Table.Header>
                 <Table.Body>
-                  {#each practiceApi.managedScenarios as scenario (scenario.id)}
+                  {#each visibleScenarios as scenario (scenario.id)}
                     <Table.Row>
                       <Table.Cell>
                         <Button
@@ -252,6 +430,9 @@
                             <DropdownMenu.Item onclick={() => editWithAssistant(scenario)}>
                               {$t('practice.admin.actions.edit_with_ai')}
                             </DropdownMenu.Item>
+                            <DropdownMenu.Item disabled={!skillsReady} onclick={() => openDuplicate(scenario)}>
+                              {$t('practice.admin.actions.duplicate')}
+                            </DropdownMenu.Item>
                             <DropdownMenu.Item onclick={() => goto(`/lms/practice/${scenario.id}`)}>
                               {$t('practice.admin.actions.try')}
                             </DropdownMenu.Item>
@@ -270,96 +451,14 @@
           {/if}
         </UnderlineTabs.Content>
 
-        <UnderlineTabs.Content value="results" class="mt-4">
-          {#if practiceApi.results === null}
-            <Skeleton class="h-48 w-full rounded-md" />
-          {:else if practiceApi.results.length === 0}
-            <p class="ui:text-muted-foreground rounded-md border border-dashed px-4 py-10 text-center text-sm">
-              {$t('practice.admin.results_empty')}
-            </p>
-          {:else}
-            <div class="mb-3 flex gap-1 border-b" role="tablist">
-              {#each [false, true] as pending (pending)}
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={onlyPendingReview === pending}
-                  class="-mb-px border-b-2 px-3 py-2 text-sm {onlyPendingReview === pending
-                    ? 'ui:border-primary font-medium'
-                    : 'ui:text-muted-foreground ui:hover:text-foreground border-transparent'}"
-                  onclick={() => (onlyPendingReview = pending)}
-                >
-                  {$t(pending ? 'practice.admin.results.pending' : 'practice.status.all')}
-                  <span class="ui:text-muted-foreground ml-1 text-xs tabular-nums">
-                    {pending ? pendingResults.length : practiceApi.results.length}
-                  </span>
-                </button>
-              {/each}
-            </div>
-            <div class="ui:bg-card rounded-xl border">
-              <Table.Root>
-                <Table.Header>
-                  <Table.Row>
-                    <Table.Head>{$t('practice.admin.table.employee')}</Table.Head>
-                    <Table.Head>{$t('practice.admin.table.scenario')}</Table.Head>
-                    <Table.Head class="text-right">{$t('practice.admin.table.score')}</Table.Head>
-                    <Table.Head class="text-right">{$t('practice.admin.table.duration')}</Table.Head>
-                    <Table.Head>{$t('practice.admin.table.date')}</Table.Head>
-                    <Table.Head class="text-right">{$t('practice.admin.table.view')}</Table.Head>
-                  </Table.Row>
-                </Table.Header>
-                <Table.Body>
-                  {#each visibleResults as result (result.id)}
-                    <Table.Row>
-                      <Table.Cell>
-                        <p class="text-sm font-medium">{result.learnerName}</p>
-                        <p class="ui:text-muted-foreground text-xs">{result.learnerEmail ?? ''}</p>
-                      </Table.Cell>
-                      <Table.Cell>
-                        <p class="max-w-[280px] truncate text-sm">{result.scenarioTitle}</p>
-                        <DifficultyIndicator difficulty={result.difficulty} />
-                      </Table.Cell>
-                      <Table.Cell
-                        class="text-right font-semibold tabular-nums {scoreToneClass(
-                          result.reviewScore ?? result.score
-                        )}"
-                      >
-                        {#if result.status === 'ACTIVE'}
-                          <span class="ui:text-muted-foreground text-xs font-normal">
-                            {$t('practice.history.in_progress')}
-                          </span>
-                        {:else}
-                          {result.reviewScore ?? result.score ?? '—'}
-                          <span class="ui:text-muted-foreground block text-xs font-normal">
-                            {#if result.passed !== null}
-                              {$t(result.passed ? 'practice.status.passed' : 'practice.status.not_passed')}
-                            {/if}
-                            {#if result.reviewedAt}· {$t('practice.admin.table.reviewed')}{/if}
-                          </span>
-                        {/if}
-                      </Table.Cell>
-                      <Table.Cell class="text-right tabular-nums">
-                        {result.durationSeconds === null ? '—' : formatCallDuration(result.durationSeconds)}
-                      </Table.Cell>
-                      <Table.Cell class="ui:text-muted-foreground text-sm">{calDateDiff(result.startedAt)}</Table.Cell>
-                      <Table.Cell class="text-right">
-                        <Button
-                          size="xs"
-                          variant={result.status === 'ENDED' && !result.reviewedAt ? 'default' : 'outline'}
-                          href={`/practice/calls/${result.id}`}
-                        >
-                          {$t(
-                            result.status === 'ENDED' && !result.reviewedAt
-                              ? 'practice.admin.results.review'
-                              : 'practice.admin.table.view'
-                          )}
-                        </Button>
-                      </Table.Cell>
-                    </Table.Row>
-                  {/each}
-                </Table.Body>
-              </Table.Root>
-            </div>
+        <UnderlineTabs.Content value="results" class="mt-4 min-w-0">
+          {#if activeTab === 'results'}
+            <PracticeResults
+              initialMode={resultsSelection?.mode ?? 'pending'}
+              initialPage={resultsSelection?.page ?? 1}
+              initialFilters={resultsSelection?.filters ?? {}}
+              onSelectionChange={updateResultsSelection}
+            />
           {/if}
         </UnderlineTabs.Content>
 
@@ -379,7 +478,8 @@
       bind:open={isFormOpen}
       scenario={editingScenario}
       initialDraft={formDraft}
-      onSaved={handleFormSaved}
+      mode={formMode}
+      onSaved={formMode === 'assistant' ? (title) => scenarioAssistant.finish(title) : undefined}
       voices={practiceApi.capabilities?.voices ?? []}
       defaultVoice={practiceApi.capabilities?.defaultVoice ?? ''}
     />

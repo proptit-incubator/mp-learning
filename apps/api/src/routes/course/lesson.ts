@@ -40,8 +40,10 @@ import { evaluateCourseCertification } from '@api/services/course/completion';
 import { ContentType } from '@cio/utils/constants';
 
 import { Hono } from '@api/utils/hono';
-import { ZLessonDownloadContent } from '@cio/utils/validation/course';
+import { ZLessonDownloadContent, ZLiveTrainingRsvpParam, ZLiveTrainingRsvpUpdate } from '@cio/utils/validation/course';
 import { authMiddleware } from '@api/middlewares/auth';
+import { orgMemberMiddleware } from '@api/middlewares/org-member';
+import { getLiveTrainingRsvp, setLiveTrainingRsvp } from '@api/services/course/live-training-rsvp';
 import { courseMemberMiddleware } from '@api/middlewares/course-member';
 import { courseTeamMemberMiddleware } from '@api/middlewares/course-team-member';
 import { courseContentScopeMiddleware } from '@api/middlewares/course-content-scope';
@@ -54,6 +56,43 @@ import { lessonLanguageRouter } from '@api/routes/course/lesson-language';
 import { zValidator } from '@hono/zod-validator';
 
 export const lessonRouter = new Hono()
+  .get(
+    '/:lessonId/rsvp',
+    authMiddleware,
+    orgMemberMiddleware,
+    zValidator('param', ZLiveTrainingRsvpParam),
+    async (c) => {
+      try {
+        const { courseId, lessonId } = c.req.valid('param');
+        const organizationId = c.get('orgId')!;
+        const profileId = c.get('user')!.id;
+        const data = await getLiveTrainingRsvp({ organizationId, courseId, lessonId, profileId });
+        c.header('Cache-Control', 'private, no-store');
+        return c.json({ success: true, data }, 200);
+      } catch (error) {
+        return handleError(c, error, 'Failed to get live session RSVP');
+      }
+    }
+  )
+  .put(
+    '/:lessonId/rsvp',
+    authMiddleware,
+    orgMemberMiddleware,
+    zValidator('param', ZLiveTrainingRsvpParam),
+    zValidator('json', ZLiveTrainingRsvpUpdate),
+    async (c) => {
+      try {
+        const { courseId, lessonId } = c.req.valid('param');
+        const organizationId = c.get('orgId')!;
+        const profileId = c.get('user')!.id;
+        const data = await setLiveTrainingRsvp({ organizationId, courseId, lessonId, profileId }, c.req.valid('json'));
+        c.header('Cache-Control', 'private, no-store');
+        return c.json({ success: true, data }, 200);
+      } catch (error) {
+        return handleError(c, error, 'Failed to update live session RSVP');
+      }
+    }
+  )
   // Lesson CRUD routes
   .get('/', authMiddleware, courseMemberMiddleware, zValidator('query', ZLessonListQuery), async (c) => {
     try {

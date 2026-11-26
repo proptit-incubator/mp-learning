@@ -7,7 +7,8 @@ import {
   parseCourseListNext,
   type CourseListFilters
 } from '$features/course/utils/course-list-filters';
-import { classroomio, getApiHeaders } from '$lib/utils/services/api';
+import { classroomio, getApiHeaders, type InferResponseType } from '$lib/utils/services/api';
+import type { EmployeeAccessRequest } from '$features/employees/utils/types';
 import { safeServerApi } from '$lib/utils/services/api/server';
 
 import { PUBLIC_IS_SELFHOSTED } from '$env/static/public';
@@ -82,6 +83,7 @@ export const load = async ({ parent, locals, cookies, url }) => {
   if (!orgId || !locals.user?.id) {
     return {
       courses: [],
+      canManageQuickReferenceReviews: false,
       activeTags: [],
       tagGroups: [],
       pagination: {
@@ -98,9 +100,12 @@ export const load = async ({ parent, locals, cookies, url }) => {
   const next = parseCourseListNext(url.searchParams);
   const headers = getApiHeaders(cookies, orgId);
   const apiStart = performance.now();
-  const [{ courses, pagination }, tagsResult] = await Promise.all([
+  const [{ courses, pagination }, tagsResult, accessResult] = await Promise.all([
     fetchOrganizationCoursesPages(headers, filters, next),
-    safeServerApi<GetTagGroupsSuccess>(() => classroomio.organization.tags.$get({}, headers))
+    safeServerApi<GetTagGroupsSuccess>(() => classroomio.organization.tags.$get({}, headers)),
+    safeServerApi<Extract<InferResponseType<EmployeeAccessRequest>, { success: true }>>(() =>
+      classroomio.employees.access.$get({}, headers)
+    )
   ]);
 
   const apiMs = Math.round((performance.now() - apiStart) * 100) / 100;
@@ -113,6 +118,7 @@ export const load = async ({ parent, locals, cookies, url }) => {
 
   return {
     courses,
+    canManageQuickReferenceReviews: accessResult.ok && Boolean(accessResult.body.data?.canManageCourses),
     activeTags: filters.tags,
     tagGroups,
     pagination: {

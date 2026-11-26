@@ -47,6 +47,7 @@
   let sessionWallClock = $state('');
   let sessionTimezone = $state(getBrowserTimezone());
   let sessionDurationMinutes = $state<number | null>(DEFAULT_SESSION_DURATION_MINUTES);
+  let sessionConfirmationCapacity = $state<number | null>(null);
   let sessionRecordingUrl = $state('');
   let recordingUrlError = $state('');
   let sessionInitializedFor = $state<string | null>(null);
@@ -62,6 +63,7 @@
     sessionCallUrl = lesson.callUrl ?? '';
     sessionWallClock = instantToZonedWallClock(lesson.lessonAt, tz);
     sessionDurationMinutes = lesson.sessionDurationMinutes ?? DEFAULT_SESSION_DURATION_MINUTES;
+    sessionConfirmationCapacity = lesson.sessionConfirmationCapacity ?? null;
     sessionRecordingUrl = lesson.recordingUrl ?? '';
     recordingUrlError = '';
     sessionInitializedFor = lesson.id;
@@ -88,6 +90,7 @@
 
     return (
       (sessionDurationMinutes ?? DEFAULT_SESSION_DURATION_MINUTES) !== savedDuration ||
+      sessionConfirmationCapacity !== (lessonApi.lesson?.sessionConfirmationCapacity ?? null) ||
       sessionRecordingUrl.trim() !== (lessonApi.lesson?.recordingUrl ?? '')
     );
   }
@@ -117,30 +120,36 @@
   async function persistSession() {
     const courseId = courseApi.course?.id;
     const lessonId = lessonApi.lesson?.id;
-    if (!courseId || !lessonId) return;
+    if (!courseId || !lessonId) return false;
 
     const savedDurationMinutes = lessonApi.lesson?.sessionDurationMinutes ?? null;
     const durationMinutes = sessionDurationMinutes ?? DEFAULT_SESSION_DURATION_MINUTES;
     const isDurationUnchanged = durationMinutes === (savedDurationMinutes ?? DEFAULT_SESSION_DURATION_MINUTES);
     const durationToSave = isDurationUnchanged ? savedDurationMinutes : durationMinutes;
+    const updateSchedule = scheduleChanged();
+    const callUrl = sessionCallUrl.trim() || null;
+    const lessonAt = computeNewInstant() || null;
+    const recordingUrl = sessionRecordingUrl.trim() || null;
 
     isSavingSession = true;
     try {
-      await lessonApi.update(courseId, lessonId, {
-        callUrl: sessionCallUrl.trim() || null,
-        lessonAt: computeNewInstant() || null,
+      const saved = await lessonApi.update(courseId, lessonId, {
+        ...(updateSchedule ? { callUrl, lessonAt } : {}),
         sessionDurationMinutes: durationToSave,
-        recordingUrl: sessionRecordingUrl.trim() || null
+        sessionConfirmationCapacity,
+        recordingUrl
       });
+      if (!saved) return false;
 
       const currentTz = courseApi.course?.metadata?.sessionTimezone || '';
-      if (sessionTimezone && sessionTimezone !== currentTz) {
+      if (updateSchedule && sessionTimezone && sessionTimezone !== currentTz) {
         await courseApi.update(courseId, {
           metadata: { ...(courseApi.course?.metadata ?? {}), sessionTimezone }
         });
       }
 
       sessionInitializedFor = null; // re-sync baselines from refreshed lesson/course
+      return true;
     } finally {
       isSavingSession = false;
     }
@@ -169,14 +178,16 @@
       return;
     }
 
-    await persistSession();
-    toast.success(t.get('course.navItem.lessons.session.saved'));
+    if (await persistSession()) {
+      toast.success(t.get('course.navItem.lessons.session.saved'));
+    }
   }
 
   async function confirmSaveAndNotify() {
     confirmOpen = false;
-    await persistSession();
-    await notifySessionUpdate();
+    if (await persistSession()) {
+      await notifySessionUpdate();
+    }
   }
 
   $effect(() => {
@@ -309,6 +320,20 @@
           helperMessage={$t('course.navItem.lessons.session.duration_helper')}
           bind:value={sessionDurationMinutes}
           testId="lesson-session-duration"
+        />
+      </Field.Field>
+
+      <Field.Field>
+        <NumberField
+          integer
+          allowEmpty
+          min={1}
+          max={500}
+          label={$t('course.navItem.lessons.session.confirmation_capacity_label')}
+          helperMessage={$t('course.navItem.lessons.session.confirmation_capacity_helper')}
+          placeholder={$t('course.navItem.lessons.session.confirmation_capacity_unlimited')}
+          bind:value={sessionConfirmationCapacity}
+          testId="lesson-session-confirmation-capacity"
         />
       </Field.Field>
 

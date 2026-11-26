@@ -2,7 +2,7 @@ import * as schema from '@db/schema';
 
 import { and, eq, or, sql, type SQL } from 'drizzle-orm';
 
-import { db } from '@db/drizzle';
+import { db, type DbOrTxClient } from '@db/drizzle';
 
 /** A member reference is either a literal id or a column correlated to the outer row. */
 export type ExerciseCompletionMember = { profileId: string | SQL<string> } | { groupMemberId: string | SQL<string> };
@@ -91,9 +91,9 @@ export type ExerciseProgressionPolicy = {
   isUnlocked: boolean | null;
 };
 
-export async function getLessonProgressionPolicies(courseId: string): Promise<LessonProgressionPolicy[]> {
+export async function getLessonProgressionPolicies(courseId: string, client: DbOrTxClient = db): Promise<LessonProgressionPolicy[]> {
   try {
-    return db
+    return client
       .select({
         id: schema.lesson.id,
         completionPolicy: schema.lesson.completionPolicy,
@@ -110,9 +110,9 @@ export async function getLessonProgressionPolicies(courseId: string): Promise<Le
   }
 }
 
-export async function getExerciseProgressionPolicies(courseId: string): Promise<ExerciseProgressionPolicy[]> {
+export async function getExerciseProgressionPolicies(courseId: string, client: DbOrTxClient = db): Promise<ExerciseProgressionPolicy[]> {
   try {
-    return db
+    return client
       .select({
         id: schema.exercise.id,
         completionPolicy: schema.exercise.completionPolicy,
@@ -151,9 +151,13 @@ export async function isExerciseCompletedForMember(exerciseId: string, groupMemb
  * Returns the exercise IDs one group member has completed in a course.
  * For a whole course roster use `getBatchCompletedExerciseIdsForMembers` instead.
  */
-export async function getCompletedExerciseIdsForMember(courseId: string, groupMemberId: string): Promise<Set<string>> {
+export async function getCompletedExerciseIdsForMember(
+  courseId: string,
+  groupMemberId: string,
+  client: DbOrTxClient = db
+): Promise<Set<string>> {
   try {
-    const rows = await db
+    const rows = await client
       .select({ id: schema.exercise.id })
       .from(schema.exercise)
       .leftJoin(schema.lesson, eq(schema.exercise.lessonId, schema.lesson.id))
@@ -171,9 +175,13 @@ export async function getCompletedExerciseIdsForMember(courseId: string, groupMe
   }
 }
 
-export async function getCompletedLessonIdsForProfile(courseId: string, profileId: string): Promise<Set<string>> {
+export async function getCompletedLessonIdsForProfile(
+  courseId: string,
+  profileId: string,
+  client: DbOrTxClient = db
+): Promise<Set<string>> {
   try {
-    const rows = await db
+    const rows = await client
       .select({ lessonId: schema.lessonCompletion.lessonId })
       .from(schema.lessonCompletion)
       .innerJoin(schema.lesson, eq(schema.lessonCompletion.lessonId, schema.lesson.id))

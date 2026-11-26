@@ -374,6 +374,7 @@ export class PracticeCallController {
 
     this.mic = mic;
     this.micOn = true;
+    if (this.notice === 'MIC_DENIED') this.notice = null;
     this.sendJson({ type: 'mic', on: true });
   }
 

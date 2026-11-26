@@ -40,10 +40,18 @@
     callUrl: string;
     lessonAt: string;
     labels: LiveSessionLabels;
+    locale?: string;
     timezone?: string | null;
     durationMinutes?: number;
     recordingUrl?: string | null;
     status?: 'live' | 'upcoming' | 'ended';
+    internalCalendar?: {
+      courseId: string;
+      lessonId: string;
+      downloadLabel: string;
+      summary: string;
+      help: string;
+    };
   }
 
   let {
@@ -51,10 +59,12 @@
     callUrl,
     lessonAt,
     labels,
+    locale = 'en-US',
     timezone = null,
     durationMinutes = 60,
     recordingUrl = null,
-    status: statusOverride = undefined
+    status: statusOverride = undefined,
+    internalCalendar
   }: Props = $props();
 
   let now = $state(Date.now());
@@ -66,14 +76,16 @@
   const status = $derived(statusOverride ?? (now < startMs ? 'upcoming' : now < endMs ? 'live' : 'ended'));
 
   const tz = $derived(timezone || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC');
+  const language = $derived(locale.split('-')[0]);
   const dateLabel = $derived(
-    new Intl.DateTimeFormat('en-US', {
+    new Intl.DateTimeFormat(locale, {
       timeZone: tz,
-      month: 'short',
-      day: 'numeric',
+      month: language === 'vi' ? '2-digit' : 'short',
+      day: language === 'vi' ? '2-digit' : 'numeric',
       year: 'numeric',
-      hour: 'numeric',
+      hour: language === 'vi' ? '2-digit' : 'numeric',
       minute: '2-digit',
+      hourCycle: language === 'vi' ? 'h23' : undefined,
       timeZoneName: 'short'
     }).format(new Date(lessonAt))
   );
@@ -98,10 +110,14 @@
     const hours = Math.floor(secs / 3600);
     secs -= hours * 3600;
     const mins = Math.floor(secs / 60);
+    const formatUnit = (value: number, unit: 'day' | 'hour' | 'minute') =>
+      language === 'en'
+        ? `${value}${unit[0]}`
+        : new Intl.NumberFormat(locale, { style: 'unit', unit, unitDisplay: 'long' }).format(value);
     const parts: string[] = [];
-    if (days) parts.push(`${days}d`);
-    if (hours || days) parts.push(`${hours}h`);
-    parts.push(`${mins}m`);
+    if (days) parts.push(formatUnit(days, 'day'));
+    if (hours || days) parts.push(formatUnit(hours, 'hour'));
+    parts.push(formatUnit(mins, 'minute'));
     return parts.join(' ');
   }
 
@@ -121,11 +137,75 @@
   }
 
   function icsEscape(value: string): string {
-    return value.replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
+    return value.replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r\n|\r|\n/g, '\\n');
+  }
+
+  function foldIcsLine(line: string): string {
+    const encoder = new TextEncoder();
+    let folded = '';
+    let lineBytes = 0;
+    for (const character of line) {
+      const characterBytes = encoder.encode(character).length;
+      if (lineBytes + characterBytes > 75) {
+        folded += '\r\n ';
+        lineBytes = 1;
+      }
+      folded += character;
+      lineBytes += characterBytes;
+    }
+    return folded;
+  }
+
+  function downloadCalendar(lines: string[]) {
+    const ics = lines.map(foldIcsLine).join('\r\n') + '\r\n';
+    const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'session.ics';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  const canDownloadInternalCalendar = $derived(
+    !!internalCalendar &&
+      uuidPattern.test(internalCalendar.courseId) &&
+      uuidPattern.test(internalCalendar.lessonId) &&
+      Number.isFinite(startMs) &&
+      Number.isFinite(endMs) &&
+      endMs > startMs
+  );
+
+  function downloadInternalCalendar() {
+    if (!internalCalendar || !canDownloadInternalCalendar) return;
+
+    const { origin, protocol } = window.location;
+    if (protocol !== 'https:' && protocol !== 'http:') return;
+
+    const { courseId, lessonId, summary, help } = internalCalendar;
+    const lessonUrl = new URL(`/courses/${courseId}/lessons/${lessonId}`, origin);
+    downloadCalendar([
+      'BEGIN:VCALENDAR',
+      'VERSION:2.0',
+      'PRODID:-//MP Learning//Live Session//EN',
+      'BEGIN:VEVENT',
+      `UID:mp-learning-live-${courseId.toLowerCase()}-${lessonId.toLowerCase()}@mp-learning`,
+      `DTSTAMP:${toIcsUtc(Date.now())}`,
+      `DTSTART:${toIcsUtc(startMs)}`,
+      `DTEND:${toIcsUtc(endMs)}`,
+      `SUMMARY:${icsEscape(summary)}`,
+      `DESCRIPTION:${icsEscape(`${help}\n${lessonUrl.href}`)}`,
+      `URL:${lessonUrl.href}`,
+      'END:VEVENT',
+      'END:VCALENDAR'
+    ]);
   }
 
   function addToCalendar() {
-    const ics = [
+    if (internalCalendar) return;
+
+    downloadCalendar([
       'BEGIN:VCALENDAR',
       'VERSION:2.0',
       'PRODID:-//MP Learning//Live Session//EN',
@@ -144,15 +224,7 @@
       'END:VALARM',
       'END:VEVENT',
       'END:VCALENDAR'
-    ].join('\r\n');
-
-    const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = 'session.ics';
-    link.click();
-    URL.revokeObjectURL(url);
+    ]);
   }
 
   const calendarDetails = $derived(formatUiLabel(uiLabels.live_session_calendar_details, { url: callUrl }));
@@ -192,6 +264,8 @@
   );
 
   function openCalendar(url: string) {
+    if (internalCalendar) return;
+
     window.open(url, '_blank', 'noreferrer');
   }
 </script>
@@ -267,32 +341,55 @@
     <div
       class="ui:text-muted-foreground ui:mt-1 ui:flex ui:flex-wrap ui:items-center ui:gap-x-3 ui:gap-y-0.5 ui:text-xs"
     >
-      <span class="ui:flex ui:items-center ui:gap-1"><ClockIcon size={12} /> {dateLabel}</span>
+      <span class="ui:flex ui:min-w-0 ui:items-center ui:gap-1">
+        <ClockIcon size={12} class="ui:shrink-0" />
+        <time datetime={lessonAt} data-testid="live-session-date">{dateLabel}</time>
+      </span>
       <span class="ui:flex ui:items-center ui:gap-1"><VideoIcon size={12} /> {provider}</span>
     </div>
 
-    <div class="ui:mt-3 ui:flex ui:flex-wrap ui:items-center ui:gap-2">
-      {@render addToCalendarGroup()}
-      <CopyButton text={callUrl} variant="outline" size="xs">
-        {labels.copyLink}
-      </CopyButton>
-    </div>
+    {#if !internalCalendar}
+      <div class="ui:mt-3 ui:flex ui:flex-wrap ui:items-center ui:gap-2">
+        {@render addToCalendarGroup()}
+        <CopyButton text={callUrl} variant="outline" size="xs">
+          {labels.copyLink}
+        </CopyButton>
+      </div>
+    {/if}
 
     <div
-      class="ui:text-muted-foreground ui:border-primary/30 ui:mt-3 ui:flex ui:items-center ui:gap-1.5 ui:border-t ui:pt-2.5 ui:text-xs"
+      class="ui:text-muted-foreground ui:border-primary/30 ui:mt-3 ui:flex ui:flex-wrap ui:items-center ui:gap-1.5 ui:border-t ui:pt-2.5 ui:text-xs"
     >
-      <HourglassIcon size={12} />
-      {labels.startsIn}
-      <span class="ui:text-foreground ui:font-semibold">{startsIn}</span>
+      <span class="ui:flex ui:items-center ui:gap-1.5">
+        <HourglassIcon size={12} class="ui:shrink-0" />
+        {labels.startsIn}
+      </span>
+      <span class="ui:text-foreground ui:min-w-0 ui:font-semibold" data-testid="live-session-countdown">{startsIn}</span>
     </div>
+    {#if internalCalendar && canDownloadInternalCalendar}
+      <div class="ui:mt-2 ui:flex ui:flex-col ui:items-start ui:gap-1 ui:sm:flex-row ui:sm:items-center ui:sm:gap-3">
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          class="ui:min-h-11 ui:text-muted-foreground"
+          testId="live-session-calendar-download"
+          onclick={downloadInternalCalendar}
+        >
+          <CalendarPlusIcon aria-hidden="true" />
+          {internalCalendar.downloadLabel}
+        </Button>
+        <p class="ui:text-muted-foreground ui:text-xs ui:leading-relaxed">{internalCalendar.help}</p>
+      </div>
+    {/if}
   {:else}
     <div class="ui:text-muted-foreground ui:text-[11px] ui:font-semibold ui:tracking-wide ui:uppercase">
       {labels.sessionEnded}
     </div>
     {@render heading()}
     <div class="ui:text-muted-foreground ui:mt-1 ui:flex ui:items-center ui:gap-1 ui:text-xs">
-      <ClockIcon size={12} />
-      {dateLabel}
+      <ClockIcon size={12} class="ui:shrink-0" />
+      <time datetime={lessonAt} data-testid="live-session-date">{dateLabel}</time>
     </div>
 
     {#if recordingUrl}

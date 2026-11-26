@@ -116,6 +116,63 @@ integration('course library on isolated PostgreSQL', () => {
     return { id: profileId, email: userEmail };
   }
 
+  it('keeps bookmarks private, idempotent, newest first and separate from enrollment', async () => {
+    const first = await createCourse({ title: 'First saved' });
+    const second = await createCourse({ title: 'Second saved' });
+    const hidden = await createCourse({ isPublished: false });
+    const foreignOrg = randomUUID();
+    await database.db.insert(database.organization).values({ id: foreignOrg, name: 'Other tenant' });
+    const [foreignGroup] = await database.db
+      .insert(database.group)
+      .values({ organizationId: foreignOrg, name: 'Other library' })
+      .returning();
+    const foreign = await createCourse({ groupId: foreignGroup.id });
+    expect(await services.listCourseLibrary(organizationId, profileId, { saved: '1' })).toEqual({ data: [], total: 0 });
+    await expect(services.setCourseLibrarySaved(organizationId, profileId, hidden.id, true)).rejects.toMatchObject({
+      statusCode: 404
+    });
+    await expect(services.setCourseLibrarySaved(organizationId, profileId, foreign.id, true)).rejects.toMatchObject({
+      statusCode: 404
+    });
+    await services.setCourseLibrarySaved(organizationId, profileId, first.id, true);
+    await database.db
+      .update(database.courseLibrarySave)
+      .set({ savedAt: '2026-04-01T00:00:00.000Z' })
+      .where(database.eq(database.courseLibrarySave.courseId, first.id));
+    await services.setCourseLibrarySaved(organizationId, profileId, second.id, true);
+    await services.setCourseLibrarySaved(organizationId, profileId, first.id, true);
+    const own = await services.listCourseLibrary(organizationId, profileId, { saved: '1' });
+    expect(own.data.map(({ id }) => id)).toEqual([second.id, first.id]);
+    expect(own.data.every(({ saved, isEnrolled }) => saved && !isEnrolled)).toBe(true);
+    expect(await services.listCourseLibrary(organizationId, actorId, { saved: '1' })).toEqual({ data: [], total: 0 });
+    expect(await enrollmentRows(first.id)).toEqual([]);
+    expect(await enrollmentRows(second.id)).toEqual([]);
+    expect(mocks.email).not.toHaveBeenCalled();
+    await database.db
+      .update(database.course)
+      .set({ isPublished: false })
+      .where(database.eq(database.course.id, second.id));
+    expect(
+      (await services.listCourseLibrary(organizationId, profileId, { saved: '1' })).data.map(({ id }) => id)
+    ).toEqual([first.id]);
+    await services.setCourseLibrarySaved(organizationId, profileId, second.id, false);
+    await services.setCourseLibrarySaved(organizationId, profileId, first.id, false);
+    expect(await services.listCourseLibrary(organizationId, profileId, { saved: '1' })).toEqual({ data: [], total: 0 });
+
+    const restricted = await createCourse({ metadata: { allowSelfEnrollment: false } });
+    await enrollment.assignCourses(organizationId, actorId, {
+      courseIds: [restricted.id],
+      employeeIds: [employeeId],
+      message: '',
+      sendEmail: false
+    });
+    await services.setCourseLibrarySaved(organizationId, profileId, restricted.id, true);
+    expect((await services.listCourseLibrary(organizationId, profileId, { saved: '1' })).total).toBe(1);
+    const [assigned] = await enrollmentRows(restricted.id);
+    await enrollment.revokeEnrollment(restricted.id, assigned.id, actorId);
+    expect(await services.listCourseLibrary(organizationId, profileId, { saved: '1' })).toEqual({ data: [], total: 0 });
+  });
+
   it('preserves legacy visibility while excluding drafts, templates, closed and foreign courses', async () => {
     const legacy = await createCourse({ metadata: {} });
     const legacyClosed = await createCourse({ metadata: { allowNewStudent: false } });
@@ -149,6 +206,84 @@ integration('course library on isolated PostgreSQL', () => {
     expect(result.data[0]).not.toHaveProperty('cost');
     expect(result.data[0]).not.toHaveProperty('groupId');
     expect(result.data[0]).not.toHaveProperty('type');
+  });
+
+  it('filters library and recommendations by active skill without exposing assigned-only or foreign material', async () => {
+    const skills = await import('@cio/db/queries/skills');
+    const [active, archived] = await database.db
+      .insert(database.skill)
+      .values([
+        { organizationId, name: 'Order verification' },
+        { organizationId, name: 'Archived verification', status: 'ARCHIVED' }
+      ])
+      .returning();
+    const outsideOrg = randomUUID();
+    await database.db.insert(database.organization).values({ id: outsideOrg, name: 'Other tenant' });
+    const [foreign] = await database.db
+      .insert(database.skill)
+      .values({ organizationId: outsideOrg, name: 'Foreign skill' })
+      .returning();
+    const [foreignGroup] = await database.db
+      .insert(database.group)
+      .values({ organizationId: outsideOrg, name: 'Foreign group' })
+      .returning();
+    const [foreignCourse] = await database.db
+      .insert(database.course)
+      .values({
+        title: 'Order verification abroad',
+        description: '',
+        groupId: foreignGroup.id,
+        isPublished: true
+      })
+      .returning();
+
+    const open = await createCourse({ title: 'Order verification' });
+    const privateCourse = await createCourse({
+      title: 'Order Verification Advanced',
+      metadata: { allowSelfEnrollment: false }
+    });
+    const other = await createCourse({ title: 'Other content' });
+    const draft = await createCourse({ title: 'Order verification draft', isPublished: false });
+    await database.db.insert(database.courseSkill).values([
+      { courseId: open.id, skillId: active.id, level: 2 },
+      { courseId: privateCourse.id, skillId: active.id, level: 3 },
+      { courseId: draft.id, skillId: active.id, level: 3 },
+      { courseId: foreignCourse.id, skillId: active.id, level: 4 },
+      { courseId: other.id, skillId: archived.id, level: 1 },
+      { courseId: other.id, skillId: foreign.id, level: 1 }
+    ]);
+
+    const initial = await services.listCourseLibrary(organizationId, profileId, {
+      skill: active.id,
+      limit: 1,
+      search: 'verification'
+    });
+    expect(initial).toMatchObject({ total: 1, data: [{ id: open.id }] });
+    for (const skill of [archived.id, foreign.id, randomUUID()]) {
+      expect(await services.listCourseLibrary(organizationId, profileId, { skill })).toEqual({ data: [], total: 0 });
+    }
+    expect((await skills.listCoursesForSkills(organizationId, profileId, [active.id])).map(({ id }) => id)).toEqual([
+      open.id
+    ]);
+
+    await enrollment.assignCourses(organizationId, actorId, {
+      courseIds: [privateCourse.id],
+      employeeIds: [employeeId],
+      message: '',
+      sendEmail: false
+    });
+    const entitled = await services.listCourseLibrary(organizationId, profileId, {
+      skill: active.id,
+      limit: 1,
+      page: 2
+    });
+    expect(entitled).toMatchObject({ total: 2, data: [{ id: open.id }] });
+    expect(
+      (await skills.listCoursesForSkills(organizationId, profileId, [active.id])).map(({ id }) => id).sort()
+    ).toEqual([open.id, privateCourse.id].sort());
+    expect(
+      (await skills.listCoursesForSkills(organizationId, profileId, [active.id], actorId)).map(({ id }) => id)
+    ).toEqual([open.id]);
   });
 
   it('keeps self-enrolled courses in the library, in my learning, and out of recommendations', async () => {

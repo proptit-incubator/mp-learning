@@ -7,6 +7,7 @@ import type { LearningAnalyticsFilter, LearningAnalyticsScope } from '@cio/db/qu
 import type { LearningAssignmentsQuery } from '@cio/utils/validation/dash';
 import { getEmployeeAccess } from '@cio/db/queries/organization';
 import { AppError, ErrorCodes } from '@api/utils/errors';
+import { readCourseFeedbackReport } from '@cio/db/queries/dash/course-feedback-report';
 
 /**
  * Admins, L&D and HR see the whole organization and managers their reporting line. Throws 403 for everyone else.
@@ -24,6 +25,11 @@ export async function resolveLearningAnalyticsScope(orgId: string, actorId: stri
 export async function assertOrganizationReportViewer(orgId: string, actorId: string): Promise<void> {
   const access = await getEmployeeAccess(orgId, actorId);
   if (!access?.canViewOrgReports) throw new AppError('Unauthorized', ErrorCodes.FORBIDDEN, 403);
+}
+
+export async function getCourseFeedbackReport(orgId: string, actorId: string, quarterOffset: number) {
+  await assertOrganizationReportViewer(orgId, actorId);
+  return readCourseFeedbackReport(orgId, quarterOffset);
 }
 
 export async function getLearningAnalytics(

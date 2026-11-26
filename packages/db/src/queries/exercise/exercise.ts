@@ -12,6 +12,7 @@ import { and, asc, db, eq, inArray, isNull, or, sql } from '@db/drizzle';
 
 import type { DbOrTxClient } from '@db/drizzle';
 import { contentWriteBumpsTimestamp, stampContentUpdatedAt } from '@db/queries/course/content-timestamp';
+import { isExerciseCompletedSql } from '@db/queries/course/progression';
 
 export async function touchExercisesUpdatedAt(exerciseIds: string[], dbClient: DbOrTxClient = db) {
   const ids = [...new Set(exerciseIds.filter(Boolean))];
@@ -65,7 +66,7 @@ export async function getExerciseById(exerciseId: string, dbClient: DbOrTxClient
 }
 
 /**
- * Checks if a profile has completed an exercise (submission exists)
+ * Checks whether a learner has met this exercise's completion policy.
  */
 export async function getExerciseCompletionByProfile(
   exerciseId: string,
@@ -74,10 +75,9 @@ export async function getExerciseCompletionByProfile(
 ): Promise<boolean> {
   try {
     const result = await dbClient
-      .select({ exerciseId: schema.submission.exerciseId })
-      .from(schema.submission)
-      .innerJoin(schema.groupmember, eq(schema.submission.submittedBy, schema.groupmember.id))
-      .where(and(eq(schema.submission.exerciseId, exerciseId), eq(schema.groupmember.profileId, profileId)))
+      .select({ exerciseId: schema.exercise.id })
+      .from(schema.exercise)
+      .where(and(eq(schema.exercise.id, exerciseId), isExerciseCompletedSql('exercise', { profileId })))
       .limit(1);
 
     return result.length > 0;
@@ -90,7 +90,7 @@ export async function getExerciseCompletionByProfile(
 }
 
 /**
- * Gets completed exercise IDs for a profile (submission exists)
+ * Gets the exercise IDs for which a learner has met the completion policy.
  */
 export async function getExerciseCompletionsByProfile(
   exerciseIds: string[],
@@ -100,10 +100,9 @@ export async function getExerciseCompletionsByProfile(
   if (exerciseIds.length === 0) return [];
   try {
     const result = await dbClient
-      .select({ exerciseId: schema.submission.exerciseId })
-      .from(schema.submission)
-      .innerJoin(schema.groupmember, eq(schema.submission.submittedBy, schema.groupmember.id))
-      .where(and(inArray(schema.submission.exerciseId, exerciseIds), eq(schema.groupmember.profileId, profileId)));
+      .select({ exerciseId: schema.exercise.id })
+      .from(schema.exercise)
+      .where(and(inArray(schema.exercise.id, exerciseIds), isExerciseCompletedSql('exercise', { profileId })));
 
     return result.map((row) => row.exerciseId);
   } catch (error) {

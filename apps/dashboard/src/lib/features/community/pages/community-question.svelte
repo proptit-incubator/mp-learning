@@ -10,7 +10,7 @@
   import { t } from '$lib/utils/functions/translations';
   import { calDateDiff } from '$lib/utils/functions/date';
   import { Button } from '@cio/ui/base/button';
-  import { currentOrg, isOrgAdmin } from '$lib/utils/store/org';
+  import { currentOrg, isOrgAdmin, isOrgTeamMember } from '$lib/utils/store/org';
   import { communityApi } from '$features/community/api/community.svelte';
   import type { TiptapEditor } from '@cio/ui/custom/editor';
 
@@ -21,7 +21,8 @@
   import { CommunityDeleteModal, CommunityCommentItem } from '$features/community/components';
   import { BackButton } from '@cio/ui';
   import type { CommunityQuestionSuccess } from '../utils/types';
-  import { currentCommunityQuestion } from '../utils/store';
+  import { untrack } from 'svelte';
+  import { ScrollToTop } from '@cio/ui/custom/scroll-to-top';
   import { SafeHtmlContent } from '@cio/ui/custom/safe-html-content';
   import { ReportMenuItem } from '$features/report';
   import * as DropdownMenu from '@cio/ui/base/dropdown-menu';
@@ -36,7 +37,15 @@
   let { slug, question, backHref }: Props = $props();
 
   let commentEditor: TiptapEditor | undefined = $state();
-  let isValidAnswer = false; // V2 allow admin mark an answer as accepted
+  const organizationId = $derived($currentOrg.id);
+  const viewerProfileId = $derived($profile.id ?? '');
+  const matchesContext = $derived(communityApi.matchesQuestionContext(slug, organizationId, viewerProfileId));
+  const canVerifyAnswer = $derived(
+    matchesContext && $isOrgTeamMember === true && communityApi.question?.canVerifyAnswer === true
+  );
+  const verifiedAnswerId = $derived(
+    communityApi.question?.comments.find((comment) => comment.id === communityApi.question?.acceptedAnswerId)?.id ?? null
+  );
   let voted: {
     question: boolean;
     comment: {
@@ -48,20 +57,20 @@
     questionId: ''
   });
 
-  // Initialize question from prop if provided
   $effect(() => {
-    if (question) {
-      communityApi.question = question;
-      currentCommunityQuestion.set({ title: question.title });
-    }
-  });
+    const questionSlug = slug;
+    const orgId = organizationId;
+    const profileId = viewerProfileId;
+    if (!questionSlug || !orgId || !profileId) return;
 
-  let isQuestionFetched = $state(false);
-  $effect(() => {
-    if (question || !slug || isQuestionFetched) return;
+    untrack(() => {
+      voted = { question: false, comment: {} };
+      deleteQuestionState.shouldDelete = false;
+      deleteQuestionState.questionId = '';
+      communityApi.openQuestion(questionSlug, orgId, profileId, question);
+    });
 
-    communityApi.fetchCommunityQuestion({ slug });
-    isQuestionFetched = true;
+    return () => communityApi.closeQuestion(questionSlug, orgId, profileId);
   });
 
   $effect(() => {
@@ -69,10 +78,25 @@
 
     communityApi.fetchCoursesForOrg($profile.id, $currentOrg.id);
   });
+
+  function handleVerification(answerId: string) {
+    const currentQuestion = communityApi.question;
+    if (!canVerifyAnswer || !currentQuestion || communityApi.verificationPending) return;
+
+    const nextAnswerId = verifiedAnswerId === answerId ? null : answerId;
+    if (verifiedAnswerId) {
+      const confirmation = nextAnswerId
+        ? 'community.verification.confirm_replace'
+        : 'community.verification.confirm_clear';
+      if (!window.confirm(t.get(confirmation))) return;
+    }
+
+    void communityApi.verifyAnswer(nextAnswerId);
+  }
 </script>
 
 <svelte:head>
-  <title>{communityApi.question?.title || $t('community.ask.question')}</title>
+  <title>{(matchesContext && communityApi.question?.title) || $t('community.ask.question')}</title>
 </svelte:head>
 
 <CommunityDeleteModal
@@ -102,7 +126,17 @@
   }}
 />
 
-{#if !communityApi.question}
+{#if matchesContext && communityApi.questionUnavailable}
+  <div class="mx-auto w-[90%] max-w-3xl space-y-4 py-10">
+    {#if backHref}
+      <BackButton href={backHref} label={$t('community.ask.go_back')} />
+    {/if}
+    <p role="status" class="ui:text-muted-foreground">{$t('community.verification.unavailable')}</p>
+    <Button variant="outline" onclick={() => communityApi.fetchCommunityQuestion({ slug })}>
+      {$t('community.verification.retry')}
+    </Button>
+  </div>
+{:else if !matchesContext || !communityApi.question}
   <div class="mb-3 space-y-2 px-5 py-10">
     <Skeleton class="h-4 w-[25%]" />
     <Skeleton class="h-4 w-full" />
@@ -211,6 +245,7 @@
             <DropdownMenu.Root>
               <DropdownMenu.Trigger
                 class="flex h-8 w-8 items-center justify-center rounded-md hover:bg-gray-100 dark:hover:bg-neutral-700"
+                aria-label={$t('community.verification.question_actions')}
               >
                 <EllipsisVerticalIcon class="size-4" />
               </DropdownMenu.Trigger>
@@ -250,8 +285,16 @@
           {/if}
         </div>
 
-        <div class="my-2">
-          {pluralizeLabel($t('community.answers'), communityApi.question?.comments.length ?? 0)}
+        <div class="my-3 space-y-1">
+          <h2 class="font-semibold">
+            {pluralizeLabel($t('community.answers'), communityApi.question?.comments.length ?? 0)}
+          </h2>
+          {#if canVerifyAnswer}
+            <p class="ui:text-muted-foreground text-sm">{$t('community.verification.guidance')}</p>
+          {/if}
+          {#if canVerifyAnswer && communityApi.verificationPending}
+            <p role="status" class="ui:text-muted-foreground text-sm">{$t('community.verification.saving')}</p>
+          {/if}
         </div>
 
         {#if !!communityApi.question?.comments?.length}
@@ -260,7 +303,10 @@
               <CommunityCommentItem
                 comment={commentItem}
                 isVoted={!!voted.comment[commentItem.id]}
-                {isValidAnswer}
+                isValidAnswer={verifiedAnswerId === commentItem.id}
+                hasVerifiedAnswer={verifiedAnswerId !== null}
+                verificationPending={communityApi.verificationPending}
+                onVerify={canVerifyAnswer ? () => handleVerification(commentItem.id) : undefined}
                 isAuthorOrAdmin={commentItem.author?.id === $profile.id || $isOrgAdmin === true}
                 canReport={commentItem.author?.id !== $profile.id}
                 upVote={() => {
@@ -314,4 +360,5 @@
       {/snippet}
     </Page.Body>
   </Page.Root>
+  <ScrollToTop label={$t('common.scroll_to_top')} />
 {/if}

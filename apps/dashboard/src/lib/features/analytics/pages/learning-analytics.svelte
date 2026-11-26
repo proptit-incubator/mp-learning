@@ -26,6 +26,7 @@
   import RangePicker from '$features/analytics/components/range-picker.svelte';
   import RefreshButton from '$features/analytics/components/refresh-button.svelte';
   import LearningActivityChart from '$features/analytics/components/learning-activity-chart.svelte';
+  import CourseFeedbackReport from '$features/analytics/components/course-feedback-report.svelte';
   import ChevronLeftIcon from '@lucide/svelte/icons/chevron-left';
   import Building2Icon from '@lucide/svelte/icons/building-2';
   import XIcon from '@lucide/svelte/icons/x';
@@ -264,6 +265,11 @@
           <p>{$t('learning_analytics.load_error')}</p>
           <Button variant="outline" size="sm" onclick={() => learningApi.load()}>{$t('mp_workspace.retry')}</Button>
         </div>
+      {/if}
+      {#if report?.scope === 'organization'}
+        {#key $currentOrg.id}
+          <CourseFeedbackReport />
+        {/key}
       {/if}
       {#if initialLoading || report}
         <section

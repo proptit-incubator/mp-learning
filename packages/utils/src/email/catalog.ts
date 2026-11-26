@@ -37,6 +37,11 @@ const en: StudentEmailLocaleCopy = {
       body: '<p>Hi there,</p><p>The course <strong>{{course_name}}</strong> at {{org_name}} is due on <strong>{{due_date}}</strong>.</p><p>{{due_status}}</p><p>Cheers,<br>{{org_name}}</p>',
       cta: 'Start learning'
     },
+    learningPathDueReminder: {
+      subject: 'Learning path deadline: {{path_name}}',
+      body: '<p>Hi there,</p><p>Your required courses in <strong>{{path_name}}</strong> at {{org_name}} are due on <strong>{{due_date}}</strong>.</p><p>{{due_status}}</p>',
+      cta: 'Open My Learning'
+    },
     recertificationReopened: {
       subject: 'Time to recertify: {{course_name}}',
       body: '<p>Hi there,</p><p>Your result for <strong>{{course_name}}</strong> at {{org_name}} expired on <strong>{{valid_until}}</strong>. Please complete the course again before <strong>{{due_date}}</strong>.</p><p>Cheers,<br>{{org_name}}</p>',
@@ -112,6 +117,11 @@ const vi: StudentEmailLocaleCopy = {
       subject: 'Nhắc hạn hoàn thành: {{course_name}}',
       body: '<p>Chào bạn,</p><p>Khóa học <strong>{{course_name}}</strong> tại {{org_name}} có hạn hoàn thành vào <strong>{{due_date}}</strong>.</p><p>{{due_status}}</p><p>Trân trọng,<br>{{org_name}}</p>',
       cta: 'Vào học'
+    },
+    learningPathDueReminder: {
+      subject: 'Nhắc hạn lộ trình: {{path_name}}',
+      body: '<p>Chào bạn,</p><p>Các khóa bắt buộc trong lộ trình <strong>{{path_name}}</strong> tại {{org_name}} có hạn hoàn thành vào <strong>{{due_date}}</strong>.</p><p>{{due_status}}</p>',
+      cta: 'Mở Học tập của tôi'
     },
     recertificationReopened: {
       subject: 'Đến kỳ học lại: {{course_name}}',

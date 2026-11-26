@@ -68,6 +68,12 @@ export interface TStudentCourse extends TBaseCourse {
   certificateEarnedAt: string | null;
   /** The certificate of the learner's latest completion cycle was revoked by L&D. */
   certificateRevoked: boolean;
+  certificateIssue: {
+    issuedAt: string;
+    expiresAt: string | null;
+    revokedAt: string | null;
+    status: 'valid' | 'revoked';
+  } | null;
   upcomingSession: CourseUpcomingSession | null;
 }
 
@@ -450,7 +456,8 @@ export async function deleteCourse(courseId: string) {
  */
 export async function getCourseProgress(
   courseId: string,
-  profileId: string
+  profileId: string,
+  client: DbOrTxClient = db
 ): Promise<{
   lessonsCount: number;
   lessonsCompleted: number;
@@ -464,7 +471,7 @@ export async function getCourseProgress(
 }> {
   try {
     // Get the groupmember ID for this profile in the course
-    const groupMemberResult = await db
+    const groupMemberResult = await client
       .select({
         id: schema.groupmember.id,
         roleId: schema.groupmember.roleId,
@@ -499,9 +506,9 @@ export async function getCourseProgress(
     const certificationEmailSentAt = groupMemberResult[0].certificationEmailSentAt ?? null;
 
     const [lessons, completedLessons, exercises, [completedRow]] = await Promise.all([
-      db.select({ id: schema.lesson.id }).from(schema.lesson).where(eq(schema.lesson.courseId, courseId)),
+      client.select({ id: schema.lesson.id }).from(schema.lesson).where(eq(schema.lesson.courseId, courseId)),
 
-      db
+      client
         .select({ id: schema.lessonCompletion.id })
         .from(schema.lessonCompletion)
         .innerJoin(schema.lesson, eq(schema.lessonCompletion.lessonId, schema.lesson.id))
@@ -513,13 +520,13 @@ export async function getCourseProgress(
           )
         ),
 
-      db
+      client
         .select({ id: schema.exercise.id })
         .from(schema.exercise)
         .leftJoin(schema.lesson, eq(schema.exercise.lessonId, schema.lesson.id))
         .where(or(eq(schema.exercise.courseId, courseId), eq(schema.lesson.courseId, courseId))),
 
-      db
+      client
         .select({
           exercisesCompleted: sql<number>`count(*)::int`
         })
@@ -924,11 +931,16 @@ export const getEnrolledCourses = async ({
           )}
         )`.as('exercises_completed'),
         certificateEarnedAt: schema.groupmember.certificateEarnedAt,
-        certificateRevoked: sql<boolean>`COALESCE((
-          SELECT cci.status = 'revoked' FROM ${schema.courseCertificateIssue} as cci
+        certificateIssue: sql<TStudentCourse['certificateIssue']>`(
+          SELECT json_build_object(
+            'issuedAt', cci.issued_at,
+            'expiresAt', cci.expires_at,
+            'revokedAt', cci.revoked_at,
+            'status', cci.status
+          ) FROM ${schema.courseCertificateIssue} as cci
           WHERE cci.course_id = ${schema.course.id} AND cci.profile_id = ${profileId}
           ORDER BY cci.cycle_number DESC LIMIT 1
-        ), false)`.as('certificate_revoked'),
+        )`.as('certificate_issue'),
         hasLiveSession: sql<boolean>`EXISTS (
           SELECT 1 FROM ${schema.lesson} as live_lesson
           WHERE live_lesson.course_id = ${schema.course.id}
@@ -969,7 +981,8 @@ export const getEnrolledCourses = async ({
       exerciseCount: Number(row.exerciseCount),
       exercisesCompleted: Number(row.exercisesCompleted),
       certificateEarnedAt: row.certificateEarnedAt ?? null,
-      certificateRevoked: Boolean(row.certificateRevoked),
+      certificateRevoked: row.certificateIssue?.status === 'revoked',
+      certificateIssue: row.certificateIssue ?? null,
       upcomingSession: upcomingByCourse.get(row.course.id) ?? null
     }));
   } catch (error) {

@@ -46,6 +46,6 @@
 
 <Page.Root class="mx-auto flex w-[90%] px-4 md:max-w-4xl lg:max-w-5xl">
   {#key data.lessonId}
-    <LessonPage courseId={data.courseId} lessonId={data.lessonId} />
+    <LessonPage courseId={data.courseId} lessonId={data.lessonId} lessonAvailable={data.lesson?.id === data.lessonId} />
   {/key}
 </Page.Root>

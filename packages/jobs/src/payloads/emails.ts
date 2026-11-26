@@ -20,7 +20,10 @@ export const ZSendTemplateEmailPayload = z.object({
   ics: z.string().optional(),
   locale: z.enum(EMAIL_LOCALES).optional(),
   /** `live_session_reminder_delivery.id` the worker reports send status to. */
-  reminderDeliveryId: z.uuid().optional()
+  reminderDeliveryId: z.uuid().optional(),
+  learningPathReminder: z
+    .object({ assignmentId: z.uuid(), dueDate: z.iso.datetime({ offset: true }), daysUntilDue: z.number().int() })
+    .optional()
 });
 export type TSendTemplateEmailPayload = z.infer<typeof ZSendTemplateEmailPayload>;
 

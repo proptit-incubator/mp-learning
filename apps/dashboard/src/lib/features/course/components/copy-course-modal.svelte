@@ -24,6 +24,7 @@
   <Dialog.Content class="w-96">
     <Dialog.Header>
       <Dialog.Title>{$t('courses.copy_course.title')}</Dialog.Title>
+      <Dialog.Description>{$t('courses.copy_course.draft_description')}</Dialog.Description>
     </Dialog.Header>
     <form onsubmit={preventDefault(createCourse)}>
       <InputField

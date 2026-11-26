@@ -128,6 +128,7 @@
         size="icon-sm"
         disabled={isMarkingComplete}
         aria-label={completeToggleLabel}
+        testId="lesson-mark-complete"
         onclick={() => handleMarkComplete()}
       >
         <CircleCheckIcon size={18} />

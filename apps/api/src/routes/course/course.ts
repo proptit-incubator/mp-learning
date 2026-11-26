@@ -2,6 +2,8 @@ import {
   ZCertificateDownloadRequest,
   ZCourseClone,
   ZCourseCloneParam,
+  ZInternalCourseDraftCopy,
+  ZInternalCourseDraftCopyParam,
   ZCourseCreate,
   ZCourseDeleteParam,
   ZCourseDownloadContent,
@@ -13,6 +15,7 @@ import {
   ZCourseLandingPageUpdateValidated,
   ZCourseProgressParam,
   ZCourseProgressQuery,
+  ZCourseUnpublishImpactParam,
   ZCourseUpdate,
   ZCourseUpdateParam
 } from '@cio/utils/validation/course';
@@ -68,15 +71,22 @@ import { newsfeedRouter } from '@api/routes/course/newsfeed';
 import { orgMemberMiddleware } from '@api/middlewares/org-member';
 import { orgTeamMemberMiddleware } from '@api/middlewares/org-team-member';
 import { presignRouter } from '@api/routes/course/presign';
+import { recertificationRouter } from '@api/routes/course/recertification';
+import { trainingFeedbackRouter } from '@api/routes/course/training-feedback';
+import { quickReferenceRouter } from '@api/routes/course/quick-reference';
+import { renewalDiagnosticRouter } from '@api/routes/course/renewal-diagnostic';
 import { assertMcpAutomationUsageAllowed, recordMcpAutomationUsage } from '@api/services/organization/automation-usage';
 import { sectionRouter } from '@api/routes/course/section';
 import { videoRulesRouter } from '@api/routes/course/video-rules';
 import { submissionRouter } from '@api/routes/course/submission';
 import { updateCourseLandingPageService } from '@cio/core/services/course/landing-page';
 import { zValidator } from '@hono/zod-validator';
+import { csrf } from 'hono/csrf';
 import { emitCoursePublishWebhookEvent } from '@cio/core/services/webhook/emit';
 import { updateCourseWithTags } from '@api/services/course/update-course';
 import { assertCertificateChangeAllowed } from '@api/services/course/certificate-plan';
+import { projectCourseAttendance } from '@api/services/attendance';
+import { getCourseUnpublishImpact } from '@api/services/course/unpublish-impact';
 
 async function loadCertificateInput(
   courseId: string,
@@ -112,6 +122,30 @@ export const courseRouter = new Hono()
   .route('/template', courseTemplateRouter)
   .route('/:courseId/template', courseTemplateActionsRouter)
   .route('/:courseId/template-updates', courseTemplateUpdatesRouter)
+  .route('/:courseId/recertification/diagnostic', renewalDiagnosticRouter)
+  .route('/:courseId/recertification', recertificationRouter)
+  .route('/:courseId/training-feedback', trainingFeedbackRouter)
+  .route('/:courseId/quick-reference', quickReferenceRouter)
+  .get(
+    '/:courseId/unpublish-impact',
+    async (c, next) => {
+      c.header('Cache-Control', 'private, no-store');
+      await next();
+    },
+    authMiddleware,
+    orgMemberMiddleware,
+    zValidator('param', ZCourseUnpublishImpactParam),
+    courseTeamMemberMiddleware,
+    async (c) => {
+      try {
+        const { courseId } = c.req.valid('param');
+        const data = await getCourseUnpublishImpact(c.get('orgId')!, courseId, c.get('user')!.id);
+        return c.json({ success: true, data }, 200);
+      } catch (error) {
+        return handleError(c, error, 'Failed to read course unpublish impact');
+      }
+    }
+  )
   /**
    * POST /course
    * Creates a new course with group, group member, and default newsfeed
@@ -233,11 +267,12 @@ export const courseRouter = new Hono()
         }
 
         const canGrade = await canAccessCourseSubmissions(courseId, user.id);
+        const attendanceProjection = await projectCourseAttendance(courseId, user.id, course.attendance);
 
         return c.json(
           {
             success: true,
-            data: { ...course, canGrade }
+            data: { ...course, canGrade, ...attendanceProjection }
           },
           200
         );
@@ -631,6 +666,29 @@ export const courseRouter = new Hono()
         );
       } catch (error) {
         return handleError(c, error, 'Failed to clone course');
+      }
+    }
+  )
+  .post(
+    '/:courseId/copy-draft',
+    authMiddleware,
+    orgMemberMiddleware,
+    csrf(),
+    zValidator('param', ZInternalCourseDraftCopyParam),
+    zValidator('json', ZInternalCourseDraftCopy),
+    async (c) => {
+      try {
+        const { courseId } = c.req.valid('param');
+        const fields = c.req.valid('json');
+        const course = await cloneCourse(courseId, {
+          ...fields,
+          organizationId: c.get('orgId')!,
+          userId: c.get('user')!.id,
+          internalDraft: true
+        });
+        return c.json({ success: true, course });
+      } catch (error) {
+        return handleError(c, error, 'Failed to copy course as draft');
       }
     }
   )

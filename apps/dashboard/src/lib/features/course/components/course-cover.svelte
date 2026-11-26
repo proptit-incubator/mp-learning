@@ -46,7 +46,7 @@
   const initials = $derived(getInitials(title));
 </script>
 
-<div class={cn('relative overflow-hidden', className)}>
+<div class={cn('relative overflow-hidden', className)} data-testid="course-cover">
   {#if hasImage}
     <img {src} alt="" class="absolute inset-0 size-full object-cover" loading="lazy" />
   {:else}

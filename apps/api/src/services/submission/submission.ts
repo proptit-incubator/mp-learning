@@ -58,6 +58,7 @@ import { evaluateCourseCertification } from '@api/services/course/completion';
 import { isExerciseCompletedForMember } from '@cio/db/queries/course/progression';
 import type { TEventSource } from '@cio/core/services/posthog';
 import { captureExerciseSubmitted } from '@api/services/product-events';
+import { canRevealAnswersForMember, redactSubmissionAnswerPoints } from '@api/services/exercise/learner-view';
 
 type SubmissionGradingState = 'queued' | 'processing' | 'awaiting_manual' | 'completed' | 'failed';
 type SubmissionOverallStatus = 'auto_graded' | 'manual_required' | 'hybrid';
@@ -383,7 +384,13 @@ export async function listExerciseSubmissionsOverview(
     const mySubmission = groupMemberId ? await listSubmissionsByExercise(courseId, exerciseId, groupMemberId) : [];
 
     if (!canGrade) {
-      return { mySubmission, allSubmissions: [], canGrade: false };
+      const reveal = groupMemberId && mySubmission.length > 0 &&
+        (await canRevealAnswersForMember(exerciseId, groupMemberId));
+      return {
+        mySubmission: reveal ? mySubmission : mySubmission.map(redactSubmissionAnswerPoints),
+        allSubmissions: [],
+        canGrade: false
+      };
     }
 
     const allSubmissions = await listSubmissionsByExercise(courseId, exerciseId);

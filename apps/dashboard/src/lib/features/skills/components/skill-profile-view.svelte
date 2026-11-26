@@ -12,12 +12,13 @@
   import CircleCheckIcon from '@lucide/svelte/icons/circle-check';
   import LockOpenIcon from '@lucide/svelte/icons/lock-open';
   import TargetIcon from '@lucide/svelte/icons/target';
+  import PlusIcon from '@lucide/svelte/icons/plus';
   import { SKILL_RATING_SOURCES } from '@cio/utils/validation/skills';
 
   import { t } from '$lib/utils/functions/translations';
   import { calDateDiff } from '$lib/utils/functions/date';
   import { skillLevelKey, skillSourceKey } from '../utils/skill-levels';
-  import type { SkillProfile, SkillProfileEntry } from '../utils/types';
+  import type { PersonalSkillPlan, SkillProfile, SkillProfileEntry } from '../utils/types';
   import { practiceApi } from '$features/practice/api/practice.svelte';
   import JobRoleFacts from './job-role-facts.svelte';
   import JobRoleImage from './job-role-image.svelte';
@@ -28,9 +29,12 @@
   interface Props {
     profile: SkillProfile;
     onChanged: () => void;
+    personalPlan?: PersonalSkillPlan | null;
+    planBusy?: boolean;
+    onAddToPlan?: (skillId: string) => void;
   }
 
-  let { profile, onChanged }: Props = $props();
+  let { profile, onChanged, personalPlan = null, planBusy = false, onAddToPlan }: Props = $props();
 
   let expanded = $state<string | null>(
     untrack(() => profile.skills.find((entry) => entry.inRole && (entry.gap ?? 0) > 0)?.skill.id ?? null)
@@ -149,6 +153,8 @@
           {@const met = path.skillIds.length - path.missingSkillIds.length}
           {@const isReady = path.readiness === 'READY'}
           <li
+            data-testid="role-skill-target"
+            data-attainment={path.readiness}
             class="flex flex-col rounded-2xl border p-4 {isReady
               ? 'border-emerald-300 bg-emerald-50 dark:border-emerald-800 dark:bg-emerald-950/30'
               : 'ui:bg-card'}"
@@ -181,7 +187,7 @@
               />
             </div>
             <Progress value={(met / path.skillIds.length) * 100} class="mt-3 h-1.5" />
-            <p class="mt-2 text-xs">
+            <div class="mt-2 min-w-0 space-y-1 text-xs">
               {#if isReady}
                 <span class="inline-flex items-center gap-1 font-medium text-emerald-700 dark:text-emerald-300">
                   <CircleCheckIcon size={13} />{$t('skills.profile.paths.ready')}
@@ -192,13 +198,29 @@
                 <span class="font-medium">
                   {$t('skills.profile.paths.progress', { met, total: path.skillIds.length })}
                 </span>
-                <span class="ui:text-muted-foreground block">
-                  {$t('skills.profile.paths.missing', {
-                    skills: path.missingSkillIds.map((skillId) => pathSkillById.get(skillId)?.name ?? '').join(', ')
-                  })}
-                </span>
               {/if}
-            </p>
+              {#if path.targetEvidenceSources.length}
+                <p class="ui:text-muted-foreground" data-testid="role-skill-evidence">
+                  {$t('skills.profile.paths.evidence', {
+                    sources: path.targetEvidenceSources.map((source) => $t(skillSourceKey(source))).join(', ')
+                  })}
+                </p>
+              {/if}
+              {#if path.unratedSkillIds.length}
+                <p class="ui:text-muted-foreground break-words">
+                  {$t('skills.profile.paths.unrated', {
+                    skills: path.unratedSkillIds.map((skillId) => pathSkillById.get(skillId)?.name ?? '').join(', ')
+                  })}
+                </p>
+              {/if}
+              {#if path.belowTargetSkillIds.length}
+                <p class="ui:text-muted-foreground break-words">
+                  {$t('skills.profile.paths.below', {
+                    skills: path.belowTargetSkillIds.map((skillId) => pathSkillById.get(skillId)?.name ?? '').join(', ')
+                  })}
+                </p>
+              {/if}
+            </div>
           </li>
         {/each}
       </ul>
@@ -266,6 +288,22 @@
           <Button variant="outline" size="sm" onclick={() => openRating(entry)}>
             {$t(profile.viewer.isSelf ? 'skills.rating.self_action' : 'skills.rating.manager_action')}
           </Button>
+        {/if}
+        {#if profile.viewer.isSelf && personalPlan && onAddToPlan}
+          {#if personalPlan.items.some((item) => item.skillId === entry.skill.id)}
+            <Badge variant="secondary"><CircleCheckIcon size={14} />{$t('skills.plan.in_plan')}</Badge>
+          {:else}
+            <Button
+              variant="secondary"
+              size="sm"
+              class="min-h-11"
+              disabled={planBusy || personalPlan.items.length >= personalPlan.limit}
+              aria-label={$t('skills.plan.add_skill', { skill: entry.skill.name })}
+              onclick={() => onAddToPlan?.(entry.skill.id)}
+            >
+              <PlusIcon size={16} />{$t('skills.plan.add')}
+            </Button>
+          {/if}
         {/if}
       </div>
 
@@ -355,6 +393,9 @@
               <p class="ui:text-muted-foreground text-xs">{$t('skills.profile.no_recommendations')}</p>
             {/if}
 
+            <a class="ui:text-primary inline-flex text-xs underline" href={'/lms/explore?skill=' + entry.skill.id}>
+              {$t('learning_discovery.browse_for_skill')}
+            </a>
             <div>
               <p class="mb-1 text-xs font-medium">{$t('skills.profile.history')}</p>
               {#if historyFor(entry.skill.id).length === 0}

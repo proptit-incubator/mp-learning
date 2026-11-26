@@ -44,11 +44,17 @@ export function getManualGradedExerciseQuestions(questions: Question[]): Questio
   );
 }
 
-function getSubmissionScore(submission: SubmissionListItem): number {
+export function getExerciseSubmissionScore(submission: SubmissionListItem): number {
   const submissionTotal = Number((submission as SubmissionListItem & { total?: number | string | null }).total ?? NaN);
   if (Number.isFinite(submissionTotal)) return submissionTotal;
 
   return (submission.answers ?? []).reduce((total, answer) => total + Number(answer.point ?? 0), 0);
+}
+
+/** Matches the whole-percent rule used by course progress and certificates. */
+export function getExerciseCompletionPercentage(score: number, possible: number): number | null {
+  if (!Number.isFinite(score) || !Number.isFinite(possible) || possible <= 0) return null;
+  return Math.round((score * 100) / possible);
 }
 
 export function shouldCompleteExerciseFromSubmission(params: {
@@ -62,9 +68,11 @@ export function shouldCompleteExerciseFromSubmission(params: {
   if (params.totalPossiblePoints <= 0) return false;
 
   const threshold = Number(params.passThreshold ?? 100);
-  const scorePercent = (getSubmissionScore(params.submission) / params.totalPossiblePoints) * 100;
-
-  return scorePercent >= threshold;
+  const scorePercent = getExerciseCompletionPercentage(
+    getExerciseSubmissionScore(params.submission),
+    params.totalPossiblePoints
+  );
+  return scorePercent !== null && scorePercent >= threshold;
 }
 
 function getSubmissionTimestamp(submission: SubmissionListItem): number {

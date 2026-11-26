@@ -6,7 +6,9 @@ import {
   ZJobRoleEmployeesUpdate,
   ZJobRoleParam,
   ZJobRoleUpdate,
+  ZPersonalSkillPlanTargetDate,
   ZSkillCreate,
+  ZSkillAssessmentHistoryQuery,
   ZSkillDraftRequest,
   ZSkillParam,
   ZSkillProfileParam,
@@ -30,6 +32,12 @@ import {
   updateOrganizationSkill
 } from '@api/services/skills/library';
 import { getSkillProfile, getTeamSkills, rateSkill } from '@api/services/skills/profile';
+import { getMySkillAssessmentHistory } from '@api/services/skills/assessment-history';
+import {
+  getPersonalSkillPlan,
+  setPersonalSkillPlanItem,
+  setPersonalSkillPlanTargetDate
+} from '@api/services/skills/personal-plan';
 import {
   createOrganizationJobRole,
   deleteOrganizationJobRole,
@@ -175,6 +183,75 @@ export const skillsRouter = new Hono()
       }
     }
   )
+  .get('/plan/me', async (c) => {
+    try {
+      const plan = await getPersonalSkillPlan(c.req.header('cio-org-id')!, c.get('user')!.id);
+
+      return c.json({ success: true, data: plan }, 200);
+    } catch (error) {
+      return handleError(c, error, 'Failed to get personal skill plan');
+    }
+  })
+  .put('/plan/me/:skillId', zValidator('param', ZSkillParam), async (c) => {
+    try {
+      const plan = await setPersonalSkillPlanItem(
+        c.req.header('cio-org-id')!,
+        c.get('user')!.id,
+        c.req.valid('param').skillId,
+        true
+      );
+
+      return c.json({ success: true, data: plan }, 200);
+    } catch (error) {
+      return handleError(c, error, 'Failed to add skill to personal plan');
+    }
+  })
+  .delete('/plan/me/:skillId', zValidator('param', ZSkillParam), async (c) => {
+    try {
+      const plan = await setPersonalSkillPlanItem(
+        c.req.header('cio-org-id')!,
+        c.get('user')!.id,
+        c.req.valid('param').skillId,
+        false
+      );
+
+      return c.json({ success: true, data: plan }, 200);
+    } catch (error) {
+      return handleError(c, error, 'Failed to remove skill from personal plan');
+    }
+  })
+  .patch(
+    '/plan/me/:skillId',
+    zValidator('param', ZSkillParam),
+    zValidator('json', ZPersonalSkillPlanTargetDate),
+    async (c) => {
+      try {
+        const plan = await setPersonalSkillPlanTargetDate(
+          c.req.header('cio-org-id')!,
+          c.get('user')!.id,
+          c.req.valid('param').skillId,
+          c.req.valid('json').targetDate
+        );
+
+        return c.json({ success: true, data: plan }, 200);
+      } catch (error) {
+        return handleError(c, error, 'Failed to update personal skill target date');
+      }
+    }
+  )
+  .get('/history/me', zValidator('query', ZSkillAssessmentHistoryQuery), async (c) => {
+    try {
+      const history = await getMySkillAssessmentHistory(
+        c.req.header('cio-org-id')!,
+        c.get('user')!.id,
+        c.req.valid('query')
+      );
+
+      return c.json({ success: true, data: history }, 200);
+    } catch (error) {
+      return handleError(c, error, 'Failed to get skill assessment history');
+    }
+  })
   .get('/profile/me', async (c) => {
     try {
       const orgId = c.req.header('cio-org-id')!;

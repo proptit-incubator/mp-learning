@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { page } from '$app/state';
   import * as Page from '@cio/ui/base/page';
   import { Button } from '@cio/ui/base/button';
   import { Badge } from '@cio/ui/base/badge';
@@ -7,10 +8,13 @@
   import HTMLRender from '$features/ui/html-render.svelte';
   import { t } from '$lib/utils/functions/translations';
   import { LibraryApi } from '$features/lms/api/library.svelte';
+  import LibrarySaveButton from '$features/lms/components/library-save-button.svelte';
   import { getStudentCourseContinuePath } from '$features/course/utils/student-course-navigation';
+  import { catalogSearchSuffix } from '$features/lms/utils/catalog-query';
 
   let { data } = $props();
   const libraryApi = new LibraryApi();
+  const backHref = $derived('/lms/explore' + catalogSearchSuffix(page.url.searchParams));
 </script>
 
 <svelte:head><title>{data.course.title} · MP Learning</title></svelte:head>
@@ -77,7 +81,10 @@
           {#if libraryApi.enrollmentFailed}
             <p role="alert" class="ui:text-danger-foreground text-sm">{$t('training_library.enrollment_error')}</p>
           {/if}
-          <Button class="w-full" variant="outline" href="/lms/explore">{$t('training_library.back')}</Button>
+          <LibrarySaveButton course={data.course} class="w-full" />
+          <Button class="w-full" variant="outline" href={backHref} testId="library-back-to-catalog"
+            >{$t('training_library.back')}</Button
+          >
         </aside>
       </div>
     {/snippet}

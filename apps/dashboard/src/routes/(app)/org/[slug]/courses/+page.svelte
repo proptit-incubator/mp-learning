@@ -1,5 +1,6 @@
 <script lang="ts">
   import CoursesPage from '$features/course/pages/courses.svelte';
+  import { currentOrg } from '$lib/utils/store/org';
   import CourseFilterChips from '$features/course/components/course-filter-chips.svelte';
   import { Button } from '@cio/ui/base/button';
   import LayoutTemplateIcon from '@lucide/svelte/icons/layout-template';
@@ -225,7 +226,12 @@
       <Page.Subtitle>{$t('courses.page_subtitle')}</Page.Subtitle>
     </Page.HeaderContent>
     {#if !$isStudentExperience}
-      <Page.Action>
+      <Page.Action class="flex-wrap">
+        {#if data.canManageQuickReferenceReviews && $currentOrg.id === data.orgId && $isOrgTeamMember}
+          <Button variant="outline" size="sm" href="/courses/quick-reference-review" testId="quick-reference-review-queue-link">
+            {$t('quick_reference_review.title')}
+          </Button>
+        {/if}
         <Button variant="outline" href={`${$currentOrgPath}/courses/templates`}>
           <LayoutTemplateIcon class="size-4" />
           {$t('course_templates.row.gallery')}

@@ -21,7 +21,7 @@
   import { t } from '$lib/utils/functions/translations';
   import { practiceApi } from '$features/practice/api/practice.svelte';
   import { skillsApi } from '../api/skills.svelte';
-  import type { JobRole, Skill } from '../utils/types';
+  import type { JobRole, Skill, TeamSkills } from '../utils/types';
   import JobRoleDialog from '../components/job-role-dialog.svelte';
   import JobRoleFacts from '../components/job-role-facts.svelte';
   import JobRoleImage from '../components/job-role-image.svelte';
@@ -58,6 +58,7 @@
   let deletingRole = $state<JobRole | null>(null);
   let deleteOpen = $state(false);
   let mapRole = $state(ALL_ROLES);
+  let loadedScope = $state.raw<{ organizationId: string; roleId: string; actions: TeamSkills['actions'] } | null>(null);
   let loadedOrgId = '';
 
   const allSkills = $derived(skillsApi.skills ?? []);
@@ -120,10 +121,34 @@
   });
 
   $effect(() => {
+    loadedScope = null;
     if (activeTab !== 'map' || !$currentOrg.id) return;
 
-    void skillsApi.loadTeam(mapRole === ALL_ROLES ? {} : { jobRoleId: mapRole });
+    const organizationId = $currentOrg.id;
+    const roleId = mapRole;
+    let active = true;
+    void skillsApi.loadTeam(roleId === ALL_ROLES ? {} : { jobRoleId: roleId }).then(() => {
+      if (!active || skillsApi.isLoadingTeam || skillsApi.teamOrgId !== organizationId || !skillsApi.team) return;
+
+      loadedScope = { organizationId, roleId, actions: skillsApi.team.actions };
+    });
+
+    return () => {
+      active = false;
+    };
   });
+
+  function isScopeCurrent(actions: TeamSkills['actions']) {
+    return (
+      activeTab === 'map' &&
+      loadedScope?.organizationId === $currentOrg.id &&
+      loadedScope.roleId === mapRole &&
+      loadedScope.actions === actions &&
+      skillsApi.teamOrgId === $currentOrg.id &&
+      skillsApi.team?.actions === actions &&
+      !skillsApi.isLoadingTeam
+    );
+  }
 
   function openSkill(skill: Skill | null) {
     skillsApi.resetErrors();
@@ -427,7 +452,11 @@
             {#if mapRole === ALL_ROLES && skillsApi.team.readiness.length}
               <RoleReadiness readiness={skillsApi.team.readiness} onselect={(jobRoleId) => (mapRole = jobRoleId)} />
             {/if}
-            <TeamActions actions={skillsApi.team.actions} />
+            {#if isScopeCurrent(skillsApi.team.actions)}
+              {#key skillsApi.team.actions}
+                <TeamActions actions={skillsApi.team.actions} members={skillsApi.team.members} {isScopeCurrent} />
+              {/key}
+            {/if}
             <SkillHeatmap team={skillsApi.team} memberHref={(profileId) => `/lms/skills/${profileId}`} />
           {/if}
         </UnderlineTabs.Content>

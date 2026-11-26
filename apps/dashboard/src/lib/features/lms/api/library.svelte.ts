@@ -17,9 +17,15 @@ export class LibraryApi extends BaseApiWithErrors {
   isEnrolling = $state(false);
   enrollmentFailed = $state(false);
   #controller: AbortController | null = null;
+  #scope: string | null = null;
 
-  async loadLibrary(query: LibraryQuery) {
+  async loadLibrary(query: LibraryQuery, scope: string) {
     this.#controller?.abort();
+    if (scope !== this.#scope) {
+      this.#scope = scope;
+      this.courses = null;
+      this.pagination = null;
+    }
     const controller = new AbortController();
     this.#controller = controller;
     this.isLibraryLoading = true;
@@ -28,6 +34,8 @@ export class LibraryApi extends BaseApiWithErrors {
       limit: String(query.limit ?? 12),
       page: String(query.page ?? 1),
       search: query.search,
+      skill: query.skill,
+      saved: query.saved,
       sort: query.sort
     };
     const result = await this.execute<LibraryRequest>({
@@ -77,5 +85,13 @@ export class LibraryApi extends BaseApiWithErrors {
 
   cancel() {
     this.#controller?.abort();
+  }
+
+  clear() {
+    this.cancel();
+    this.#scope = null;
+    this.courses = null;
+    this.pagination = null;
+    this.loadFailed = false;
   }
 }

@@ -15,6 +15,11 @@ import type {
   TJobRoleUpdate
 } from '@cio/utils/validation/skills';
 
+import { db, and, eq } from '@cio/db/drizzle';
+import { jobRole } from '@cio/db/schema';
+import { lockEmployeeOrganization } from '@cio/db/queries/organization';
+import { applyTrainingPathRoleRules } from '@api/services/learning-paths';
+
 import { AppError, ErrorCodes } from '@api/utils/errors';
 import { requireActiveSkills } from './library';
 
@@ -74,7 +79,14 @@ export async function deleteOrganizationJobRole(orgId: string, jobRoleId: string
 }
 
 export async function setJobRoleEmployees(orgId: string, jobRoleId: string, data: TJobRoleEmployeesUpdate) {
-  if (!(await getJobRole(orgId, jobRoleId))) notFound();
+  return db.transaction(async (transaction) => {
+    await lockEmployeeOrganization(orgId, transaction);
+    const [role] = await transaction.select({ id: jobRole.id }).from(jobRole)
+      .where(and(eq(jobRole.organizationId, orgId), eq(jobRole.id, jobRoleId))).for('share');
+    if (!role) notFound();
 
-  return assignEmployeesToJobRole(orgId, jobRoleId, data.add, data.remove);
+    const { entrants, added, removed } = await assignEmployeesToJobRole(orgId, jobRoleId, data.add, data.remove, transaction);
+    const pathsAssigned = await applyTrainingPathRoleRules(orgId, jobRoleId, entrants, transaction);
+    return { added, removed, pathsAssigned };
+  });
 }

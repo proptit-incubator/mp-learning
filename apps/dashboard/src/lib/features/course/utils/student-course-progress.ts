@@ -32,7 +32,8 @@ export function isStudentCourseAssigned(course: StudentEnrolledCourse) {
 }
 
 export function getStudentCourseDueDate(course: StudentEnrolledCourse) {
-  return isStudentCourseAssigned(course) ? (course.enrollment?.dueDate ?? null) : null;
+  const dueDate = isStudentCourseAssigned(course) ? course.enrollment?.dueDate : null;
+  return dueDate && Number.isFinite(Date.parse(dueDate)) ? dueDate : null;
 }
 
 export function isStudentCourseOverdue(course: StudentEnrolledCourse, now = Date.now()) {

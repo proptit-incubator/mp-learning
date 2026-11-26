@@ -24,6 +24,7 @@ export const searchRouter = new Hono()
     }
   })
   .get('/lms', authMiddleware, orgMemberMiddleware, zValidator('query', ZSearchOrganization), async (c) => {
+    c.header('Cache-Control', 'private, no-store');
     try {
       const orgId = c.req.header('cio-org-id')!;
       const user = c.get('user')!;

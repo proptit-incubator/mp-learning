@@ -10,6 +10,7 @@ import {
 } from '@cio/db/queries/course/course';
 import { claimMemberCertificateEarned, claimMemberCompleted } from '@cio/db/queries/course/people';
 import { recordCourseCompletion } from '@cio/db/queries/course/enrollment';
+import { getLatestRecertificationCycle } from '@cio/db/queries/course/recertification';
 import { captureServerEvent } from '@cio/core/services/posthog';
 import { getCourseOrganizationId } from '@cio/db/queries/tag';
 import { emitWebhookEvent } from '@cio/core/services/webhook/emit';
@@ -117,20 +118,25 @@ export async function evaluateCourseCertification(
     throw new AppError('Course not found', ErrorCodes.COURSE_NOT_FOUND, 404);
   }
 
-  const evaluation = await buildCertificationEvaluation(courseId, profileId, courseRow, progress);
-
-  let certificateEarnedAt = evaluation.certificateEarnedAt;
-  let isNewCompletion = false;
-
-  if (!evaluation.hasCompletedAllContent || !progress.groupMemberId) {
-    return { ...evaluation, certificateEarnedAt, isNewCompletion };
+  const initialEvaluation = await buildCertificationEvaluation(courseId, profileId, courseRow, progress);
+  if (!initialEvaluation.hasCompletedAllContent || !progress.groupMemberId) {
+    return { ...initialEvaluation, isNewCompletion: false };
   }
 
-  const groupMemberId = progress.groupMemberId;
-  const completionEventData = { profileId, memberId: groupMemberId };
-
   const completedAt = new Date().toISOString();
-  const newCycle = await db.transaction(async (transaction) => {
+  const { evaluation, groupMemberId, newCycle } = await db.transaction(async (transaction) => {
+    const latest = courseRow.recertificationMonths
+      ? await getLatestRecertificationCycle(courseId, profileId, transaction, true)
+      : null;
+    const currentProgress = latest?.reopened
+      ? await getCourseProgressQuery(courseId, profileId, transaction)
+      : progress;
+    const evaluation = latest?.reopened
+      ? await buildCertificationEvaluation(courseId, profileId, courseRow, currentProgress)
+      : initialEvaluation;
+    const groupMemberId = currentProgress.groupMemberId;
+    if (!evaluation.hasCompletedAllContent || !groupMemberId) return { evaluation, groupMemberId, newCycle: null };
+
     const cycleInput = {
       courseId,
       groupMemberId,
@@ -141,8 +147,14 @@ export async function evaluateCourseCertification(
     const recorded = await recordCourseCompletion(cycleInput, transaction);
     if (recorded) await claimMemberCompleted(groupMemberId, completedAt, transaction);
 
-    return recorded;
+    return { evaluation, groupMemberId, newCycle: recorded };
   });
+
+  if (!evaluation.hasCompletedAllContent || !groupMemberId) return { ...evaluation, isNewCompletion: false };
+
+  let certificateEarnedAt = evaluation.certificateEarnedAt;
+  let isNewCompletion = false;
+  const completionEventData = { profileId, memberId: groupMemberId };
 
   if (newCycle) {
     await invalidateOrgStats(courseRow.orgId);

@@ -1,6 +1,10 @@
 import { BaseApiWithErrors, classroomio } from '$lib/utils/services/api';
+import { currentOrg } from '$lib/utils/store/org';
+import { get } from 'svelte/store';
 import {
   ZPracticeCallReview,
+  ZPracticeFeedbackSeen,
+  type TPracticeCallReassign,
   ZPracticeScenarioCreate,
   ZPracticeScenarioUpdate,
   type TPracticeCallReview,
@@ -28,18 +32,18 @@ import type {
   GetPracticeCallRequest,
   GetPracticeCapabilitiesRequest,
   GetPracticeHistoryRequest,
-  GetPracticeResultsRequest,
   GetPracticeScenariosRequest,
   ManagedPracticeScenario,
+  MarkPracticeFeedbackSeenRequest,
   RunPracticeAssistantRequest,
   MyPracticeStats,
   PracticeCallDetail,
   PracticeCallSummary,
   PracticeCapabilities,
   PracticeOrgStats,
-  PracticeResult,
   PracticeScenario,
   RegradePracticeCallRequest,
+  ReassignPracticeCallRequest,
   ReviewPracticeCallRequest,
   StartPracticeCallRequest,
   UpdatePracticeScenarioRequest
@@ -65,11 +69,14 @@ class PracticeApi extends BaseApiWithErrors {
   isAssigning = $state(false);
   history = $state<PracticeCallSummary[] | null>(null);
   managedScenarios = $state<ManagedPracticeScenario[] | null>(null);
-  results = $state<PracticeResult[] | null>(null);
+  managedScenariosOrgId = $state('');
+  private managedScenariosRequestId = 0;
   isSaving = $state(false);
   myStats = $state<MyPracticeStats | null>(null);
   orgStats = $state<PracticeOrgStats | null>(null);
+  orgStatsKey = $state('');
   isLoadingOrgStats = $state(false);
+  private orgStatsRequestId = 0;
   isGrading = $state(false);
   isSavingReview = $state(false);
 
@@ -92,15 +99,25 @@ class PracticeApi extends BaseApiWithErrors {
   }
 
   /** Assigns a scenario to people. Resolves how many new assignments were made, or null after showing an error. */
-  async assign(scenarioId: string, profileIds: string[], dueDate: string | null, note: string): Promise<number | null> {
+  async assign(
+    scenarioId: string,
+    profileIds: string[],
+    dueDate: string | null,
+    note: string,
+    isCurrent: () => boolean = () => true
+  ): Promise<number | null> {
+    if (!isCurrent() || this.isAssigning) return null;
+
     this.isAssigning = true;
     const result = await this.execute<AssignPracticeRequest>({
       requestFn: () => classroomio.practice.home.assignments.$post({ json: { scenarioId, profileIds, dueDate, note } }),
       logContext: 'assigning practice',
-      onError: () => snackbar.error('practice.assign.failed')
+      onError: () => {
+        if (isCurrent()) snackbar.error('practice.assign.failed');
+      }
     });
     this.isAssigning = false;
-    if (!result) return null;
+    if (!result || !isCurrent()) return null;
 
     snackbar.success(result.data.assigned ? 'practice.assign.done' : 'practice.assign.already');
 
@@ -116,6 +133,28 @@ class PracticeApi extends BaseApiWithErrors {
     });
 
     return Boolean(result);
+  }
+
+  async reassignCall(callId: string, data: TPracticeCallReassign, isCurrent: () => boolean): Promise<number | null> {
+    if (!isCurrent() || this.isAssigning) return null;
+
+    this.isAssigning = true;
+    try {
+      const result = await this.execute<ReassignPracticeCallRequest>({
+        requestFn: () => classroomio.practice.calls[':callId'].reassign.$post({ param: { callId }, json: data }),
+        logContext: 'reassigning practice call',
+        onError: () => {
+          if (isCurrent()) snackbar.error('practice.assign.failed');
+        }
+      });
+      if (!result || !isCurrent()) return null;
+
+      snackbar.success(result.data.assigned ? 'practice.assign.done' : 'practice.assign.already');
+
+      return result.data.assigned;
+    } finally {
+      this.isAssigning = false;
+    }
   }
 
   async listScenarios() {
@@ -175,6 +214,23 @@ class PracticeApi extends BaseApiWithErrors {
     return result?.data ?? null;
   }
 
+  async markFeedbackSeen(callId: string, reviewedAt: string) {
+    const parsed = ZPracticeFeedbackSeen.safeParse({ reviewedAt });
+    if (!parsed.success) return { data: undefined, conflict: false };
+
+    let conflict = false;
+    const result = await this.execute<MarkPracticeFeedbackSeenRequest>({
+      requestFn: () =>
+        classroomio.practice.calls[':callId']['feedback-seen'].$put({ param: { callId }, json: parsed.data }),
+      logContext: 'marking coaching feedback seen',
+      onError: (error) => {
+        conflict = typeof error === 'object' && error !== null && 'code' in error && error.code === 'CONFLICT';
+      }
+    });
+
+    return { data: result?.data, conflict };
+  }
+
   async endCall(callId: string): Promise<PracticeCallDetail | null> {
     const result = await this.execute<EndPracticeCallRequest>({
       requestFn: () => classroomio.practice.calls[':callId'].end.$post({ param: { callId } }),
@@ -199,16 +255,20 @@ class PracticeApi extends BaseApiWithErrors {
   }
 
   async loadOrgStats(range: TPracticeStatsRange) {
+    const organizationId = get(currentOrg).id;
+    const requestId = ++this.orgStatsRequestId;
+    this.orgStatsKey = `${organizationId}:${range}`;
+    this.orgStats = null;
     this.isLoadingOrgStats = true;
-    await this.execute<GetPracticeOrgStatsRequest>({
+    const result = await this.execute<GetPracticeOrgStatsRequest>({
       requestFn: () => classroomio.practice.calls.results.stats.$get({ query: { range } }),
-      logContext: 'fetching practice organization stats',
-      onSuccess: (response) => {
-        this.orgStats = response.data;
-      },
-      onError: () => snackbar.error('practice.errors.load_failed')
+      logContext: 'fetching practice organization stats'
     });
+    if (requestId !== this.orgStatsRequestId || get(currentOrg).id !== organizationId) return;
+
+    this.orgStats = result?.data ?? null;
     this.isLoadingOrgStats = false;
+    if (!result) snackbar.error('practice.errors.load_failed');
   }
 
   /** Grades an ended call again with AI. Resolves null after showing an error. */
@@ -258,29 +318,27 @@ class PracticeApi extends BaseApiWithErrors {
 
   /** Loads every scenario for L&D. `silent` skips the error snackbar for pages where the list is optional. */
   async listManagedScenarios(silent = false) {
+    const organizationId = get(currentOrg).id;
+    const requestId = ++this.managedScenariosRequestId;
+    if (this.managedScenariosOrgId !== organizationId) {
+      this.managedScenarios = null;
+      this.managedScenariosOrgId = organizationId;
+    }
+
+    const isCurrent = () => requestId === this.managedScenariosRequestId && get(currentOrg).id === organizationId;
     return this.execute<GetManagedPracticeScenariosRequest>({
       requestFn: () => classroomio.practice.scenarios.manage.$get(),
       logContext: 'fetching managed practice scenarios',
       onSuccess: (response) => {
+        if (!isCurrent()) return;
+
         this.managedScenarios = response.data;
       },
       onError: () => {
+        if (!isCurrent()) return;
+
         this.managedScenarios = [];
         if (!silent) snackbar.error('practice.errors.load_failed');
-      }
-    });
-  }
-
-  async listResults() {
-    return this.execute<GetPracticeResultsRequest>({
-      requestFn: () => classroomio.practice.calls.results.$get(),
-      logContext: 'fetching practice results',
-      onSuccess: (response) => {
-        this.results = response.data;
-      },
-      onError: () => {
-        this.results = [];
-        snackbar.error('practice.errors.load_failed');
       }
     });
   }

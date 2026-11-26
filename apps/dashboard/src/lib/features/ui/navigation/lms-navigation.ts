@@ -56,7 +56,13 @@ export const baseNavConfig: NavItemConfig[] = [
     titleKey: 'lms_navigation.my_learning',
     path: '/mylearning',
     icon: BookMarkedIcon,
-    matchPattern: '^/lms/mylearning(/.*)?$'
+    matchPattern: '^/lms/(mylearning|agenda)(/.*)?$'
+  },
+  {
+    titleKey: 'learning_agenda.title',
+    path: '/agenda',
+    hideFromSidebar: true,
+    matchPattern: '^/lms/agenda/?$'
   },
   {
     titleKey: 'lms_navigation.explore',
@@ -76,7 +82,7 @@ export const baseNavConfig: NavItemConfig[] = [
     titleKey: 'lms_navigation.skills',
     path: '/skills',
     icon: TargetIcon,
-    matchPattern: '^/lms/skills/?$'
+    matchPattern: '^/lms/skills(/history)?/?$'
   },
   {
     titleKey: 'lms_navigation.exercise',

@@ -6,6 +6,11 @@ export interface BreadcrumbItem {
   href: string;
 }
 
+const standaloneRouteLabels: Record<string, string> = {
+  '/lms/training-record': 'training_record.title',
+  '/lms/quick-reference': 'quick_reference.title'
+};
+
 /**
  * Generate breadcrumbs from the current pathname using LMS navigation structure
  */
@@ -44,6 +49,8 @@ export function generateLmsBreadcrumbs(
   if (!matchedNavItem) {
     // Try to match by checking if pathname matches the item path
     for (const item of navItems) {
+      if (!item.path) continue;
+
       const fullItemPath = `/lms${item.path}`;
       if (isActive(pathname, fullItemPath)) {
         matchedNavItem = item;
@@ -52,18 +59,24 @@ export function generateLmsBreadcrumbs(
     }
   }
 
-  if (matchedNavItem) {
-    // Handle hash URLs (like settings) - use the actual path instead of '#'
-    const href = matchedNavItem.useHashUrl ? `/lms${matchedNavItem.path}` : matchedNavItem.url;
+  if (!matchedNavItem) {
+    const routePath = pathname.replace(/\/$/, '');
+    const titleKey = standaloneRouteLabels[routePath];
+    if (titleKey) return [{ label: t(titleKey), href: routePath }];
 
-    breadcrumbs.push({
-      label: t(matchedNavItem.title),
-      href: href
-    });
+    return breadcrumbs;
   }
 
+  // Handle hash URLs (like settings) - use the actual path instead of '#'
+  const href = matchedNavItem.useHashUrl ? `/lms${matchedNavItem.path}` : matchedNavItem.url;
+
+  breadcrumbs.push({
+    label: t(matchedNavItem.title),
+    href
+  });
+
   // Handle items with query params (like settings tabs)
-  if (matchedNavItem?.items && searchParams) {
+  if (matchedNavItem.items && searchParams) {
     const subItem = matchedNavItem.items.find((sub) => isActive(pathWithQuery, sub.url, undefined, true));
     if (subItem) {
       breadcrumbs.push({
@@ -75,7 +88,7 @@ export function generateLmsBreadcrumbs(
   }
 
   // Handle nested routes
-  if (pathSegments.length > 1 && matchedNavItem) {
+  if (pathSegments.length > 1) {
     const secondSegment = pathSegments[1];
 
     // Check for static nested routes (like community/ask, settings/integrations)

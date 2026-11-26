@@ -14,6 +14,10 @@
   import CourseSkillsCard from '$features/skills/components/course-skills-card.svelte';
   import TemplateSettingsSection from '$features/course/components/template-settings-section.svelte';
   import CourseVideoRulesSection from '$features/course/components/course-video-rules-section.svelte';
+  import CoursePublicationChecklist from '$features/course/components/course-publication-checklist.svelte';
+  import CourseUnpublishImpact from '$features/course/components/course-unpublish-impact.svelte';
+  import RenewalDiagnosticAuthor from '$features/course/components/renewal-diagnostic-author.svelte';
+  import QuickReferenceAuthor from '$features/course/components/quick-reference-author.svelte';
   import ReminderPicker from '$features/course/components/live-session-reminders/reminder-picker.svelte';
   import DeliveryLogSheet from '$features/course/components/live-session-reminders/delivery-log-sheet.svelte';
   import {
@@ -57,7 +61,8 @@
   import { uploadImage } from '$lib/utils/services/upload';
   import { copyToClipboard } from '$lib/utils/functions/formatYoutubeVideo';
   import { handleOpenWidget } from '$features/ui/course-landing-page/store';
-  import { currentOrgPath, isFreePlan } from '$lib/utils/store/org';
+  import { currentOrg, currentOrgPath, isFreePlan } from '$lib/utils/store/org';
+  import { profile } from '$lib/utils/store/user';
   import { page } from '$app/stores';
   import { NAVIGATION_SOURCE, NAVIGATION_SOURCE_PARAM, ROUTE_NAME, ROUTE_SECTIONS } from '$lib/routing/routes';
   import { buildRoutePath } from '$lib/routing/route-path';
@@ -591,6 +596,12 @@
     <CourseSkillsCard courseId={courseApi.course.id} />
   {/if}
 
+  {#if courseApi.course?.id && $currentOrg.id && $profile.id && !courseApi.course.isTemplate && !courseApi.course.publicForAll}
+    {#key `${$currentOrg.id}:${$profile.id}:${courseApi.course.id}`}
+      <QuickReferenceAuthor courseId={courseApi.course.id} />
+    {/key}
+  {/if}
+
   <AttentionHighlight
     id={ROUTE_SECTIONS[ROUTE_NAME.COURSE_SETTINGS].COMPLETION_RULES}
     scrollBlock="start"
@@ -675,6 +686,14 @@
             />
             <Field.Description>{$t('enrollment.recertification.months_helper')}</Field.Description>
           </Field.Field>
+          {#if courseApi.course?.recertificationMonths}
+            {#key courseApi.course.id}
+              <RenewalDiagnosticAuthor
+                courseId={courseApi.course.id}
+                sections={courseApi.course.content?.sections ?? []}
+              />
+            {/key}
+          {/if}
         {/if}
 
         <SettingsSeparator />
@@ -796,6 +815,21 @@
               <Switch id="is-published" checked={$settings.isPublished} onCheckedChange={onPublishToggle} />
             </Field.Field>
           </AttentionHighlight>
+
+          {#if courseApi.course && initializedCourseId === courseApi.course.id}
+            {#if courseApi.course.isPublished && !$settings.isPublished && !courseApi.course.publicForAll && $currentOrg.id && $profile.id}
+              {#key `${$currentOrg.id}:${$profile.id}:${courseApi.course.id}`}
+                <CourseUnpublishImpact courseId={courseApi.course.id} organizationId={$currentOrg.id} />
+              {/key}
+            {:else}
+              <CoursePublicationChecklist
+                course={courseApi.course}
+                title={$settings.courseTitle}
+                summary={$settings.courseDescription}
+                publishOnSave={$settings.isPublished}
+              />
+            {/if}
+          {/if}
 
           {#if showLockedContentNotice}
             <Alert.Root variant={hasLiveSession ? 'information' : 'warning'}>

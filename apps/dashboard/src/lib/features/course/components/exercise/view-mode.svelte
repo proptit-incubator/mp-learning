@@ -49,7 +49,11 @@
   import { toExerciseQuestionModel } from './question-type-utils';
   import { getExerciseQuestionLabels } from './question-labels';
   import { getExerciseSectionDisplayTitle } from '$features/course/utils/exercise-section-utils';
-  import { shouldCompleteExerciseFromSubmission } from '$features/course/utils/exercise-progression-utils';
+  import {
+    getExerciseCompletionPercentage,
+    getExerciseSubmissionScore,
+    shouldCompleteExerciseFromSubmission
+  } from '$features/course/utils/exercise-progression-utils';
   import { refreshExercisePageData } from '$features/course/utils/exercise-page-utils';
   import axios from 'axios';
   import { IconButton } from '@cio/ui/custom/icon-button';
@@ -672,9 +676,7 @@
   const gradedScorePercent = $derived.by(() => {
     const finalGrade = Number($questionnaireMetaData.finalTotalGrade);
     const totalGrade = Number($questionnaireMetaData.totalPossibleGrade);
-    if (!Number.isFinite(finalGrade) || !Number.isFinite(totalGrade) || totalGrade <= 0) return null;
-
-    return (finalGrade / totalGrade) * 100;
+    return getExerciseCompletionPercentage(finalGrade, totalGrade);
   });
   const shouldShowPassedCompletionResult = $derived(
     ($questionnaire.completionPolicy ?? 'submitted') === 'passed' &&
@@ -771,11 +773,10 @@
 
   function applyMySubmission(submission: SubmissionListItem) {
     const totalPossibleGrade = getTotalPossibleGrade($questionnaire.questions);
-    let finalTotalGrade = 0;
+    const finalTotalGrade = getExerciseSubmissionScore(submission);
     const grades = (submission.answers ?? []).reduce<Record<string, number>>((acc, answer) => {
       const point = answer.point ?? 0;
       acc[String(answer.questionId)] = point;
-      finalTotalGrade += point;
       return acc;
     }, {});
 
@@ -911,9 +912,34 @@
               $t('course.navItem.lessons.exercises.all_exercises.view_mode.no_description')}
           />
 
-          <Button onclick={handleStart} type="button" class="float-right my-5">
-            {$t('course.navItem.lessons.exercises.all_exercises.view_mode.start')}
-          </Button>
+          {#if $questionnaire.completionPolicy === 'passed' || attemptLimit !== null}
+            <dl
+              class="ui:bg-muted/30 mt-4 grid gap-3 rounded-lg border p-4 text-sm sm:grid-cols-2"
+              data-testid="exercise-start-requirements"
+            >
+              {#if $questionnaire.completionPolicy === 'passed'}
+                <div>
+                  <dt class="ui:text-muted-foreground">
+                    {$t('course.navItem.lessons.exercises.all_exercises.view_mode.required_score')}
+                  </dt>
+                  <dd class="mt-1 font-semibold tabular-nums">{passThresholdPercentLabel}%</dd>
+                </div>
+              {/if}
+              {#if attemptLimit !== null}
+                <div>
+                  <dt class="ui:text-muted-foreground">
+                    {$t('course.navItem.lessons.exercises.all_exercises.view_mode.attempt_limit')}
+                  </dt>
+                  <dd class="mt-1 font-semibold tabular-nums">{attemptLimit}</dd>
+                </div>
+              {/if}
+            </dl>
+          {/if}
+          <div class="my-5 flex justify-end">
+            <Button onclick={handleStart} type="button" class="min-h-11 w-full sm:w-auto" testId="exercise-start">
+              {$t('course.navItem.lessons.exercises.all_exercises.view_mode.start')}
+            </Button>
+          </div>
         </div>
       </RoleBasedSecurity>
     {:else if $questionnaireMetaData.isFinished}

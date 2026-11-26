@@ -3,6 +3,7 @@ import type { EmailLocale } from './index';
 const localizedSamples: Record<EmailLocale, Record<string, string>> = {
   en: {
     course_name: 'Example course',
+    path_name: 'Example learning path',
     student_name: 'Alex Student',
     teacher_name: 'Taylor Teacher',
     teacher_email: 'teacher@example.com',
@@ -17,6 +18,7 @@ const localizedSamples: Record<EmailLocale, Record<string, string>> = {
   },
   vi: {
     course_name: 'Khóa học mẫu',
+    path_name: 'Lộ trình mẫu',
     student_name: 'Alex Học viên',
     teacher_name: 'Taylor Giảng viên',
     teacher_email: 'teacher@example.com',

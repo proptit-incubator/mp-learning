@@ -1,5 +1,6 @@
 import { env } from '@cio/core/config/env';
 import { getCourseById, getCourseOrganizationId } from '@cio/db/queries';
+import type { DbOrTxClient } from '@cio/db/drizzle';
 import { getActiveOrganizationPlan } from '@cio/db/queries/organization';
 import type { TCourse } from '@cio/db/types';
 import { PLAN } from '@cio/utils/plans';
@@ -9,10 +10,10 @@ import { toEffectiveCertificateSettings } from './certificate-settings';
 /**
  * Free-plan orgs do not get certificates. Self-hosted deployments always have them.
  */
-export async function orgHasCertificatesEnabled(orgId: string): Promise<boolean> {
+export async function orgHasCertificatesEnabled(orgId: string, client?: DbOrTxClient): Promise<boolean> {
   if (env.PUBLIC_IS_SELFHOSTED === 'true') return true;
 
-  const activePlan = await getActiveOrganizationPlan(orgId);
+  const activePlan = client ? await getActiveOrganizationPlan(orgId, client) : await getActiveOrganizationPlan(orgId);
 
   return Boolean(activePlan && activePlan.planName !== PLAN.BASIC);
 }

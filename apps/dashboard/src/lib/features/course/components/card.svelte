@@ -12,7 +12,7 @@
   import { pluralizeLabel } from '$lib/utils/functions/pluralize-label';
 
   import { Image } from '$features/ui';
-  import { t } from '$lib/utils/functions/translations';
+  import { locale, t } from '$lib/utils/functions/translations';
   import { calcCourseProgress, calcProgressRate } from '$features/course/utils/functions';
   import { isSelfEnrollmentAllowed } from '@cio/utils/functions';
   import EnrollmentStateBadge from '$features/enrollment/components/enrollment-state-badge.svelte';
@@ -21,6 +21,8 @@
   import CoursePublishBadge from './course-publish-badge.svelte';
   import CourseTagsOverflow from './course-tags-overflow.svelte';
   import type { OrgCourses, UserEnrolledCourses } from '$features/course/types';
+  import { getStudentCourseDueDate, isStudentCourseOverdue } from '../utils/student-course-progress';
+  import { studentCourseClock } from '../utils/student-course-clock';
 
   export interface Props {
     course: OrgCourses[number] | UserEnrolledCourses[number];
@@ -113,7 +115,20 @@
       ? { label: $t('training_library.self_enrollment'), icon: UserIcon, iconClass: 'custom ui:text-primary' }
       : undefined
   );
-  const enrollment = $derived('enrollment' in course ? course.enrollment : null);
+  const enrolledCourse = $derived('enrollment' in course ? course : null);
+  const enrollment = $derived(enrolledCourse?.enrollment ?? null);
+  const dueDate = $derived(enrolledCourse ? getStudentCourseDueDate(enrolledCourse) : null);
+  const overdue = $derived(enrolledCourse ? isStudentCourseOverdue(enrolledCourse, $studentCourseClock) : false);
+  const formattedDeadline = $derived(
+    dueDate
+      ? new Intl.DateTimeFormat($locale || 'vi', {
+          dateStyle: 'medium',
+          timeStyle: 'short',
+          hourCycle: 'h23',
+          timeZone: 'Asia/Ho_Chi_Minh'
+        }).format(new Date(dueDate))
+      : ''
+  );
   const certificateEarnedAt = $derived(
     isCertificateView && 'certificateEarnedAt' in course ? course.certificateEarnedAt : null
   );
@@ -175,9 +190,12 @@
             <Badge variant={enrollment.kind === 'ASSIGNED' ? 'default' : 'outline'}
               >{$t(`enrollment.kind.${enrollment.kind}`)}</Badge
             >
-            <EnrollmentStateBadge state={enrollment.state} />
-            {#if enrollment.kind === 'ASSIGNED' && enrollment.dueDate}
-              <span class="ui:text-muted-foreground">{$t('enrollment.due')}: {formatDate(enrollment.dueDate)}</span>
+            <EnrollmentStateBadge state={enrollment.state === 'overdue' ? null : enrollment.state} />
+            {#if dueDate}
+              <span class={overdue ? 'ui:text-danger-foreground font-medium' : 'ui:text-muted-foreground'}>
+                {$t(overdue ? 'enrollment.state.overdue' : 'enrollment.due')}:
+                <time datetime={dueDate}>{$t('my_learning.vietnam_deadline', { date: formattedDeadline })}</time>
+              </span>
             {/if}
             {#if enrollment.validUntil}
               <span class="ui:text-muted-foreground"

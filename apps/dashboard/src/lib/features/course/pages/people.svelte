@@ -12,6 +12,7 @@
   import EyeIcon from '@lucide/svelte/icons/eye';
   import ArrowUpIcon from '@lucide/svelte/icons/arrow-up';
   import ArrowDownIcon from '@lucide/svelte/icons/arrow-down';
+  import HistoryIcon from '@lucide/svelte/icons/history';
 
   import { Chip } from '@cio/ui/custom/chip';
   import { UserAvatar } from '@cio/ui/custom/user-avatar';
@@ -22,9 +23,10 @@
   import { ComingSoon, RoleBasedSecurity, TablePagination, UpgradeBanner } from '$features/ui';
   import TruncatedWithTooltip from '$features/course/components/truncated-with-tooltip.svelte';
   import EnrollmentCell from '$features/course/components/people/enrollment-cell.svelte';
+  import WithdrawalHistory from '$features/course/components/people/withdrawal-history.svelte';
   import { AssignCoursesModal } from '$features/enrollment';
   import DeleteConfirmation from '$features/course/components/people/delete-confirmation.svelte';
-  import { isStudentLimitReached } from '$lib/utils/store/org';
+  import { currentOrg, isStudentLimitReached, studentPreviewCourseId } from '$lib/utils/store/org';
 
   import { profile } from '$lib/utils/store/user';
   import type {
@@ -41,7 +43,7 @@
   import { Search } from '@cio/ui/custom/search';
   import { DebouncedSearch } from '$lib/utils/functions/debounced-search.svelte';
   import { snackbar } from '$features/ui/snackbar/store';
-  import { onDestroy, untrack } from 'svelte';
+  import { onDestroy, tick, untrack } from 'svelte';
   import {
     formatPeopleShortDate,
     getMemberAvatarUrl,
@@ -74,6 +76,29 @@
   let isLoadingMembers = $state(false);
   let membersRequestId = 0;
   let loadedQueryKey: string | null = null;
+  let loadedRosterScope: string | null = null;
+  let withdrawalAccessScope = $state<string | null>(null);
+  let openedHistoryScope = $state<string | null>(null);
+  let historyTrigger = $state<HTMLElement | null>(null);
+
+  const rosterScope = $derived(
+    courseApi.course?.id === page.params.id && $currentOrg.id && $profile.id && $currentOrg.roleId
+      ? JSON.stringify([courseApi.course.id, $currentOrg.id, $profile.id, $currentOrg.roleId])
+      : null
+  );
+  const canViewWithdrawalHistory = $derived(
+    !!rosterScope &&
+      withdrawalAccessScope === rosterScope &&
+      !!courseApi.course?.title?.trim() &&
+      !$studentPreviewCourseId
+  );
+  const historyOpen = $derived(canViewWithdrawalHistory && openedHistoryScope === rosterScope);
+
+  async function closeHistory() {
+    openedHistoryScope = null;
+    await tick();
+    historyTrigger?.focus();
+  }
 
   const query = $derived(getPeopleQueryFromSearchParams(page.url.searchParams));
   const activeView = $derived(matchPeopleView(query));
@@ -92,13 +117,15 @@
     await goto(`${page.url.pathname}?${nextSearch}`, { keepFocus: true, noScroll: true });
   }
 
-  async function loadMembers(courseId: string, activeQuery: ListPeopleQuery) {
+  async function loadMembers(courseId: string, organizationId: string, activeQuery: ListPeopleQuery, scope: string) {
     const requestId = ++membersRequestId;
     isLoadingMembers = true;
 
     try {
-      const response = await peopleApi.list(courseId, activeQuery);
-      if (requestId !== membersRequestId) return;
+      const response = await peopleApi.list(courseId, activeQuery, organizationId);
+      if (requestId !== membersRequestId || rosterScope !== scope) return;
+
+      withdrawalAccessScope = response?.canViewWithdrawalHistory ? scope : null;
 
       if (response?.data) {
         memberRows = response.data;
@@ -107,6 +134,7 @@
     } catch (error) {
       console.error('Failed to load course members:', error);
       if (requestId === membersRequestId) {
+        withdrawalAccessScope = null;
         snackbar.error('snackbar.something');
       }
     } finally {
@@ -118,18 +146,32 @@
 
   $effect(() => {
     const courseId = courseApi.course?.id;
+    const organizationId = $currentOrg.id;
+    const scope = rosterScope;
     const activeQuery = query;
-    if (!courseId) return;
+    if (scope !== loadedRosterScope) {
+      loadedRosterScope = scope;
+      loadedQueryKey = null;
+      membersRequestId++;
+      withdrawalAccessScope = null;
+      openedHistoryScope = null;
+    }
+    if (!courseId || !scope) return;
 
     const queryKey = `${courseId}:${JSON.stringify(activeQuery)}`;
     if (queryKey === loadedQueryKey) return;
 
     loadedQueryKey = queryKey;
     isLoadingMembers = true;
-    untrack(() => void loadMembers(courseId, activeQuery));
+    untrack(() => void loadMembers(courseId, organizationId, activeQuery, scope));
+  });
+
+  $effect(() => {
+    if (!canViewWithdrawalHistory) openedHistoryScope = null;
   });
 
   onDestroy(() => {
+    membersRequestId++;
     search.destroy();
   });
 
@@ -139,9 +181,9 @@
 
   function refreshCurrentPage() {
     const courseId = courseApi.course?.id;
-    if (!courseId) return;
+    if (!courseId || !rosterScope) return;
 
-    void loadMembers(courseId, query);
+    void loadMembers(courseId, $currentOrg.id, query, rosterScope);
   }
 
   function handleFilterChange(patch: Partial<ListPeopleQuery>) {
@@ -261,6 +303,16 @@
 
 <DeleteConfirmation email={member.email || (member.profile && member.profile.email)} {deletePerson} />
 
+{#if historyOpen && courseApi.course && rosterScope}
+  {#key rosterScope}
+    <WithdrawalHistory
+      courseId={courseApi.course.id}
+      organizationId={$currentOrg.id}
+      courseTitle={courseApi.course.title}
+      onClose={closeHistory}
+    />
+  {/key}
+{:else}
 <section class="space-y-5">
   <div class="flex flex-col items-stretch justify-between gap-3 sm:flex-row sm:items-center">
     <Search
@@ -268,14 +320,28 @@
       value={search.draft}
       onValueChange={(nextValue) => search.input(nextValue)}
     />
-    <PeopleFilterPopover
-      {query}
-      {activeFilterCount}
-      isLoading={isLoadingMembers}
-      onFilterChange={handleFilterChange}
-      onClearFilters={handleClearFilters}
-      onSortChange={handleSortChange}
-    />
+    <div class="flex flex-wrap items-center gap-2">
+      <PeopleFilterPopover
+        {query}
+        {activeFilterCount}
+        isLoading={isLoadingMembers}
+        onFilterChange={handleFilterChange}
+        onClearFilters={handleClearFilters}
+        onSortChange={handleSortChange}
+      />
+      {#if canViewWithdrawalHistory}
+        <Button
+          variant="secondary"
+          class="min-h-11"
+          bind:ref={historyTrigger}
+          testId="withdrawal-history-open"
+          onclick={() => (openedHistoryScope = rosterScope)}
+        >
+          <HistoryIcon aria-hidden="true" />
+          {$t('enrollment.withdrawal_history.title')}
+        </Button>
+      {/if}
+    </div>
   </div>
 
   <div class="ui:bg-card ui:border-border overflow-x-auto rounded-xl border shadow-sm" aria-busy={isLoadingMembers}>
@@ -564,3 +630,4 @@
     </div>
   {/if}
 </section>
+{/if}

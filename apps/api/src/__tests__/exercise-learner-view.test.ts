@@ -12,7 +12,11 @@ vi.mock('@cio/db/queries/group', () => ({
 }));
 vi.mock('@cio/db/queries/submission', () => ({ countSubmissionAttempts: mocks.countSubmissionAttempts }));
 
-import { canRevealAnswers, prepareExerciseForViewer } from '@api/services/exercise/learner-view';
+import {
+  canRevealAnswers,
+  prepareExerciseForViewer,
+  redactSubmissionAnswerPoints
+} from '@api/services/exercise/learner-view';
 
 const rules = {
   answerVisibility: 'after_completion' as const,
@@ -64,6 +68,24 @@ describe('canRevealAnswers', () => {
   ] as const)('handles %s', (_label, overrides, attemptsUsed, expected) => {
     expect(canRevealAnswers({ ...rules, ...overrides }, attemptsUsed)).toBe(expected);
   });
+});
+
+it('keeps the total and the learner choices but removes correctness signals from hidden attempt results', () => {
+  const submission = {
+    total: 41,
+    answers: [
+      { questionId: 1, point: 41 },
+      { questionId: 2, point: 0 }
+    ]
+  };
+  expect(redactSubmissionAnswerPoints(submission)).toEqual({
+    total: 41,
+    answers: [
+      { questionId: 1, point: null },
+      { questionId: 2, point: null }
+    ]
+  });
+  expect(submission.answers[0]?.point).toBe(41);
 });
 
 describe('prepareExerciseForViewer', () => {

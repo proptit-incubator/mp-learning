@@ -1,5 +1,19 @@
 import { TCommunityAnswer, TCommunityQuestion, TNewCommunityQuestion } from '@db/types';
-import { communityAnswer, communityQuestion, course, db, desc, eq, inArray, profile, sql } from '@db/drizzle';
+import {
+  and,
+  communityAnswer,
+  communityQuestion,
+  course,
+  db,
+  desc,
+  eq,
+  exists,
+  group,
+  inArray,
+  profile,
+  sql,
+  type DbOrTxClient
+} from '@db/drizzle';
 
 export type CommunityQuestionQueryResult = {
   organizationId: TCommunityQuestion['organizationId'];
@@ -54,7 +68,30 @@ export async function getCommunityQuestions(
     .orderBy(desc(communityQuestion.createdAt));
 }
 
-export async function getCommunityQuestion(slug: string) {
+export async function getCommunityQuestionScope(
+  question: { slug: string } | { id: number },
+  organizationId: string,
+  client: DbOrTxClient = db,
+  lock = false
+) {
+  const query = client
+    .select({ id: communityQuestion.id, courseId: course.id, isPublished: course.isPublished })
+    .from(communityQuestion)
+    .innerJoin(course, eq(course.id, communityQuestion.courseId))
+    .innerJoin(group, eq(group.id, course.groupId))
+    .where(
+      and(
+        'slug' in question ? eq(communityQuestion.slug, question.slug) : eq(communityQuestion.id, question.id),
+        eq(communityQuestion.organizationId, organizationId),
+        eq(group.organizationId, organizationId)
+      )
+    )
+    .limit(1);
+  const [result] = await (lock ? query.for('update', { of: communityQuestion }) : query);
+  return result ?? null;
+}
+
+export async function getCommunityQuestion(id: number, organizationId: string, courseId: string) {
   const questionRows = await db
     .select({
       id: communityQuestion.id,
@@ -68,12 +105,19 @@ export async function getCommunityQuestion(slug: string) {
       authorName: profile.fullname,
       authorAvatar: profile.avatarUrl,
       courseTitle: course.title,
-      organizationId: communityQuestion.organizationId
+      organizationId: communityQuestion.organizationId,
+      acceptedAnswerId: communityQuestion.acceptedAnswerId
     })
     .from(communityQuestion)
     .innerJoin(course, eq(course.id, communityQuestion.courseId))
     .leftJoin(profile, eq(profile.id, communityQuestion.authorProfileId))
-    .where(eq(communityQuestion.slug, slug))
+    .where(
+      and(
+        eq(communityQuestion.id, id),
+        eq(communityQuestion.organizationId, organizationId),
+        eq(communityQuestion.courseId, courseId)
+      )
+    )
     .limit(1);
 
   if (questionRows.length === 0) return null;
@@ -105,6 +149,7 @@ export async function getCommunityQuestion(slug: string) {
     courseId: q.courseId,
     slug: q.slug,
     organizationId: q.organizationId,
+    acceptedAnswerId: commentsRows.some((comment) => comment.id === q.acceptedAnswerId) ? q.acceptedAnswerId : null,
 
     author: {
       id: q.authorId,
@@ -128,6 +173,33 @@ export async function getCommunityQuestion(slug: string) {
       }
     }))
   };
+}
+
+export async function setCommunityAcceptedAnswer(
+  id: number,
+  organizationId: string,
+  courseId: string,
+  answerId: string | null,
+  client: DbOrTxClient
+) {
+  const matchingAnswer = client
+    .select({ id: communityAnswer.id })
+    .from(communityAnswer)
+    .where(and(eq(communityAnswer.questionId, id), eq(communityAnswer.id, answerId ?? '')));
+
+  const [result] = await client
+    .update(communityQuestion)
+    .set({ acceptedAnswerId: answerId })
+    .where(
+      and(
+        eq(communityQuestion.id, id),
+        eq(communityQuestion.organizationId, organizationId),
+        eq(communityQuestion.courseId, courseId),
+        answerId === null ? undefined : exists(matchingAnswer)
+      )
+    )
+    .returning({ acceptedAnswerId: communityQuestion.acceptedAnswerId });
+  return result ?? null;
 }
 
 export async function submitComment({

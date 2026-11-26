@@ -73,6 +73,7 @@ export interface QuestionnaireState {
   allowMultipleAttempts?: boolean;
   maxAttempts?: number | null;
   answerVisibility?: ExerciseAnswerVisibility;
+  shuffleAnswerChoices?: boolean;
   answersRevealed?: boolean;
   completionPolicy?: 'submitted' | 'passed';
   passThreshold?: number | null;
@@ -111,6 +112,7 @@ export const questionnaire: Writable<QuestionnaireState> = writable({
   allowMultipleAttempts: false,
   maxAttempts: null,
   answerVisibility: 'after_completion',
+  shuffleAnswerChoices: false,
   answersRevealed: true,
   completionPolicy: 'submitted',
   passThreshold: 100,

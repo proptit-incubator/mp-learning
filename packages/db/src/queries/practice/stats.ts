@@ -23,6 +23,19 @@ export type PracticeDailyCallRow = { date: string; calls: number; averageScore: 
 
 export type PracticeCriterionAverageRow = { name: string; averageScore: number; count: number };
 
+export type PracticeQaCriterionRow = {
+  scenarioId: string;
+  scenarioTitle: string;
+  label: string;
+  learnerCount: number;
+  achievedCount: number;
+  needsCoachingCount: number;
+  notObservedCount: number;
+  markedCount: number;
+};
+
+const MIN_QA_CRITERION_LEARNERS = 3;
+
 export type PracticeLearnerStatsRow = {
   profileId: string;
   fullname: string;
@@ -143,6 +156,41 @@ export async function listPracticeCriterionAverages(orgId: string, limit: number
   } catch (error) {
     console.error('listPracticeCriterionAverages error:', error);
     throw new Error('Failed to get practice skill stats');
+  }
+}
+
+export async function listPracticeQaCriteria(orgId: string, limit: number, since: string | null) {
+  const reviewRange = since ? sql`AND pc.reviewed_at >= ${since}` : sql``;
+  try {
+    const rows = await db.execute<PracticeQaCriterionRow>(sql`
+      SELECT pc.scenario_id AS "scenarioId", scenario.title AS "scenarioTitle",
+        criterion.label COLLATE "C" AS label,
+        COUNT(DISTINCT pc.profile_id)::int AS "learnerCount",
+        COUNT(*) FILTER (WHERE criterion.mark = 'ACHIEVED')::int AS "achievedCount",
+        COUNT(*) FILTER (WHERE criterion.mark = 'NEEDS_COACHING')::int AS "needsCoachingCount",
+        COUNT(*) FILTER (WHERE criterion.mark = 'NOT_OBSERVED')::int AS "notObservedCount",
+        COUNT(*)::int AS "markedCount"
+      FROM practice_call pc
+      JOIN practice_scenario scenario ON scenario.id = pc.scenario_id AND scenario.organization_id = pc.organization_id
+      CROSS JOIN LATERAL jsonb_to_recordset(pc.review_checklist) AS criterion(label text, mark text)
+      WHERE pc.organization_id = ${orgId}
+        AND pc.status = 'ENDED'
+        AND pc.reviewed_at IS NOT NULL
+        AND pc.reviewed_by IS NOT NULL
+        AND pc.reviewed_by <> pc.profile_id
+        ${reviewRange}
+        AND criterion.label <> ''
+        AND criterion.mark IN ('ACHIEVED', 'NEEDS_COACHING', 'NOT_OBSERVED')
+      GROUP BY pc.scenario_id, scenario.title, criterion.label COLLATE "C"
+      HAVING COUNT(DISTINCT pc.profile_id) >= ${MIN_QA_CRITERION_LEARNERS}
+      ORDER BY "needsCoachingCount" DESC, "markedCount" DESC, pc.scenario_id, label
+      LIMIT ${limit}
+    `);
+
+    return [...rows];
+  } catch (error) {
+    console.error('listPracticeQaCriteria error:', error);
+    throw new Error('Failed to get practice QA criterion stats');
   }
 }
 

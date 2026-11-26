@@ -65,8 +65,11 @@ function buildCall(): TPracticeCall {
     recordingDeletedAt: null,
     reviewScore: null,
     reviewComment: '',
+    reviewPlaybackSeconds: null,
+    reviewChecklist: null,
     reviewedBy: null,
-    reviewedAt: null
+    reviewedAt: null,
+    feedbackSeenRevision: null
   };
 }
 

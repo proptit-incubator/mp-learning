@@ -2,16 +2,24 @@ import type { Context, Next } from 'hono';
 import {
   ZPracticeCallCreate,
   ZPracticeCallParam,
+  ZPracticeCallReassign,
   ZPracticeCallReview,
+  ZPracticeFeedbackSeen,
+  ZPracticeCoachingFeedbackQuery,
+  ZPracticePendingResultsQuery,
   ZPracticeStatsQuery
 } from '@cio/utils/validation/practice';
 import {
+  acknowledgePracticeFeedback,
   endPracticeCall,
   getPracticeCallDetail,
   getPracticeCapabilities,
   listMyPracticeCalls,
+  listMyCoachingFeedback,
   listOrganizationPracticeCalls,
+  listPendingOrganizationPracticeCalls,
   openPracticeCallStream,
+  reassignPracticeCall,
   regradePracticeCall,
   reviewPracticeCall,
   startPracticeCall
@@ -67,6 +75,24 @@ export const practiceCallsRouter = new Hono()
       return handleError(c, error, 'Failed to fetch practice calls');
     }
   })
+  .get(
+    '/coaching-feedback',
+    authMiddleware,
+    orgMemberMiddleware,
+    zValidator('query', ZPracticeCoachingFeedbackQuery),
+    async (c) => {
+      try {
+        const orgId = c.get('orgId')!;
+        const user = c.get('user')!;
+        const { page } = c.req.valid('query');
+        const feedback = await listMyCoachingFeedback(orgId, user.id, page);
+
+        return c.json({ success: true, data: feedback }, 200);
+      } catch (error) {
+        return handleError(c, error, 'Failed to fetch coaching feedback');
+      }
+    }
+  )
   .get('/results', authMiddleware, orgTeamMemberMiddleware, async (c) => {
     try {
       const orgId = c.req.header('cio-org-id')!;
@@ -77,6 +103,23 @@ export const practiceCallsRouter = new Hono()
       return handleError(c, error, 'Failed to fetch practice results');
     }
   })
+  .get(
+    '/results/pending',
+    authMiddleware,
+    orgTeamMemberMiddleware,
+    zValidator('query', ZPracticePendingResultsQuery),
+    async (c) => {
+      try {
+        const orgId = c.req.header('cio-org-id')!;
+        const { page, scenarioId, waiting48h } = c.req.valid('query');
+        const results = await listPendingOrganizationPracticeCalls(orgId, page, { scenarioId, waiting48h });
+
+        return c.json({ success: true, data: results }, 200);
+      } catch (error) {
+        return handleError(c, error, 'Failed to fetch pending practice results');
+      }
+    }
+  )
   .get('/stats', authMiddleware, orgMemberMiddleware, async (c) => {
     try {
       const orgId = c.req.header('cio-org-id')!;
@@ -123,7 +166,11 @@ export const practiceCallsRouter = new Hono()
       const user = c.get('user')!;
       const orgRoles = c.get('orgRoles');
       const { callId } = c.req.valid('param');
-      const call = await getPracticeCallDetail(callId, { userId: user.id, orgRoles });
+      const call = await getPracticeCallDetail(callId, {
+        userId: user.id,
+        orgRoles,
+        activeOrgId: c.req.header('cio-org-id')
+      });
 
       return c.json({ success: true, data: call }, 200);
     } catch (error) {
@@ -153,6 +200,45 @@ export const practiceCallsRouter = new Hono()
       return handleError(c, error, 'Failed to grade practice call');
     }
   })
+  .post(
+    '/:callId/reassign',
+    authMiddleware,
+    orgMemberMiddleware,
+    zValidator('param', ZPracticeCallParam),
+    zValidator('json', ZPracticeCallReassign),
+    async (c) => {
+      try {
+        const orgId = c.req.header('cio-org-id')!;
+        const user = c.get('user')!;
+        const { callId } = c.req.valid('param');
+        const data = c.req.valid('json');
+        const result = await reassignPracticeCall(orgId, callId, user.id, data);
+
+        return c.json({ success: true, data: result }, 200);
+      } catch (error) {
+        return handleError(c, error, 'Failed to reassign practice call');
+      }
+    }
+  )
+  .put(
+    '/:callId/feedback-seen',
+    authMiddleware,
+    orgMemberMiddleware,
+    zValidator('param', ZPracticeCallParam),
+    zValidator('json', ZPracticeFeedbackSeen),
+    async (c) => {
+      try {
+        const orgId = c.get('orgId')!;
+        const user = c.get('user')!;
+        const { callId } = c.req.valid('param');
+        const { reviewedAt } = c.req.valid('json');
+        const receipt = await acknowledgePracticeFeedback(orgId, user.id, callId, reviewedAt);
+        return c.json({ success: true, data: receipt }, 200);
+      } catch (error) {
+        return handleError(c, error, 'Failed to mark coaching feedback seen');
+      }
+    }
+  )
   .put(
     '/:callId/review',
     authMiddleware,

@@ -6,6 +6,55 @@ describe('internal learning surfaces', () => {
   const app = new Hono().use('*', internalLearning).all('*', (context) => context.text('ok'));
 
   it.each([
+    ['GET', '/learning-paths'],
+    ['GET', '/learning-paths/mine'],
+    ['GET', '/learning-paths/evaluations-mine'],
+    ['GET', '/learning-paths/plan-id/evaluation'],
+    ['PUT', '/learning-paths/plan-id/evaluation'],
+    ['POST', '/learning-paths/plan-id/evaluation'],
+    ['GET', '/learning-paths/team'],
+    ['GET', '/learning-paths/team-actions'],
+    ['GET', '/learning-paths/courses'],
+    ['GET', '/learning-paths/roles'],
+    ['GET', '/learning-paths/role-targets'],
+    ['GET', '/learning-paths/practice-scenarios'],
+    ['POST', '/learning-paths/plan-id/qa/employee-id'],
+    ['GET', '/learning-paths/plan-id/progress'],
+    ['GET', '/learning-paths/plan-id/progress/employee-id/courses'],
+    ['GET', '/learning-paths/plan-id/progress/employee-id/courses?team=1'],
+    ['GET', '/learning-paths/plan-id/progress-export'],
+    ['GET', '/learning-paths/plan-id/role-rules'],
+    ['PUT', '/learning-paths/plan-id/role-rules'],
+    ['PUT', '/learning-paths/plan-id/lifecycle'],
+    ['PUT', '/learning-paths/plan-id/reminders'],
+    ['GET', '/learning-paths/plan-id/deadline/employee-id'],
+    ['PUT', '/learning-paths/plan-id/deadline/employee-id'],
+    ['POST', '/learning-paths'],
+    ['POST', '/learning-paths/plan-id/assign']
+  ])('serves learning path %s %s', async (method, pathname) => {
+    expect((await app.request(pathname, { method })).status).toBe(200);
+  });
+
+  it('does not serve unreviewed learning path children', async () => {
+    expect((await app.request('/learning-paths/export-all')).status).toBe(404);
+    expect((await app.request('/learning-paths/team-actions/export')).status).toBe(404);
+    expect((await app.request('/learning-paths/team-actions-extra')).status).toBe(404);
+    expect((await app.request('/learning-paths/plan-id/qa/employee-id/export')).status).toBe(404);
+    expect((await app.request('/learning-paths/plan-id/progress/employee-id')).status).toBe(404);
+    expect((await app.request('/learning-paths/plan-id/progress/employee-id/courses/export')).status).toBe(404);
+  });
+
+  it.each(['POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'])('blocks %s required course details', async (method) => {
+    const response = await app.request('/learning-paths/plan-id/progress/employee-id/courses', { method });
+    expect(response.status).toBe(404);
+  });
+
+  it.each(['HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'])('blocks %s team actions', async (method) => {
+    const response = await app.request('/learning-paths/team-actions', { method });
+    expect(response.status).toBe(404);
+  });
+
+  it.each([
     '/course/slug/example',
     '/course/123/payment-request',
     '/widgets/demo',

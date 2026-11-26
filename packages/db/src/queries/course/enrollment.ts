@@ -75,12 +75,12 @@ function hasProgressSql(alias: string) {
  * Computed state of a `course_enrollment` row aliased `alias`, most decisive first:
  * waived → completed (valid) → overdue → expired → in_progress → not_started.
  */
-export function enrollmentStateSql(alias = 'ce') {
+export function enrollmentStateSql(alias = 'ce', includeDueDate = true) {
   const a = sql.raw(alias);
   return sql<EnrollmentState>`(select case
     when ${a}.status = 'WAIVED' and (${a}.waiver_expires_at is null or ${a}.waiver_expires_at > now()) then 'waived'
     when latest.completed_at is not null and (latest.valid_until is null or latest.valid_until > now()) then 'completed'
-    when ${a}.due_date is not null and ${a}.due_date < now() then 'overdue'
+    ${includeDueDate ? sql`when ${a}.due_date is not null and ${a}.due_date < now() then 'overdue'` : sql``}
     when latest.completed_at is not null then 'expired'
     when ${hasProgressSql(alias)} then 'in_progress'
     else 'not_started' end
@@ -237,7 +237,7 @@ export async function cancelEnrollmentWaiver(enrollmentId: string, client: DbOrT
 }
 
 /** Whether an enrollment still binds the learner: active, or waived until a date that has passed. */
-function enrollmentInForceSql(alias: string) {
+export function enrollmentInForceSql(alias: string) {
   const a = sql.raw(alias);
   return sql`(${a}.status = 'ACTIVE' or (${a}.status = 'WAIVED' and ${a}.waiver_expires_at is not null and ${a}.waiver_expires_at <= now()))`;
 }
@@ -314,6 +314,62 @@ export async function listCourseEnrollments(courseId: string, client: DbOrTxClie
   return rows.map(normalizeEnrollmentRow);
 }
 
+const WITHDRAWAL_HISTORY_PAGE_SIZE = 20;
+
+function withdrawalHistoryCourseScope(courseId: string, organizationId: string) {
+  return and(
+    eq(schema.course.id, courseId),
+    eq(schema.group.organizationId, organizationId),
+    eq(schema.course.status, 'ACTIVE'),
+    eq(schema.course.isTemplate, false),
+    eq(schema.course.publicForAll, false)
+  );
+}
+
+export async function findWithdrawalHistoryCourse(courseId: string, organizationId: string) {
+  const [course] = await db
+    .select({ title: schema.course.title })
+    .from(schema.course)
+    .innerJoin(schema.group, eq(schema.course.groupId, schema.group.id))
+    .where(withdrawalHistoryCourseScope(courseId, organizationId))
+    .limit(1);
+  return course ?? null;
+}
+
+export async function listCourseWithdrawalHistory(courseId: string, organizationId: string, page: number) {
+  const rows = await db
+    .select({
+      id: schema.courseEnrollment.id,
+      name: schema.employee.fullname,
+      kind: schema.courseEnrollment.kind,
+      revokedAt: schema.courseEnrollment.revokedAt
+    })
+    .from(schema.courseEnrollment)
+    .innerJoin(schema.course, eq(schema.courseEnrollment.courseId, schema.course.id))
+    .innerJoin(schema.group, eq(schema.course.groupId, schema.group.id))
+    .innerJoin(schema.employee, eq(schema.courseEnrollment.employeeId, schema.employee.id))
+    .innerJoin(schema.organizationmember, eq(schema.employee.memberId, schema.organizationmember.id))
+    .where(
+      and(
+        withdrawalHistoryCourseScope(courseId, organizationId),
+        eq(schema.employee.organizationId, organizationId),
+        eq(schema.organizationmember.organizationId, organizationId),
+        eq(schema.courseEnrollment.status, 'REVOKED')
+      )
+    )
+    .orderBy(sql`${schema.courseEnrollment.revokedAt} desc nulls last`, sql`${schema.courseEnrollment.id} desc`)
+    .limit(WITHDRAWAL_HISTORY_PAGE_SIZE + 1)
+    .offset((page - 1) * WITHDRAWAL_HISTORY_PAGE_SIZE);
+
+  return {
+    items: rows.slice(0, WITHDRAWAL_HISTORY_PAGE_SIZE).map((row) => ({
+      ...row,
+      revokedAt: row.revokedAt ? new Date(row.revokedAt).toISOString() : null
+    })),
+    hasMore: rows.length > WITHDRAWAL_HISTORY_PAGE_SIZE && page < 10000
+  };
+}
+
 export type EmployeeEnrollmentRow = CourseEnrollmentRow & {
   courseTitle: string;
   isPublished: boolean;
@@ -357,6 +413,7 @@ export type LearnerEnrollmentSummary = {
   state: EnrollmentState;
   dueDate: string | null;
   batchLabel: string | null;
+  completedAt: string | null;
   validUntil: string | null;
   message: string;
 };
@@ -370,22 +427,29 @@ export async function getLearnerEnrollmentSummaries(profileId: string, courseIds
 
   const rows = await client.execute<LearnerEnrollmentSummary>(sql`select distinct on (ce.course_id)
       ce.course_id "courseId", ce.id "enrollmentId", ce.kind, ce.status, ${enrollmentStateSql('ce')} state,
-      ce.due_date "dueDate", ce.batch_label "batchLabel", ${enrollmentValidUntilSql('ce')} "validUntil", ce.message
+      ce.due_date "dueDate", ce.batch_label "batchLabel",
+      latest.completed_at "completedAt", latest.valid_until "validUntil", ce.message
     from course_enrollment ce
     join employee e on e.id = ce.employee_id
     join organizationmember om on om.id = e.member_id
+    left join lateral ${latestCompletionSql('ce')} latest on true
     where om.profile_id = ${profileId} and ce.status <> 'REVOKED' and ${inArray(sql`ce.course_id`, courseIds)}
     order by ce.course_id, case ce.kind when 'ASSIGNED' then 0 else 1 end, ce.created_at desc`);
   const iso = (value: string | null) => (value ? new Date(value).toISOString() : null);
   return new Map(
     rows.map((row) => [
       row.courseId,
-      { ...row, dueDate: iso(row.dueDate), validUntil: iso(row.validUntil) } satisfies LearnerEnrollmentSummary
+      {
+        ...row,
+        dueDate: iso(row.dueDate),
+        completedAt: iso(row.completedAt),
+        validUntil: iso(row.validUntil)
+      } satisfies LearnerEnrollmentSummary
     ])
   );
 }
 
-const ASSIGNABLE_EMPLOYEE_STATUSES = ['DRAFT', 'INVITED', 'ACTIVE'];
+export const ASSIGNABLE_EMPLOYEE_STATUSES = ['DRAFT', 'INVITED', 'ACTIVE'];
 
 export type EmployeeTargetFilter = {
   employeeIds?: string[];

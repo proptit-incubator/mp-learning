@@ -21,7 +21,7 @@ import {
   updateExerciseService
 } from '@cio/core/services/exercise/exercise';
 import { fetchAllTemplatesMetadata, fetchTemplateById, fetchTemplatesByTag } from '@api/services/exercise/template';
-import { getGroupMemberIdByCourseAndProfile } from '@cio/db/queries/group';
+import { canAccessCourseSubmissions, getGroupMemberIdByCourseAndProfile } from '@cio/db/queries/group';
 import {
   completeVideoRecordingUpload,
   getVideoRecordingPlaybackUrl,
@@ -47,7 +47,11 @@ import { courseTeamMemberOrAutomationKeyMiddleware } from '@api/middlewares/cour
 import { courseContentScopeMiddleware } from '@api/middlewares/course-content-scope';
 import { assertMcpAutomationUsageAllowed, recordMcpAutomationUsage } from '@api/services/organization/automation-usage';
 import { createSubmissionService, listExerciseSubmissionsOverview } from '@api/services/submission';
-import { prepareExerciseForViewer } from '@api/services/exercise/learner-view';
+import {
+  canRevealAnswersForMember,
+  prepareExerciseForViewer,
+  redactSubmissionAnswerPoints
+} from '@api/services/exercise/learner-view';
 import {
   assertContentRefsInCourse,
   assertEnrolledStudentContentAccess,
@@ -342,7 +346,10 @@ export const exerciseRouter = new Hono()
 
         const submission = await createSubmissionService(courseId, exerciseId, groupMemberId, answers);
 
-        return c.json({ success: true, data: submission }, 201);
+        const reveal = (await canAccessCourseSubmissions(courseId, user.id)) ||
+          (await canRevealAnswersForMember(exerciseId, groupMemberId));
+        const result = reveal || !('answers' in submission) ? submission : redactSubmissionAnswerPoints(submission);
+        return c.json({ success: true, data: result }, 201);
       } catch (error) {
         return handleError(c, error, 'Failed to submit exercise');
       }

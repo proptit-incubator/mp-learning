@@ -1,4 +1,5 @@
 import BookOpenIcon from '@lucide/svelte/icons/book-open';
+import CalendarDaysIcon from '@lucide/svelte/icons/calendar-days';
 import ChartColumnIcon from '@lucide/svelte/icons/chart-column';
 import ContactRoundIcon from '@lucide/svelte/icons/contact-round';
 import FolderOpenIcon from '@lucide/svelte/icons/folder-open';
@@ -110,6 +111,13 @@ export const baseNavConfig: NavItemConfig[] = [
     countKey: 'courses',
     matchPattern: '^/courses(/.*)?$',
     nestedRoutes: [{ titleKey: 'course_templates.gallery.title', path: 'templates' }]
+  },
+  {
+    group: 'content',
+    titleKey: 'live_training.title',
+    path: '/live-training',
+    icon: CalendarDaysIcon,
+    matchPattern: '^/live-training/?$'
   },
   {
     group: 'content',

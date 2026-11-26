@@ -28,6 +28,14 @@ export const ZGetCommunity = z.object({
   id: z.coerce.number()
 });
 
+export const ZVerifyCommunityAnswerParam = z.object({
+  id: z.coerce.number().int().positive().max(Number.MAX_SAFE_INTEGER)
+});
+
+export const ZVerifyCommunityAnswer = z.object({
+  answerId: z.string().uuid().nullable()
+});
+
 export const ZCommunityQuestionUpdate = z.object({
   title: z.string().min(1, 'title is required'),
   body: z.string().min(1, 'body is required'),

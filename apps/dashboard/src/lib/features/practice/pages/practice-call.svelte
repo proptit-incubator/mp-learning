@@ -126,6 +126,17 @@
           onToggleSpeaker={() => controller.toggleSpeaker()}
         />
         {#if controller.phase === 'ended' && controller.call}
+          <div class="border-t px-4 py-2 xl:hidden">
+            <Button
+              href="#practice-feedback"
+              size="sm"
+              variant="outline"
+              class="min-h-10"
+              testId="practice-jump-feedback"
+            >
+              {$t('practice.feedback.title')}
+            </Button>
+          </div>
           <CallRecordingBar call={controller.call} />
         {/if}
 
@@ -150,8 +161,12 @@
         </CallTranscript>
 
         {#if controller.notice}
-          <div class="ui:bg-warning-soft ui:text-warning-foreground flex items-center gap-2 px-4 py-2 text-xs">
-            <p class="flex-1">{$t(`practice.notice.${controller.notice}`)}</p>
+          <div
+            class="ui:bg-warning-soft ui:text-warning-foreground flex items-center gap-2 px-4 py-2 text-xs"
+            data-testid="practice-call-notice"
+            data-notice={controller.notice}
+          >
+            <p class="flex-1" role="status">{$t(`practice.notice.${controller.notice}`)}</p>
             <IconButton
               variant="secondary"
               size="icon-xs"
@@ -246,7 +261,9 @@
 
       <aside class="flex min-w-0 flex-col gap-6">
         {#if controller.phase === 'ended' && controller.call}
-          <CallFeedbackCard call={controller.call} />
+          <div id="practice-feedback" class="scroll-mt-20" tabindex="-1">
+            <CallFeedbackCard call={controller.call} />
+          </div>
         {/if}
         <ScenarioBriefCard
           {scenario}

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { Question } from '$features/course/types';
 import type { SubmissionListItem } from '$features/course/utils/types';
 import {
+  getExerciseCompletionPercentage,
   getManualGradedExerciseQuestions,
   getTotalPossibleExercisePoints,
   groupSubmissionsByStudentAndAttempt,
@@ -116,6 +117,19 @@ describe('exercise progression helpers', () => {
         passThreshold: 100,
         totalPossiblePoints: 0,
         submission
+      })
+    ).toBe(true);
+  });
+
+  it('uses the same rounding as course progression and preserves totals with hidden item scores', () => {
+    expect(getExerciseCompletionPercentage(159, 200)).toBe(80);
+    expect(getExerciseCompletionPercentage(158, 200)).toBe(79);
+    expect(
+      shouldCompleteExerciseFromSubmission({
+        completionPolicy: 'passed',
+        passThreshold: 80,
+        totalPossiblePoints: 200,
+        submission: makeSubmission({ id: 'borderline', gradingState: 'completed', total: 159 })
       })
     ).toBe(true);
   });

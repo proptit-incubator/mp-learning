@@ -1,11 +1,31 @@
 import { Hono } from '@api/utils/hono';
 import { authMiddleware } from '@api/middlewares/auth';
-import { getLearningAnalytics, getLearningAssignmentsPage } from '@api/services/learning-analytics';
+import { orgMemberMiddleware } from '@api/middlewares/org-member';
+import { getCourseFeedbackReport, getLearningAnalytics, getLearningAssignmentsPage } from '@api/services/learning-analytics';
 import { handleError } from '@api/utils/errors';
-import { ZLearningAnalyticsQuery, ZLearningAssignmentsQuery } from '@cio/utils/validation/dash';
+import { ZCourseFeedbackReportQuery, ZLearningAnalyticsQuery, ZLearningAssignmentsQuery } from '@cio/utils/validation/dash';
 import { zValidator } from '@hono/zod-validator';
 
 export const learningAnalyticsRouter = new Hono()
+  .get(
+    '/learning-analytics/course-feedback',
+    async (context, next) => {
+      context.header('Cache-Control', 'private, no-store');
+      await next();
+    },
+    authMiddleware,
+    orgMemberMiddleware,
+    zValidator('query', ZCourseFeedbackReportQuery),
+    async (context) => {
+      try {
+        const { quarterOffset } = context.req.valid('query');
+        const data = await getCourseFeedbackReport(context.get('orgId')!, context.get('user')!.id, quarterOffset);
+        return context.json({ success: true, data });
+      } catch (error) {
+        return handleError(context, error, 'Failed to load course feedback report');
+      }
+    }
+  )
   .get('/learning-analytics', authMiddleware, zValidator('query', ZLearningAnalyticsQuery), async (context) => {
     try {
       const orgId = context.req.header('cio-org-id');

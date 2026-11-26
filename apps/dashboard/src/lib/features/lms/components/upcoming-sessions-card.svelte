@@ -1,10 +1,9 @@
 <script lang="ts">
-  import { getIntlLocale } from '$lib/utils/functions/intl-locale';
   import { Button } from '@cio/ui/base/button';
   import RadioIcon from '@lucide/svelte/icons/radio';
   import ClockIcon from '@lucide/svelte/icons/clock';
   import VideoIcon from '@lucide/svelte/icons/video';
-  import { t } from '$lib/utils/functions/translations';
+  import { locale, supportedLocale, t } from '$lib/utils/functions/translations';
 
   interface SessionItem {
     lessonId: string;
@@ -16,13 +15,15 @@
   }
 
   let { sessions }: { sessions: SessionItem[] } = $props();
+  const formatLocale = $derived(supportedLocale($locale) === 'vi' ? 'vi-VN' : 'en-US');
 
   function dateLabel(iso: string, tz?: string | null): string {
     try {
-      return new Intl.DateTimeFormat(getIntlLocale(), {
-        timeZone: tz || Intl.DateTimeFormat().resolvedOptions().timeZone,
+      return new Intl.DateTimeFormat(formatLocale, {
+        timeZone: tz || 'Asia/Ho_Chi_Minh',
         dateStyle: 'medium',
-        timeStyle: 'short'
+        timeStyle: 'short',
+        hourCycle: formatLocale === 'vi-VN' ? 'h23' : undefined
       }).format(new Date(iso));
     } catch {
       return new Date(iso).toUTCString();
@@ -48,9 +49,9 @@
         <li class="flex items-center justify-between gap-3 px-5 py-3">
           <div class="min-w-0">
             <p class="truncate text-sm font-medium">{session.lessonTitle}</p>
-            <p class="ui:text-muted-foreground mt-0.5 flex items-center gap-1.5 truncate text-xs">
+            <p class="ui:text-muted-foreground mt-0.5 flex min-w-0 items-center gap-1.5 text-xs">
               <ClockIcon size={12} class="shrink-0" />
-              {dateLabel(session.lessonAt, session.timezone)} · {session.courseTitle}
+              <span class="min-w-0 break-words">{dateLabel(session.lessonAt, session.timezone)} · {session.courseTitle}</span>
             </p>
           </div>
           <Button size="sm" href={session.callUrl} target="_blank" rel="noreferrer" class="shrink-0">

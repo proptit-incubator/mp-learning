@@ -27,18 +27,39 @@ import {
   ZAssignCourseLearners,
   ZCourseEnrollmentParam,
   ZUpdateEnrollmentDueDate,
-  ZWaiveEnrollment
+  ZWaiveEnrollment,
+  ZWithdrawalHistoryParam,
+  ZWithdrawalHistoryQuery
 } from '@cio/utils/validation/course/enrollment';
 import {
   assignCourseLearners,
   cancelEnrollmentWaiver,
+  canViewCourseWithdrawalHistory,
   changeEnrollmentDueDate,
   listCourseEnrollments,
+  listCourseWithdrawalHistory,
   revokeEnrollment,
   waiveEnrollment
 } from '@api/services/course/enrollment';
 
 export const membersRouter = new Hono()
+  .get(
+    '/enrollments/withdrawal-history',
+    authMiddleware,
+    zValidator('param', ZWithdrawalHistoryParam),
+    zValidator('query', ZWithdrawalHistoryQuery),
+    async (c) => {
+      c.header('Cache-Control', 'private, no-store');
+      try {
+        const { courseId } = c.req.valid('param');
+        const { page } = c.req.valid('query');
+        const data = await listCourseWithdrawalHistory(courseId, c.req.header('cio-org-id'), c.get('user')!.id, page);
+        return c.json({ success: true, data });
+      } catch (error) {
+        return handleError(c, error, 'Failed to list withdrawal history');
+      }
+    }
+  )
   .get('/enrollments', authMiddleware, zValidator('param', ZCourseMembersParam), async (c) => {
     try {
       const data = await listCourseEnrollments(c.req.valid('param').courseId, c.get('user')!.id);
@@ -150,6 +171,14 @@ export const membersRouter = new Hono()
         const { courseId } = c.req.valid('param');
         const query = c.req.valid('query');
         const result = await listPaginatedCourseMembers(courseId, query);
+        const canViewWithdrawalHistory = await canViewCourseWithdrawalHistory(
+          courseId,
+          c.req.header('cio-org-id'),
+          c.get('user')!.id
+        ).catch((error) => {
+          console.error('Failed to resolve withdrawal history access:', error);
+          return false;
+        });
         const pagination = {
           page: result.page,
           limit: result.limit,
@@ -161,6 +190,7 @@ export const membersRouter = new Hono()
           {
             success: true,
             data: result.items,
+            canViewWithdrawalHistory,
             pagination
           },
           200

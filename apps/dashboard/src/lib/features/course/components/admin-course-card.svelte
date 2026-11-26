@@ -1,10 +1,10 @@
 <script lang="ts">
   import { resolve } from '$app/paths';
   import { Button } from '@cio/ui/base/button';
-  import GraduationCapIcon from '@lucide/svelte/icons/graduation-cap';
   import { t } from '$lib/utils/functions/translations';
   import type { OrgCourses } from '$features/course/types';
   import CardDropdown from './card-dropdown.svelte';
+  import CourseCover from './course-cover.svelte';
   import CoursePublishBadge from './course-publish-badge.svelte';
   import { getCourseAccentColor } from '../utils/course-accent';
 
@@ -35,19 +35,8 @@
 >
   <a href={courseHref} class="absolute inset-0 z-0" aria-label={course.title}></a>
 
-  <div
-    class="pointer-events-none relative h-28 overflow-hidden"
-    style:background-image={`radial-gradient(color-mix(in srgb, ${accentColor} 14%, transparent) 1px, transparent 1px), linear-gradient(90deg, color-mix(in srgb, ${accentColor} 16%, var(--card)), color-mix(in srgb, ${accentColor} 4%, var(--card)))`}
-    style:background-size="12px 12px, auto"
-  >
-    {#if course.bannerImage}
-      <img src={course.bannerImage} alt="" class="absolute inset-0 size-full object-cover" loading="lazy" />
-    {:else}
-      <GraduationCapIcon
-        class="custom absolute top-1/2 right-6 size-12 -translate-y-1/2"
-        style={`color: ${accentColor}`}
-      />
-    {/if}
+  <div class="pointer-events-none relative h-28 overflow-hidden">
+    <CourseCover title={course.title} src={course.bannerImage} class="size-full" />
 
     {#if primaryTag}
       <span

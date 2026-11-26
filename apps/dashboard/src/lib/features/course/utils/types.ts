@@ -11,6 +11,11 @@ import type {
 export type CourseEnrollmentsRequest = (typeof classroomio.course)[':courseId']['members']['enrollments']['$get'];
 export type CourseEnrollments = Extract<InferResponseType<CourseEnrollmentsRequest>, { success: true }>['data'];
 export type CourseEnrollment = CourseEnrollments[number];
+export type GetWithdrawalHistoryRequest =
+  (typeof classroomio.course)[':courseId']['members']['enrollments']['withdrawal-history']['$get'];
+export type WithdrawalHistory = Extract<InferResponseType<GetWithdrawalHistoryRequest>, { success: true }>['data'];
+export type GetCourseUnpublishImpactRequest = (typeof classroomio.course)[':courseId']['unpublish-impact']['$get'];
+export type CourseUnpublishImpact = Extract<InferResponseType<GetCourseUnpublishImpactRequest>, { success: true }>['data'];
 export type UpdateEnrollmentDueDateRequest =
   (typeof classroomio.course)[':courseId']['members']['enrollments'][':enrollmentId']['$patch'];
 export type WaiveEnrollmentRequest =
@@ -43,6 +48,16 @@ export type LessonVideoHlsStatus = LessonVideoHlsStatuses[string];
 
 export type GetLessonSuccess = Extract<InferResponseType<GetLessonRequest>, { success: true }>;
 export type Lesson = GetLessonSuccess['data'];
+
+export type GetLiveSessionRsvpRequest = (typeof classroomio.course)[':courseId']['lesson'][':lessonId']['rsvp']['$get'];
+export type SetLiveSessionRsvpRequest = (typeof classroomio.course)[':courseId']['lesson'][':lessonId']['rsvp']['$put'];
+export type LiveSessionRsvp = Extract<InferResponseType<GetLiveSessionRsvpRequest>, { success: true }>['data'];
+export type LiveSessionRsvpResponse = InferRequestType<SetLiveSessionRsvpRequest>['json']['response'];
+export type LiveSessionRsvpScope = InferRequestType<GetLiveSessionRsvpRequest>['param'] & {
+  organizationId: string;
+  profileId: string;
+  revision: Lesson['sessionRevision'];
+};
 
 // Create lesson types
 export type CreateLessonRequest = (typeof classroomio.course)[':courseId']['lesson']['$post'];
@@ -308,6 +323,10 @@ export type NewsfeedThreadIngestMode = 'replaceRoots' | 'appendRoots' | 'appendC
 // Attendance types
 // Note: Only POST (upsert) route exists, no GET or PUT routes
 export type UpsertAttendanceRequest = (typeof classroomio.course)[':courseId']['attendance']['$post'];
+export type UpsertAttendanceResponse = Extract<InferResponseType<UpsertAttendanceRequest>, { success: true }>;
+export type RecordPresentSelectionRequest =
+  (typeof classroomio.course)[':courseId']['attendance']['present-selection']['$post'];
+export type AttendanceSelectionResult = 'saved' | 'conflict' | 'failed';
 
 // Mark types
 export type GetMarksRequest = (typeof classroomio.course)[':courseId']['mark']['$get'];
@@ -366,7 +385,7 @@ export type GetCertificationEvaluationSuccess = Extract<
   { success: true }
 >;
 export type CertificationEvaluationData = GetCertificationEvaluationSuccess['data'];
-export type CloneCourseRequest = (typeof classroomio.course)[':courseId']['clone']['$post'];
+export type CloneCourseRequest = (typeof classroomio.course)[':courseId']['copy-draft']['$post'];
 export type EnrollCourseRequest = (typeof classroomio.course)[':courseId']['enroll']['$post'];
 
 // Course response types
@@ -619,3 +638,32 @@ export type GetCourseVideoRulesSuccess = Extract<InferResponseType<GetCourseVide
 export type CourseVideoRules = GetCourseVideoRulesSuccess['data'];
 export type CourseLessonVideoRule = CourseVideoRules['lessons'][number];
 export type CourseLessonCompletionPolicy = CourseLessonVideoRule['completionPolicy'];
+
+export type GetCourseTrainingFeedbackRequest = (typeof classroomio.course)[':courseId']['training-feedback']['$get'];
+export type SaveCourseTrainingFeedbackRequest = (typeof classroomio.course)[':courseId']['training-feedback']['$put'];
+export type CourseTrainingFeedback = Extract<
+  InferResponseType<GetCourseTrainingFeedbackRequest>,
+  { success: true }
+>['data'];
+
+export type GetCourseApplicationFeedbackRequest =
+  (typeof classroomio.course)[':courseId']['training-feedback']['follow-up']['$get'];
+export type SaveCourseApplicationFeedbackRequest =
+  (typeof classroomio.course)[':courseId']['training-feedback']['follow-up']['$put'];
+export type CourseApplicationFeedback = Extract<
+  InferResponseType<GetCourseApplicationFeedbackRequest>,
+  { success: true }
+>['data'];
+
+export type GetQuickReferenceRequest = (typeof classroomio.course)[':courseId']['quick-reference']['$get'];
+export type SetQuickReferenceFavoriteRequest = (typeof classroomio.course)[':courseId']['quick-reference']['favorite']['$put'];
+export type GetQuickReferenceAuthorRequest = (typeof classroomio.course)[':courseId']['quick-reference']['author']['$get'];
+export type UpdateQuickReferenceRequest = (typeof classroomio.course)[':courseId']['quick-reference']['author']['$put'];
+export type QuickReferenceLearner = Extract<InferResponseType<GetQuickReferenceRequest>, { success: true }>['data'];
+export type QuickReferenceAuthor = Extract<InferResponseType<GetQuickReferenceAuthorRequest>, { success: true }>['data'];
+export type QuickReferenceAction = InferRequestType<UpdateQuickReferenceRequest>['json']['action'];
+export type QuickReferenceReviewQueueRequest = (typeof classroomio.organization)['quick-reference']['review-queue']['$get'];
+export type QuickReferenceReviewQueueSuccess = Extract<
+  InferResponseType<QuickReferenceReviewQueueRequest>,
+  { success: true }
+>;

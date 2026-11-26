@@ -1,4 +1,4 @@
-import { BaseApi, classroomio } from '$lib/utils/services/api';
+import { BaseApi, classroomio, isAuthError } from '$lib/utils/services/api';
 import { currentOrg, mergeAccountOrgFromServer, orgs } from '$lib/utils/store/org';
 import { defaultProfileState, defaultUserState, profile, user } from '$lib/utils/store/user';
 
@@ -114,10 +114,8 @@ class AppInitApi extends BaseApi {
     try {
       const response = await classroomio.account.$get();
       const result = (await response.json()) as AccountResponse;
-
       if (!result?.success) {
-        this.error = JSON.stringify(result);
-        logout();
+        this.error = 'Account temporarily unavailable';
         return undefined;
       }
 
@@ -128,9 +126,15 @@ class AppInitApi extends BaseApi {
 
       return result;
     } catch (error) {
+      if (isAuthError(error)) {
+        this.error = 'Session expired';
+        await logout();
+        return undefined;
+      }
+
       console.error('Error fetching account:', error);
-      this.error = error instanceof Error ? error.message : 'Error fetching account';
-      logout();
+      // A dropped request (including navigation away from the sign-in page) is not a rejected session.
+      this.error = 'Account temporarily unavailable';
       return undefined;
     }
   }
@@ -270,12 +274,18 @@ class AppInitApi extends BaseApi {
    * Re-fetches the account and re-seeds the stores, e.g. after a plan is connected to the organization.
    */
   async refreshAccountData(): Promise<void> {
-    const accountData = await this.fetchAccountData();
+    if (this.isLoading) return;
+    this.isLoading = true;
+    try {
+      const accountData = await this.fetchAccountData();
+      if (!accountData) return;
 
-    if (!accountData) return;
-
-    this.data = accountData;
-    this.setupStores();
+      this.resetErrors();
+      this.data = accountData;
+      this.setupStores();
+    } finally {
+      this.isLoading = false;
+    }
   }
 
   reset() {

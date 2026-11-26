@@ -66,15 +66,17 @@
   import StudentContentLockedNotice from '$features/course/components/student-content-locked-notice.svelte';
   import LiveSessionCard from '$features/course/components/lesson/live-session-card.svelte';
   import LessonWatchProgressBar from '$features/course/components/lesson/lesson-watch-progress-bar.svelte';
+  import LessonBookmarkButton from '$features/lms/components/lesson-bookmark-button.svelte';
   import { liveSessionClock } from '$features/course/utils/live-session-phase';
   import { getLiveSessionPhase, type LiveSessionPhase } from '@cio/utils/functions/live-session';
 
   interface Props {
     courseId: string;
     lessonId: string;
+    lessonAvailable: boolean;
   }
 
-  let { courseId, lessonId }: Props = $props();
+  let { courseId, lessonId, lessonAvailable }: Props = $props();
 
   const mode = $derived($page.url.searchParams.get('mode') === 'edit' ? MODES.edit : MODES.view);
   const showMobileBottomNav = $derived(
@@ -114,6 +116,16 @@
       (lessonApi.lesson?.commentsEnabled ?? true)
   );
   const contentLockReason = $derived(getStudentContentLockReason(courseApi.course, lessonId, ContentType.Lesson));
+  const hasLearnerLessonAccess = $derived(
+    mode === MODES.view &&
+      $isCourseLearnerView &&
+      lessonAvailable &&
+      courseApi.course?.id === courseId &&
+      lessonApi.lesson?.id === lessonId &&
+      !contentLockReason &&
+      $currentOrg.id &&
+      $profile.id
+  );
   const isStudentLessonStateReady = $derived.by(() => {
     if (!$isCourseLearnerView) {
       return true;
@@ -553,6 +565,12 @@
 <Page.Body>
   {#snippet child()}
     <div class={`overflow-x-hidden pb-6 ${mode === MODES.edit ? 'lg:w-full xl:w-11/12' : 'mx-auto w-full max-w-3xl'}`}>
+      {#if hasLearnerLessonAccess}
+        {#key `${$currentOrg.id}:${$profile.id}:${lessonId}`}
+          <LessonBookmarkButton {lessonId} />
+        {/key}
+      {/if}
+
       {#if isLiveSessionLesson && mode === MODES.view && !($isCourseLearnerView && contentLockReason)}
         <div class="mb-4">
           <LiveSessionCard
@@ -562,6 +580,16 @@
             timezone={courseApi.course?.metadata?.sessionTimezone}
             durationMinutes={lessonApi.lesson?.sessionDurationMinutes}
             recordingUrl={lessonApi.lesson?.recordingUrl}
+            internalLearner={$isCourseLearnerView || !$currentOrg.roleId}
+            rsvp={hasLearnerLessonAccess && lessonApi.lesson
+              ? {
+                  courseId,
+                  lessonId,
+                  organizationId: $currentOrg.id,
+                  profileId: $profile.id,
+                  revision: lessonApi.lesson.sessionRevision
+                }
+              : undefined}
           />
         </div>
       {/if}

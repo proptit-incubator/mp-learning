@@ -1,9 +1,12 @@
 <script lang="ts">
+  import { page } from '$app/state';
   import * as Alert from '@cio/ui/base/alert';
+  import { Button } from '@cio/ui/base/button';
   import * as Select from '@cio/ui/base/select';
   import { Skeleton } from '@cio/ui/base/skeleton';
   import { Empty } from '@cio/ui/custom/empty';
   import PhoneCallIcon from '@lucide/svelte/icons/phone-call';
+  import MessageSquareQuoteIcon from '@lucide/svelte/icons/message-square-quote';
 
   import { currentOrg } from '$lib/utils/store/org';
   import { t } from '$lib/utils/functions/translations';
@@ -42,6 +45,10 @@
   let difficultyFilter = $state<PracticeDifficultyFilter>('ALL');
   let statusFilter = $state<PracticeStatusFilter>('ALL');
   let skillFilter = $state('');
+  const linkedSkill = $derived(page.url.searchParams.get('skill')?.toLowerCase() ?? '');
+  $effect(() => {
+    skillFilter = linkedSkill;
+  });
   let loadedOrgId = '';
 
   $effect(() => {
@@ -125,8 +132,22 @@
 <div class="grid w-full gap-6 pt-2 pb-10 xl:grid-cols-[minmax(0,1fr)_340px]">
   <div class="flex min-w-0 flex-col gap-6">
     <header>
-      <h1 class="text-xl font-semibold">{$t('practice.catalog.title')}</h1>
-      <p class="ui:text-muted-foreground mt-1 text-sm">{$t('practice.catalog.subtitle')}</p>
+      <div class="flex flex-wrap items-start justify-between gap-3">
+        <div class="min-w-0">
+          <h1 class="text-xl font-semibold">{$t('practice.catalog.title')}</h1>
+          <p class="ui:text-muted-foreground mt-1 text-sm">{$t('practice.catalog.subtitle')}</p>
+        </div>
+        <Button
+          href="/lms/practice/coaching-feedback"
+          variant="outline"
+          size="sm"
+          class="min-h-11"
+          testId="practice-coaching-feedback"
+        >
+          <MessageSquareQuoteIcon aria-hidden="true" />
+          {$t('practice.coaching_feedback.title')}
+        </Button>
+      </div>
       {#if aiUnavailable}
         <Alert.Root variant="warning" class="mt-4">
           <Alert.Description>{$t('practice.not_configured')}</Alert.Description>
@@ -215,7 +236,7 @@
         {/each}
       </div>
 
-      <div class="mt-4 flex flex-col gap-2">
+      <div class="mt-4 flex flex-col gap-2" data-testid="practice-catalog-results">
         {#if home === null}
           {#each [0, 1, 2] as index (index)}
             <Skeleton class="h-[76px] w-full rounded-xl" />

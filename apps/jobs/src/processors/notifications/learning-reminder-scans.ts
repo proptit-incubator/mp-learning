@@ -5,7 +5,7 @@ import {
   updateEnrollmentDueDate
 } from '@cio/db/queries/course/enrollment';
 import { reopenExpiredCompletionCycle } from '@cio/db/queries/course/reset-progress';
-import { EmailPreferenceLookupCache } from '@cio/db/queries/notifications';
+import { EmailPreferenceLookupCache, listLearningPathDeadlineReminders } from '@cio/db/queries/notifications';
 import { getOrganizationById } from '@cio/db/queries/organization';
 import { buildEmailBranding, buildEmailFromName } from '@cio/email';
 import { enqueueEmailSend } from '@cio/jobs';
@@ -43,7 +43,7 @@ type OrgEmailContext = {
 async function loadOrgEmailContext(
   cache: Map<string, OrgEmailContext | null>,
   organizationId: string,
-  emailId: 'assignmentDueReminder' | 'recertificationReopened'
+  emailId: 'assignmentDueReminder' | 'recertificationReopened' | 'learningPathDueReminder'
 ) {
   if (cache.has(organizationId)) return cache.get(organizationId) ?? null;
 
@@ -63,6 +63,63 @@ async function loadOrgEmailContext(
     : null;
   cache.set(organizationId, context);
   return context;
+}
+
+export async function processLearningPathDueReminderScan() {
+  const rows = await listLearningPathDeadlineReminders();
+  const orgCache = new Map<string, OrgEmailContext | null>();
+  const preferences = new EmailPreferenceLookupCache();
+  let enqueued = 0;
+  for (const row of rows) {
+    const org = await loadOrgEmailContext(orgCache, row.organizationId, 'learningPathDueReminder');
+    if (
+      !org ||
+      !(await preferences.shouldSend({
+        emailId: 'learningPathDueReminder',
+        organizationId: row.organizationId,
+        recipientEmail: row.email,
+        recipientProfileId: row.profileId
+      }))
+    )
+      continue;
+    try {
+      await enqueueEmailSend(
+        {
+          kind: 'template',
+          template: 'learningPathDueReminder',
+          to: row.email,
+          fields: {
+            orgName: org.name,
+            pathName: row.title,
+            dueDate: formatDate(row.dueDate, org.locale),
+            daysUntilDue: row.daysUntilDue,
+            myLearningUrl: new URL('/lms/mylearning', org.baseUrl).href,
+            branding: org.branding
+          },
+          learningPathReminder: {
+            assignmentId: row.assignmentId,
+            dueDate: row.dueDate,
+            daysUntilDue: row.daysUntilDue
+          },
+          from: org.from,
+          organizationId: row.organizationId,
+          locale: org.locale
+        },
+        {
+          idempotencyKey: `path-deadline:${row.assignmentId}:${row.dueDate}:${row.daysUntilDue}`,
+          removeOnComplete: { age: 2 * 86_400 }
+        }
+      );
+      enqueued++;
+    } catch (error) {
+      log.error('path-deadline-reminder-enqueue-failed', {
+        assignmentId: row.assignmentId,
+        error: error instanceof Error ? error.message : String(error)
+      });
+    }
+  }
+  log.info('path-deadline-reminder-scan-done', { scanned: rows.length, enqueued });
+  return { scanned: rows.length, enqueued };
 }
 
 /**

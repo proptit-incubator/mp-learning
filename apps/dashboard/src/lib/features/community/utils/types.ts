@@ -8,6 +8,7 @@ export type CommunityQuestionData = CommunityQuestionsSuccess['data'];
 export type GetCommunityQuestionRequest = (typeof classroomio.community)[':slug']['$get'];
 export type CommunityQuestionResponse = InferResponseType<GetCommunityQuestionRequest> | null;
 export type CommunityQuestionSuccess = Extract<InferResponseType<GetCommunityQuestionRequest>, { success: true }>;
+export type VerifyCommunityAnswerRequest = (typeof classroomio.community)[':id']['verified-answer']['$put'];
 
 export type CreateCommentRequest = typeof classroomio.community.$post;
 export type CreateCommentSuccess = Extract<InferResponseType<CreateCommentRequest>, { success: true }>;

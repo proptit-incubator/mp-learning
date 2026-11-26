@@ -34,6 +34,7 @@ import { resolveWatchEnforcedAssetIds } from '../../utils/lesson-watch-enforceme
 import { resolveItemSlug } from '../course/slug';
 import { claimItemOrder } from '../course/root-order';
 import { assertNoSubmittedWork } from '../course/content';
+import { allocateLiveTrainingWaitlist } from '../course/live-training-waitlist';
 import { emitCourseWebhookEvent } from '../webhook/emit';
 import { captureCourseEvent } from '../posthog';
 
@@ -184,7 +185,7 @@ export async function updateLessonService(
     const sectionId = payload.sectionId === undefined ? existing?.sectionId : payload.sectionId;
     const orderCourseId = payload.order !== undefined ? existing?.courseId : null;
     const updated =
-      orderCourseId || options.persistRelated
+      orderCourseId || options.persistRelated || payload.sessionConfirmationCapacity !== undefined
         ? await db.transaction(async (tx) => {
             if (orderCourseId) {
               payload.order = await claimItemOrder(orderCourseId, { sectionId }, payload.order, lessonId, tx);
@@ -194,6 +195,10 @@ export async function updateLessonService(
 
             if (updatedLesson && options.persistRelated) {
               await options.persistRelated(updatedLesson, tx);
+            }
+
+            if (updatedLesson && payload.sessionConfirmationCapacity !== undefined) {
+              await allocateLiveTrainingWaitlist(lessonId, tx);
             }
 
             return updatedLesson;

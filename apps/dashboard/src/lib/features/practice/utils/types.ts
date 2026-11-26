@@ -1,5 +1,5 @@
 import { classroomio, type InferResponseType } from '$lib/utils/services/api';
-import type { TPracticeNoticeCode, TPracticeSpeaker } from '@cio/utils/validation/practice';
+import type { TPracticeNoticeCode, TPracticePendingResultsQuery, TPracticeSpeaker } from '@cio/utils/validation/practice';
 
 export type GetPracticeScenariosRequest = typeof classroomio.practice.scenarios.$get;
 export type GetManagedPracticeScenariosRequest = typeof classroomio.practice.scenarios.manage.$get;
@@ -10,16 +10,24 @@ export type AddSamplePracticeScenariosRequest = typeof classroomio.practice.scen
 
 export type GetPracticeCapabilitiesRequest = typeof classroomio.practice.calls.capabilities.$get;
 export type GetPracticeHistoryRequest = typeof classroomio.practice.calls.$get;
+export type GetCoachingFeedbackRequest = (typeof classroomio.practice.calls)['coaching-feedback']['$get'];
 export type GetPracticeResultsRequest = typeof classroomio.practice.calls.results.$get;
+export type GetPendingPracticeResultsRequest = typeof classroomio.practice.calls.results.pending.$get;
 export type StartPracticeCallRequest = typeof classroomio.practice.calls.$post;
 export type GetPracticeCallRequest = (typeof classroomio.practice.calls)[':callId']['$get'];
 export type RunPracticeAssistantRequest = (typeof classroomio.practice.scenarios)['assistant']['$post'];
 export type EndPracticeCallRequest = (typeof classroomio.practice.calls)[':callId']['end']['$post'];
 export type RegradePracticeCallRequest = (typeof classroomio.practice.calls)[':callId']['grade']['$post'];
+export type ReassignPracticeCallRequest = (typeof classroomio.practice.calls)[':callId']['reassign']['$post'];
 export type ReviewPracticeCallRequest = (typeof classroomio.practice.calls)[':callId']['review']['$put'];
+export type MarkPracticeFeedbackSeenRequest = (typeof classroomio.practice.calls)[':callId']['feedback-seen']['$put'];
 export type GetMyPracticeStatsRequest = typeof classroomio.practice.calls.stats.$get;
 export type GetPracticeOrgStatsRequest = typeof classroomio.practice.calls.results.stats.$get;
 export type GetPracticeHomeRequest = typeof classroomio.practice.home.$get;
+export type GetMyPracticeAssignmentsRequest = typeof classroomio.practice.home.assignments.mine.$get;
+export type GetTeamPracticeFollowUpRequest = (typeof classroomio.practice.home.assignments)['follow-up']['$get'];
+export type UpdateTeamPracticeAssignmentRequest =
+  (typeof classroomio.practice.home.assignments)[':assignmentId']['$patch'];
 export type AssignPracticeRequest = typeof classroomio.practice.home.assignments.$post;
 export type CancelPracticeAssignmentRequest =
   (typeof classroomio.practice.home.assignments)[':assignmentId']['$delete'];
@@ -30,17 +38,26 @@ export type PracticeScenario = SuccessData<GetPracticeScenariosRequest>[number];
 export type ManagedPracticeScenario = SuccessData<GetManagedPracticeScenariosRequest>[number];
 export type PracticeCapabilities = SuccessData<GetPracticeCapabilitiesRequest>;
 export type PracticeCallSummary = SuccessData<GetPracticeHistoryRequest>[number];
+export type CoachingFeedback = SuccessData<GetCoachingFeedbackRequest>;
 export type PracticeResult = SuccessData<GetPracticeResultsRequest>[number];
+export type PendingPracticeResults = SuccessData<GetPendingPracticeResultsRequest>;
+export type PracticeResultsMode = 'pending' | 'recent';
+export type PracticeResultsFilters = Partial<Omit<TPracticePendingResultsQuery, 'page'>>;
 export type PracticeCallDetail = SuccessData<GetPracticeCallRequest>;
 export type PracticeCallScenario = PracticeCallDetail['scenario'];
+export type ScenarioBrief = Pick<PracticeCallScenario, 'persona' | 'objective' | 'tip'>;
+export type ScenarioFormMode = 'manual' | 'assistant' | 'duplicate';
 export type PracticeFeedback = NonNullable<PracticeCallDetail['feedback']>;
 export type PracticeCallReview = NonNullable<PracticeCallDetail['review']>;
+export type PracticeReviewChecklistItem = NonNullable<PracticeCallDetail['reviewChecklist']>['items'][number];
 export type MyPracticeStats = SuccessData<GetMyPracticeStatsRequest>;
 export type PracticeOrgStats = SuccessData<GetPracticeOrgStatsRequest>;
 export type PracticeCriterionAverage = MyPracticeStats['criteria'][number];
 export type PracticeDailyCalls = MyPracticeStats['activity'][number];
 export type PracticeLearnerStats = PracticeOrgStats['learners'][number];
 export type PracticeHome = SuccessData<GetPracticeHomeRequest>;
+export type MyPracticeAssignments = SuccessData<GetMyPracticeAssignmentsRequest>;
+export type TeamPracticeFollowUp = SuccessData<GetTeamPracticeFollowUpRequest>;
 export type PracticeHomeScenario = PracticeHome['scenarios'][number];
 export type PracticeHomeAssignment = PracticeHome['assignments'][number];
 export type PracticeHomeRecommendation = PracticeHome['recommendations'][number];
@@ -52,9 +69,20 @@ export type PracticeStatusFilter = 'ALL' | 'TODO' | 'PASSED';
 export interface PracticeReviewDraft {
   score: number | null;
   comment: string;
+  playbackSeconds?: number | null;
+  checklist?: PracticeReviewChecklistItem[];
 }
 
 export type PracticeDifficultyFilter = 'ALL' | 'EASY' | 'MEDIUM' | 'HARD';
+
+export type PracticePublicationFilter = 'ALL' | 'PUBLISHED' | 'DRAFT';
+
+export interface ScenarioLibraryFilters {
+  search: string;
+  publication: PracticePublicationFilter;
+  difficulty: PracticeDifficultyFilter;
+  skillId: string;
+}
 
 export type PracticeCallPhase = 'idle' | 'connecting' | 'live' | 'ending' | 'ended' | 'failed';
 

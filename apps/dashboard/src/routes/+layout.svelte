@@ -1,6 +1,6 @@
 <script lang="ts">
   import { page } from '$app/state';
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
 
   import { Snackbar } from '$features/ui';
   import { appInitApi } from '$features/app/init.svelte';
@@ -13,6 +13,7 @@
   import { activateLocale, ensureTranslations, t } from '$lib/utils/functions/translations';
   import { translateUiLabels } from '$lib/utils/functions/ui-labels';
   import { setUiLabels } from '@cio/ui/tools';
+  import { Button } from '@cio/ui/base/button';
   import { authClient } from '$lib/utils/services/auth/client';
   import merge from 'lodash/merge';
   import { MetaTags } from 'svelte-meta-tags';
@@ -84,6 +85,16 @@
   const session = authClient.useSession();
   const isSessionReady = $derived(!$session.isPending && !$session.isRefetching && $session.data);
   const appOrgParams = $derived(resolveAppOrgParams(data, page.url.pathname, page.params.slug));
+  // A session created by the login form belongs to the next document, not the page being left.
+  const leavingAfterLogin = $derived(page.url.pathname === '/login' && !data.locals?.user);
+
+  function retryAccount() {
+    if (appInitApi.data?.success) {
+      void appInitApi.refreshAccountData();
+      return;
+    }
+    appInitApi.resetErrors();
+  }
 
   /*
     Auth + org context for the whole dashboard.
@@ -94,16 +105,19 @@
     syncOrgContext re-pins currentOrg from the URL + cached account data.
   */
   $effect(() => {
-    if (!isSessionReady || appInitApi.loading) {
+    if (!isSessionReady || leavingAfterLogin || appInitApi.loading || appInitApi.error) {
       return;
     }
 
     if (!appInitApi.isInitializedAndReady) {
-      appInitApi.setupApp($session.data as App.Locals, appOrgParams);
+      const locals = $session.data as App.Locals;
+      const params = appOrgParams;
+      untrack(() => void appInitApi.setupApp(locals, params));
       return;
     }
 
-    void appInitApi.syncOrgContext(appOrgParams);
+    const params = appOrgParams;
+    untrack(() => void appInitApi.syncOrgContext(params));
   });
 </script>
 
@@ -126,6 +140,14 @@
   <Snackbar />
   <AppVersionNotifier />
 
+  {#if isSessionReady && !leavingAfterLogin && !appInitApi.loading && appInitApi.error}
+    <div class="px-4 pt-3 sm:px-6">
+      <div class="bg-card text-card-foreground mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-2 rounded-lg border p-3">
+        <p role="status" class="text-sm" data-testid="account-load-error">{$t('app.account_load_error')}</p>
+        <Button variant="outline" size="sm" onclick={retryAccount}>{$t('app.account_load_retry')}</Button>
+      </div>
+    </div>
+  {/if}
   {@render children?.()}
 </div>
 

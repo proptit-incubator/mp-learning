@@ -1,6 +1,9 @@
 import { BaseApiWithErrors, classroomio } from '$lib/utils/services/api';
+import { currentOrg } from '$lib/utils/store/org';
+import { get } from 'svelte/store';
 import {
   ZJobRoleCreate,
+  ZPersonalSkillPlanTargetDate,
   ZSkillCreate,
   type TCourseSkillInput,
   type TSkillTeamQuery
@@ -9,6 +12,7 @@ import { mapZodErrorsToTranslations } from '$lib/utils/validation';
 import { snackbar } from '$features/ui/snackbar/store';
 import { presignApi } from '$features/course/api';
 import type {
+  AddPersonalSkillPlanItemRequest,
   CourseSkill,
   CreateJobRoleRequest,
   CreateSkillRequest,
@@ -17,6 +21,7 @@ import type {
   GetCourseSkillsRequest,
   GetJobRoleRequest,
   GetMySkillProfileRequest,
+  GetPersonalSkillPlanRequest,
   GetSkillProfileRequest,
   GetTeamSkillsRequest,
   JobRole,
@@ -25,6 +30,7 @@ import type {
   ListJobRolesRequest,
   ListSkillsRequest,
   RateSkillRequest,
+  RemovePersonalSkillPlanItemRequest,
   SetCourseSkillsRequest,
   SetJobRoleEmployeesRequest,
   Skill,
@@ -32,6 +38,7 @@ import type {
   SkillProfile,
   TeamSkills,
   UpdateJobRoleRequest,
+  UpdatePersonalSkillPlanTargetDateRequest,
   UpdateSkillRequest
 } from '../utils/types';
 
@@ -45,21 +52,38 @@ function errorCode(result: unknown): string | null {
 
 class SkillsApi extends BaseApiWithErrors {
   skills = $state<Skill[] | null>(null);
+  skillsOrgId = $state('');
+  private skillsRequestId = 0;
   roles = $state<JobRole[] | null>(null);
-  myProfile = $state<SkillProfile | null>(null);
   team = $state<TeamSkills | null>(null);
+  teamOrgId = $state('');
+  private teamRequestId = 0;
   isSaving = $state(false);
   isDrafting = $state(false);
   isLoadingTeam = $state(false);
 
   async listSkills(includeArchived = false) {
+    const organizationId = get(currentOrg).id;
+    const requestId = ++this.skillsRequestId;
+    if (this.skillsOrgId !== organizationId) {
+      this.skills = null;
+      this.skillsOrgId = '';
+    }
+
+    const isCurrent = () => requestId === this.skillsRequestId && get(currentOrg).id === organizationId;
     return this.execute<ListSkillsRequest>({
       requestFn: () => classroomio.skills.$get({ query: { includeArchived: includeArchived ? 'true' : 'false' } }),
       logContext: 'fetching skills',
       onSuccess: (response) => {
+        if (!isCurrent()) return;
+
+        this.skillsOrgId = organizationId;
         this.skills = response.data;
       },
       onError: () => {
+        if (!isCurrent()) return;
+
+        this.skillsOrgId = '';
         this.skills = [];
         snackbar.error('skills.errors.load_failed');
       }
@@ -271,17 +295,72 @@ class SkillsApi extends BaseApiWithErrors {
   }
 
   async loadMyProfile() {
-    return this.execute<GetMySkillProfileRequest>({
+    const organizationId = get(currentOrg).id;
+    const result = await this.execute<GetMySkillProfileRequest>({
       requestFn: () => classroomio.skills.profile.me.$get(),
       logContext: 'fetching my skill profile',
-      onSuccess: (response) => {
-        this.myProfile = response.data;
-      },
       onError: (error) => {
-        this.myProfile = null;
+        if (get(currentOrg).id !== organizationId) return;
+
         if (errorCode(error) !== 'SKILL_PROFILE_NOT_FOUND') snackbar.error('skills.errors.load_failed');
       }
     });
+
+    return result?.data ?? null;
+  }
+
+  async loadPersonalPlan(signal?: AbortSignal) {
+    let errorKey = 'skills.plan.load_failed';
+    const result = await this.execute<GetPersonalSkillPlanRequest>({
+      requestFn: () => classroomio.skills.plan.me.$get({}, { init: { signal } }),
+      logContext: 'fetching personal skill plan',
+      onError: (error) => {
+        if (errorCode(error) === 'FORBIDDEN') errorKey = 'skills.plan.unavailable';
+      }
+    });
+
+    return { plan: result?.data ?? null, errorKey };
+  }
+
+  async setPersonalPlanItem(skillId: string, saved: boolean) {
+    let errorKey = 'skills.plan.save_failed';
+    const onError = (error: unknown) => {
+      const code = errorCode(error);
+      if (code === 'SKILL_PLAN_LIMIT') errorKey = 'skills.plan.limit_error';
+      if (code === 'SKILL_PLAN_SKILL_UNAVAILABLE') errorKey = 'skills.plan.skill_unavailable';
+      if (code === 'FORBIDDEN') errorKey = 'skills.plan.unavailable';
+    };
+    const result = saved
+      ? await this.execute<AddPersonalSkillPlanItemRequest>({
+          requestFn: () => classroomio.skills.plan.me[':skillId'].$put({ param: { skillId } }),
+          logContext: 'adding personal skill plan item',
+          onError
+        })
+      : await this.execute<RemovePersonalSkillPlanItemRequest>({
+          requestFn: () => classroomio.skills.plan.me[':skillId'].$delete({ param: { skillId } }),
+          logContext: 'removing personal skill plan item',
+          onError
+        });
+
+    return { plan: result?.data ?? null, errorKey };
+  }
+
+  async setPersonalPlanTargetDate(skillId: string, targetDate: string | null) {
+    const parsed = ZPersonalSkillPlanTargetDate.safeParse({ targetDate });
+    if (!parsed.success) return { plan: null, errorKey: 'skills.plan.date_invalid' };
+
+    let errorKey = 'skills.plan.date_save_failed';
+    const result = await this.execute<UpdatePersonalSkillPlanTargetDateRequest>({
+      requestFn: () => classroomio.skills.plan.me[':skillId'].$patch({ param: { skillId }, json: parsed.data }),
+      logContext: 'updating personal skill target date',
+      onError: (error) => {
+        const code = errorCode(error);
+        if (code === 'SKILL_PLAN_SKILL_UNAVAILABLE') errorKey = 'skills.plan.date_skill_unavailable';
+        if (code === 'FORBIDDEN') errorKey = 'skills.plan.unavailable';
+      }
+    });
+
+    return { plan: result?.data ?? null, errorKey };
   }
 
   async getProfile(profileId: string): Promise<SkillProfile | null> {
@@ -307,20 +386,33 @@ class SkillsApi extends BaseApiWithErrors {
     return Boolean(result);
   }
 
-  async loadTeam(filter: TSkillTeamQuery = {}) {
+  async loadTeam(filter: TSkillTeamQuery = {}): Promise<TeamSkills | null> {
+    const organizationId = get(currentOrg).id;
+    const requestId = ++this.teamRequestId;
     this.isLoadingTeam = true;
+    let loadedTeam: TeamSkills | null = null;
     await this.execute<GetTeamSkillsRequest>({
       requestFn: () => classroomio.skills.team.$get({ query: filter }),
       logContext: 'fetching team skills',
       onSuccess: (response) => {
+        if (requestId !== this.teamRequestId || get(currentOrg).id !== organizationId) return;
+
+        this.teamOrgId = organizationId;
         this.team = response.data;
+        loadedTeam = this.team;
       },
       onError: () => {
+        if (requestId !== this.teamRequestId || get(currentOrg).id !== organizationId) return;
+
+        this.teamOrgId = '';
         this.team = null;
         snackbar.error('skills.errors.load_failed');
       }
     });
+    if (requestId !== this.teamRequestId) return null;
+
     this.isLoadingTeam = false;
+    return get(currentOrg).id === organizationId ? loadedTeam : null;
   }
 }
 

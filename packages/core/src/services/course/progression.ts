@@ -7,6 +7,7 @@ import {
   type ProgressionLockReason
 } from '@cio/utils/functions/course-progression';
 import type { CourseContentItemRow } from '@cio/db/queries/course/content';
+import type { DbOrTxClient } from '@cio/db/drizzle';
 import {
   getCompletedExerciseIdsForMember,
   getCompletedLessonIdsForProfile,
@@ -117,13 +118,14 @@ export async function annotateCourseContentWithProgression(params: {
   progressionMode?: CourseProgressionMode;
   contentRows: CourseContentItemRow[];
   isContentGroupingEnabled: boolean;
+  client?: DbOrTxClient;
 }): Promise<AnnotatedCourseContent> {
   const content = buildCourseContent(params.contentRows, params.isContentGroupingEnabled);
 
   if (params.roleId !== ROLE.STUDENT) {
     const [lessonPolicies, exercisePolicies] = await Promise.all([
-      getLessonProgressionPolicies(params.courseId),
-      getExerciseProgressionPolicies(params.courseId)
+      getLessonProgressionPolicies(params.courseId, params.client),
+      getExerciseProgressionPolicies(params.courseId, params.client)
     ]);
 
     const lessonPolicyById = new Map(lessonPolicies.map((policy) => [policy.id, policy]));
@@ -138,14 +140,14 @@ export async function annotateCourseContentWithProgression(params: {
   }
 
   const progressionMode = params.progressionMode ?? 'free';
-  const groupMemberId = await getGroupMemberIdByCourseAndProfile(params.courseId, params.profileId);
+  const groupMemberId = await getGroupMemberIdByCourseAndProfile(params.courseId, params.profileId, params.client);
 
   const [lessonPolicies, exercisePolicies, completedLessonIds, completedExerciseIds] = await Promise.all([
-    getLessonProgressionPolicies(params.courseId),
-    getExerciseProgressionPolicies(params.courseId),
-    getCompletedLessonIdsForProfile(params.courseId, params.profileId),
+    getLessonProgressionPolicies(params.courseId, params.client),
+    getExerciseProgressionPolicies(params.courseId, params.client),
+    getCompletedLessonIdsForProfile(params.courseId, params.profileId, params.client),
     groupMemberId
-      ? getCompletedExerciseIdsForMember(params.courseId, groupMemberId)
+      ? getCompletedExerciseIdsForMember(params.courseId, groupMemberId, params.client)
       : Promise.resolve(new Set<string>())
   ]);
 
@@ -193,6 +195,7 @@ export async function assertStudentCanAccessContent(params: {
   progressionMode?: CourseProgressionMode;
   contentRows: CourseContentItemRow[];
   isContentGroupingEnabled: boolean;
+  client?: DbOrTxClient;
 }): Promise<void> {
   if (params.roleId !== ROLE.STUDENT) {
     return;
@@ -204,7 +207,8 @@ export async function assertStudentCanAccessContent(params: {
     roleId: params.roleId,
     progressionMode: params.progressionMode,
     contentRows: params.contentRows,
-    isContentGroupingEnabled: params.isContentGroupingEnabled
+    isContentGroupingEnabled: params.isContentGroupingEnabled,
+    client: params.client
   });
 
   const items = annotated.grouped ? annotated.sections.flatMap((section) => section.items) : annotated.items;

@@ -1,6 +1,10 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import * as Sidebar from '@cio/ui/base/sidebar';
+  import { Button } from '@cio/ui/base/button';
+  import SearchIcon from '@lucide/svelte/icons/search';
+  import { t } from '$lib/utils/functions/translations';
+  import { searchStore } from '$features/search/store/search-store.svelte';
   import Search from '$features/ui/search.svelte';
 
   interface Props {
@@ -28,6 +32,19 @@
 
     {#if !hideSearch}
       <Search scope={searchScope} />
+      {#if searchScope === 'lms'}
+        <Button
+          variant="secondary"
+          size="icon"
+          class="min-h-11 min-w-11 md:hidden!"
+          aria-label={$t('app.search.placeholder')}
+          aria-haspopup="dialog"
+          testId="lms-global-search"
+          onclick={() => searchStore.open('lms')}
+        >
+          <SearchIcon aria-hidden="true" />
+        </Button>
+      {/if}
     {/if}
   </div>
 </header>
