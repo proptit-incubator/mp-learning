@@ -1,0 +1,1285 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Vị trí công việc · MP Learning (prototype)</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <style>
+      :root {
+        --background: #f3f4f7;
+        --foreground: #10151f;
+        --card: #ffffff;
+        --muted: #f5f6f9;
+        --muted-foreground: #5a6172;
+        --subtle: #9aa0ad;
+        --border: #ecedf1;
+        --border-strong: #dcdfe6;
+        --primary: #1859f1;
+        --primary-soft: #eaf0ff;
+        --brand-cyan: #22c3e6;
+        --brand-pink: #d82676;
+        --success: #0b7a55;
+        --success-soft: #e7f6ef;
+        --warning: #a65b00;
+        --warning-soft: #fff4de;
+        --radius-sm: 12px;
+        --radius-md: 18px;
+        --radius-lg: 24px;
+        --shadow: 0 1px 2px rgb(16 21 31 / 4%), 0 8px 24px rgb(16 21 31 / 5%);
+        --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+      }
+
+      * { box-sizing: border-box; }
+      html { -webkit-text-size-adjust: 100%; }
+      body {
+        margin: 0;
+        background: var(--background);
+        color: var(--foreground);
+        font-family: 'Be Vietnam Pro', system-ui, -apple-system, 'Segoe UI', sans-serif;
+        font-size: 14px;
+        line-height: 1.5;
+        -webkit-font-smoothing: antialiased;
+      }
+      h1, h2, h3, p { margin: 0; }
+      button { font: inherit; color: inherit; cursor: pointer; }
+      svg.i { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
+      :focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+
+      .shell { display: grid; grid-template-columns: 232px minmax(0, 1fr); min-height: 100vh; }
+      .sidebar { background: var(--card); border-right: 1px solid var(--border); padding: 20px 14px; position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; gap: 4px; }
+      .brand { display: flex; align-items: center; gap: 10px; padding: 4px 10px 18px; font-weight: 700; font-size: 15px; letter-spacing: -0.01em; }
+      .brand-mark { width: 30px; height: 30px; border-radius: 9px; background: linear-gradient(135deg, var(--primary), var(--brand-cyan)); display: grid; place-items: center; color: #fff; font-size: 12px; font-weight: 700; }
+      .nav-item { display: flex; align-items: center; gap: 11px; padding: 9px 12px; border-radius: 999px; color: var(--muted-foreground); font-weight: 500; text-decoration: none; }
+      .nav-item:hover { background: var(--muted); color: var(--foreground); }
+      .nav-item.active { background: var(--primary-soft); color: var(--primary); font-weight: 600; }
+      .sidebar-user { margin-top: auto; display: flex; align-items: center; gap: 10px; padding: 10px; border-top: 1px solid var(--border); }
+      .avatar { width: 34px; height: 34px; border-radius: 50%; background: var(--primary-soft); color: var(--primary); display: grid; place-items: center; font-weight: 600; font-size: 13px; flex-shrink: 0; }
+      .sidebar-user small { display: block; color: var(--muted-foreground); font-size: 12px; }
+
+      .main { padding: 28px 32px 120px; min-width: 0; }
+      .page { max-width: 1120px; margin: 0 auto; display: flex; flex-direction: column; gap: 22px; }
+      .eyebrow { font-size: 11.5px; font-weight: 600; letter-spacing: 0.07em; text-transform: uppercase; }
+      .page-head .eyebrow { color: var(--muted-foreground); }
+      .page-head h1 { font-size: 26px; font-weight: 600; letter-spacing: -0.02em; margin-top: 4px; }
+
+      .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 40px; padding: 0 18px; border-radius: 999px; border: 1px solid transparent; font-weight: 600; font-size: 13.5px; white-space: nowrap; transition: transform 0.12s var(--ease-out), background-color 0.15s; }
+      .btn:active { transform: scale(0.97); }
+      .btn-primary { background: var(--primary); color: #fff; }
+      .btn-primary:hover { background: #124ad0; }
+      .btn-outline { background: var(--card); border-color: var(--border-strong); }
+      .btn-outline:hover { background: var(--muted); }
+      .btn-white { background: #fff; color: var(--primary); }
+      .btn-ghost-light { background: rgb(255 255 255 / 14%); color: #fff; border-color: rgb(255 255 255 / 28%); }
+      .btn-ghost-light:hover { background: rgb(255 255 255 / 22%); }
+      .btn-lg { height: 46px; padding: 0 24px; font-size: 14.5px; }
+
+      .card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-lg); }
+      .pill { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 10px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+      .pill svg.i { width: 13px; height: 13px; }
+      .pill-success { background: var(--success-soft); color: var(--success); }
+      .pill-warning { background: var(--warning-soft); color: var(--warning); }
+      .pill-primary { background: var(--primary-soft); color: var(--primary); }
+      .pill-muted { background: var(--muted); color: var(--muted-foreground); }
+
+      /* Hero */
+      .hero { position: relative; overflow: hidden; border-radius: var(--radius-lg); color: #fff; padding: 28px 32px; background: linear-gradient(110deg, var(--primary) 0%, var(--primary) 42%, var(--brand-cyan) 100%); display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 28px; align-items: center; }
+      .hero::after { content: ''; position: absolute; right: -60px; top: -80px; width: 320px; height: 320px; border-radius: 50%; background: rgb(255 255 255 / 9%); pointer-events: none; }
+      .hero .eyebrow { opacity: 0.82; }
+      .hero h2 { font-size: 30px; font-weight: 700; letter-spacing: -0.025em; line-height: 1.15; margin-top: 6px; text-wrap: balance; }
+      .hero-facts { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-top: 12px; font-size: 13.5px; opacity: 0.94; }
+      .hero-facts span { display: inline-flex; align-items: center; gap: 7px; }
+      .hero-facts svg.i { width: 15px; height: 15px; }
+      .hero-remaining { margin-top: 18px; padding-top: 16px; border-top: 1px solid rgb(255 255 255 / 22%); font-size: 13.5px; }
+      .hero-remaining strong { font-weight: 600; }
+      .hero-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+      .ring-wrap { position: relative; z-index: 1; display: flex; align-items: center; gap: 18px; }
+      .ring { position: relative; width: 132px; height: 132px; flex-shrink: 0; }
+      .ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+      .ring circle { fill: none; stroke-width: 10; stroke-linecap: round; }
+      .ring .track { stroke: rgb(255 255 255 / 24%); }
+      .ring .value { stroke: #fff; transition: stroke-dashoffset 0.6s var(--ease-out); }
+      .ring-label { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; }
+      .ring-label b { font-size: 34px; font-weight: 700; letter-spacing: -0.03em; line-height: 1; font-variant-numeric: tabular-nums; }
+      .ring-label span { font-size: 11.5px; opacity: 0.85; margin-top: 4px; }
+      .ring-caption { max-width: 150px; font-size: 13px; line-height: 1.45; opacity: 0.94; }
+
+      .cert { background: #fff; color: var(--foreground); border-radius: var(--radius-md); padding: 18px 20px; width: 290px; position: relative; z-index: 1; box-shadow: 0 12px 32px rgb(8 30 90 / 22%); }
+      .cert-seal { width: 42px; height: 42px; border-radius: 50%; background: linear-gradient(135deg, var(--primary), var(--brand-cyan)); color: #fff; display: grid; place-items: center; }
+      .cert h3 { font-size: 15px; font-weight: 600; margin-top: 12px; }
+      .cert dl { margin: 12px 0 0; display: grid; gap: 6px; font-size: 12.5px; }
+      .cert dl div { display: flex; justify-content: space-between; gap: 12px; }
+      .cert dt { color: var(--muted-foreground); }
+      .cert dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+      /* Today */
+      .today { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); }
+      .today-main { padding: 24px 26px; }
+      .today-main .eyebrow { color: var(--primary); display: flex; align-items: center; gap: 8px; }
+      .today-main h2 { font-size: 21px; font-weight: 600; letter-spacing: -0.015em; margin-top: 8px; text-wrap: balance; }
+      .today-why { color: var(--muted-foreground); margin-top: 6px; max-width: 56ch; }
+      .lift { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 16px; padding: 12px 14px; background: var(--muted); border-radius: var(--radius-sm); font-size: 13.5px; }
+      .lift b { font-weight: 600; }
+      .lift .arrow { color: var(--subtle); display: inline-flex; }
+      .today-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
+      .today-side { border-left: 1px solid var(--border); padding: 24px 24px; }
+      .today-side h3 { font-size: 13px; font-weight: 600; color: var(--muted-foreground); }
+      .after-list { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 4px; }
+      .after-list button { width: 100%; text-align: left; background: none; border: 0; padding: 10px; margin: 0 -10px; border-radius: var(--radius-sm); display: flex; gap: 12px; align-items: flex-start; }
+      .after-list button:hover { background: var(--muted); }
+      .after-icon { width: 32px; height: 32px; border-radius: 10px; background: var(--primary-soft); color: var(--primary); display: grid; place-items: center; flex-shrink: 0; }
+      .after-icon.warn { background: var(--warning-soft); color: var(--warning); }
+      .after-icon svg.i { width: 16px; height: 16px; }
+      .after-list b { display: block; font-weight: 600; font-size: 13.5px; }
+      .after-list small { color: var(--muted-foreground); font-size: 12.5px; }
+      .checklist { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 9px; font-size: 13.5px; }
+      .checklist li { display: flex; gap: 10px; align-items: flex-start; }
+      .checklist svg.i { width: 16px; height: 16px; color: var(--primary); margin-top: 2px; }
+
+      /* Journey */
+      .section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+      .section-head h2 { font-size: 17px; font-weight: 600; letter-spacing: -0.01em; }
+      .section-head p { color: var(--muted-foreground); font-size: 13px; }
+      .journey { padding: 22px 8px 8px; }
+      .journey .section-head { padding: 0 18px; }
+      .track-scroll { overflow-x: auto; padding: 22px 10px 14px; }
+      .track { position: relative; display: grid; grid-template-columns: repeat(8, minmax(118px, 1fr)); min-width: 944px; }
+      .rail, .rail-fill { position: absolute; top: 27px; height: 4px; border-radius: 4px; left: 6.25%; }
+      .rail { right: 6.25%; background: var(--border-strong); }
+      .rail-fill { background: linear-gradient(90deg, var(--primary), var(--brand-cyan)); transition: width 0.6s var(--ease-out); }
+      .station { position: relative; background: none; border: 0; padding: 0 6px 12px; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 8px; border-radius: var(--radius-md); }
+      .station:hover .node { transform: translateY(-2px); }
+      .node { position: relative; width: 58px; height: 58px; border-radius: 50%; display: grid; place-items: center; background: var(--card); border: 2px solid var(--border-strong); color: var(--subtle); transition: transform 0.18s var(--ease-out), box-shadow 0.18s; }
+      .node svg.i { width: 23px; height: 23px; }
+      .station[data-status='met'] .node { background: var(--primary); border-color: var(--primary); color: #fff; }
+      .station[data-status='expiring'] .node { background: var(--primary); border-color: var(--primary); color: #fff; }
+      .station[data-status='gap'] .node { border-color: var(--primary); color: var(--primary); }
+      .station[data-status='none'] .node { border-style: dashed; }
+      .station[data-status='open'] .node { border-color: var(--brand-pink); color: var(--brand-pink); box-shadow: 0 0 0 6px rgb(216 38 118 / 12%); }
+      .station[aria-pressed='true'] .node { box-shadow: 0 0 0 5px var(--primary-soft); }
+      .node-flag { position: absolute; right: -3px; bottom: -3px; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; border: 2px solid var(--card); }
+      .node-flag svg.i { width: 11px; height: 11px; stroke-width: 3; }
+      .node-flag.ok { background: #12a071; color: #fff; }
+      .node-flag.clock { background: #f0a020; color: #fff; }
+      .station-name { font-weight: 600; font-size: 12.5px; line-height: 1.3; min-height: 33px; display: flex; align-items: center; text-wrap: balance; }
+      .station[aria-pressed='true'] .station-name { color: var(--primary); }
+      .meter { display: flex; gap: 3px; }
+      .meter i { width: 16px; height: 5px; border-radius: 3px; background: var(--border-strong); }
+      .meter i.on { background: var(--primary); }
+      .meter i.target { background: var(--card); box-shadow: inset 0 0 0 1.5px var(--primary); }
+      .station-state { font-size: 11.5px; color: var(--muted-foreground); }
+      .station-state.ok { color: var(--success); }
+      .station-state.warn { color: var(--warning); }
+      .station-state.todo { color: var(--primary); }
+
+      /* Detail */
+      .detail { border-top: 1px solid var(--border); margin: 0 -8px -8px; padding: 24px 26px 26px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 28px; }
+      .detail-title { display: flex; align-items: flex-start; gap: 12px; }
+      .detail-title .after-icon { width: 40px; height: 40px; border-radius: 12px; }
+      .detail-title h3 { font-size: 17px; font-weight: 600; letter-spacing: -0.01em; }
+      .detail-title p { color: var(--muted-foreground); font-size: 13px; }
+      .tiers { display: flex; gap: 6px; margin-top: 14px; flex-wrap: wrap; }
+      .ladder { list-style: none; margin: 16px 0 0; padding: 0; display: grid; gap: 4px; }
+      .ladder li { display: grid; grid-template-columns: 122px minmax(0, 1fr); gap: 12px; padding: 10px 12px; border-radius: var(--radius-sm); font-size: 13px; color: var(--muted-foreground); }
+      .ladder li b { font-weight: 600; color: var(--foreground); }
+      .ladder li.current { background: var(--primary-soft); color: var(--foreground); }
+      .ladder li.goal { box-shadow: inset 0 0 0 1.5px var(--primary); color: var(--foreground); }
+      .ladder .tag { display: block; font-size: 11px; font-weight: 600; color: var(--primary); margin-top: 2px; }
+      .block-title { font-size: 12px; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted-foreground); }
+      .seg { display: inline-flex; padding: 3px; background: var(--muted); border-radius: 999px; }
+      .seg button { border: 0; background: none; height: 28px; padding: 0 13px; border-radius: 999px; font-size: 12.5px; font-weight: 600; color: var(--muted-foreground); white-space: nowrap; }
+      .seg button[aria-pressed='true'] { background: var(--card); color: var(--foreground); box-shadow: 0 1px 2px rgb(16 21 31 / 10%); }
+      .evidence-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+      .clips { display: grid; gap: 10px; margin-top: 12px; }
+      .clip { border: 1px solid var(--border); border-radius: var(--radius-md); padding: 14px 16px; }
+      .clip.before { background: var(--muted); }
+      .clip-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 12.5px; color: var(--muted-foreground); }
+      .clip-meta b { color: var(--foreground); font-weight: 600; }
+      .clip-quote { margin-top: 10px; font-size: 14.5px; line-height: 1.5; font-weight: 500; text-wrap: pretty; }
+      .clip-note { margin-top: 6px; font-size: 12.5px; color: var(--muted-foreground); }
+      .clip-tip { margin-top: 10px; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--primary-soft); font-size: 13px; }
+      .clip-tip b { display: block; font-size: 11.5px; font-weight: 600; color: var(--primary); margin-bottom: 2px; }
+      .player { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
+      .play { width: 34px; height: 34px; border-radius: 50%; border: 0; background: var(--primary); color: #fff; display: grid; place-items: center; flex-shrink: 0; transition: transform 0.12s var(--ease-out); }
+      .play:active { transform: scale(0.94); }
+      .play svg.i { width: 14px; height: 14px; fill: currentColor; stroke: none; }
+      .wave { flex: 1; height: 30px; display: flex; align-items: center; gap: 2px; min-width: 0; }
+      .wave i { flex: 1; min-width: 2px; border-radius: 2px; background: var(--border-strong); }
+      .wave i.played { background: var(--primary); }
+      .time { font-size: 12px; color: var(--muted-foreground); font-variant-numeric: tabular-nums; width: 34px; text-align: right; }
+      .empty-evidence { margin-top: 12px; border: 1.5px dashed var(--border-strong); border-radius: var(--radius-md); padding: 20px; color: var(--muted-foreground); font-size: 13.5px; }
+      .next-steps { margin-top: 18px; }
+      .steps { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 8px; }
+      .steps li { display: flex; align-items: center; gap: 12px; padding: 11px 14px; border: 1px solid var(--border); border-radius: var(--radius-sm); }
+      .steps .n { width: 22px; height: 22px; border-radius: 50%; background: var(--muted); color: var(--muted-foreground); font-size: 12px; font-weight: 600; display: grid; place-items: center; flex-shrink: 0; }
+      .steps b { font-weight: 600; font-size: 13.5px; display: block; }
+      .steps small { color: var(--muted-foreground); font-size: 12.5px; }
+      .steps .btn { margin-left: auto; height: 32px; padding: 0 14px; font-size: 12.5px; }
+
+      /* Courses */
+      .courses { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+      .course { padding: 18px; display: flex; flex-direction: column; gap: 12px; border-radius: var(--radius-md); }
+      .course h3 { font-size: 14.5px; font-weight: 600; line-height: 1.35; }
+      .course-lift { font-size: 12.5px; padding: 9px 11px; background: var(--primary-soft); color: var(--primary); border-radius: 10px; font-weight: 500; }
+      .course-lift b { font-weight: 600; }
+      .bar { height: 6px; border-radius: 6px; background: var(--muted); overflow: hidden; }
+      .bar i { display: block; height: 100%; border-radius: 6px; background: var(--primary); }
+      .course-foot { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; color: var(--muted-foreground); margin-top: auto; }
+      .course-foot span { display: inline-flex; align-items: center; gap: 6px; }
+      .course-foot svg.i { width: 14px; height: 14px; }
+
+      /* Role shell: breadcrumb, tabs */
+      [hidden] { display: none !important; }
+      .page-sub { color: var(--muted-foreground); margin-top: 8px; max-width: 68ch; font-size: 14.5px; }
+      .crumb { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 13px; color: var(--muted-foreground); }
+      .crumb button { background: none; border: 0; padding: 4px 0; color: var(--muted-foreground); font-weight: 600; display: inline-flex; align-items: center; gap: 4px; }
+      .crumb button:hover { color: var(--primary); }
+      .crumb svg.i { width: 16px; height: 16px; }
+      .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--border-strong); overflow-x: auto; }
+      .tab { background: none; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px; padding: 12px 16px; font-weight: 600; font-size: 14px; color: var(--muted-foreground); display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+      .tab:hover { color: var(--foreground); }
+      .tab[aria-selected='true'] { color: var(--primary); border-bottom-color: var(--primary); }
+      .tab .count { font-size: 12px; padding: 1px 8px; border-radius: 999px; background: var(--card); color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+      .tab[aria-selected='true'] .count { background: var(--primary-soft); color: var(--primary); }
+      .tab-panel { display: flex; flex-direction: column; gap: 22px; }
+
+      /* Role list */
+      .roles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+      .role-card { padding: 20px; border-radius: var(--radius-md); display: flex; flex-direction: column; gap: 14px; }
+      .role-card.following { box-shadow: inset 0 0 0 1.5px var(--primary); }
+      .role-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+      .role-top .after-icon { width: 42px; height: 42px; border-radius: 12px; }
+      .role-top .after-icon svg.i { width: 20px; height: 20px; }
+      .role-card h3 { font-size: 15.5px; font-weight: 600; line-height: 1.35; text-wrap: balance; }
+      .facts { display: grid; gap: 6px; font-size: 13px; color: var(--muted-foreground); }
+      .facts span { display: inline-flex; align-items: center; gap: 8px; }
+      .facts svg.i { width: 14px; height: 14px; }
+      .facts b { color: var(--foreground); font-weight: 600; }
+      .role-progress { font-size: 12.5px; color: var(--muted-foreground); display: grid; gap: 6px; }
+      .role-card .btn { margin-top: auto; }
+
+      /* Practice per role */
+      .capstone { display: flex; align-items: center; gap: 16px; padding: 18px 22px; flex-wrap: wrap; border-radius: var(--radius-md); }
+      .capstone .after-icon { width: 44px; height: 44px; border-radius: 12px; }
+      .capstone .after-icon svg.i { width: 20px; height: 20px; }
+      .capstone h3 { font-size: 15px; font-weight: 600; }
+      .capstone p { color: var(--muted-foreground); font-size: 13px; }
+      .capstone > div { flex: 1; min-width: 220px; }
+      .group { border-radius: var(--radius-md); overflow: hidden; }
+      .group-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 16px 22px; }
+      .group-head h3 { font-size: 14.5px; font-weight: 600; margin-right: auto; }
+      .scn { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px; align-items: center; padding: 14px 22px; border-top: 1px solid var(--border); }
+      .scn > div > b { font-weight: 600; font-size: 14px; }
+      .scn-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-top: 6px; font-size: 12.5px; color: var(--muted-foreground); }
+      .scn-meta b { font-weight: 600; color: var(--foreground); }
+      .scn-need { display: inline-flex; align-items: center; gap: 6px; }
+      .scn-need svg.i { width: 13px; height: 13px; }
+      .scn-need.todo { color: var(--warning); }
+      .scn-side { display: flex; align-items: center; gap: 16px; }
+      .scn-last { text-align: right; font-size: 12px; color: var(--muted-foreground); line-height: 1.4; }
+      .scn-last b { display: block; font-size: 13px; font-weight: 600; color: var(--foreground); }
+      .scn-side .btn { height: 36px; min-width: 72px; }
+
+      /* Jobs from employers */
+      .jobs-banner { display: flex; align-items: center; justify-content: space-between; gap: 16px 24px; flex-wrap: wrap; padding: 20px 24px; border-radius: var(--radius-md); }
+      .jobs-banner > div:first-child { flex: 1; min-width: 260px; }
+      .jobs-banner h3 { font-size: 16px; font-weight: 600; letter-spacing: -0.01em; }
+      .jobs-banner p { color: var(--muted-foreground); margin-top: 4px; max-width: 64ch; }
+      .jobs-banner.ready { background: var(--success-soft); border-color: transparent; }
+      .banner-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+      .jobs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+      .job { padding: 20px; border-radius: var(--radius-md); display: flex; flex-direction: column; gap: 14px; }
+      .job-head { display: flex; gap: 12px; align-items: flex-start; }
+      .logo { width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; color: #fff; font-weight: 700; font-size: 13px; flex-shrink: 0; }
+      .job h3 { font-size: 15px; font-weight: 600; line-height: 1.35; }
+      .job-employer { font-size: 13px; color: var(--muted-foreground); }
+      .job .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .reqs { list-style: none; margin: 0; padding: 12px 14px; background: var(--muted); border-radius: var(--radius-sm); display: grid; gap: 10px; font-size: 13px; }
+      .reqs li { display: flex; gap: 10px; align-items: flex-start; }
+      .reqs svg.i { width: 15px; height: 15px; margin-top: 2px; color: var(--subtle); }
+      .reqs li.ok svg.i { color: var(--success); }
+      .reqs b { font-weight: 600; }
+      .reqs small { display: block; color: var(--muted-foreground); font-size: 12px; }
+      .job-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: auto; }
+      .job-foot .hint { font-size: 12.5px; color: var(--muted-foreground); }
+      .more { display: flex; justify-content: center; }
+
+      /* Prototype chrome */
+      .proto-bar { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 50; display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 16px; background: #10151f; color: #fff; border-radius: 999px; box-shadow: 0 10px 30px rgb(16 21 31 / 28%); font-size: 12.5px; max-width: calc(100vw - 24px); }
+      .proto-bar > span { opacity: 0.7; white-space: nowrap; }
+      .proto-bar .seg { background: rgb(255 255 255 / 10%); }
+      .proto-bar .seg button { color: rgb(255 255 255 / 70%); }
+      .proto-bar .seg button[aria-pressed='true'] { background: #fff; color: #10151f; }
+      .toast { position: fixed; left: 50%; bottom: 76px; transform: translate(-50%, 8px); background: #10151f; color: #fff; padding: 10px 16px; border-radius: 12px; font-size: 13px; opacity: 0; pointer-events: none; transition: opacity 0.2s, transform 0.2s var(--ease-out); z-index: 60; max-width: calc(100vw - 32px); text-align: center; }
+      .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+      @media (max-width: 1020px) {
+        .shell { grid-template-columns: 1fr; }
+        .sidebar { display: none; }
+        .today, .detail { grid-template-columns: 1fr; }
+        .today-side { border-left: 0; border-top: 1px solid var(--border); }
+        .courses { grid-template-columns: 1fr; }
+        .roles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      }
+      @media (max-width: 760px) {
+        .main { padding: 18px 16px 130px; }
+        .hero { grid-template-columns: 1fr; padding: 22px; }
+        .hero h2 { font-size: 24px; }
+        .cert { width: 100%; }
+        .today-main, .today-side { padding: 20px; }
+        .detail { padding: 20px 18px; }
+        .ladder li { grid-template-columns: 1fr; gap: 2px; }
+        .roles, .jobs { grid-template-columns: 1fr; }
+        .scn { grid-template-columns: 1fr; padding: 14px 18px; }
+        .scn-side { justify-content: space-between; }
+        .scn-last { text-align: left; }
+        .group-head, .capstone, .jobs-banner { padding-left: 18px; padding-right: 18px; }
+        .crumb span { display: none; }
+        .proto-bar > span { display: none; }
+        .proto-bar { padding-left: 6px; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        * { transition-duration: 0.01ms !important; }
+      }
+    </style>
+  </head>
+  <body>
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+      <defs>
+        <symbol id="i-home" viewBox="0 0 24 24"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8" /><path d="M3 10a2 2 0 0 1 .7-1.5l7-6a2 2 0 0 1 2.6 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></symbol>
+        <symbol id="i-book" viewBox="0 0 24 24"><path d="M12 7v14" /><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z" /></symbol>
+        <symbol id="i-library" viewBox="0 0 24 24"><rect width="8" height="18" x="3" y="3" rx="1" /><path d="M7 3v18" /><path d="M20.4 18.9c.2.5-.1 1.1-.6 1.3l-1.9.7c-.5.2-1.1-.1-1.3-.6L11.1 5.1c-.2-.5.1-1.1.6-1.3l1.9-.7c.5-.2 1.1.1 1.3.6Z" /></symbol>
+        <symbol id="i-phone" viewBox="0 0 24 24"><path d="M13 2a9 9 0 0 1 9 9" /><path d="M13 6a5 5 0 0 1 5 5" /><path d="M13.8 16.6a1 1 0 0 0 1.2-.3l.4-.5a2 2 0 0 1 1.6-.8h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2A18 18 0 0 1 2 4a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3a2 2 0 0 1-.8 1.6l-.5.4a1 1 0 0 0-.3 1.2 14 14 0 0 0 6.400 6.400" /></symbol>
+        <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /><circle cx="12" cy="12" r="6" /><circle cx="12" cy="12" r="2" /></symbol>
+        <symbol id="i-award" viewBox="0 0 24 24"><path d="m15.5 12.900 1.500 8.500a.5.5 0 0 1-.8.5L12 19l-4.200 2.900a.5.5 0 0 1-.8-.5l1.500-8.500" /><circle cx="12" cy="8" r="6" /></symbol>
+        <symbol id="i-ear" viewBox="0 0 24 24"><path d="M6 8.500a6.500 6.500 0 1 1 13 0c0 6-6 6-6 10a3.500 3.500 0 1 1-7 0" /><path d="M15 8.500a2.500 2.500 0 0 0-5 0v1a2 2 0 1 1 0 4" /></symbol>
+        <symbol id="i-message" viewBox="0 0 24 24"><path d="M7.900 20A9 9 0 1 0 4 16.100L2 22Z" /></symbol>
+        <symbol id="i-handshake" viewBox="0 0 24 24"><path d="m11 17 2 2a1 1 0 1 0 3-3" /><path d="m14 14 2.500 2.500a1 1 0 1 0 3-3l-3.900-3.900a3 3 0 0 0-4.200 0l-.9.9a1 1 0 1 1-3-3l2.800-2.800a5.800 5.800 0 0 1 7.100-.9l.5.3a2 2 0 0 0 1.400.300L21 4" /><path d="m21 3 1 11h-2" /><path d="M3 3 2 14l6.500 6.500a1 1 0 1 0 3-3" /><path d="M3 4h8" /></symbol>
+        <symbol id="i-flame" viewBox="0 0 24 24"><path d="M8.500 14.500A2.500 2.500 0 0 0 11 12c0-1.400-.5-2-1-3-1.100-2.100-.2-4 2-6 .5 2.500 2 4.900 4 6.500 2 1.600 3 3.500 3 5.500a7 7 0 1 1-14 0c0-1.200.4-2.300 1-3a2.500 2.500 0 0 0 2.500 2.500z" /></symbol>
+        <symbol id="i-heart" viewBox="0 0 24 24"><path d="M19 14c1.500-1.500 3-3.200 3-5.500A5.500 5.500 0 0 0 16.500 3c-1.800 0-3 .5-4.500 2-1.500-1.500-2.700-2-4.500-2A5.500 5.500 0 0 0 2 8.500c0 2.300 1.500 4 3 5.500l7 7Z" /></symbol>
+        <symbol id="i-package" viewBox="0 0 24 24"><path d="M11 21.700a2 2 0 0 0 2 0l7-4a2 2 0 0 0 1-1.700V8a2 2 0 0 0-1-1.700l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.700z" /><path d="M12 22V12" /><path d="m3.300 7 8.700 5 8.700-5" /><path d="m7.500 4.300 9 5.100" /></symbol>
+        <symbol id="i-headset" viewBox="0 0 24 24"><path d="M3 11h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-5Zm0 0a9 9 0 1 1 18 0m0 0v5a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3Z" /><path d="M21 16v2a4 4 0 0 1-4 4h-5" /></symbol>
+        <symbol id="i-lock" viewBox="0 0 24 24"><rect width="18" height="11" x="3" y="11" rx="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></symbol>
+        <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></symbol>
+        <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /><path d="M12 6v6l4 2" /></symbol>
+        <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14" /><path d="m12 5 7 7-7 7" /></symbol>
+        <symbol id="i-wallet" viewBox="0 0 24 24"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1" /><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4" /></symbol>
+        <symbol id="i-building" viewBox="0 0 24 24"><path d="M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z" /><path d="M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2" /><path d="M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2" /><path d="M10 6h4" /><path d="M10 10h4" /><path d="M10 14h4" /><path d="M10 18h4" /></symbol>
+        <symbol id="i-file" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" /><path d="M14 2v4a2 2 0 0 0 2 2h4" /><path d="M10 9H8" /><path d="M16 13H8" /><path d="M16 17H8" /></symbol>
+        <symbol id="i-play" viewBox="0 0 24 24"><path d="M6 4.500v15a1 1 0 0 0 1.500.900l12.500-7.500a1 1 0 0 0 0-1.800L7.500 3.600A1 1 0 0 0 6 4.500Z" /></symbol>
+        <symbol id="i-pause" viewBox="0 0 24 24"><rect x="5" y="4" width="5" height="16" rx="1.500" /><rect x="14" y="4" width="5" height="16" rx="1.500" /></symbol>
+        <symbol id="i-quiz" viewBox="0 0 24 24"><rect width="8" height="4" x="8" y="2" rx="1" /><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" /><path d="m9 14 2 2 4-4" /></symbol>
+        <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 2v13" /><path d="m16 6-4-4-4 4" /><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8" /></symbol>
+        <symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M22 21v-2a4 4 0 0 0-3-3.900" /><path d="M16 3.100a4 4 0 0 1 0 7.800" /></symbol>
+        <symbol id="i-briefcase" viewBox="0 0 24 24"><path d="M16 20V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16" /><rect width="20" height="14" x="2" y="6" rx="2" /></symbol>
+        <symbol id="i-pin" viewBox="0 0 24 24"><path d="M20 10c0 5-5.5 10.2-7.4 11.8a1 1 0 0 1-1.2 0C9.5 20.2 4 15 4 10a8 8 0 0 1 16 0" /><circle cx="12" cy="10" r="3" /></symbol>
+        <symbol id="i-bell" viewBox="0 0 24 24"><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" /><path d="M3.3 15.3A1 1 0 0 0 4 17h16a1 1 0 0 0 .7-1.7C19.4 13.9 18 12.5 18 8A6 6 0 0 0 6 8c0 4.5-1.4 5.9-2.7 7.3" /></symbol>
+        <symbol id="i-bookmark" viewBox="0 0 24 24"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" /></symbol>
+        <symbol id="i-chevron-left" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6" /></symbol>
+        <symbol id="i-calendar" viewBox="0 0 24 24"><path d="M8 2v4" /><path d="M16 2v4" /><rect width="18" height="18" x="3" y="4" rx="2" /><path d="M3 10h18" /></symbol>
+      </defs>
+    </svg>
+
+    <div class="shell">
+      <aside class="sidebar">
+        <div class="brand"><span class="brand-mark">MP</span>MP Learning</div>
+        <a class="nav-item" href="#"><svg class="i"><use href="#i-home" /></svg>Tổng quan</a>
+        <a class="nav-item active" href="#" data-view="roles"><svg class="i"><use href="#i-briefcase" /></svg>Vị trí công việc</a>
+        <a class="nav-item" href="#"><svg class="i"><use href="#i-book" /></svg>Khóa học của tôi</a>
+        <a class="nav-item" href="#"><svg class="i"><use href="#i-library" /></svg>Thư viện đào tạo</a>
+        <a class="nav-item" href="#"><svg class="i"><use href="#i-phone" /></svg>Luyện gọi AI</a>
+        <a class="nav-item" href="#"><svg class="i"><use href="#i-target" /></svg>Kỹ năng của tôi</a>
+        <a class="nav-item" href="#"><svg class="i"><use href="#i-award" /></svg>Chứng chỉ</a>
+        <div class="sidebar-user">
+          <span class="avatar">MA</span>
+          <span><b>Lê Minh Anh</b><small>Đang chuẩn bị ứng tuyển</small></span>
+        </div>
+      </aside>
+
+      <main class="main">
+        <div class="page" id="view-roles" hidden>
+          <header class="page-head">
+            <p class="eyebrow">Chuẩn bị trước · ứng tuyển khi có việc</p>
+            <h1>Vị trí công việc</h1>
+            <p class="page-sub">Chọn một vị trí và chứng minh đủ kỹ năng của vị trí đó. Khi doanh nghiệp đăng việc, bạn đã có sẵn chứng chỉ để ứng tuyển.</p>
+          </header>
+          <div class="roles" id="roles"></div>
+        </div>
+
+        <div class="page" id="view-role">
+          <div class="crumb">
+            <button type="button" data-view="roles"><svg class="i" aria-hidden="true"><use href="#i-chevron-left" /></svg>Tất cả vị trí</button>
+            <span id="today-date"></span>
+          </div>
+
+          <section class="hero" id="hero" aria-live="polite"></section>
+          <div class="tabs" id="tabs" role="tablist" aria-label="Nội dung của vị trí"></div>
+
+          <div class="tab-panel" id="tab-path">
+            <section class="card today" id="today"></section>
+
+            <section class="card journey">
+              <div class="section-head">
+                <h2>Lộ trình đến vị trí</h2>
+                <p>Sáu kỹ năng chứng minh theo thứ tự nào cũng được. Ca làm thử mở khi đủ cả sáu.</p>
+              </div>
+              <div class="track-scroll">
+                <div class="track" id="track"></div>
+              </div>
+              <div class="detail" id="detail"></div>
+            </section>
+
+            <section>
+              <div class="section-head" style="margin-bottom: 14px">
+                <h2>Khóa học đưa bạn lên mức tiếp theo</h2>
+                <p>Mỗi khóa kết thúc bằng một cuộc gọi áp dụng, không dừng ở "đã xem xong".</p>
+              </div>
+              <div class="courses" id="courses"></div>
+            </section>
+          </div>
+
+          <div class="tab-panel" id="tab-practice" hidden></div>
+          <div class="tab-panel" id="tab-jobs" hidden></div>
+        </div>
+      </main>
+    </div>
+
+    <div class="proto-bar" role="group" aria-label="Trạng thái mẫu của prototype">
+      <span>Prototype · xem trạng thái</span>
+      <div class="seg" id="stage-switch">
+        <button type="button" data-stage="learning">Đang luyện</button>
+        <button type="button" data-stage="eligible">Đủ điều kiện</button>
+        <button type="button" data-stage="certified">Đã có chứng chỉ</button>
+      </div>
+    </div>
+    <div class="toast" id="toast" role="status"></div>
+
+    <script>
+      const LEVELS = ['Đang học', 'Cơ bản', 'Thành thạo', 'Xuất sắc'];
+      const PROTOTYPE_NOTE = 'Prototype: nút này sẽ mở màn hình thật khi triển khai.';
+
+      const SKILLS = [
+        {
+          id: 'listen', name: 'Lắng nghe và làm rõ nhu cầu', category: 'Giao tiếp', icon: 'ear', target: 3,
+          descriptors: [
+            'Ngắt lời khách hoặc trả lời ngay khi chưa rõ vấn đề.',
+            'Để khách nói hết và hỏi được một hai câu, nhưng câu hỏi còn chung chung.',
+            'Hỏi câu mở đúng trọng tâm, tìm ra nguyên nhân thật và nhắc lại để khách xác nhận.',
+            'Nhận ra cả điều khách chưa nói ra và tóm tắt gọn đến mức khách không phải nhắc lại.'
+          ],
+          learning: {
+            level: 3, status: 'met', source: 'Người chấm lại', freshness: 'Còn hiệu lực 173 ngày',
+            after: { level: 3, date: '18/11', scenario: 'Khách bị trừ cước hai lần', by: 'Trần Thu Hà nghe lại và chấm', seconds: 14,
+              quote: 'Dạ để em nhắc lại cho chắc: tháng này anh bị trừ hai lần 120 nghìn, và anh chưa đăng ký gói nào mới, đúng không ạ?' },
+            before: { level: 1, date: '28/10', scenario: 'Khách bị trừ cước hai lần', by: 'AI chấm', seconds: 6,
+              quote: 'Dạ, anh đợi em kiểm tra rồi báo lại ạ.', note: 'Trả lời ngay khi chưa rõ khách bị trừ khoản nào.' }
+          }
+        },
+        {
+          id: 'explain', name: 'Giải thích rõ ràng, dễ hiểu', category: 'Giao tiếp', icon: 'message', target: 3,
+          descriptors: [
+            'Dùng thuật ngữ nội bộ hoặc nói vòng vo; khách phải hỏi lại nhiều lần.',
+            'Giải thích đúng nhưng dài, thiếu số liệu cụ thể hoặc còn lẫn thuật ngữ khó.',
+            'Giải thích ngắn gọn bằng lời đời thường, có số tiền, ngày tháng cụ thể, và kiểm tra khách đã hiểu chưa.',
+            'Điều chỉnh cách nói theo từng người, dùng ví dụ gần gũi, khách hiểu ngay lần đầu.'
+          ],
+          learning: {
+            level: 3, status: 'met', source: 'AI chấm · trung vị 5 cuộc gần nhất', freshness: 'Còn hiệu lực 115 ngày',
+            after: { level: 3, date: '20/11', scenario: 'Khách thắc mắc hóa đơn tăng', by: 'AI chấm', seconds: 17,
+              quote: 'Gói của chị là 90 nghìn một tháng, trừ vào ngày 5. Tháng này chị bị trừ thêm 30 nghìn vì dùng quá 2GB, em gửi chi tiết qua tin nhắn cho chị ngay nhé.' },
+            before: { level: 2, date: '02/11', scenario: 'Khách thắc mắc hóa đơn tăng', by: 'AI chấm', seconds: 8,
+              quote: 'Dạ do chị phát sinh cước data ngoài gói theo chính sách ạ.', note: 'Đúng nhưng không có số tiền, còn dùng thuật ngữ.' }
+          }
+        },
+        {
+          id: 'solution', name: 'Đưa giải pháp và cam kết cụ thể', category: 'Xử lý', icon: 'handshake', target: 3,
+          descriptors: [
+            'Không đưa được phương án, hoặc hứa hẹn chung chung như "em sẽ báo lại".',
+            'Có phương án đúng nhưng thiếu mốc thời gian hoặc không nói rõ bước tiếp theo.',
+            'Đưa phương án đúng quy định, nêu mốc thời gian và kênh phản hồi cụ thể, xác nhận khách đồng ý.',
+            'Đưa nhiều lựa chọn phù hợp hoàn cảnh của khách và lường trước thắc mắc tiếp theo.'
+          ],
+          learning: {
+            level: 3, status: 'expiring', source: 'AI chấm · trung vị 5 cuộc gần nhất', freshness: 'Hết hiệu lực sau 12 ngày',
+            after: { level: 3, date: '09/08', scenario: 'Khách bị trừ cước hai lần', by: 'AI chấm', seconds: 15,
+              quote: 'Em đã tạo yêu cầu hoàn 120 nghìn. Tiền về tài khoản chính trước 17 giờ ngày mai, em sẽ nhắn tin xác nhận cho anh khi hoàn xong.' },
+            steps: [{ kind: 'call', title: 'Khách chưa nhận được tiền hoàn', meta: 'Luyện gọi · Trung bình · 7 phút · một cuộc đạt là giữ được mức', action: 'Luyện lại' }]
+          }
+        },
+        {
+          id: 'angry', name: 'Xử lý khách bức xúc', category: 'Giao tiếp', icon: 'flame', target: 3,
+          descriptors: [
+            'Tranh luận lại, đổ lỗi hoặc im lặng khi khách lớn tiếng.',
+            'Có xin lỗi nhưng chung chung, đi ngay vào giải thích; khách vẫn bực sau vài lượt.',
+            'Xin lỗi cụ thể về điều khách gặp phải trước khi giải thích; khách dịu lại trước khi kết thúc.',
+            'Xử lý được cả khách khiếu nại lần hai hoặc dọa rời bỏ, biến cuộc gọi thành cơ hội giữ chân.'
+          ],
+          learning: {
+            level: 2, status: 'gap', source: 'AI chấm · trung vị 4 cuộc', freshness: '',
+            after: { level: 2, date: '22/11', scenario: 'Khách gọi lần hai vì chưa được hoàn tiền', by: 'AI chấm', seconds: 9,
+              quote: 'Dạ em xin lỗi anh ạ. Trường hợp này là do hệ thống cập nhật chậm nên…',
+              note: 'Có xin lỗi nhưng đi ngay vào giải thích; khách vẫn bực sau ba lượt.',
+              tip: '"Em xin lỗi vì anh đã phải gọi đến lần thứ hai mà vẫn chưa được xử lý."' },
+            steps: [
+              { kind: 'lesson', title: 'Xin lỗi cụ thể trước khi giải thích', meta: 'Bài học · 4 phút · khóa Xử lý khiếu nại', action: 'Xem bài' },
+              { kind: 'call', title: 'Khách gọi lần hai vì chưa được hoàn tiền', meta: 'Luyện gọi · Trung bình · 8 phút', action: 'Gọi' }
+            ]
+          },
+          done: {
+            after: { level: 3, date: '03/12', scenario: 'Khách gọi lần hai vì chưa được hoàn tiền', by: 'Trần Thu Hà nghe lại và chấm', seconds: 12,
+              quote: 'Em xin lỗi vì anh đã phải gọi đến lần thứ hai mà vẫn chưa được xử lý. Em kiểm tra ngay và ở lại máy với anh đến khi xong.' },
+            before: { level: 2, date: '22/11', scenario: 'Khách gọi lần hai vì chưa được hoàn tiền', by: 'AI chấm', seconds: 9,
+              quote: 'Dạ em xin lỗi anh ạ. Trường hợp này là do hệ thống cập nhật chậm nên…', note: 'Có xin lỗi nhưng đi ngay vào giải thích.' }
+          }
+        },
+        {
+          id: 'retain', name: 'Giữ chân khách muốn hủy', category: 'Bán hàng', icon: 'heart', target: 3,
+          descriptors: [
+            'Làm thủ tục hủy ngay hoặc nài nỉ khách ở lại mà không hỏi lý do.',
+            'Hỏi được lý do nhưng đưa ưu đãi chung chung, không gắn với điều khách đang cần.',
+            'Tìm ra lý do thật, xử lý gốc rễ trước rồi mới đưa phương án giữ chân phù hợp.',
+            'Giữ được khách đã quyết tâm rời đi bằng phương án đúng nhu cầu, không gây áp lực.'
+          ],
+          learning: {
+            level: 1, status: 'gap', source: 'AI chấm · 2 cuộc', freshness: '',
+            after: { level: 1, date: '21/11', scenario: 'Chị Lan muốn hủy gói vì cước tăng', by: 'AI chấm', seconds: 5,
+              quote: 'Dạ vâng, em làm thủ tục hủy cho chị ngay ạ.',
+              note: 'Làm thủ tục hủy ngay, chưa hỏi lý do.',
+              tip: '"Trước khi em hủy, chị cho em hỏi điều gì khiến chị muốn dừng gói ạ?"' },
+            steps: [
+              { kind: 'lesson', title: 'Hỏi lý do thật trước khi làm thủ tục', meta: 'Bài học · 4 phút · khóa Giữ chân khách hàng', action: 'Xem bài' },
+              { kind: 'call', title: 'Chị Lan muốn hủy gói vì cước tăng', meta: 'Luyện gọi · Dễ · 6 phút · đạt tối đa mức Cơ bản', action: 'Gọi' }
+            ]
+          },
+          done: {
+            after: { level: 3, date: '08/12', scenario: 'Khách đã đăng ký mạng khác', by: 'AI chấm', seconds: 16,
+              quote: 'Nếu vấn đề là cước tăng sau khuyến mãi thì em chuyển chị về gói 70 nghìn, vẫn đủ 3GB chị đang dùng. Chị thấy như vậy có ổn hơn không ạ?' },
+            before: { level: 1, date: '21/11', scenario: 'Chị Lan muốn hủy gói vì cước tăng', by: 'AI chấm', seconds: 5,
+              quote: 'Dạ vâng, em làm thủ tục hủy cho chị ngay ạ.', note: 'Làm thủ tục hủy ngay, chưa hỏi lý do.' }
+          }
+        },
+        {
+          id: 'product', name: 'Nắm quy trình và quy định tổng đài', category: 'Kiến thức', icon: 'quiz', target: 2,
+          descriptors: [
+            'Phải hỏi lại ở hầu hết các bước xử lý cơ bản.',
+            'Làm đúng quy trình tiếp nhận, xác minh chủ thuê bao và bảo mật thông tin khách mà không cần tra cứu.',
+            'Xử lý đúng cả trường hợp ngoại lệ và biết khi nào phải chuyển tuyến.',
+            'Là người đồng nghiệp tìm đến khi gặp trường hợp quy định chưa rõ.'
+          ],
+          learning: {
+            level: 0, status: 'none', source: '', freshness: '',
+            steps: [
+              { kind: 'quiz', title: 'Quy trình tiếp nhận và bảo mật thông tin', meta: 'Bài kiểm tra kiến thức · 10 câu · 5 phút', action: 'Làm bài' },
+              { kind: 'lesson', title: 'Nghiệp vụ tổng đài căn bản', meta: 'Khóa học · 6 bài · 35 phút', action: 'Xem khóa' }
+            ]
+          },
+          done: {
+            written: { level: 2, date: '26/11', title: 'Bài kiểm tra: Quy trình tiếp nhận và bảo mật thông tin', result: '9/10 câu đúng', note: 'Câu sai: khi nào được đọc số dư cho người không phải chủ thuê bao.' }
+          }
+        }
+      ];
+
+      const COURSES = [
+        { title: 'Xử lý khiếu nại qua điện thoại', skill: 'Xử lý khách bức xúc', from: 'Cơ bản', to: 'Thành thạo', progress: 60, left: 'Còn 2 bài', finish: 'Kết thúc bằng cuộc gọi áp dụng' },
+        { title: 'Giữ chân khách hàng muốn rời đi', skill: 'Giữ chân khách muốn hủy', from: 'Đang học', to: 'Thành thạo', progress: 15, left: 'Còn 5 bài', finish: 'Kết thúc bằng 2 cuộc gọi áp dụng' },
+        { title: 'Nghiệp vụ tổng đài căn bản', skill: 'Nắm quy trình và quy định tổng đài', from: 'Chưa có bằng chứng', to: 'Cơ bản', progress: 0, left: '6 bài · 35 phút', finish: 'Kết thúc bằng bài kiểm tra kiến thức' }
+      ];
+
+      const JOB_COUNT = 12;
+      const CERT_VALID_UNTIL = '10/06/2027';
+      const DIFFICULTY = { EASY: ['Dễ', 2], MEDIUM: ['Trung bình', 3], HARD: ['Khó', 4] };
+
+      const ROLES = [
+        { id: 'cskh', name: 'Chuyên viên CSKH tổng đài', icon: 'headset', domain: 'Tổng đài viễn thông', salary: '9–12 triệu/tháng', jobs: JOB_COUNT, total: 6, following: true },
+        { id: 'telesales', name: 'Nhân viên telesales', icon: 'phone', domain: 'Bán hàng qua điện thoại', salary: '8–15 triệu/tháng, có hoa hồng', jobs: 8, total: 6, have: [2, 3] },
+        { id: 'collect', name: 'Chuyên viên nhắc nợ qua điện thoại', icon: 'wallet', domain: 'Tài chính tiêu dùng', salary: '10–14 triệu/tháng', jobs: 5, total: 5, have: [1, 2] },
+        { id: 'insure', name: 'Tư vấn viên bảo hiểm qua điện thoại', icon: 'handshake', domain: 'Bảo hiểm', salary: '10–20 triệu/tháng, có hoa hồng', jobs: 4, total: 6, have: [2, 3] },
+        { id: 'lead', name: 'Trưởng nhóm CSKH', icon: 'users', domain: 'Tổng đài viễn thông', salary: '14–18 triệu/tháng', jobs: 3, total: 7, have: [2, 4], note: 'Cần có chứng chỉ Chuyên viên CSKH tổng đài trước.' }
+      ];
+
+      // `done` is the result shown once the learner has reached the target (eligible / certified states).
+      const SCENARIOS = [
+        { id: 's1', skill: 'retain', title: 'Chị Lan muốn hủy gói vì cước tăng', difficulty: 'EASY', minutes: 6, last: { level: 1, date: '21/11' }, done: { level: 2, date: '27/11' }, need: { title: 'Hỏi lý do thật trước khi làm thủ tục', learned: false } },
+        { id: 's2', skill: 'retain', title: 'Khách đã đăng ký mạng khác', difficulty: 'HARD', minutes: 9, last: null, done: { level: 3, date: '08/12' }, need: { title: 'Các phương án giữ chân được phép đưa', learned: false } },
+        { id: 's3', skill: 'angry', title: 'Khách gọi lần hai vì chưa được hoàn tiền', difficulty: 'MEDIUM', minutes: 8, last: { level: 2, date: '22/11' }, done: { level: 3, date: '03/12' }, need: { title: 'Xin lỗi cụ thể trước khi giải thích', learned: true } },
+        { id: 's4', skill: 'angry', title: 'Khách dọa đăng lên mạng xã hội', difficulty: 'HARD', minutes: 9, last: null, done: { level: 3, date: '05/12' }, need: null },
+        { id: 's5', skill: 'product', title: 'Người nhà hỏi số dư thay chủ thuê bao', difficulty: 'EASY', minutes: 5, last: null, done: { level: 2, date: '26/11' }, need: { title: 'Xác minh chủ thuê bao', learned: false } },
+        { id: 's6', skill: 'solution', title: 'Khách chưa nhận được tiền hoàn', difficulty: 'MEDIUM', minutes: 7, last: { level: 3, date: '09/08' }, done: { level: 3, date: '01/12' }, need: null },
+        { id: 's7', skill: 'listen', title: 'Khách bị trừ cước hai lần', difficulty: 'MEDIUM', minutes: 7, last: { level: 3, date: '18/11' }, need: null },
+        { id: 's8', skill: 'explain', title: 'Khách thắc mắc hóa đơn tăng', difficulty: 'MEDIUM', minutes: 6, last: { level: 3, date: '20/11' }, need: null }
+      ];
+
+      // Employers are fictional. `extra` is what one employer asks for on top of the role certificate.
+      const JOBS = [
+        { id: 'j1', employer: 'Sao Bắc Telecom', initials: 'SB', color: '#1859f1', title: 'Tổng đài viên CSKH ca ngày', place: 'Hà Nội · Cầu Giấy', salary: '9–11 triệu/tháng', openings: 20, deadline: '20/12', posted: '23/11',
+          extra: { title: 'Gói cước và chính sách Sao Bắc', meta: 'Khóa 40 phút và bài kiểm tra 10 câu' } },
+        { id: 'j2', employer: 'Ngân hàng An Phát', initials: 'AP', color: '#0b7a55', title: 'Chuyên viên CSKH tổng đài thẻ', place: 'TP. Hồ Chí Minh · Quận 3', salary: '10–12 triệu/tháng', openings: 8, deadline: '31/12', posted: '18/11',
+          extra: { title: 'Sản phẩm thẻ và quy định bảo mật ngân hàng', meta: 'Khóa 55 phút, bài kiểm tra và 1 cuộc gọi mẫu' } },
+        { id: 'j3', employer: 'Mua Nhanh', initials: 'MN', color: '#d82676', title: 'Nhân viên CSKH tổng đài, làm từ xa', place: 'Làm từ xa', salary: '9–10 triệu/tháng', openings: 35, deadline: '15/01', posted: '24/11', extra: null },
+        { id: 'j4', employer: 'Bảo hiểm Thái Hòa', initials: 'TH', color: '#a65b00', title: 'Tổng đài viên hỗ trợ bồi thường', place: 'Đà Nẵng · Hải Châu', salary: '10–12 triệu/tháng', openings: 5, deadline: '05/01', posted: '20/11',
+          extra: { title: 'Quy trình bồi thường Thái Hòa', meta: 'Khóa 30 phút và bài kiểm tra 8 câu' } }
+      ];
+
+      const STAGE_DATES = {
+        learning: 'Thứ Tư, 25 tháng 11, 2026',
+        eligible: 'Thứ Tư, 9 tháng 12, 2026',
+        certified: 'Thứ Bảy, 12 tháng 12, 2026'
+      };
+
+      let stage = 'learning';
+      let view = 'role';
+      let tab = 'path';
+      let notify = false;
+      const saved = new Set();
+      const applied = new Set();
+      let selectedId = 'retain';
+      let compare = false;
+      let playback = null;
+
+      const icon = (name) => `<svg class="i" aria-hidden="true"><use href="#i-${name}" /></svg>`;
+      const $ = (id) => document.getElementById(id);
+
+      function skillState(skill) {
+        if (stage === 'learning') return skill.learning;
+
+        const proven = skill.done ?? skill.learning;
+
+        return {
+          ...skill.learning,
+          ...proven,
+          level: Math.max(skill.learning.level, skill.target),
+          status: 'met',
+          source: skill.done ? (proven.written ? 'Bài kiểm tra kiến thức' : 'AI chấm · trung vị 5 cuộc gần nhất') : skill.learning.source,
+          freshness: stage === 'certified' ? `Còn hiệu lực đến ${CERT_VALID_UNTIL}` : 'Còn hiệu lực 120 ngày',
+          steps: undefined
+        };
+      }
+
+      function provenCount() {
+        return SKILLS.filter((skill) => ['met', 'expiring'].includes(skillState(skill).status)).length;
+      }
+
+      function meter(level, target) {
+        return `<span class="meter" aria-hidden="true">${[1, 2, 3, 4]
+          .map((step) => `<i class="${step <= level ? 'on' : step === target ? 'target' : ''}"></i>`)
+          .join('')}</span>`;
+      }
+
+      function renderHero() {
+        const proven = provenCount();
+        const circumference = 2 * Math.PI * 56;
+        const offset = circumference * (1 - proven / SKILLS.length);
+        const ring = `
+          <div class="ring-wrap">
+            <div class="ring" role="img" aria-label="${proven} trên ${SKILLS.length} kỹ năng đã chứng minh">
+              <svg viewBox="0 0 132 132"><circle class="track" cx="66" cy="66" r="56" /><circle class="value" cx="66" cy="66" r="56" stroke-dasharray="${circumference}" stroke-dashoffset="${offset}" /></svg>
+              <div class="ring-label"><b>${proven}/${SKILLS.length}</b><span>kỹ năng</span></div>
+            </div>
+            <p class="ring-caption">${stage === 'learning' ? 'đã chứng minh bằng cuộc gọi hoặc bài kiểm tra, không tính tự đánh giá.' : 'đã chứng minh đủ. Chỉ còn ca làm thử để nhận chứng chỉ và ứng tuyển.'}</p>
+          </div>`;
+        const facts = `
+          <div class="hero-facts">
+            <span>${icon('building')}Tổng đài viễn thông</span>
+            <span>${icon('wallet')}9–12 triệu/tháng</span>
+            <span>${icon('file')}Mô tả công việc</span>
+            <span>${icon('briefcase')}${JOB_COUNT} việc đang tuyển từ 5 doanh nghiệp</span>
+          </div>`;
+
+        if (stage === 'certified') {
+          $('hero').innerHTML = `
+            <div>
+              <p class="eyebrow">Đã sẵn sàng làm việc</p>
+              <h2>Chuyên viên CSKH tổng đài</h2>
+              ${facts}
+              <p class="hero-remaining">Bạn đã chứng minh đủ 6 kỹ năng và qua ca làm thử với <strong>5/5 cuộc gọi đạt</strong>. Nhà tuyển dụng có thể nghe lại từng bằng chứng.</p>
+              <div class="hero-actions">
+                <button class="btn btn-white" data-tab="jobs">${icon('briefcase')}Xem ${JOB_COUNT} việc đang tuyển</button>
+                <button class="btn btn-ghost-light" data-proto>${icon('share')}Chia sẻ hồ sơ năng lực</button>
+              </div>
+            </div>
+            <div class="cert">
+              <span class="cert-seal">${icon('award')}</span>
+              <h3>Chứng chỉ sẵn sàng làm việc</h3>
+              <dl>
+                <div><dt>Mã chứng chỉ</dt><dd>MPL-CSKH-00412</dd></div>
+                <div><dt>Ngày cấp</dt><dd>12/12/2026</dd></div>
+                <div><dt>Hiệu lực đến</dt><dd>10/06/2027</dd></div>
+                <div><dt>Người chấm ca làm thử</dt><dd>Trần Thu Hà</dd></div>
+              </dl>
+            </div>`;
+
+          return;
+        }
+
+        const remaining =
+          stage === 'learning'
+            ? 'Còn lại để có chứng chỉ ứng tuyển: <strong>khoảng 8 cuộc gọi luyện tập</strong>, <strong>1 bài kiểm tra kiến thức</strong> và <strong>ca làm thử</strong>.'
+            : 'Bạn đã đạt mức mục tiêu ở cả 6 kỹ năng. <strong>Ca làm thử đã mở.</strong>';
+
+        $('hero').innerHTML = `
+          <div>
+            <p class="eyebrow">Vị trí bạn đang chuẩn bị</p>
+            <h2>Chuyên viên CSKH tổng đài</h2>
+            ${facts}
+            <p class="hero-remaining">${remaining}</p>
+          </div>
+          ${ring}`;
+      }
+
+      function renderToday() {
+        if (stage === 'eligible') {
+          $('today').innerHTML = `
+            <div class="today-main">
+              <p class="eyebrow">${icon('headset')}Bước cuối · khoảng 35 phút</p>
+              <h2>Ca làm thử: 5 cuộc gọi liên tiếp như một ca thật</h2>
+              <p class="today-why">Đây là lúc chứng minh bạn làm được việc, không phải làm được từng bài. Đạt ca làm thử, bạn nhận chứng chỉ sẵn sàng làm việc cho vị trí này.</p>
+              <div class="today-actions">
+                <button class="btn btn-primary btn-lg" data-proto>${icon('phone')}Bắt đầu ca làm thử</button>
+                <button class="btn btn-outline btn-lg" data-proto>Luyện thêm một cuộc trước</button>
+              </div>
+            </div>
+            <div class="today-side">
+              <h3>Ca làm thử diễn ra thế nào</h3>
+              <ul class="checklist">
+                <li>${icon('check')}5 khách ngẫu nhiên, từ dễ đến khó, bạn không biết trước tình huống.</li>
+                <li>${icon('check')}Mỗi cuộc chỉ gọi một lần, không làm lại.</li>
+                <li>${icon('check')}AI chấm theo 6 kỹ năng, chị Trần Thu Hà nghe lại trong 2 ngày làm việc.</li>
+                <li>${icon('check')}Chưa đạt thì được thi lại sau 3 ngày luyện tập.</li>
+              </ul>
+            </div>`;
+
+          return;
+        }
+
+        if (stage === 'certified') {
+          $('today').innerHTML = `
+            <div class="today-main">
+              <p class="eyebrow">${icon('briefcase')}Chứng chỉ đã sẵn sàng</p>
+              <h2>${JOB_COUNT} việc đang tuyển nhận chứng chỉ của bạn</h2>
+              <p class="today-why">Nhà tuyển dụng nhận chứng chỉ có mã chứng chỉ và nghe được bằng chứng từng kỹ năng, nên bạn không phải chứng minh lại từ đầu với từng nơi.</p>
+              <div class="lift"><span>${icon('bell')}</span><span><b>3 việc mới</b> trong hai tuần qua · gần hạn nhất: Sao Bắc Telecom, nộp trước 20/12</span></div>
+              <div class="today-actions">
+                <button class="btn btn-primary btn-lg" data-tab="jobs">Xem việc đang tuyển</button>
+                <button class="btn btn-outline btn-lg" data-view="roles">Xem các vị trí khác</button>
+              </div>
+            </div>
+            <div class="today-side">
+              <h3>Giữ kỹ năng còn hiệu lực</h3>
+              <ul class="after-list">
+                <li><button data-proto><span class="after-icon warn">${icon('clock')}</span><span><b>Đưa giải pháp và cam kết cụ thể</b><small>Bằng chứng cũ nhất của bạn · một cuộc gọi đạt sẽ gia hạn thêm 120 ngày</small></span></button></li>
+                <li><button data-proto><span class="after-icon">${icon('phone')}</span><span><b>Ôn tập hằng tuần</b><small>1 cuộc gọi khó mỗi tuần để giữ cả 6 kỹ năng</small></span></button></li>
+              </ul>
+            </div>`;
+
+          return;
+        }
+
+        $('today').innerHTML = `
+          <div class="today-main">
+            <p class="eyebrow">${icon('phone')}Việc hôm nay · 6 phút</p>
+            <h2>Gọi cho chị Lan, người muốn hủy gói vì cước tăng</h2>
+            <p class="today-why">Đây là kỹ năng xa mục tiêu nhất của bạn. Lần trước bạn làm thủ tục hủy ngay mà chưa hỏi lý do.</p>
+            <div class="lift">
+              <span>Rèn <b>Giữ chân khách muốn hủy</b></span>
+              <span class="pill pill-muted">Đang học</span>
+              <span class="arrow">${icon('arrow')}</span>
+              <span class="pill pill-primary">Cơ bản</span>
+            </div>
+            <div class="today-actions">
+              <button class="btn btn-primary btn-lg" data-proto>${icon('phone')}Bắt đầu cuộc gọi</button>
+              <button class="btn btn-outline btn-lg" data-proto>Xem bài học 4 phút trước</button>
+            </div>
+          </div>
+          <div class="today-side">
+            <h3>Sau đó</h3>
+            <ul class="after-list">
+              <li><button data-select="product"><span class="after-icon">${icon('quiz')}</span><span><b>Kiểm tra quy trình tổng đài</b><small>10 câu · 5 phút · kỹ năng chưa có bằng chứng</small></span></button></li>
+              <li><button data-select="solution"><span class="after-icon warn">${icon('clock')}</span><span><b>Luyện lại "Đưa giải pháp và cam kết"</b><small>Hết hiệu lực sau 12 ngày</small></span></button></li>
+              <li><button data-select="angry"><span class="after-icon">${icon('phone')}</span><span><b>Khách gọi lần hai vì chưa được hoàn tiền</b><small>Còn 1 mức nữa là đạt "Xử lý khách bức xúc"</small></span></button></li>
+            </ul>
+          </div>`;
+      }
+
+      function stationLabel(state, target) {
+        if (state.status === 'met') return ['ok', 'Đã chứng minh'];
+        if (state.status === 'expiring') return ['warn', 'Sắp hết hiệu lực'];
+        if (state.status === 'none') return ['', 'Chưa có bằng chứng'];
+
+        return ['todo', `Còn ${target - state.level} mức`];
+      }
+
+      function renderTrack() {
+        const proven = provenCount();
+        const capstone = { learning: 'locked', eligible: 'open', certified: 'met' }[stage];
+        const stations = SKILLS.map((skill) => {
+          const state = skillState(skill);
+          const [tone, label] = stationLabel(state, skill.target);
+          const flag =
+            state.status === 'met'
+              ? `<span class="node-flag ok">${icon('check')}</span>`
+              : state.status === 'expiring'
+                ? `<span class="node-flag clock">${icon('clock')}</span>`
+                : '';
+
+          return `
+            <button type="button" class="station" data-skill="${skill.id}" data-status="${state.status}" aria-pressed="${skill.id === selectedId}">
+              <span class="node">${icon(skill.icon)}${flag}</span>
+              <span class="station-name">${skill.name}</span>
+              ${meter(state.level, skill.target)}
+              <span class="station-state ${tone}">${label}</span>
+            </button>`;
+        });
+        const capstoneState = { locked: 'Mở khi đủ 6 kỹ năng', open: 'Đã mở', met: '5/5 cuộc đạt' }[capstone];
+        const certified = stage === 'certified';
+
+        stations.push(`
+          <button type="button" class="station" data-proto data-status="${capstone === 'locked' ? 'locked' : capstone}">
+            <span class="node">${icon(capstone === 'locked' ? 'lock' : 'headset')}${capstone === 'met' ? `<span class="node-flag ok">${icon('check')}</span>` : ''}</span>
+            <span class="station-name">Ca làm thử</span>
+            <span class="station-state ${capstone === 'met' ? 'ok' : capstone === 'open' ? 'todo' : ''}">${capstoneState}</span>
+          </button>
+          <button type="button" class="station" data-proto data-status="${certified ? 'met' : 'locked'}">
+            <span class="node">${icon('award')}${certified ? `<span class="node-flag ok">${icon('check')}</span>` : ''}</span>
+            <span class="station-name">Chứng chỉ sẵn sàng làm việc</span>
+            <span class="station-state ${certified ? 'ok' : ''}">${certified ? 'Đã nhận' : 'Đích đến'}</span>
+          </button>`);
+
+        const reached = stage === 'certified' ? 7 : stage === 'eligible' ? 6 : Math.max(proven - 1, 0);
+        const fillPercent = (reached / 7) * 87.5;
+
+        $('track').innerHTML = `<span class="rail"></span><span class="rail-fill" style="width: ${fillPercent}%"></span>${stations.join('')}`;
+      }
+
+      function waveBars(seedText) {
+        let seed = [...seedText].reduce((sum, char) => sum + char.charCodeAt(0), 0);
+
+        return Array.from({ length: 44 }, () => {
+          seed = (seed * 9301 + 49297) % 233280;
+
+          return `<i style="height: ${22 + Math.round((seed / 233280) * 78)}%"></i>`;
+        }).join('');
+      }
+
+      function clipCard(clip, kind) {
+        const id = `${selectedId}-${kind}`;
+        const label = kind === 'before' ? 'Trước' : compare ? 'Bây giờ' : 'Bằng chứng mới nhất';
+
+        return `
+          <article class="clip ${kind}">
+            <div class="clip-meta"><b>${label} · ${clip.date}</b><span class="pill ${kind === 'before' ? 'pill-muted' : 'pill-primary'}">${LEVELS[clip.level - 1]}</span><span>${clip.by}</span></div>
+            <p class="clip-quote">"${clip.quote}"</p>
+            ${clip.note ? `<p class="clip-note">${clip.note}</p>` : ''}
+            <div class="player">
+              <button type="button" class="play" data-play="${id}" data-seconds="${clip.seconds}" aria-label="Nghe đoạn ghi âm ngày ${clip.date}">${icon('play')}</button>
+              <div class="wave" data-wave="${id}">${waveBars(clip.quote)}</div>
+              <span class="time" data-time="${id}">0:${String(clip.seconds).padStart(2, '0')}</span>
+            </div>
+            <p class="clip-note">Tình huống: ${clip.scenario}</p>
+            ${clip.tip && kind === 'after' ? `<div class="clip-tip"><b>Thử nói thế này</b>${clip.tip}</div>` : ''}
+          </article>`;
+      }
+
+      function renderDetail() {
+        stopPlayback();
+        const skill = SKILLS.find((item) => item.id === selectedId);
+        const state = skillState(skill);
+        const [tone, label] = stationLabel(state, skill.target);
+        const pillTone = { ok: 'pill-success', warn: 'pill-warning', todo: 'pill-primary', '': 'pill-muted' }[tone];
+        const ladder = skill.descriptors
+          .map((text, index) => {
+            const level = index + 1;
+            const isCurrent = level === state.level;
+            const isGoal = level === skill.target;
+            const tag = isCurrent && isGoal ? 'Bạn đang ở đây · đạt mục tiêu' : isCurrent ? 'Bạn đang ở đây' : isGoal ? 'Mục tiêu của vị trí' : '';
+
+            return `<li class="${isCurrent ? 'current' : isGoal ? 'goal' : ''}"><span><b>${LEVELS[index]}</b>${tag ? `<span class="tag">${tag}</span>` : ''}</span><span>${text}</span></li>`;
+          })
+          .join('');
+
+        let evidence;
+        if (state.written) {
+          evidence = `
+            <div class="clips"><article class="clip">
+              <div class="clip-meta"><b>${state.written.date}</b><span class="pill pill-primary">${LEVELS[state.written.level - 1]}</span><span>Chấm tự động</span></div>
+              <p class="clip-quote">${state.written.title}: ${state.written.result}</p>
+              <p class="clip-note">${state.written.note}</p>
+            </article></div>`;
+        } else if (!state.after) {
+          evidence = `<div class="empty-evidence">Chưa có bằng chứng nào cho kỹ năng này. Kỹ năng kiến thức được chứng minh bằng bài kiểm tra, sau đó bằng việc trả lời đúng trong cuộc gọi.</div>`;
+        } else {
+          const showBefore = compare && state.before;
+          evidence = `<div class="clips">${showBefore ? clipCard(state.before, 'before') : ''}${clipCard(state.after, 'after')}</div>`;
+        }
+
+        const toggle =
+          state.after && state.before
+            ? `<div class="seg" role="group" aria-label="Cách xem bằng chứng">
+                <button type="button" data-compare="0" aria-pressed="${!compare}">Mới nhất</button>
+                <button type="button" data-compare="1" aria-pressed="${compare}">Trước và sau</button>
+              </div>`
+            : '';
+        const steps = state.steps
+          ? `<div class="next-steps">
+              <p class="block-title">Để lên mức tiếp theo</p>
+              <ol class="steps">${state.steps
+                .map(
+                  (step, index) =>
+                    `<li><span class="n">${index + 1}</span><span><b>${step.title}</b><small>${step.meta}</small></span><button class="btn ${index === state.steps.length - 1 ? 'btn-primary' : 'btn-outline'}" data-proto>${step.action}</button></li>`
+                )
+                .join('')}</ol>
+            </div>`
+          : '';
+        const tierNote = skill.category === 'Kiến thức' ? 'Biết: bài kiểm tra' : 'Làm được: cuộc gọi mô phỏng';
+
+        $('detail').innerHTML = `
+          <div>
+            <div class="detail-title">
+              <span class="after-icon">${icon(skill.icon)}</span>
+              <div><h3>${skill.name}</h3><p>${skill.category} · kỹ năng cốt lõi của vị trí</p></div>
+            </div>
+            <div class="tiers">
+              <span class="pill ${pillTone}">${label}</span>
+              ${state.source ? `<span class="pill pill-muted">${state.source}</span>` : ''}
+              ${state.freshness ? `<span class="pill ${state.status === 'expiring' ? 'pill-warning' : 'pill-muted'}">${icon('clock')}${state.freshness}</span>` : ''}
+            </div>
+            <ul class="ladder">${ladder}</ul>
+          </div>
+          <div>
+            <div class="evidence-head">
+              <p class="block-title">Bằng chứng · ${tierNote}</p>
+              ${toggle}
+            </div>
+            ${evidence}
+            ${steps}
+          </div>`;
+      }
+
+      function renderCourses() {
+        const finished = stage !== 'learning';
+
+        $('courses').innerHTML = COURSES.map((item) => (finished ? { ...item, progress: 100, left: 'Đã học xong' } : item)).map(
+          (course) => `
+            <article class="card course">
+              <h3>${course.title}</h3>
+              <p class="course-lift">Giúp lên <b>${course.skill}</b><br />${course.from} → <b>${course.to}</b></p>
+              <div class="bar" role="img" aria-label="Đã học ${course.progress}%"><i style="width: ${course.progress}%"></i></div>
+              <div class="course-foot"><span>${course.left}</span><span>${icon('phone')}${course.finish}</span></div>
+            </article>`
+        ).join('');
+      }
+
+      function renderRoles() {
+        const followLabel = { learning: ['pill-primary', 'Đang theo'], eligible: ['pill-primary', 'Đã mở ca làm thử'], certified: ['pill-success', 'Đã có chứng chỉ'] }[stage];
+
+        $('roles').innerHTML = ROLES.map((role) => {
+          const have = role.following ? provenCount() : role.have[stage === 'learning' ? 0 : 1];
+          const progress = role.following
+            ? `Bạn đã chứng minh <b>${have}/${role.total}</b> kỹ năng`
+            : `Bạn đã có <b>${have}/${role.total}</b> kỹ năng nhờ vị trí đang theo`;
+          const action = role.following
+            ? stage === 'certified'
+              ? `<button class="btn btn-primary" data-role="${role.id}" data-open-tab="jobs">Xem việc đang tuyển</button>`
+              : `<button class="btn btn-primary" data-role="${role.id}">Tiếp tục lộ trình</button>`
+            : `<button class="btn btn-outline" data-role="${role.id}">Xem lộ trình</button>`;
+
+          return `
+            <article class="card role-card ${role.following ? 'following' : ''}">
+              <div class="role-top">
+                <span class="after-icon">${icon(role.icon)}</span>
+                ${role.following ? `<span class="pill ${followLabel[0]}">${followLabel[1]}</span>` : ''}
+              </div>
+              <h3>${role.name}</h3>
+              <div class="facts">
+                <span>${icon('building')}${role.domain}</span>
+                <span>${icon('wallet')}${role.salary}</span>
+                <span>${icon('briefcase')}<b>${role.jobs} việc</b> đang tuyển</span>
+              </div>
+              <div class="role-progress">
+                <span>${progress}</span>
+                <div class="bar"><i style="width: ${(have / role.total) * 100}%"></i></div>
+                ${role.note ? `<span>${role.note}</span>` : ''}
+              </div>
+              ${action}
+            </article>`;
+        }).join('');
+      }
+
+      function renderTabs() {
+        const tabs = [
+          ['path', 'Lộ trình', `${provenCount()}/${SKILLS.length}`],
+          ['practice', 'Luyện gọi', SCENARIOS.length],
+          ['jobs', 'Việc đang tuyển', JOB_COUNT]
+        ];
+
+        $('tabs').innerHTML = tabs
+          .map(([id, label, count]) => `<button type="button" role="tab" class="tab" data-tab="${id}" aria-selected="${tab === id}">${label}<span class="count">${count}</span></button>`)
+          .join('');
+        tabs.forEach(([id]) => ($(`tab-${id}`).hidden = tab !== id));
+      }
+
+      function renderPractice() {
+        const proven = provenCount();
+        const finished = stage !== 'learning';
+        const capstone = {
+          learning: ['lock', `Mở khi bạn chứng minh đủ 6 kỹ năng. Hiện có ${proven}/6.`, '<span class="pill pill-muted">Chưa mở</span>'],
+          eligible: ['headset', '5 khách ngẫu nhiên, mỗi cuộc chỉ gọi một lần, có người nghe lại. Đạt là nhận chứng chỉ.', `<button class="btn btn-primary" data-proto>${icon('phone')}Bắt đầu ca làm thử</button>`],
+          certified: ['headset', 'Bạn đã qua ca làm thử ngày 12/12, Trần Thu Hà nghe lại và chấm.', `<span class="pill pill-success">${icon('check')}5/5 cuộc đạt</span>`]
+        }[stage];
+        // Furthest from target first, then skills about to expire, then proven ones.
+        const rank = ({ skill, state }) => (state.status === 'met' ? 100 : state.status === 'expiring' ? 50 : state.level - skill.target);
+        const groups = SKILLS.map((skill) => ({ skill, state: skillState(skill) }))
+          .sort((a, b) => rank(a) - rank(b))
+          .map(({ skill, state }) => {
+            const [tone, label] = stationLabel(state, skill.target);
+            const pillTone = { ok: 'pill-success', warn: 'pill-warning', todo: 'pill-primary', '': 'pill-muted' }[tone];
+            const needsWork = ['gap', 'none', 'expiring'].includes(state.status);
+            const rows = SCENARIOS.filter((scenario) => scenario.skill === skill.id)
+              .map((scenario, index) => {
+                const [difficulty, cap] = DIFFICULTY[scenario.difficulty];
+                const last = finished && scenario.done ? scenario.done : scenario.last;
+                const learned = finished || scenario.need?.learned;
+                const need = scenario.need
+                  ? `<span class="scn-need ${learned ? '' : 'todo'}">${icon('book')}Kiến thức cần có: ${scenario.need.title} · ${learned ? 'đã học' : 'chưa học'}</span>`
+                  : '';
+
+                return `
+                  <div class="scn">
+                    <div>
+                      <b>${scenario.title}</b>
+                      <div class="scn-meta">
+                        <span class="pill pill-muted">${difficulty}</span>
+                        <span>${scenario.minutes} phút</span>
+                        <span>Chứng minh được đến mức <b>${LEVELS[cap - 1]}</b></span>
+                        ${need}
+                      </div>
+                    </div>
+                    <div class="scn-side">
+                      <span class="scn-last">${last ? `Lần gần nhất · ${last.date}<b>${LEVELS[last.level - 1]}</b>` : 'Chưa gọi lần nào'}</span>
+                      <button class="btn ${needsWork && index === 0 ? 'btn-primary' : 'btn-outline'}" data-proto>Gọi</button>
+                    </div>
+                  </div>`;
+              })
+              .join('');
+
+            return `
+              <section class="card group">
+                <div class="group-head">
+                  <span class="after-icon">${icon(skill.icon)}</span>
+                  <h3>${skill.name}</h3>
+                  ${meter(state.level, skill.target)}
+                  <span class="pill ${pillTone}">${label}</span>
+                </div>
+                ${rows}
+              </section>`;
+          })
+          .join('');
+
+        $('tab-practice').innerHTML = `
+          <div class="section-head">
+            <h2>Cuộc gọi luyện tập của vị trí này</h2>
+            <p>Xếp theo kỹ năng bạn còn xa mục tiêu nhất. Cuộc gọi đạt được tính làm bằng chứng trong lộ trình.</p>
+          </div>
+          ${groups}
+          <section class="card capstone">
+            <span class="after-icon">${icon(capstone[0])}</span>
+            <div><h3>Ca làm thử: 5 cuộc gọi liên tiếp như một ca thật</h3><p>${capstone[1]}</p></div>
+            ${capstone[2]}
+          </section>`;
+      }
+
+      function renderJobs() {
+        const proven = provenCount();
+        const certified = stage === 'certified';
+        const notifyButton = `<button class="btn btn-outline" data-notify aria-pressed="${notify}">${icon(notify ? 'check' : 'bell')}${notify ? 'Sẽ báo khi có việc mới' : 'Báo cho tôi khi có việc mới'}</button>`;
+        const banner = {
+          learning: ['Chuẩn bị trước, có việc là ứng tuyển được ngay', 'Doanh nghiệp chỉ nhận hồ sơ có chứng chỉ của vị trí này. Bạn còn khoảng 8 cuộc gọi luyện tập, 1 bài kiểm tra kiến thức và ca làm thử.', `<button class="btn btn-primary" data-tab="path">Tiếp tục lộ trình</button>`],
+          eligible: ['Chỉ còn ca làm thử là ứng tuyển được', 'Bạn đã chứng minh đủ 6 kỹ năng. Qua ca làm thử, chứng chỉ được cấp và dùng được cho mọi việc dưới đây.', `<button class="btn btn-primary" data-tab="practice">Đến ca làm thử</button>`],
+          certified: [`Chứng chỉ của bạn dùng được cho cả ${JOB_COUNT} việc`, 'Khi ứng tuyển, nhà tuyển dụng nhận chứng chỉ có mã chứng chỉ MPL-CSKH-00412, mức từng kỹ năng và các đoạn ghi âm bằng chứng bạn cho phép chia sẻ.', `<button class="btn btn-primary" data-proto>Xem hồ sơ sẽ gửi đi</button>`]
+        }[stage];
+        const certLine = {
+          learning: `Bạn đã chứng minh ${proven}/6 kỹ năng`,
+          eligible: 'Đủ 6/6 kỹ năng, còn ca làm thử',
+          certified: `Bạn đã có · hiệu lực đến ${CERT_VALID_UNTIL}`
+        }[stage];
+
+        const cards = JOBS.map((job) => {
+          const extra = job.extra
+            ? `<li><span>${icon('book')}</span><span><b>Riêng của ${job.employer}: ${job.extra.title}</b><small>${job.extra.meta} · làm trước được, cần xong trước ngày nhận việc</small></span></li>`
+            : `<li class="${certified ? 'ok' : ''}"><span>${icon('check')}</span><span><b>Không yêu cầu gì thêm</b><small>Có chứng chỉ là ứng tuyển được ngay.</small></span></li>`;
+          let foot;
+          if (applied.has(job.id)) {
+            foot = `<span class="pill pill-success">${icon('check')}Đã ứng tuyển</span><span class="hint">${job.employer} đã nhận hồ sơ năng lực của bạn</span>`;
+          } else if (certified) {
+            foot = `<span class="hint">Hạn nộp ${job.deadline} · tuyển ${job.openings} người</span><button class="btn btn-primary" data-apply="${job.id}">Ứng tuyển bằng chứng chỉ</button>`;
+          } else {
+            const isSaved = saved.has(job.id);
+            foot = `<span class="hint">Hạn nộp ${job.deadline} · tuyển ${job.openings} người</span><button class="btn btn-outline" data-save="${job.id}" aria-pressed="${isSaved}">${icon(isSaved ? 'check' : 'bookmark')}${isSaved ? 'Đã lưu' : 'Lưu việc'}</button>`;
+          }
+
+          return `
+            <article class="card job">
+              <div class="job-head">
+                <span class="logo" style="background: ${job.color}" aria-hidden="true">${job.initials}</span>
+                <div><h3>${job.title}</h3><p class="job-employer">${job.employer} · đăng ngày ${job.posted}</p></div>
+              </div>
+              <div class="facts">
+                <span>${icon('pin')}${job.place}</span>
+                <span>${icon('wallet')}${job.salary}</span>
+              </div>
+              <ul class="reqs">
+                <li class="${certified ? 'ok' : ''}"><span>${icon(certified ? 'check' : 'award')}</span><span><b>Chứng chỉ Chuyên viên CSKH tổng đài</b><small>${certLine}</small></span></li>
+                ${extra}
+              </ul>
+              <div class="job-foot">${foot}</div>
+            </article>`;
+        }).join('');
+
+        $('tab-jobs').innerHTML = `
+          <section class="card jobs-banner ${certified ? 'ready' : ''}">
+            <div><h3>${banner[0]}</h3><p>${banner[1]}</p></div>
+            <div class="banner-actions">${notifyButton}${banner[2]}</div>
+          </section>
+          <div class="jobs">${cards}</div>
+          <div class="more"><button class="btn btn-outline" data-proto>Xem thêm ${JOB_COUNT - JOBS.length} việc</button></div>`;
+      }
+
+      function stopPlayback() {
+        if (!playback) return;
+
+        cancelAnimationFrame(playback.frame);
+        const button = document.querySelector(`[data-play="${playback.id}"]`);
+        if (button) button.innerHTML = icon('play');
+        playback = null;
+      }
+
+      function startPlayback(button) {
+        const id = button.dataset.play;
+        const wasPlaying = playback?.id === id;
+        stopPlayback();
+        if (wasPlaying) return;
+
+        const seconds = Number(button.dataset.seconds);
+        const bars = [...document.querySelectorAll(`[data-wave="${id}"] i`)];
+        const time = document.querySelector(`[data-time="${id}"]`);
+        const startedAt = performance.now();
+        button.innerHTML = icon('pause');
+        playback = { id, frame: 0 };
+
+        const tick = (now) => {
+          const elapsed = (now - startedAt) / 1000;
+          const ratio = Math.min(elapsed / seconds, 1);
+          bars.forEach((bar, index) => bar.classList.toggle('played', index / bars.length < ratio));
+          time.textContent = `0:${String(Math.min(Math.floor(elapsed), seconds)).padStart(2, '0')}`;
+          if (ratio >= 1) {
+            stopPlayback();
+
+            return;
+          }
+
+          playback.frame = requestAnimationFrame(tick);
+        };
+        playback.frame = requestAnimationFrame(tick);
+      }
+
+      let toastTimer;
+      function toast(message) {
+        const element = $('toast');
+        element.textContent = message;
+        element.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => element.classList.remove('show'), 2400);
+      }
+
+      function selectSkill(id, scroll) {
+        selectedId = id;
+        compare = false;
+        renderTrack();
+        renderDetail();
+        if (scroll) $('detail').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+
+      function render() {
+        document.querySelectorAll('#stage-switch button').forEach((button) => button.setAttribute('aria-pressed', String(button.dataset.stage === stage)));
+        $('view-roles').hidden = view !== 'roles';
+        $('view-role').hidden = view !== 'role';
+        if (view === 'roles') {
+          stopPlayback();
+          renderRoles();
+
+          return;
+        }
+
+        $('today-date').textContent = `Hôm nay · ${STAGE_DATES[stage]}`;
+        renderHero();
+        renderTabs();
+        renderToday();
+        renderTrack();
+        renderDetail();
+        renderCourses();
+        renderPractice();
+        renderJobs();
+      }
+
+      function openTab(next, scroll) {
+        view = 'role';
+        tab = next;
+        render();
+        if (scroll) $('tabs').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+
+      document.addEventListener('click', (event) => {
+        const target = event.target.closest('button, a');
+        if (!target) return;
+        if (target.matches('a')) event.preventDefault();
+
+        if (target.dataset.stage) {
+          stage = target.dataset.stage;
+          compare = stage !== 'learning';
+          if (stage !== 'learning') selectedId = 'retain';
+          if (stage !== 'certified') applied.clear();
+          render();
+        } else if (target.dataset.view) {
+          view = target.dataset.view;
+          render();
+          window.scrollTo({ top: 0 });
+        } else if (target.dataset.tab) {
+          openTab(target.dataset.tab, !target.matches('.tab'));
+        } else if (target.dataset.role) {
+          if (target.dataset.role !== 'cskh') {
+            toast('Prototype chỉ dựng chi tiết cho vị trí Chuyên viên CSKH tổng đài.');
+
+            return;
+          }
+
+          openTab(target.dataset.openTab ?? 'path', false);
+          window.scrollTo({ top: 0 });
+        } else if (target.dataset.save) {
+          saved.has(target.dataset.save) ? saved.delete(target.dataset.save) : saved.add(target.dataset.save);
+          renderJobs();
+        } else if (target.dataset.apply) {
+          applied.add(target.dataset.apply);
+          renderJobs();
+          toast(`Đã gửi hồ sơ năng lực tới ${JOBS.find((job) => job.id === target.dataset.apply).employer}.`);
+        } else if (target.hasAttribute('data-notify')) {
+          notify = !notify;
+          renderJobs();
+        } else if (target.dataset.skill) {
+          selectSkill(target.dataset.skill, false);
+        } else if (target.dataset.select) {
+          selectSkill(target.dataset.select, true);
+        } else if (target.dataset.compare) {
+          compare = target.dataset.compare === '1';
+          renderDetail();
+        } else if (target.dataset.play) {
+          startPlayback(target);
+        } else if (target.hasAttribute('data-proto')) {
+          toast(PROTOTYPE_NOTE);
+        }
+      });
+
+      render();
+    </script>
+  </body>
+</html>
