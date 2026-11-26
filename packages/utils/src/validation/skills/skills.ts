@@ -150,6 +150,12 @@ export const ZJobRoleEmployeesUpdate = z.object({
 });
 export type TJobRoleEmployeesUpdate = z.infer<typeof ZJobRoleEmployeesUpdate>;
 
+/** The job role a person sets as their own target; null clears it. */
+export const ZMyJobRoleUpdate = z.object({
+  jobRoleId: z.uuid().nullable()
+});
+export type TMyJobRoleUpdate = z.infer<typeof ZMyJobRoleUpdate>;
+
 export const ZCourseSkillsParam = z.object({
   courseId: z.uuid()
 });

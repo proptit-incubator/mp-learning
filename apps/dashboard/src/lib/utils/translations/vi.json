@@ -860,6 +860,7 @@
     "students": "học viên",
     "student": "học viên",
     "completion": "hoàn thành",
+    "completion_label": "Hoàn thành",
     "create_first_course": "Tạo khóa học đầu tiên",
     "create_first_course_description": "Tạo khóa học để bắt đầu theo dõi tiến độ học tập",
     "login_activity_title": "Hoạt động đăng nhập của học viên",
@@ -3093,7 +3094,7 @@
     "settings": "Tài khoản",
     "group_learning": "Học tập",
     "practice": "Luyện gọi AI",
-    "skills": "Kỹ năng của tôi"
+    "skills": "Kỹ năng"
   },
   "my_learning": {
     "progress": "Đang học",
@@ -4810,7 +4811,7 @@
     "my_skills": {
       "title": "Kỹ năng của tôi",
       "details": "Chi tiết",
-      "no_role": "Bạn chưa được gán vị trí nên chưa có mục tiêu kỹ năng. Bạn vẫn luyện được mọi tình huống.",
+      "no_role": "Bạn chưa đặt vị trí mục tiêu nên chưa có mức mục tiêu cho kỹ năng. Bạn vẫn luyện được mọi tình huống.",
       "no_skills": "Vị trí {role} chưa có kỹ năng nào.",
       "summary": "{role} · đạt mục tiêu {met}/{total}",
       "target": "Mục tiêu: {level}",
@@ -5031,6 +5032,111 @@
     "filter_all": "Tất cả"
   },
   "skills": {
+    "target": {
+      "label": "Vị trí mục tiêu",
+      "none_title": "Bạn chưa đặt mục tiêu",
+      "none_hint": "Chọn một vị trí công việc làm mục tiêu để thấy những kỹ năng cần có và mức cần đạt ở từng kỹ năng.",
+      "set": "Đặt mục tiêu",
+      "change": "Đổi mục tiêu",
+      "set_as_target": "Đặt làm mục tiêu",
+      "badge": "Mục tiêu của bạn",
+      "dialog_title": "Đặt mục tiêu",
+      "dialog_hint": "Chọn vị trí công việc bạn muốn hướng tới. Đổi hoặc bỏ mục tiêu không xóa bằng chứng kỹ năng nào của bạn.",
+      "save": "Lưu mục tiêu",
+      "clear": "Bỏ mục tiêu",
+      "saved": "Đã đặt mục tiêu",
+      "cleared": "Đã bỏ mục tiêu",
+      "all_skills": "Kỹ năng trong hệ thống"
+    },
+    "journey": {
+      "back": "Tất cả vị trí",
+      "unavailable_title": "Chưa xem được vị trí này",
+      "unavailable_description": "Vị trí không tồn tại hoặc tài khoản của bạn chưa có hồ sơ nhân viên.",
+      "no_skills_title": "Vị trí này chưa có kỹ năng",
+      "no_skills_description": "L&D cần gắn kỹ năng và mức mục tiêu cho vị trí trước khi bạn xem được lộ trình.",
+      "list": {
+        "title": "Vị trí công việc",
+        "subtitle": "Mỗi vị trí là một bộ kỹ năng cần chứng minh. Chọn một vị trí để xem bạn đã có gì và cần luyện gì.",
+        "empty_title": "Chưa có vị trí công việc nào",
+        "empty_description": "L&D chưa tạo vị trí nào có gắn kỹ năng.",
+        "progress": "Đã chứng minh {proven}/{total} kỹ năng",
+        "continue": "Tiếp tục lộ trình",
+        "open": "Xem lộ trình"
+      },
+      "hero": {
+        "current": "Mục tiêu của bạn",
+        "other": "Vị trí công việc",
+        "all_proven": "Bạn đã chứng minh đủ {total} kỹ năng của vị trí này.",
+        "remaining": "Còn {count} kỹ năng cần chứng minh bằng cuộc gọi luyện tập.",
+        "ring_label": "Đã chứng minh {proven} trên {total} kỹ năng",
+        "ring_unit": "kỹ năng",
+        "ring_caption": "đã chứng minh bằng cuộc gọi luyện tập, không tính tự đánh giá."
+      },
+      "tabs": {
+        "path": "Lộ trình",
+        "practice": "Luyện gọi"
+      },
+      "status": {
+        "proven": "Đã chứng minh",
+        "expiring": "Sắp hết hiệu lực",
+        "unverified": "Chưa xác thực",
+        "below": "Còn {count} mức",
+        "none": "Chưa có bằng chứng"
+      },
+      "next": {
+        "eyebrow_practice": "Việc nên làm tiếp",
+        "eyebrow_renew": "Giữ kỹ năng còn hiệu lực",
+        "reason_below": "Đây là kỹ năng xa mục tiêu nhất của bạn: {skill}.",
+        "reason_none": "Bạn chưa có bằng chứng nào cho kỹ năng {skill}.",
+        "reason_unverified": "Kỹ năng {skill} mới có tự đánh giá hoặc đánh giá của quản lý. Một cuộc gọi đạt sẽ xác thực mức này.",
+        "reason_renew": "Bằng chứng cho kỹ năng {skill} hết hiệu lực sau {days} ngày. Một cuộc gọi đạt sẽ gia hạn.",
+        "start": "Bắt đầu cuộc gọi",
+        "ready_title": "Bạn đã sẵn sàng cho vị trí này",
+        "ready_description": "Mọi kỹ năng của vị trí đều đạt mục tiêu qua cuộc gọi luyện tập. Luyện đều để giữ bằng chứng còn hiệu lực.",
+        "no_scenario_title": "Chưa có tình huống luyện gọi phù hợp",
+        "no_scenario_description": "Các kỹ năng còn thiếu chưa có tình huống luyện gọi. Liên hệ L&D để được bổ sung."
+      },
+      "track": {
+        "title": "Lộ trình đến vị trí",
+        "hint": "Các kỹ năng chứng minh theo thứ tự nào cũng được.",
+        "ready": "Sẵn sàng cho vị trí",
+        "ready_done": "Đã đạt",
+        "ready_progress": "{proven}/{total} kỹ năng"
+      },
+      "detail": {
+        "core": "Kỹ năng cốt lõi",
+        "valid_for": "Còn hiệu lực {days} ngày",
+        "expires_in": "Hết hiệu lực sau {days} ngày",
+        "unverified_hint": "Mức này đến từ tự đánh giá hoặc đánh giá của quản lý. Cần một cuộc gọi luyện tập đạt mức mục tiêu để tính là đã chứng minh.",
+        "here": "Bạn đang ở đây",
+        "target": "Mục tiêu của vị trí",
+        "here_and_target": "Bạn đang ở đây · đạt mục tiêu",
+        "steps_title": "Để đạt mục tiêu",
+        "keep_title": "Để giữ mức này",
+        "course_builds": "Khóa học · giúp đạt mức {level}",
+        "open_course": "Xem khóa"
+      },
+      "evidence": {
+        "title": "Bằng chứng",
+        "latest": "Bằng chứng mới nhất",
+        "before": "Trước",
+        "now": "Bây giờ",
+        "view_latest": "Mới nhất",
+        "view_compare": "Trước và sau",
+        "by_reviewer": "{name} nghe lại và chấm",
+        "scenario": "Tình huống: {title}",
+        "open_call": "Xem cuộc gọi",
+        "better_line": "Thử nói thế này",
+        "empty": "Chưa có cuộc gọi nào làm bằng chứng cho kỹ năng này."
+      },
+      "practice": {
+        "title": "Cuộc gọi luyện tập của vị trí này",
+        "hint": "Xếp theo kỹ năng bạn còn xa mục tiêu nhất. Cuộc gọi đạt được tính làm bằng chứng trong lộ trình.",
+        "max_level": "Chứng minh được đến mức {level}",
+        "call": "Gọi",
+        "empty_skill": "Chưa có tình huống luyện gọi cho kỹ năng này."
+      }
+    },
     "levels": {
       "1": "Đang học",
       "2": "Cơ bản",
@@ -5217,7 +5323,7 @@
       "empty_description": "Gán nhân viên vào vị trí có kỹ năng để thấy bản đồ kỹ năng."
     },
     "team": {
-      "title": "Kỹ năng của đội",
+      "title": "Bản đồ kỹ năng",
       "subtitle_org": "Năng lực của nhân viên so với mục tiêu của vị trí.",
       "subtitle_reports": "Năng lực của những người bạn quản lý so với mục tiêu của vị trí.",
       "hint": "Bấm vào tên để xem chi tiết và đánh giá.",
@@ -5265,24 +5371,28 @@
     },
     "profile": {
       "role": "Vị trí",
-      "no_role": "Chưa được gán vị trí",
-      "no_role_hint": "HR hoặc L&D gán vị trí để bạn thấy kỹ năng cần có và mức mục tiêu.",
-      "met_target": "Đạt mục tiêu {met}/{total} kỹ năng",
+      "no_role": "Chưa có vị trí mục tiêu",
+      "no_role_hint": "Nhân viên này chưa đặt vị trí mục tiêu nên chưa có mức mục tiêu cho từng kỹ năng.",
       "core": "Cốt lõi",
-      "by_source": "Mức theo từng nguồn",
+      "current_level": "Hiện tại",
+      "current_level_met": "Hiện tại · đạt mục tiêu",
+      "target_level": "Mục tiêu",
+      "needed_for": "Cần cho vị trí",
+      "ladder_title": "Thang mức của kỹ năng",
+      "evidence_title": "Căn cứ đánh giá",
+      "history_more": "Xem thêm {count} lần",
+      "history_less": "Thu gọn",
       "used": "đang dùng",
-      "source_rule": "Mức hiển thị lấy từ nguồn đáng tin nhất đang có: người chấm cuộc gọi, rồi AI chấm luyện gọi (5 lần gần nhất), rồi quản lý, cuối cùng là tự đánh giá.",
-      "target_looks_like": "Mức {level} trông như thế nào",
-      "next_steps": "Gợi ý để lên mức",
+      "source_rule": "Mức hiển thị lấy từ nguồn đáng tin nhất: người chấm cuộc gọi, AI chấm luyện gọi, quản lý, rồi tự đánh giá.",
+      "next_steps": "Việc nên làm tiếp",
       "no_recommendations": "Chưa có tình huống luyện gọi hay khóa học gắn với kỹ năng này.",
-      "history": "Lịch sử đánh giá",
       "no_history": "Chưa có đánh giá nào.",
       "empty_title": "Chưa có kỹ năng nào",
-      "empty_description": "Khi được gán vị trí hoặc luyện gọi tình huống có gắn kỹ năng, kỹ năng sẽ hiện ở đây.",
+      "empty_description": "Khi L&D thêm kỹ năng vào thư viện, kỹ năng sẽ hiện ở đây.",
       "role_skills": "Kỹ năng của vị trí",
-      "other_skills": "Kỹ năng khác đã được đánh giá",
+      "other_skills": "Kỹ năng khác trong hệ thống",
       "below_target": "Dưới mục tiêu",
-      "practice_cta": "Còn {count} kỹ năng chưa đạt mục tiêu. Luyện gọi là cách nhanh nhất để lên mức.",
+      "practice_cta": "Còn {count} kỹ năng chưa chứng minh. Luyện gọi là cách nhanh nhất để chứng minh kỹ năng.",
       "practice_cta_action": "Luyện tiếp",
       "paths": {
         "title": "Vị trí công việc mở ra",
@@ -5295,14 +5405,14 @@
       }
     },
     "my": {
-      "title": "Kỹ năng của tôi",
-      "subtitle": "Bạn đang ở mức nào so với mục tiêu của vị trí, dựa trên bằng chứng nào, và nên luyện gì tiếp.",
+      "title": "Tất cả kỹ năng",
+      "subtitle": "Mọi kỹ năng trong hệ thống và mức hiện tại của bạn ở từng kỹ năng.",
       "unavailable_title": "Chưa có hồ sơ kỹ năng",
       "unavailable_description": "Hồ sơ kỹ năng dành cho nhân viên có hồ sơ nhân sự trong MP Learning."
     },
     "member": {
       "title": "Hồ sơ kỹ năng",
-      "back": "Kỹ năng của đội",
+      "back": "Bản đồ kỹ năng",
       "unavailable_title": "Không mở được hồ sơ",
       "unavailable_description": "Bạn chỉ xem được hồ sơ của người mình quản lý."
     },

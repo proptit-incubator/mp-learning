@@ -17,6 +17,7 @@ import type {
   GetCourseSkillsRequest,
   GetJobRoleRequest,
   GetMySkillProfileRequest,
+  GetRoleJourneyRequest,
   GetSkillProfileRequest,
   GetTeamSkillsRequest,
   JobRole,
@@ -25,8 +26,10 @@ import type {
   ListJobRolesRequest,
   ListSkillsRequest,
   RateSkillRequest,
+  RoleJourney,
   SetCourseSkillsRequest,
   SetJobRoleEmployeesRequest,
+  SetMyJobRoleRequest,
   Skill,
   SkillDraft,
   SkillProfile,
@@ -282,6 +285,34 @@ class SkillsApi extends BaseApiWithErrors {
         if (errorCode(error) !== 'SKILL_PROFILE_NOT_FOUND') snackbar.error('skills.errors.load_failed');
       }
     });
+  }
+
+  /** One job role's journey for the signed-in person, or null when it cannot be loaded. */
+  async getRoleJourney(jobRoleId: string): Promise<RoleJourney | null> {
+    const result = await this.execute<GetRoleJourneyRequest>({
+      requestFn: () => classroomio.skills.roles[':jobRoleId'].journey.$get({ param: { jobRoleId } }),
+      logContext: 'fetching job role journey',
+      onError: (error) => {
+        const code = errorCode(error);
+        if (code !== 'SKILL_PROFILE_NOT_FOUND' && code !== 'JOB_ROLE_NOT_FOUND') snackbar.error('skills.errors.load_failed');
+      }
+    });
+
+    return result?.data ?? null;
+  }
+
+  /** Sets the signed-in person's target job role, or clears it with null. */
+  async setMyJobRole(jobRoleId: string | null): Promise<boolean> {
+    this.isSaving = true;
+    const result = await this.execute<SetMyJobRoleRequest>({
+      requestFn: () => classroomio.skills.roles.me.$put({ json: { jobRoleId } }),
+      logContext: 'setting target job role',
+      onSuccess: () => snackbar.success(jobRoleId ? 'skills.target.saved' : 'skills.target.cleared'),
+      onError: () => snackbar.error('skills.errors.save_failed')
+    });
+    this.isSaving = false;
+
+    return Boolean(result);
   }
 
   async getProfile(profileId: string): Promise<SkillProfile | null> {

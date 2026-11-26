@@ -217,7 +217,15 @@ integration('skills layer on an isolated PostgreSQL database', () => {
       isCurrent: true,
       readiness: 'NOT_READY',
       skillIds: [listening.id],
-      missingSkillIds: [listening.id]
+      missingSkillIds: [listening.id],
+      provenSkillIds: []
+    });
+
+    const agentView = await profile.getSkillProfile(organizationId, people.agent, people.agent);
+    expect(agentView.rolePaths.find((path) => path.id === role.id)).toMatchObject({
+      readiness: 'READY',
+      missingSkillIds: [],
+      provenSkillIds: [listening.id]
     });
 
     const team = await profile.getTeamSkills(organizationId, people.manager, { jobRoleId: role.id });
@@ -273,6 +281,23 @@ integration('skills layer on an isolated PostgreSQL database', () => {
 
     const callSkills = await practice.getCallSkillLevels(call, scenario);
     expect(callSkills).toEqual([expect.objectContaining({ skillId: listening.id, aiLevel: 2, reviewLevel: 3 })]);
+  });
+
+  it('lets a person set and clear their own target job role', async () => {
+    const { role } = await skillAndRole();
+
+    await roles.setMyJobRole(organizationId, people.outsider, { jobRoleId: role.id });
+    let view = await profile.getSkillProfile(organizationId, people.outsider, people.outsider);
+    expect(view.jobRole?.id).toBe(role.id);
+    expect(view.rolePaths.find((path) => path.id === role.id)?.isCurrent).toBe(true);
+
+    await roles.setMyJobRole(organizationId, people.outsider, { jobRoleId: null });
+    view = await profile.getSkillProfile(organizationId, people.outsider, people.outsider);
+    expect(view.jobRole).toBeNull();
+
+    await expect(
+      roles.setMyJobRole(organizationId, people.outsider, { jobRoleId: randomUUID() })
+    ).rejects.toMatchObject({ statusCode: 404 });
   });
 
   it('recommends published scenarios for skills below target', async () => {

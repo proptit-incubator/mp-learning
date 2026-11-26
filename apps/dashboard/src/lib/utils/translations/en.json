@@ -860,6 +860,7 @@
     "students": "students",
     "student": "student",
     "completion": "completion",
+    "completion_label": "Completion",
     "create_first_course": "Create Your First Course",
     "create_first_course_description": "Start creating courses to track course progress",
     "login_activity_title": "Student Login Activity",
@@ -3093,7 +3094,7 @@
     "settings": "Account",
     "group_learning": "Learning",
     "practice": "Call practice",
-    "skills": "My skills"
+    "skills": "Skills"
   },
   "my_learning": {
     "progress": "In progress",
@@ -4810,7 +4811,7 @@
     "my_skills": {
       "title": "My skills",
       "details": "Details",
-      "no_role": "You have no job role yet, so there are no skill targets. You can still practise every scenario.",
+      "no_role": "You have not set a target job role yet, so there are no skill targets. You can still practise every scenario.",
       "no_skills": "The role {role} has no skills yet.",
       "summary": "{role} · at target in {met} of {total}",
       "target": "Target: {level}",
@@ -5031,6 +5032,111 @@
     "filter_all": "All"
   },
   "skills": {
+    "target": {
+      "label": "Target job role",
+      "none_title": "You have not set a target yet",
+      "none_hint": "Pick a job role as your target to see the skills it needs and the level to reach in each.",
+      "set": "Set target",
+      "change": "Change target",
+      "set_as_target": "Set as target",
+      "badge": "Your target",
+      "dialog_title": "Set target",
+      "dialog_hint": "Pick the job role you want to work toward. Changing or clearing your target does not remove any of your skill evidence.",
+      "save": "Save target",
+      "clear": "Clear target",
+      "saved": "Target set",
+      "cleared": "Target cleared",
+      "all_skills": "Skills in the library"
+    },
+    "journey": {
+      "back": "All job roles",
+      "unavailable_title": "This job role is not available",
+      "unavailable_description": "The job role does not exist, or your account has no employee record yet.",
+      "no_skills_title": "This job role has no skills yet",
+      "no_skills_description": "L&D needs to add skills and target levels to the job role before its path can be shown.",
+      "list": {
+        "title": "Job roles",
+        "subtitle": "Each job role is a set of skills to prove. Pick one to see what you already have and what to practise.",
+        "empty_title": "No job roles yet",
+        "empty_description": "L&D has not created a job role with skills.",
+        "progress": "{proven}/{total} skills proven",
+        "continue": "Continue path",
+        "open": "View path"
+      },
+      "hero": {
+        "current": "Your target",
+        "other": "Job role",
+        "all_proven": "You have proven all {total} skills of this job role.",
+        "remaining": "{count} skills left to prove with practice calls.",
+        "ring_label": "{proven} of {total} skills proven",
+        "ring_unit": "skills",
+        "ring_caption": "proven with practice calls. Self ratings do not count."
+      },
+      "tabs": {
+        "path": "Path",
+        "practice": "Practice calls"
+      },
+      "status": {
+        "proven": "Proven",
+        "expiring": "Expiring soon",
+        "unverified": "Not verified",
+        "below": "{count} levels to go",
+        "none": "No evidence yet"
+      },
+      "next": {
+        "eyebrow_practice": "What to do next",
+        "eyebrow_renew": "Keep your skill valid",
+        "reason_below": "This is the skill furthest from your target: {skill}.",
+        "reason_none": "You have no evidence for {skill} yet.",
+        "reason_unverified": "{skill} only has a self or manager rating. One passing call will verify this level.",
+        "reason_renew": "Your evidence for {skill} expires in {days} days. One passing call will renew it.",
+        "start": "Start the call",
+        "ready_title": "You are ready for this job role",
+        "ready_description": "Every skill of the job role meets its target through practice calls. Keep practising so the evidence stays valid.",
+        "no_scenario_title": "No matching practice scenario yet",
+        "no_scenario_description": "The skills you still need have no practice scenario. Ask L&D to add one."
+      },
+      "track": {
+        "title": "Path to the job role",
+        "hint": "Prove the skills in any order.",
+        "ready": "Ready for the job role",
+        "ready_done": "Reached",
+        "ready_progress": "{proven}/{total} skills"
+      },
+      "detail": {
+        "core": "Core skill",
+        "valid_for": "Valid for {days} more days",
+        "expires_in": "Expires in {days} days",
+        "unverified_hint": "This level comes from a self or manager rating. A practice call at the target level is needed for it to count as proven.",
+        "here": "You are here",
+        "target": "Target for the job role",
+        "here_and_target": "You are here · target met",
+        "steps_title": "To reach the target",
+        "keep_title": "To keep this level",
+        "course_builds": "Course · builds up to {level}",
+        "open_course": "Open course"
+      },
+      "evidence": {
+        "title": "Evidence",
+        "latest": "Latest evidence",
+        "before": "Before",
+        "now": "Now",
+        "view_latest": "Latest",
+        "view_compare": "Before and after",
+        "by_reviewer": "Reviewed by {name}",
+        "scenario": "Scenario: {title}",
+        "open_call": "Open call",
+        "better_line": "Try saying this",
+        "empty": "No call counts as evidence for this skill yet."
+      },
+      "practice": {
+        "title": "Practice calls for this job role",
+        "hint": "Sorted by the skills furthest from your target. A passing call counts as evidence on the path.",
+        "max_level": "Can prove up to {level}",
+        "call": "Call",
+        "empty_skill": "No practice scenario for this skill yet."
+      }
+    },
     "levels": {
       "1": "Learning",
       "2": "Basic",
@@ -5217,7 +5323,7 @@
       "empty_description": "Assign employees to roles with skills to see the skills map."
     },
     "team": {
-      "title": "Team skills",
+      "title": "Skills map",
       "subtitle_org": "Employees' proficiency against their role targets.",
       "subtitle_reports": "Your reports' proficiency against their role targets.",
       "hint": "Select a name to see details and rate.",
@@ -5265,24 +5371,28 @@
     },
     "profile": {
       "role": "Role",
-      "no_role": "No role assigned",
-      "no_role_hint": "HR or L&D assigns your role so you can see the skills and target levels it needs.",
-      "met_target": "At target in {met} of {total} skills",
+      "no_role": "No target job role",
+      "no_role_hint": "This employee has not set a target job role yet, so there are no target levels for the skills.",
       "core": "Core",
-      "by_source": "Level by source",
+      "current_level": "Now",
+      "current_level_met": "Now · at target",
+      "target_level": "Target",
+      "needed_for": "Needed for",
+      "ladder_title": "Level ladder",
+      "evidence_title": "What this level is based on",
+      "history_more": "Show {count} more",
+      "history_less": "Show less",
       "used": "in use",
-      "source_rule": "The shown level comes from the strongest source available: call reviewer, then AI practice grades (latest 5), then manager, then self rating.",
-      "target_looks_like": "What level {level} looks like",
-      "next_steps": "To reach the next level",
+      "source_rule": "The shown level comes from the strongest source: call reviewer, AI practice grades, manager, then self rating.",
+      "next_steps": "What to do next",
       "no_recommendations": "No practice scenario or course builds this skill yet.",
-      "history": "Rating history",
       "no_history": "No ratings yet.",
       "empty_title": "No skills yet",
-      "empty_description": "Skills appear here once you have a role or practice a scenario that assesses skills.",
+      "empty_description": "Skills appear here once L&D adds them to the library.",
       "role_skills": "Role skills",
-      "other_skills": "Other rated skills",
+      "other_skills": "Other skills in the library",
       "below_target": "Below target",
-      "practice_cta": "{count} skills are not at target yet. Call practice is the fastest way up.",
+      "practice_cta": "{count} skills are not proven yet. Call practice is the fastest way to prove them.",
       "practice_cta_action": "Practise",
       "paths": {
         "title": "Job roles these skills unlock",
@@ -5295,14 +5405,14 @@
       }
     },
     "my": {
-      "title": "My skills",
-      "subtitle": "Where you stand against your role's targets, based on what evidence, and what to practice next.",
+      "title": "All skills",
+      "subtitle": "Every skill in the library and your current level in each.",
       "unavailable_title": "No skill profile",
       "unavailable_description": "Skill profiles are for employees with an HR record in MP Learning."
     },
     "member": {
       "title": "Skill profile",
-      "back": "Team skills",
+      "back": "Skills map",
       "unavailable_title": "Profile unavailable",
       "unavailable_description": "You can only see the profiles of people you manage."
     },

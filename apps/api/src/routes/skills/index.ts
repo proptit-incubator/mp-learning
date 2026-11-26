@@ -6,6 +6,7 @@ import {
   ZJobRoleEmployeesUpdate,
   ZJobRoleParam,
   ZJobRoleUpdate,
+  ZMyJobRoleUpdate,
   ZSkillCreate,
   ZSkillDraftRequest,
   ZSkillParam,
@@ -29,6 +30,7 @@ import {
   listOrganizationSkills,
   updateOrganizationSkill
 } from '@api/services/skills/library';
+import { getRoleJourney } from '@api/services/skills/journey';
 import { getSkillProfile, getTeamSkills, rateSkill } from '@api/services/skills/profile';
 import {
   createOrganizationJobRole,
@@ -36,6 +38,7 @@ import {
   getOrganizationJobRole,
   listOrganizationJobRoles,
   setJobRoleEmployees,
+  setMyJobRole,
   updateOrganizationJobRole
 } from '@api/services/skills/roles';
 
@@ -100,6 +103,16 @@ export const skillsRouter = new Hono()
       return handleError(c, error, 'Failed to create job role');
     }
   })
+  .put('/roles/me', zValidator('json', ZMyJobRoleUpdate), async (c) => {
+    try {
+      const orgId = c.req.header('cio-org-id')!;
+      const target = await setMyJobRole(orgId, c.get('user')!.id, c.req.valid('json'));
+
+      return c.json({ success: true, data: target }, 200);
+    } catch (error) {
+      return handleError(c, error, 'Failed to set target job role');
+    }
+  })
   .get('/roles/:jobRoleId', zValidator('param', ZJobRoleParam), async (c) => {
     try {
       const orgId = c.req.header('cio-org-id')!;
@@ -149,6 +162,16 @@ export const skillsRouter = new Hono()
       }
     }
   )
+  .get('/roles/:jobRoleId/journey', zValidator('param', ZJobRoleParam), async (c) => {
+    try {
+      const orgId = c.req.header('cio-org-id')!;
+      const journey = await getRoleJourney(orgId, c.get('user')!.id, c.req.valid('param').jobRoleId);
+
+      return c.json({ success: true, data: journey }, 200);
+    } catch (error) {
+      return handleError(c, error, 'Failed to get job role journey');
+    }
+  })
   .get('/courses/:courseId', zValidator('param', ZCourseSkillsParam), async (c) => {
     try {
       const orgId = c.req.header('cio-org-id')!;

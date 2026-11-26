@@ -1,5 +1,5 @@
 import type { TNewPracticeCall, TNewPracticeScenario, TPracticeCall, TPracticeScenario } from '@db/types';
-import { and, asc, avg, count, desc, eq, isNotNull, isNull, lt } from 'drizzle-orm';
+import { and, asc, avg, count, desc, eq, inArray, isNotNull, isNull, lt } from 'drizzle-orm';
 
 import * as schema from '@db/schema';
 import { db } from '@db/drizzle';
@@ -188,6 +188,31 @@ export async function getPracticeCall(callId: string): Promise<TPracticeCall | n
   } catch (error) {
     console.error('getPracticeCall error:', error);
     throw new Error('Failed to get practice call');
+  }
+}
+
+/** One person's calls among `callIds`; ids of other people or organizations are left out. */
+export async function listPracticeCallsByIds(
+  orgId: string,
+  profileId: string,
+  callIds: string[]
+): Promise<TPracticeCall[]> {
+  if (!callIds.length) return [];
+
+  try {
+    return await db
+      .select()
+      .from(schema.practiceCall)
+      .where(
+        and(
+          eq(schema.practiceCall.organizationId, orgId),
+          eq(schema.practiceCall.profileId, profileId),
+          inArray(schema.practiceCall.id, callIds)
+        )
+      );
+  } catch (error) {
+    console.error('listPracticeCallsByIds error:', error);
+    throw new Error('Failed to list practice calls');
   }
 }
 

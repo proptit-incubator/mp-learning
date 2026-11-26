@@ -11,6 +11,7 @@ import {
 import { listOpenPracticeAssignments, listUnreviewedPracticeCalls } from '@cio/db/queries/practice';
 import type { TSkill } from '@cio/db/types';
 import { summarizeSkillRatings, type SkillLevelSummary } from '@cio/utils/functions/skill-level';
+import { isSkillProven, skillJourneyStatus } from '@cio/utils/functions/skill-journey';
 import { requiredForRole, roleReadiness } from '@cio/utils/functions/skill-readiness';
 import type { TSkillRatingCreate, TSkillRatingSource, TSkillTeamQuery } from '@cio/utils/validation/skills';
 
@@ -25,9 +26,9 @@ const UNREVIEWED_CALL_LIMIT = 8;
 const WEAK_SKILL_LIMIT = 3;
 const DAY_MS = 86_400_000;
 
-type Rating = Awaited<ReturnType<typeof listSkillRatings>>[number];
+export type SkillRatingRow = Awaited<ReturnType<typeof listSkillRatings>>[number];
 
-function publicSkill(skill: TSkill) {
+export function publicSkill(skill: TSkill) {
   return {
     id: skill.id,
     name: skill.name,
@@ -38,7 +39,7 @@ function publicSkill(skill: TSkill) {
   };
 }
 
-function summarize(ratings: Rating[]): SkillLevelSummary {
+export function summarizeRatingRows(ratings: SkillRatingRow[]): SkillLevelSummary {
   return summarizeSkillRatings(
     ratings.map((rating) => ({
       source: rating.source as TSkillRatingSource,
@@ -55,10 +56,11 @@ function gapOf(level: number | null, targetLevel: number | null): number | null 
 }
 
 /**
- * One person's skill profile: every skill of their job role with its target, plus any other skill they were rated
- * on, each with the level from the strongest source, the level from every source, the rating history, and
+ * One person's skill profile: every skill of their job role with its target, then every other active skill of the
+ * organization, each with the level from the strongest source, the level from every source, the rating history, and
  * practice scenarios and courses for skills still below target. `rolePaths` says how close the person is to every
- * job role of the organization.
+ * job role of the organization: `missingSkillIds` are below target from any source, `provenSkillIds` are at target
+ * from a verified source.
  */
 export async function getSkillProfile(orgId: string, actorId: string, profileId: string) {
   const { employee, isSelf, canRateAsManager, canManageCourses } = await resolveProfileAccess(
@@ -76,13 +78,12 @@ export async function getSkillProfile(orgId: string, actorId: string, profileId:
 
   const skillById = new Map(skills.map((skill) => [skill.id, skill]));
   const roleSkills = new Map((role?.skills ?? []).map((roleSkill) => [roleSkill.skillId, roleSkill]));
-  const ratedSkillIds = new Set(ratings.map((rating) => rating.skillId));
-  const skillIds = [...roleSkills.keys(), ...[...ratedSkillIds].filter((id) => !roleSkills.has(id))].filter((id) =>
-    skillById.has(id)
-  );
+  const roleSkillIds = [...roleSkills.keys()].filter((id) => skillById.has(id));
+  const otherSkillIds = skills.map((skill) => skill.id).filter((id) => !roleSkills.has(id));
+  const skillIds = [...roleSkillIds, ...otherSkillIds];
 
   const summaryBySkill = new Map(
-    skills.map((skill) => [skill.id, summarize(ratings.filter((rating) => rating.skillId === skill.id))])
+    skills.map((skill) => [skill.id, summarizeRatingRows(ratings.filter((rating) => rating.skillId === skill.id))])
   );
   const rolePaths = roles
     .map((candidate) => {
@@ -94,6 +95,11 @@ export async function getSkillProfile(orgId: string, actorId: string, profileId:
         }
       );
       const missing = required.filter((requirement) => (requirement.level ?? 0) < requirement.targetLevel);
+      const proven = required.filter((requirement) => {
+        const status = skillJourneyStatus(summaryBySkill.get(requirement.skillId)!, requirement.targetLevel);
+
+        return isSkillProven(status);
+      });
 
       return {
         id: candidate.id,
@@ -106,7 +112,8 @@ export async function getSkillProfile(orgId: string, actorId: string, profileId:
         isCurrent: candidate.id === employee.jobRoleId,
         readiness: roleReadiness(required),
         skillIds: required.map((requirement) => requirement.skillId),
-        missingSkillIds: missing.map((requirement) => requirement.skillId)
+        missingSkillIds: missing.map((requirement) => requirement.skillId),
+        provenSkillIds: proven.map((requirement) => requirement.skillId)
       };
     })
     .filter((path) => path.skillIds.length > 0)
@@ -235,7 +242,7 @@ export async function getTeamSkills(orgId: string, actorId: string, filter: TSki
 
   const profileIds = employees.map((employee) => employee.profileId!).filter(Boolean);
   const ratings = await listSkillRatings(orgId, profileIds, [...columnIds]);
-  const ratingsByKey = new Map<string, Rating[]>();
+  const ratingsByKey = new Map<string, SkillRatingRow[]>();
   for (const rating of ratings) {
     const key = `${rating.profileId}:${rating.skillId}`;
     ratingsByKey.set(key, [...(ratingsByKey.get(key) ?? []), rating]);
@@ -251,7 +258,7 @@ export async function getTeamSkills(orgId: string, actorId: string, filter: TSki
     const roleSkills = new Map((role?.skills ?? []).map((roleSkill) => [roleSkill.skillId, roleSkill]));
     const cells = Object.fromEntries(
       columns.map((column) => {
-        const summary = summarize(ratingsByKey.get(`${employee.profileId}:${column.id}`) ?? []);
+        const summary = summarizeRatingRows(ratingsByKey.get(`${employee.profileId}:${column.id}`) ?? []);
         const roleSkill = roleSkills.get(column.id);
 
         return [

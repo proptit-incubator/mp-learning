@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { untrack } from 'svelte';
   import { Badge } from '@cio/ui/base/badge';
   import { Button } from '@cio/ui/base/button';
   import { Progress } from '@cio/ui/base/progress';
@@ -10,12 +9,24 @@
   import BookOpenIcon from '@lucide/svelte/icons/book-open';
   import BriefcaseIcon from '@lucide/svelte/icons/briefcase';
   import CircleCheckIcon from '@lucide/svelte/icons/circle-check';
+  import HistoryIcon from '@lucide/svelte/icons/history';
+  import ListChecksIcon from '@lucide/svelte/icons/list-checks';
   import LockOpenIcon from '@lucide/svelte/icons/lock-open';
   import TargetIcon from '@lucide/svelte/icons/target';
+  import TrendingUpIcon from '@lucide/svelte/icons/trending-up';
+  import { isSkillProven, skillJourneyStatus, type SkillJourneyStatus } from '@cio/utils/functions/skill-journey';
   import { SKILL_RATING_SOURCES } from '@cio/utils/validation/skills';
 
   import { t } from '$lib/utils/functions/translations';
   import { calDateDiff } from '$lib/utils/functions/date';
+  import {
+    JOURNEY_STATUS_FILL,
+    JOURNEY_STATUS_KEY,
+    JOURNEY_STATUS_LEGEND_KEY,
+    JOURNEY_STATUS_ORDER,
+    JOURNEY_STATUS_PILL,
+    JOURNEY_STATUS_SEQUENCE
+  } from '../utils/role-journey-utils';
   import { skillLevelKey, skillSourceKey } from '../utils/skill-levels';
   import type { SkillProfile, SkillProfileEntry } from '../utils/types';
   import { practiceApi } from '$features/practice/api/practice.svelte';
@@ -23,31 +34,46 @@
   import JobRoleImage from './job-role-image.svelte';
   import RateSkillDialog from './rate-skill-dialog.svelte';
   import SkillIcon from './skill-icon.svelte';
+  import SkillLevelLadder from './skill-level-ladder.svelte';
   import SkillLevelMeter from './skill-level-meter.svelte';
 
   interface Props {
     profile: SkillProfile;
+    showRolePaths?: boolean;
+    /** Lets the person set their own target job role; the profile then reads as theirs, not as an HR assignment. */
+    onPickTarget?: () => void;
     onChanged: () => void;
   }
 
-  let { profile, onChanged }: Props = $props();
+  let { profile, showRolePaths = true, onPickTarget, onChanged }: Props = $props();
 
-  let expanded = $state<string | null>(
-    untrack(() => profile.skills.find((entry) => entry.inRole && (entry.gap ?? 0) > 0)?.skill.id ?? null)
-  );
+  let expanded = $state<string | null>(null);
+  let showAllHistory = $state(false);
   let rating = $state<SkillProfileEntry | null>(null);
   let rateOpen = $state(false);
 
-  const roleEntries = $derived(profile.skills.filter((entry) => entry.inRole));
-  const otherEntries = $derived(profile.skills.filter((entry) => !entry.inRole));
-  const progress = $derived(
-    profile.summary.roleSkills ? Math.round((profile.summary.metTarget / profile.summary.roleSkills) * 100) : 0
+  const HISTORY_PREVIEW = 3;
+
+  const BLOCK_TITLE = 'flex items-center gap-2 text-sm font-semibold';
+
+  const roleEntries = $derived(
+    profile.skills
+      .filter((entry) => entry.inRole)
+      .sort((first, second) => workRank(first) - workRank(second) || (second.gap ?? 0) - (first.gap ?? 0))
   );
-  const counts = $derived({
-    met: roleEntries.filter((entry) => entry.gap === 0).length,
-    below: roleEntries.filter((entry) => entry.level !== null && (entry.gap ?? 0) > 0).length,
-    unrated: roleEntries.filter((entry) => entry.level === null).length
+  const otherEntries = $derived(profile.skills.filter((entry) => !entry.inRole));
+  const statusCounts = $derived.by(() => {
+    const tally: Record<SkillJourneyStatus, number> = { PROVEN: 0, EXPIRING: 0, UNVERIFIED: 0, BELOW: 0, NONE: 0 };
+    for (const entry of roleEntries) {
+      const status = statusOf(entry);
+      if (status) tally[status] += 1;
+    }
+
+    return tally;
   });
+  const shownStatuses = $derived(JOURNEY_STATUS_SEQUENCE.filter((status) => statusCounts[status] > 0));
+  const provenCount = $derived(statusCounts.PROVEN + statusCounts.EXPIRING);
+  const unprovenCount = $derived(roleEntries.length - provenCount);
   const canRate = $derived(profile.viewer.isSelf || profile.viewer.canRateAsManager);
   const recommendationsBySkill = $derived(new Map(profile.recommendations.map((item) => [item.skillId, item])));
 
@@ -78,9 +104,24 @@
     return `${day}/${month}/${year}`;
   }
 
+  function statusOf(entry: SkillProfileEntry): SkillJourneyStatus | null {
+    return entry.targetLevel ? skillJourneyStatus(entry, entry.targetLevel) : null;
+  }
+
+  function workRank(entry: SkillProfileEntry): number {
+    const status = statusOf(entry);
+
+    return status ? JOURNEY_STATUS_ORDER[status] : JOURNEY_STATUS_ORDER.PROVEN + 1;
+  }
+
   function openRating(entry: SkillProfileEntry) {
     rating = entry;
     rateOpen = true;
+  }
+
+  function toggle(skillId: string) {
+    expanded = expanded === skillId ? null : skillId;
+    showAllHistory = false;
   }
 
   function historyFor(skillId: string) {
@@ -89,56 +130,71 @@
 </script>
 
 <div class="space-y-6">
-  <section class="ui:bg-card grid gap-4 rounded-2xl border p-5 md:grid-cols-[minmax(0,1fr)_auto] md:items-center">
-    <div class="min-w-0">
-      <p class="ui:text-muted-foreground text-xs tracking-wide uppercase">{$t('skills.profile.role')}</p>
-      <p class="text-lg font-semibold">{profile.jobRole?.name ?? $t('skills.profile.no_role')}</p>
-      {#if profile.jobRole?.description}
-        <p class="ui:text-muted-foreground mt-1 max-w-2xl text-sm">{profile.jobRole.description}</p>
-      {/if}
-      {#if !profile.jobRole}
-        <p class="ui:text-muted-foreground mt-2 text-sm">{$t('skills.profile.no_role_hint')}</p>
-      {/if}
-      {#if profile.summary.roleSkills}
-        <div class="mt-3 max-w-md">
-          <p class="text-sm">
-            {$t('skills.profile.met_target', { met: profile.summary.metTarget, total: profile.summary.roleSkills })}
+  <section class="ui:bg-card overflow-hidden rounded-2xl border" data-testid="skill-profile-summary">
+    <div class="flex flex-wrap items-start justify-between gap-x-6 gap-y-3 p-5">
+      <div class="min-w-0 flex-1 basis-72">
+        <p class="ui:text-muted-foreground text-xs font-semibold tracking-wide uppercase">
+          {$t(onPickTarget ? 'skills.target.label' : 'skills.profile.role')}
+        </p>
+        <p class="mt-0.5 text-lg font-semibold">
+          {profile.jobRole?.name ?? $t(onPickTarget ? 'skills.target.none_title' : 'skills.profile.no_role')}
+        </p>
+        {#if profile.jobRole?.description}
+          <p class="ui:text-muted-foreground mt-1 max-w-2xl text-sm">{profile.jobRole.description}</p>
+        {/if}
+        {#if !profile.jobRole}
+          <p class="ui:text-muted-foreground mt-1 max-w-2xl text-sm">
+            {$t(onPickTarget ? 'skills.target.none_hint' : 'skills.profile.no_role_hint')}
           </p>
-          <Progress value={progress} class="mt-2 h-2" />
-        </div>
+        {/if}
+      </div>
+      {#if onPickTarget}
+        <Button
+          size="sm"
+          variant={profile.jobRole ? 'outline' : 'default'}
+          onclick={onPickTarget}
+          testId="target-role-pick"
+        >
+          <TargetIcon class="size-4" />{$t(profile.jobRole ? 'skills.target.change' : 'skills.target.set')}
+        </Button>
       {/if}
     </div>
-    {#if profile.summary.roleSkills}
-      <dl class="grid grid-cols-3 gap-2 text-center">
-        <div class="rounded-xl bg-emerald-50 px-4 py-2.5 dark:bg-emerald-950/30">
-          <dt class="ui:text-muted-foreground text-[11px]">{$t('skills.team.legend.met')}</dt>
-          <dd class="text-xl font-semibold tabular-nums text-emerald-700 dark:text-emerald-300">{counts.met}</dd>
+
+    {#if roleEntries.length}
+      {@const progressLabel = $t('skills.journey.list.progress', { proven: provenCount, total: roleEntries.length })}
+      <div class="border-t px-5 py-4">
+        <p class="text-sm font-semibold">{progressLabel}</p>
+        <div class="mt-2.5 flex h-2 gap-0.5 overflow-hidden rounded-full" role="img" aria-label={progressLabel}>
+          {#each shownStatuses as status (status)}
+            <span class={JOURNEY_STATUS_FILL[status]} style:flex-grow={statusCounts[status]}></span>
+          {/each}
         </div>
-        <div class="rounded-xl bg-amber-50 px-4 py-2.5 dark:bg-amber-950/30">
-          <dt class="ui:text-muted-foreground text-[11px]">{$t('skills.profile.below_target')}</dt>
-          <dd class="text-xl font-semibold tabular-nums text-amber-700 dark:text-amber-300">{counts.below}</dd>
-        </div>
-        <div class="ui:bg-muted rounded-xl px-4 py-2.5">
-          <dt class="ui:text-muted-foreground text-[11px]">{$t('skills.team.legend.none')}</dt>
-          <dd class="text-xl font-semibold tabular-nums">{counts.unrated}</dd>
-        </div>
-      </dl>
+        <ul class="mt-3 flex flex-wrap gap-x-5 gap-y-1.5 text-xs" data-testid="skill-status-legend">
+          {#each shownStatuses as status (status)}
+            <li class="inline-flex items-center gap-1.5">
+              <span class="size-2 rounded-full {JOURNEY_STATUS_FILL[status]}" aria-hidden="true"></span>
+              <span class="ui:text-muted-foreground">{$t(JOURNEY_STATUS_LEGEND_KEY[status])}</span>
+              <span class="font-semibold tabular-nums">{statusCounts[status]}</span>
+            </li>
+          {/each}
+        </ul>
+      </div>
+    {/if}
+
+    {#if profile.viewer.isSelf && unprovenCount > 0}
+      <a
+        href="/lms/practice"
+        class="ui:bg-primary/5 ui:hover:bg-primary/10 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t px-5 py-3 text-sm transition-colors"
+      >
+        <span>{$t('skills.profile.practice_cta', { count: unprovenCount })}</span>
+        <span class="ui:text-primary inline-flex shrink-0 items-center gap-1 font-medium">
+          {$t('skills.profile.practice_cta_action')}<ArrowRightIcon size={14} />
+        </span>
+      </a>
     {/if}
   </section>
 
-  {#if profile.viewer.isSelf && counts.below + counts.unrated > 0}
-    <a
-      href="/lms/practice"
-      class="ui:border-primary/25 ui:bg-primary/5 ui:hover:bg-primary/10 flex items-center justify-between gap-3 rounded-2xl border px-5 py-3 text-sm"
-    >
-      <span>{$t('skills.profile.practice_cta', { count: counts.below + counts.unrated })}</span>
-      <span class="ui:text-primary inline-flex shrink-0 items-center gap-1 font-medium">
-        {$t('skills.profile.practice_cta_action')}<ArrowRightIcon size={14} />
-      </span>
-    </a>
-  {/if}
-
-  {#if profile.rolePaths.length}
+  {#if showRolePaths && profile.rolePaths.length}
     <section data-testid="skill-role-paths">
       <h2 class="flex items-center gap-2 text-sm font-semibold">
         <LockOpenIcon size={16} class="ui:text-primary" />{$t('skills.profile.paths.title')}
@@ -234,162 +290,229 @@
   {#snippet skillRow(entry: SkillProfileEntry)}
     {@const recommendation = recommendationsBySkill.get(entry.skill.id)}
     {@const isOpen = expanded === entry.skill.id}
+    {@const status = statusOf(entry)}
+    {@const hasNextSteps = Boolean(recommendation) || (entry.gap ?? 0) > 0}
+    {@const neededFor = rolesBySkill[entry.skill.id] ?? []}
+    {@const ratedSources = SKILL_RATING_SOURCES.filter((source) => entry.bySource[source])}
+    {@const history = historyFor(entry.skill.id)}
     <li class="border-t first:border-t-0">
-      <div class="flex flex-wrap items-center gap-3 px-4 py-3">
-        <button
-          type="button"
-          class="flex min-w-0 flex-1 items-center gap-2 text-left"
-          aria-expanded={isOpen}
-          onclick={() => (expanded = isOpen ? null : entry.skill.id)}
-        >
-          <ChevronDownIcon size={16} class="shrink-0 transition-transform {isOpen ? 'rotate-180' : ''}" />
+      <button
+        type="button"
+        class="ui:hover:bg-muted/40 relative flex w-full flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 text-left transition-colors"
+        aria-expanded={isOpen}
+        onclick={() => toggle(entry.skill.id)}
+      >
+        <span class="flex min-w-0 flex-1 basis-56 items-center gap-3 pr-7 sm:pr-0">
           <SkillIcon icon={entry.skill.icon} badge />
           <span class="min-w-0">
             <span class="block truncate font-medium">{entry.skill.name}</span>
             <span class="ui:text-muted-foreground block truncate text-xs">
               {entry.skill.category}{entry.isCore ? ` · ${$t('skills.profile.core')}` : ''}
             </span>
-
           </span>
-        </button>
-        <div class="flex w-56 flex-col items-start gap-1">
+        </span>
+        <span class="flex flex-wrap items-center gap-x-3 gap-y-1.5 sm:flex-nowrap">
           <SkillLevelMeter level={entry.level} targetLevel={entry.targetLevel} />
-          {#if entry.targetLevel}
-            <span class="ui:text-muted-foreground text-[11px]">
-              {$t('practice.my_skills.target', { level: $t(skillLevelKey(entry.targetLevel)) })}{entry.source
-                ? ` · ${$t(skillSourceKey(entry.source))}`
-                : ''}
+          {#if status}
+            <span class="flex justify-start sm:w-36">
+              <span
+                class="rounded-full px-2.5 py-1 text-xs font-medium whitespace-nowrap {JOURNEY_STATUS_PILL[status]}"
+              >
+                {$t(JOURNEY_STATUS_KEY[status], { count: entry.gap ?? 0 })}
+              </span>
             </span>
           {/if}
-        </div>
-        {#if canRate}
-          <Button variant="outline" size="sm" onclick={() => openRating(entry)}>
-            {$t(profile.viewer.isSelf ? 'skills.rating.self_action' : 'skills.rating.manager_action')}
-          </Button>
-        {/if}
-      </div>
+          <ChevronDownIcon
+            size={16}
+            class="ui:text-muted-foreground absolute top-4 right-4 shrink-0 transition-transform sm:static {isOpen
+              ? 'rotate-180'
+              : ''}"
+          />
+        </span>
+      </button>
 
       {#if isOpen}
-        <div class="ui:bg-muted/30 grid gap-4 px-4 py-4 text-sm md:grid-cols-2">
-          <div class="space-y-3">
-            {#if entry.skill.description}
-              <p>{entry.skill.description}</p>
-            {/if}
-            {#if rolesBySkill[entry.skill.id]}
-              <div data-testid="skill-roles">
-                <p class="mb-1 text-xs font-medium">{$t('skills.profile.paths.title')}</p>
-                <ul class="flex flex-wrap gap-1.5">
-                  {#each rolesBySkill[entry.skill.id] as roleName (roleName)}
-                    <li class="ui:bg-primary/10 ui:text-primary inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium">
-                      <BriefcaseIcon size={12} />{roleName}
-                    </li>
-                  {/each}
-                </ul>
-              </div>
-            {/if}
-            <div>
-              <p class="mb-1 text-xs font-medium">{$t('skills.profile.by_source')}</p>
-              <ul class="space-y-1">
-                {#each SKILL_RATING_SOURCES as source (source)}
-                  {@const value = entry.bySource[source]}
-                  <li class="flex items-center justify-between gap-2">
-                    <span class={entry.source === source ? 'font-medium' : 'ui:text-muted-foreground'}>
-                      {$t(skillSourceKey(source))}{entry.source === source ? ` · ${$t('skills.profile.used')}` : ''}
-                    </span>
-                    {#if value}
-                      <span class="tabular-nums">{$t(skillLevelKey(value.level))}</span>
-                    {:else}
-                      <span class="ui:text-muted-foreground">—</span>
-                    {/if}
-                  </li>
-                {/each}
-              </ul>
-              <p class="ui:text-muted-foreground mt-2 text-xs">{$t('skills.profile.source_rule')}</p>
-            </div>
-            {#if entry.targetLevel && entry.skill.levelDescriptors[entry.targetLevel - 1]}
-              <div>
-                <p class="mb-1 text-xs font-medium">
-                  {$t('skills.profile.target_looks_like', { level: $t(skillLevelKey(entry.targetLevel)) })}
-                </p>
-                <p class="ui:text-muted-foreground">{entry.skill.levelDescriptors[entry.targetLevel - 1]}</p>
-              </div>
-            {/if}
-          </div>
+        <div class="ui:bg-muted/30 space-y-6 border-t px-4 py-5 sm:px-5" data-testid="skill-detail">
+          {#if entry.skill.description}
+            <p class="ui:text-muted-foreground max-w-prose text-sm">{entry.skill.description}</p>
+          {/if}
 
-          <div class="space-y-3">
-            {#if recommendation && (recommendation.scenarios.length || recommendation.courses.length)}
-              <div>
-                <p class="mb-1 text-xs font-medium">{$t('skills.profile.next_steps')}</p>
-                <ul class="space-y-1">
-                  {#each recommendation.scenarios as scenario (scenario.id)}
-                    <li class="flex items-center justify-between gap-2">
-                      <a href={`/lms/practice/${scenario.id}`} class="inline-flex items-center gap-2 hover:underline">
-                        <PhoneCallIcon size={14} class="ui:text-primary shrink-0" />{scenario.title}
-                      </a>
-                      {#if profile.viewer.canAssignPractice}
-                        {#if assignedScenarioIds.has(scenario.id)}
-                          <span class="ui:text-muted-foreground shrink-0 text-xs">{$t('practice.assign.assigned')}</span>
-                        {:else}
-                          <Button
-                            size="xs"
-                            variant="outline"
-                            loading={practiceApi.isAssigning}
-                            onclick={() => assignScenario(scenario.id)}
-                          >
-                            {$t('practice.assign.action')}
+          <section>
+            <h3 class={BLOCK_TITLE}>
+              <TrendingUpIcon size={15} class="ui:text-muted-foreground" />{$t('skills.profile.ladder_title')}
+            </h3>
+            <div class="mt-2.5">
+              <SkillLevelLadder
+                level={entry.level}
+                targetLevel={entry.targetLevel}
+                descriptors={entry.skill.levelDescriptors}
+                isSelf={profile.viewer.isSelf}
+                isProven={!status || isSkillProven(status)}
+              />
+            </div>
+          </section>
+
+          <div class="grid gap-x-8 gap-y-6 {hasNextSteps ? 'lg:grid-cols-2' : ''}">
+            {#if hasNextSteps}
+              <section>
+                <h3 class={BLOCK_TITLE}>
+                  <ListChecksIcon size={15} class="ui:text-muted-foreground" />{$t('skills.profile.next_steps')}
+                </h3>
+                {#if recommendation && (recommendation.scenarios.length || recommendation.courses.length)}
+                  <ul class="mt-2.5 space-y-1.5">
+                    {#each recommendation.scenarios as scenario (scenario.id)}
+                      <li class="ui:bg-card flex items-center gap-3 rounded-lg border px-3 py-2">
+                        <PhoneCallIcon size={15} class="ui:text-primary shrink-0" />
+                        <a
+                          href={`/lms/practice/${scenario.id}`}
+                          class="min-w-0 flex-1 truncate text-sm font-medium hover:underline"
+                        >
+                          {scenario.title}
+                        </a>
+                        {#if profile.viewer.canAssignPractice}
+                          {#if assignedScenarioIds.has(scenario.id)}
+                            <span class="ui:text-muted-foreground shrink-0 text-xs">
+                              {$t('practice.assign.assigned')}
+                            </span>
+                          {:else}
+                            <Button
+                              size="xs"
+                              variant="outline"
+                              loading={practiceApi.isAssigning}
+                              onclick={() => assignScenario(scenario.id)}
+                            >
+                              {$t('practice.assign.action')}
+                            </Button>
+                          {/if}
+                        {:else if profile.viewer.isSelf}
+                          <Button href={`/lms/practice/${scenario.id}`} size="xs" variant="outline">
+                            {$t('skills.journey.practice.call')}
                           </Button>
                         {/if}
-                      {/if}
-                    </li>
-                  {/each}
-                  {#each recommendation.courses as course (course.id)}
-                    <li>
-                      <a href={`/lms/explore/${course.id}`} class="inline-flex items-center gap-2 hover:underline">
-                        <BookOpenIcon size={14} class="ui:text-primary shrink-0" />{course.title}
-                      </a>
-                    </li>
-                  {/each}
-                </ul>
-              </div>
-            {:else if (entry.gap ?? 0) > 0}
-              <p class="ui:text-muted-foreground text-xs">{$t('skills.profile.no_recommendations')}</p>
+                      </li>
+                    {/each}
+                    {#each recommendation.courses as course (course.id)}
+                      <li class="ui:bg-card flex items-center gap-3 rounded-lg border px-3 py-2">
+                        <BookOpenIcon size={15} class="ui:text-primary shrink-0" />
+                        <a
+                          href={`/lms/explore/${course.id}`}
+                          class="min-w-0 flex-1 truncate text-sm font-medium hover:underline"
+                        >
+                          {course.title}
+                        </a>
+                        {#if profile.viewer.isSelf}
+                          <Button href={`/lms/explore/${course.id}`} size="xs" variant="outline">
+                            {$t('skills.journey.detail.open_course')}
+                          </Button>
+                        {/if}
+                      </li>
+                    {/each}
+                  </ul>
+                {:else}
+                  <p class="ui:text-muted-foreground mt-2.5 text-sm">{$t('skills.profile.no_recommendations')}</p>
+                {/if}
+              </section>
             {/if}
 
-            <div>
-              <p class="mb-1 text-xs font-medium">{$t('skills.profile.history')}</p>
-              {#if historyFor(entry.skill.id).length === 0}
-                <p class="ui:text-muted-foreground text-xs">{$t('skills.profile.no_history')}</p>
-              {:else}
-                <ul class="space-y-2">
-                  {#each historyFor(entry.skill.id) as item (item.id)}
-                    <li class="text-xs">
-                      <span class="font-medium">{$t(skillLevelKey(item.level))}</span>
-                      · {$t(skillSourceKey(item.source))}
-                      {#if item.ratedByName && item.source !== 'SELF'}· {item.ratedByName}{/if}
-                      · <span class="ui:text-muted-foreground">{calDateDiff(item.createdAt)}</span>
-                      {#if item.scenarioTitle}
-                        <span class="ui:text-muted-foreground block">{item.scenarioTitle}</span>
-                      {/if}
-                      {#if item.comment}
-                        <span class="ui:text-muted-foreground block italic">{item.comment}</span>
+            <section class={hasNextSteps ? '' : 'max-w-3xl'}>
+              <h3 class={BLOCK_TITLE}>
+                <HistoryIcon size={15} class="ui:text-muted-foreground" />{$t('skills.profile.evidence_title')}
+              </h3>
+              {#if ratedSources.length}
+                <ul class="mt-2.5 flex flex-wrap gap-1.5" data-testid="skill-sources">
+                  {#each ratedSources as source (source)}
+                    <li
+                      class="rounded-full px-2.5 py-1 text-xs {entry.source === source
+                        ? 'ui:bg-primary/10 ui:text-primary font-medium'
+                        : 'ui:bg-muted ui:text-muted-foreground'}"
+                    >
+                      {$t(skillSourceKey(source))} · {$t(skillLevelKey(entry.bySource[source]!.level))}
+                      {#if entry.source === source && ratedSources.length > 1}
+                        · {$t('skills.profile.used')}
                       {/if}
                     </li>
                   {/each}
                 </ul>
+                {#if status === 'UNVERIFIED'}
+                  <p class="ui:text-muted-foreground mt-2 text-xs">{$t('skills.journey.detail.unverified_hint')}</p>
+                {:else if ratedSources.length > 1}
+                  <p class="ui:text-muted-foreground mt-2 text-xs">{$t('skills.profile.source_rule')}</p>
+                {/if}
+              {/if}
+              {#if history.length === 0}
+                <p class="ui:text-muted-foreground mt-2.5 text-sm">{$t('skills.profile.no_history')}</p>
+              {:else}
+                <ul class="ui:bg-card mt-2.5 divide-y rounded-lg border">
+                  {#each showAllHistory ? history : history.slice(0, HISTORY_PREVIEW) as item (item.id)}
+                    <li class="px-3 py-2.5">
+                      <p class="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
+                        <span class="ui:bg-muted rounded-md px-1.5 py-0.5 font-semibold">
+                          {$t(skillLevelKey(item.level))}
+                        </span>
+                        <span class="ui:text-muted-foreground">
+                          {$t(skillSourceKey(item.source))}{item.ratedByName && item.source !== 'SELF'
+                            ? ` · ${item.ratedByName}`
+                            : ''}
+                        </span>
+                        <span class="ui:text-muted-foreground ml-auto">{calDateDiff(item.createdAt)}</span>
+                      </p>
+                      {#if item.scenarioTitle}
+                        <p class="mt-1 truncate text-xs font-medium">{item.scenarioTitle}</p>
+                      {/if}
+                      {#if item.comment}
+                        <p class="ui:text-muted-foreground mt-0.5 line-clamp-2 text-xs">{item.comment}</p>
+                      {/if}
+                    </li>
+                  {/each}
+                </ul>
+                {#if history.length > HISTORY_PREVIEW}
+                  <Button variant="ghost" size="xs" class="mt-1.5" onclick={() => (showAllHistory = !showAllHistory)}>
+                    {showAllHistory
+                      ? $t('skills.profile.history_less')
+                      : $t('skills.profile.history_more', { count: history.length - HISTORY_PREVIEW })}
+                  </Button>
+                {/if}
+              {/if}
+            </section>
+          </div>
+
+          {#if neededFor.length || canRate}
+            <div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-t pt-4">
+              {#if neededFor.length}
+                <p class="flex flex-wrap items-center gap-1.5 text-xs" data-testid="skill-roles">
+                  <span class="ui:text-muted-foreground mr-1">{$t('skills.profile.needed_for')}</span>
+                  {#each neededFor as roleName (roleName)}
+                    <span class="ui:bg-card inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1">
+                      <BriefcaseIcon size={12} class="ui:text-muted-foreground" />{roleName}
+                    </span>
+                  {/each}
+                </p>
+              {/if}
+              {#if canRate}
+                <Button variant="outline" size="sm" class="ml-auto" onclick={() => openRating(entry)}>
+                  {$t(profile.viewer.isSelf ? 'skills.rating.self_action' : 'skills.rating.manager_action')}
+                </Button>
               {/if}
             </div>
-          </div>
+          {/if}
         </div>
       {/if}
     </li>
   {/snippet}
 
   {#if profile.skills.length === 0}
-    <Empty title={$t('skills.profile.empty_title')} description={$t('skills.profile.empty_description')} icon={TargetIcon} />
+    <Empty
+      title={$t('skills.profile.empty_title')}
+      description={$t('skills.profile.empty_description')}
+      icon={TargetIcon}
+    />
   {:else}
     {#if roleEntries.length}
       <section>
-        <h2 class="mb-2 text-sm font-semibold">{$t('skills.profile.role_skills')}</h2>
+        <h2 class="mb-2 flex items-center gap-2 text-sm font-semibold">
+          {$t('skills.profile.role_skills')}
+          <Badge variant="secondary">{roleEntries.length}</Badge>
+        </h2>
         <ul class="ui:bg-card overflow-hidden rounded-2xl border">
           {#each roleEntries as entry (entry.skill.id)}
             {@render skillRow(entry)}
@@ -400,9 +523,10 @@
     {#if otherEntries.length}
       <section>
         <h2 class="mb-2 flex items-center gap-2 text-sm font-semibold">
-          {$t('skills.profile.other_skills')}<Badge variant="secondary">{otherEntries.length}</Badge>
+          {$t(roleEntries.length ? 'skills.profile.other_skills' : 'skills.target.all_skills')}
+          <Badge variant="secondary">{otherEntries.length}</Badge>
         </h2>
-        <ul class="rounded-lg border">
+        <ul class="ui:bg-card overflow-hidden rounded-2xl border">
           {#each otherEntries as entry (entry.skill.id)}
             {@render skillRow(entry)}
           {/each}

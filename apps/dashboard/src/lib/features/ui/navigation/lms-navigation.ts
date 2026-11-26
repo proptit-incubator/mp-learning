@@ -76,7 +76,7 @@ export const baseNavConfig: NavItemConfig[] = [
     titleKey: 'lms_navigation.skills',
     path: '/skills',
     icon: TargetIcon,
-    matchPattern: '^/lms/skills/?$'
+    matchPattern: '^/lms/skills(/roles(/.*)?)?/?$'
   },
   {
     titleKey: 'lms_navigation.exercise',

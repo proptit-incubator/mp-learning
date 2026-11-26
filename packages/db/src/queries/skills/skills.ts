@@ -246,6 +246,17 @@ export async function assignEmployeesToJobRole(orgId: string, jobRoleId: string,
   });
 }
 
+/** Sets or clears one employee's job role; false when the employee is not in `orgId`. */
+export async function setEmployeeJobRole(orgId: string, employeeId: string, jobRoleId: string | null) {
+  const [row] = await db
+    .update(schema.employee)
+    .set({ jobRoleId })
+    .where(and(eq(schema.employee.organizationId, orgId), eq(schema.employee.id, employeeId)))
+    .returning({ id: schema.employee.id });
+
+  return Boolean(row);
+}
+
 /** Employees who hold `jobRoleId`, for the role's member list. */
 export async function listJobRoleEmployees(orgId: string, jobRoleId: string) {
   return db

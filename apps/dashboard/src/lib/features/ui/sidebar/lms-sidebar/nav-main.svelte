@@ -67,7 +67,9 @@
       <Sidebar.MenuItem>
         <Sidebar.MenuButton
           tooltipContent={$t('skills.team.title')}
-          isActive={page.url.pathname.startsWith('/lms/skills/') && page.url.pathname !== '/lms/skills/'}
+          isActive={page.url.pathname.startsWith('/lms/skills/') &&
+            page.url.pathname !== '/lms/skills/' &&
+            !page.url.pathname.startsWith('/lms/skills/roles')}
         >
           {#snippet child({ props })}
             <a href="/lms/skills/team" {...props} data-testid="team-skills-navigation"

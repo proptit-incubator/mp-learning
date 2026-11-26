@@ -2,17 +2,20 @@ import {
   assignEmployeesToJobRole,
   deleteJobRole,
   getJobRole,
+  getSkillEmployeeByProfile,
   insertJobRole,
   isJobRoleNameTaken,
   listJobRoleEmployees,
   listJobRoles,
+  setEmployeeJobRole,
   updateJobRole
 } from '@cio/db/queries/skills';
 import type {
   TJobRoleCreate,
   TJobRoleEmployeesUpdate,
   TJobRoleSkillInput,
-  TJobRoleUpdate
+  TJobRoleUpdate,
+  TMyJobRoleUpdate
 } from '@cio/utils/validation/skills';
 
 import { AppError, ErrorCodes } from '@api/utils/errors';
@@ -77,4 +80,18 @@ export async function setJobRoleEmployees(orgId: string, jobRoleId: string, data
   if (!(await getJobRole(orgId, jobRoleId))) notFound();
 
   return assignEmployeesToJobRole(orgId, jobRoleId, data.add, data.remove);
+}
+
+/**
+ * Sets the job role a person works toward, or clears it with a null `jobRoleId`. Ratings and calls are left alone.
+ * Throws 404 for a person without an employee record or for an unknown role.
+ */
+export async function setMyJobRole(orgId: string, profileId: string, data: TMyJobRoleUpdate) {
+  const employee = await getSkillEmployeeByProfile(orgId, profileId);
+  if (!employee) throw new AppError('Skill profile not found', ErrorCodes.SKILL_PROFILE_NOT_FOUND, 404);
+  if (data.jobRoleId && !(await getJobRole(orgId, data.jobRoleId))) notFound();
+
+  await setEmployeeJobRole(orgId, employee.employeeId, data.jobRoleId);
+
+  return { jobRoleId: data.jobRoleId };
 }

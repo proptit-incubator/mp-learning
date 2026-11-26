@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { MySkillsPage } from '$features/skills/pages';
+  import { SkillsHubPage } from '$features/skills/pages';
 </script>
 
-<MySkillsPage />
+<SkillsHubPage />
