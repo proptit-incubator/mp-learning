@@ -11,6 +11,8 @@ export const OMIASR_BYTES_PER_SECOND = OMIASR_SAMPLE_RATE * 2;
 const CHUNK_BYTES = OMIASR_BYTES_PER_SECOND / 5;
 const TAIL_SILENCE_BYTES = OMIASR_BYTES_PER_SECOND * 2;
 const BATCH_DEADLINE_SLACK_SECONDS = 120;
+/** The call agent's endpoint: an utterance closes after 1 s without speech. */
+export const CALL_AGENT_SPEECH_TIMEOUT_SECONDS = 1;
 const NON_RETRYABLE_CODES = new Set<number>([
   GrpcStatus.UNAUTHENTICATED,
   GrpcStatus.PERMISSION_DENIED,
@@ -45,10 +47,20 @@ export interface OmiAsrStream {
   cancel(): void;
 }
 
-/** The call agent's request settings: multi-sentence, 1 s speech endpoint, 60 s silence and 70 s utterance caps. */
-function requestMetadata(token: string, requestId: string): Metadata {
-  const metadata = new Metadata();
-  const entries: Array<[string, string]> = [
+export interface OmiAsrStreamOptions {
+  /** Silence in seconds that closes an utterance; defaults to the call agent's 1 s. */
+  speechTimeoutSeconds?: number;
+  /** Epoch milliseconds after which the call is aborted. */
+  deadline?: number;
+}
+
+/** The call agent's request settings (multi-sentence, 60 s silence and 70 s utterance caps) with the given speech endpoint. */
+export function omiAsrRequestEntries(
+  token: string,
+  requestId: string,
+  speechTimeoutSeconds: number = CALL_AGENT_SPEECH_TIMEOUT_SECONDS
+): Array<[string, string]> {
+  return [
     ['channels', '1'],
     ['rate', String(OMIASR_SAMPLE_RATE)],
     ['format', 'S16LE'],
@@ -56,9 +68,13 @@ function requestMetadata(token: string, requestId: string): Metadata {
     ['token', token],
     ['id', requestId],
     ['silence_timeout', '60'],
-    ['speech_timeout', '1'],
+    ['speech_timeout', String(speechTimeoutSeconds)],
     ['speech_max', '70']
   ];
+}
+
+function requestMetadata(entries: Array<[string, string]>): Metadata {
+  const metadata = new Metadata();
   for (const [key, value] of entries) {
     metadata.set(key, value);
   }
@@ -74,10 +90,11 @@ export function openOmiAsrStream(
   config: OmiAsrConfig,
   requestId: string,
   callbacks: OmiAsrStreamCallbacks,
-  options: { deadline?: number } = {}
+  options: OmiAsrStreamOptions = {}
 ): OmiAsrStream {
   const client = new Client(config.address, credentials.createInsecure());
-  const metadata = requestMetadata(config.token, requestId);
+  const entries = omiAsrRequestEntries(config.token, requestId, options.speechTimeoutSeconds);
+  const metadata = requestMetadata(entries);
   const callOptions = options.deadline ? { deadline: options.deadline } : {};
   const call = client.makeBidiStreamRequest<Buffer, OmiAsrReply>(
     SEND_VOICE_PATH,
@@ -170,7 +187,12 @@ async function sendRecording(stream: OmiAsrStream, pcm: Buffer): Promise<void> {
  * Streams a whole 8 kHz S16LE mono recording to OmiASR and resolves with every reply. Rejects on
  * a failed stream or when it outlives the audio by two minutes.
  */
-export function recognizeOmiAsrPcm(config: OmiAsrConfig, pcm: Buffer, requestId: string): Promise<OmiAsrReply[]> {
+export function recognizeOmiAsrPcm(
+  config: OmiAsrConfig,
+  pcm: Buffer,
+  requestId: string,
+  options: Pick<OmiAsrStreamOptions, 'speechTimeoutSeconds'> = {}
+): Promise<OmiAsrReply[]> {
   const audioSeconds = pcm.length / OMIASR_BYTES_PER_SECOND;
   const deadline = Date.now() + (audioSeconds + BATCH_DEADLINE_SLACK_SECONDS) * 1000;
 
@@ -183,7 +205,7 @@ export function recognizeOmiAsrPcm(config: OmiAsrConfig, pcm: Buffer, requestId:
         onReply: (reply) => replies.push(reply),
         onClose: (error) => (error ? reject(error) : resolve(replies))
       },
-      { deadline }
+      { deadline, speechTimeoutSeconds: options.speechTimeoutSeconds }
     );
 
     sendRecording(stream, pcm).catch((error: unknown) => {

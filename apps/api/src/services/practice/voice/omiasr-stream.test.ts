@@ -51,8 +51,10 @@ describe('OmiAsrSpeechStream', () => {
     stt.start();
   });
 
-  it('opens one OmiASR stream with a practice request id', () => {
-    expect(grpc.open).toHaveBeenCalledWith(CONFIG, expect.stringMatching(/^lms_practice_/), expect.any(Object));
+  it("opens one OmiASR stream with a practice request id and the call agent's 1 s speech endpoint", () => {
+    expect(grpc.open).toHaveBeenCalledWith(CONFIG, expect.stringMatching(/^lms_practice_/), expect.any(Object), {
+      speechTimeoutSeconds: 1
+    });
   });
 
   it('sends the 16 kHz microphone audio downsampled to 8 kHz', () => {

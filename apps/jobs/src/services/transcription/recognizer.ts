@@ -37,6 +37,9 @@ export interface SpeechRecognizer {
   recognize(localPath: string, options: { wordTimestamps: boolean }): Promise<SpeechRecognition>;
 }
 
+/** TTS narration pauses only ~0.3 s between sentences; the call agent's 1 s endpoint merges a whole clip into one utterance. */
+const TRANSCRIPT_SPEECH_TIMEOUT_SECONDS = 0.3;
+
 function whisperCostCents(durationSeconds: number): number {
   return Math.ceil((durationSeconds / 60) * 0.6);
 }
@@ -92,8 +95,9 @@ async function decodeToOmiAsrPcm(localPath: string): Promise<Buffer> {
 }
 
 /**
- * The in-house OmiASR streaming recogniser, with the call agent's settings on 8 kHz audio. It times
- * whole utterances found by its own voice activity detection, not words.
+ * The in-house OmiASR streaming recogniser on 8 kHz audio, with the call agent's settings except a
+ * 0.3 s speech endpoint so utterances break at sentence pauses. It times whole utterances found by
+ * its own voice activity detection, not words.
  */
 export function createOmiAsrRecognizer(config: OmiAsrConfig): SpeechRecognizer {
   return {
@@ -103,7 +107,9 @@ export function createOmiAsrRecognizer(config: OmiAsrConfig): SpeechRecognizer {
     async recognize(localPath) {
       const pcm = await decodeToOmiAsrPcm(localPath);
       const audioSeconds = pcm.length / OMIASR_BYTES_PER_SECOND;
-      const replies = await recognizeOmiAsrPcm(config, pcm, `lms_transcript_${randomUUID()}`);
+      const replies = await recognizeOmiAsrPcm(config, pcm, `lms_transcript_${randomUUID()}`, {
+        speechTimeoutSeconds: TRANSCRIPT_SPEECH_TIMEOUT_SECONDS
+      });
       const segments = omiAsrRepliesToSegments(replies, audioSeconds);
       const text = segments.map((segment) => segment.text).join(' ');
 
@@ -113,10 +119,10 @@ export function createOmiAsrRecognizer(config: OmiAsrConfig): SpeechRecognizer {
   };
 }
 
-/** OmiASR when `OMIASR_ADDR` and `OMIASR_TOKEN` are set, else Whisper when `OPENAI_API_KEY` is, else null. */
+/** OmiASR when `OMIASR_ADDR` is set (`OMIASR_TOKEN` optional), else Whisper when `OPENAI_API_KEY` is, else null. */
 export function resolveSpeechRecognizer(config: typeof env = env): SpeechRecognizer | null {
-  if (config.OMIASR_ADDR && config.OMIASR_TOKEN) {
-    return createOmiAsrRecognizer({ address: config.OMIASR_ADDR, token: config.OMIASR_TOKEN });
+  if (config.OMIASR_ADDR) {
+    return createOmiAsrRecognizer({ address: config.OMIASR_ADDR, token: config.OMIASR_TOKEN ?? '' });
   }
 
   if (config.OPENAI_API_KEY) {

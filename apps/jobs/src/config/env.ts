@@ -50,7 +50,7 @@ const envSchema = z.object({
   /** Optional OpenAI key — transcribe-audio falls back to Whisper with it when OmiASR is not configured. */
   OPENAI_API_KEY: z.string().optional(),
 
-  /** In-house OmiASR gRPC address (host:port); with OMIASR_TOKEN it is the transcribe-audio recogniser. */
+  /** In-house OmiASR gRPC address (host:port); when set it is the transcribe-audio recogniser. OMIASR_TOKEN is optional. */
   OMIASR_ADDR: z.string().optional(),
   OMIASR_TOKEN: z.string().optional(),
 

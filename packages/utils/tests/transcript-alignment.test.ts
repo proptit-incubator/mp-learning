@@ -200,6 +200,32 @@ describe('segmentsToWordTimings', () => {
     expect(segments[0].start).toBeCloseTo(0.05);
     expect(segments[1].start).toBeCloseTo(2.85);
   });
+  it('keeps sentence cues ordered inside one long utterance that spans several sentences', () => {
+    const script =
+      'Chào mừng bạn. Hôm nay chúng ta học về MPT. Công ty có ba nhóm giải pháp. Thứ nhất là AI Contact Center.';
+    const words = segmentsToWordTimings([
+      { start: 0, end: 1.6, text: 'chào mừng bạn' },
+      {
+        start: 1.6,
+        end: 16,
+        text: 'hôm nay chúng ta học về mờ bê tê công ty có ba nhóm giải pháp thứ nhất là ai con tách senter'
+      }
+    ]);
+
+    const { segments } = alignScriptToWords(script, words);
+
+    expect(segments.map((segment) => segment.text)).toEqual([
+      'Chào mừng bạn.',
+      'Hôm nay chúng ta học về MPT.',
+      'Công ty có ba nhóm giải pháp.',
+      'Thứ nhất là AI Contact Center.'
+    ]);
+    for (let index = 1; index < segments.length; index++) {
+      expect(segments[index].start).toBeGreaterThan(segments[index - 1].start);
+    }
+    expect(segments[1].start).toBeGreaterThanOrEqual(1.4);
+    expect(segments.at(-1)!.end).toBeLessThanOrEqual(16.5);
+  });
 });
 
 describe('transcript source', () => {

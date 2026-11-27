@@ -143,8 +143,9 @@ const envSchema = z.object({
   /** Text-to-speech WebSocket that voices the AI customer, e.g. ws://host:8765. Unset keeps the customer silent. */
   TTS_URL: z.string().optional(),
   TTS_TOKEN: z.string().optional(),
-  /** In-house OmiASR gRPC address (host:port), the call agent's speech recogniser. With OMIASR_TOKEN it serves video transcripts and practice calls. */
+  /** In-house OmiASR gRPC address (host:port), the call agent's speech recogniser. Set, it serves video transcripts and practice calls. */
   OMIASR_ADDR: z.string().optional(),
+  /** Optional OmiASR token; sent empty when unset. */
   OMIASR_TOKEN: z.string().optional(),
   /** Voice used when a scenario does not pick one (default vannt). */
   TTS_VOICE_ID: z

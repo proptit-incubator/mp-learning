@@ -32,8 +32,15 @@ describe('practice speech-to-text engine', () => {
     expect(isSpeechToTextConfigured()).toBe(true);
   });
 
-  it('falls back to Soniox when OmiASR is not fully configured', () => {
+  it('uses OmiASR without a token, since the server may need none', () => {
     env.OMIASR_ADDR = 'asr.internal:9000';
+    env.SONIOX_API_KEY = 'soniox-key';
+
+    expect(createSpeechToTextStream('CSKH', callbacks)).toBeInstanceOf(OmiAsrSpeechStream);
+  });
+
+  it('falls back to Soniox when OmiASR has no address', () => {
+    env.OMIASR_TOKEN = 'token';
     env.SONIOX_API_KEY = 'soniox-key';
 
     expect(createSpeechToTextStream('CSKH', callbacks)).toBeInstanceOf(SonioxStream);

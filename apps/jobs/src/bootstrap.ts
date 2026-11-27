@@ -17,7 +17,7 @@ log.info('worker-bootstrap', {
   nodeEnv: env.NODE_ENV,
   pid: process.pid,
   hasOpenAi: Boolean(env.OPENAI_API_KEY),
-  hasOmiAsr: Boolean(env.OMIASR_ADDR && env.OMIASR_TOKEN)
+  hasOmiAsr: Boolean(env.OMIASR_ADDR)
 });
 
 process.on('uncaughtException', (error) => {

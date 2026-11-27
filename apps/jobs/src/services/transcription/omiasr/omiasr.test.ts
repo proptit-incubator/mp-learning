@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import { decodeTextReply, encodeVoiceRequest, type OmiAsrReply } from '@cio/core/services/speech/omiasr-codec';
+import { omiAsrRequestEntries } from '@cio/core/services/speech/omiasr';
+
 import { omiAsrRepliesToSegments } from './segments';
 
 function varint(value: number): number[] {
@@ -131,5 +133,25 @@ describe('omiAsrRepliesToSegments', () => {
     expect(omiAsrRepliesToSegments([reply('xin chào', true, 4, 3)], 5)).toEqual([
       { start: 4, end: 5, text: 'xin chào' }
     ]);
+  });
+});
+
+describe('omiAsrRequestEntries', () => {
+  it("keeps the call agent's settings and only varies the speech endpoint", () => {
+    const callAgent = Object.fromEntries(omiAsrRequestEntries('', 'req-1'));
+    const transcript = Object.fromEntries(omiAsrRequestEntries('', 'req-1', 0.3));
+
+    expect(callAgent).toEqual({
+      channels: '1',
+      rate: '8000',
+      format: 'S16LE',
+      'single-sentence': 'False',
+      token: '',
+      id: 'req-1',
+      silence_timeout: '60',
+      speech_timeout: '1',
+      speech_max: '70'
+    });
+    expect(transcript).toEqual({ ...callAgent, speech_timeout: '0.3' });
   });
 });

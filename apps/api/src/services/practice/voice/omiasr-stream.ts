@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 
 import type { OmiAsrConfig } from '@cio/core/config/omiasr';
 import {
+  CALL_AGENT_SPEECH_TIMEOUT_SECONDS,
   openOmiAsrStream,
   type OmiAsrReply,
   type OmiAsrStream,
@@ -31,10 +32,12 @@ export class OmiAsrSpeechStream implements SpeechToTextStream {
   ) {}
 
   start() {
-    this.stream = this.open(this.config, `lms_practice_${randomUUID()}`, {
-      onReply: (reply) => this.handleReply(reply),
-      onClose: (error) => this.handleClose(error)
-    });
+    this.stream = this.open(
+      this.config,
+      `lms_practice_${randomUUID()}`,
+      { onReply: (reply) => this.handleReply(reply), onClose: (error) => this.handleClose(error) },
+      { speechTimeoutSeconds: CALL_AGENT_SPEECH_TIMEOUT_SECONDS }
+    );
   }
 
   sendAudio(chunk: Buffer) {
