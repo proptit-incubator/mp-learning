@@ -147,16 +147,18 @@ export async function listTeamPracticeFollowUp(
               completedReviewed: sql<boolean | null>`case when ${comparableCalls} then ${completedHasReview} end`.as(
                 'completed_reviewed'
               ),
-              sourceReviewScore: sql<number | null>`case when ${comparableReviews} then ${sourceCall.reviewScore} end`.as(
-                'source_review_score'
-              ),
-              completedReviewScore: sql<number | null>`case when ${comparableReviews} then ${completedCall.reviewScore} end`.as(
-                'completed_review_score'
-              ),
-              sourceReviewChecklist: sql<TPracticeReviewChecklistItem[] | null>`case when ${comparableReviews} then ${sourceCall.reviewChecklist} end`.as(
-                'source_review_checklist'
-              ),
-              completedReviewChecklist: sql<TPracticeReviewChecklistItem[] | null>`case when ${comparableReviews} then ${completedCall.reviewChecklist} end`.as(
+              sourceReviewScore: sql<
+                number | null
+              >`case when ${comparableReviews} then ${sourceCall.reviewScore} end`.as('source_review_score'),
+              completedReviewScore: sql<
+                number | null
+              >`case when ${comparableReviews} then ${completedCall.reviewScore} end`.as('completed_review_score'),
+              sourceReviewChecklist: sql<
+                TPracticeReviewChecklistItem[] | null
+              >`case when ${comparableReviews} then ${sourceCall.reviewChecklist} end`.as('source_review_checklist'),
+              completedReviewChecklist: sql<
+                TPracticeReviewChecklistItem[] | null
+              >`case when ${comparableReviews} then ${completedCall.reviewChecklist} end`.as(
                 'completed_review_checklist'
               ),
               status: assignmentStatus.as('assignment_status')
@@ -344,9 +346,14 @@ export async function deletePracticeAssignment(assignmentId: string) {
 }
 
 /** Closes the person's open assignment of the scenario with the call that passed it. */
-export async function completePracticeAssignment(scenarioId: string, profileId: string, callId: string) {
+export async function completePracticeAssignment(
+  scenarioId: string,
+  profileId: string,
+  callId: string,
+  client: DbOrTxClient = db
+) {
   const { practiceAssignment, practiceCall } = schema;
-  const passingCall = db
+  const passingCall = client
     .select({ id: practiceCall.id })
     .from(practiceCall)
     .where(
@@ -364,7 +371,7 @@ export async function completePracticeAssignment(scenarioId: string, profileId: 
       )
     );
 
-  await db
+  await client
     .update(practiceAssignment)
     .set({ completedAt: new Date().toISOString(), completedCallId: callId })
     .where(

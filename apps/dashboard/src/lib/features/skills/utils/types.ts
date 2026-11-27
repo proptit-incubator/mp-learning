@@ -46,6 +46,8 @@ export interface SkillDraft {
   category: string;
   icon: string;
   description: string;
+  aliases?: string[];
+  status?: 'DRAFT' | 'ACTIVE';
   levelDescriptors: string[];
 }
 

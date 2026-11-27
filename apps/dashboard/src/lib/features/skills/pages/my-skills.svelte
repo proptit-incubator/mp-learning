@@ -6,6 +6,7 @@
   import { Empty } from '@cio/ui/custom/empty';
   import TargetIcon from '@lucide/svelte/icons/target';
   import HistoryIcon from '@lucide/svelte/icons/history';
+  import SparklesIcon from '@lucide/svelte/icons/sparkles';
 
   import { currentOrg } from '$lib/utils/store/org';
   import { profile as signedInProfile } from '$lib/utils/store/user';
@@ -27,6 +28,8 @@
   let planError = $state('skills.plan.load_failed');
   let pendingSkillId = $state<string | null>(null);
   let savingTargetDate = $state(false);
+  const nextSkill = $derived(profile?.recommendations[0]);
+  const nextEntry = $derived(profile?.skills.find((entry) => entry.skill.id === nextSkill?.skillId));
 
   $effect(() => {
     const organizationId = $currentOrg.id;
@@ -127,6 +130,9 @@
       <Page.Subtitle>{$t('skills.my.subtitle')}</Page.Subtitle>
     </Page.HeaderContent>
     {#if loaded && profile && loadedOrgId === $currentOrg.id && loadedActorId === $signedInProfile.id}
+      {#if profile.learningPilot}
+        <Button href="/lms/coach" class="min-h-11">{$t('learning_coach.title')}</Button>
+      {/if}
       <Button href="/lms/skills/history" variant="outline" class="min-h-11" testId="my-skills-assessment-history">
         <HistoryIcon aria-hidden="true" />{$t('skills.assessment_history.title')}
       </Button>
@@ -145,6 +151,32 @@
       {:else}
         {#key `${$currentOrg.id}:${$signedInProfile.id}`}
           <div class="space-y-6">
+            {#if profile.learningPilot && nextSkill && nextEntry}
+              <section class="ui:bg-primary/5 ui:border-primary/20 flex flex-col gap-4 rounded-2xl border p-5 sm:flex-row sm:items-start">
+                <span class="ui:bg-primary/10 ui:text-primary grid size-11 shrink-0 place-items-center rounded-xl">
+                  <SparklesIcon class="size-5" aria-hidden="true" />
+                </span>
+                <div class="min-w-0 flex-1">
+                  <p class="ui:text-muted-foreground text-xs font-medium">{$t('learning_coach.priority')}</p>
+                  <h2 class="mt-1 text-lg font-semibold">{nextEntry.skill.name}</h2>
+                  {#if nextEntry.skill.description}
+                    <p class="ui:text-muted-foreground mt-1 text-sm leading-relaxed">{nextEntry.skill.description}</p>
+                  {/if}
+                  <div class="mt-4 flex flex-wrap gap-2">
+                    {#if nextSkill.scenarios[0]}
+                      <Button href={`/lms/practice/${nextSkill.scenarios[0].id}`} size="sm">
+                        {$t('learning_coach.find_practice')}
+                      </Button>
+                    {:else if nextSkill.courses[0]}
+                      <Button href={`/lms/explore/${nextSkill.courses[0].id}`} size="sm">{$t('learning_coach.open_course')}</Button>
+                    {/if}
+                    <Button href={`/lms/coach?skill=${nextSkill.skillId}`} variant="outline" size="sm">
+                      {$t('learning_coach.open_for_skill')}
+                    </Button>
+                  </div>
+                </div>
+              </section>
+            {/if}
             <PersonalSkillPlanCard
               {profile}
               {plan}

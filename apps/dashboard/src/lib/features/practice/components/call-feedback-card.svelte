@@ -16,9 +16,10 @@
   interface Props {
     call: PracticeCallDetail;
     onUpdated?: (call: PracticeCallDetail) => void;
+    onEvidence?: (turnIndex: number) => void;
   }
 
-  let { call, onUpdated }: Props = $props();
+  let { call, onUpdated, onEvidence }: Props = $props();
 
   async function regrade() {
     const updated = await practiceApi.regradeCall(call.id);
@@ -28,7 +29,8 @@
   const feedback = $derived(call.feedback);
   const agentSpoke = $derived(call.transcript.some((turn) => turn.speaker === 'agent'));
   const skillGrades = $derived(new Map((call.feedback?.skills ?? []).map((grade) => [grade.skillId, grade])));
-  const gradedBySkills = $derived(call.skills.length > 0 && skillGrades.size > 0);
+  const gradedBySkills = $derived(call.skills.length > 0 && call.feedback?.skills !== undefined);
+  const criticalFindings = $derived(call.feedback?.criticalFindings ?? []);
 </script>
 
 <section class="ui:bg-card rounded-2xl border p-5" data-testid="practice-feedback">
@@ -72,20 +74,57 @@
         <CircleDashedIcon class="size-7 shrink-0 text-amber-600" />
       {/if}
       <div class="min-w-0 flex-1">
-        <p class="font-semibold">{$t(call.passed ? 'practice.result.passed' : 'practice.result.not_passed')}</p>
-        {#if gradedBySkills}
+        <p class="font-semibold">
+          {$t(
+            feedback.qaOutcome
+              ? feedback.qaOutcome === 'PASSED'
+                ? 'learning_coach.qa_passed'
+                : 'learning_coach.qa_failed'
+              : criticalFindings.length
+                ? 'learning_coach.qa_required'
+                : feedback.insufficientEvidence
+                  ? 'learning_coach.insufficient_evidence'
+                  : call.passed
+                    ? 'practice.result.passed'
+                    : 'practice.result.not_passed'
+          )}
+        </p>
+        {#if gradedBySkills && !feedback.insufficientEvidence && !criticalFindings.length}
           <p class="ui:text-muted-foreground text-xs">
             {$t('practice.result.rule', { level: $t(skillLevelKey(call.passLevel)) })}
           </p>
         {/if}
       </div>
-      <p class="shrink-0 text-2xl font-bold tabular-nums {scoreToneClass(feedback.score)}">
-        {feedback.score}<span class="ui:text-muted-foreground text-sm font-medium"
-          >{$t('practice.feedback.score_suffix')}</span
-        >
-      </p>
+      {#if !feedback.insufficientEvidence && !criticalFindings.length}
+        <p class="shrink-0 text-2xl font-bold tabular-nums {scoreToneClass(feedback.score)}">
+          {feedback.score}<span class="ui:text-muted-foreground text-sm font-medium"
+            >{$t('practice.feedback.score_suffix')}</span
+          >
+        </p>
+      {/if}
     </div>
     <p class="mt-3 text-sm leading-relaxed">{feedback.summary}</p>
+    {#if criticalFindings.length}
+      <ul class="ui:bg-muted/50 mt-3 space-y-3 rounded-lg px-3 py-3 text-sm">
+        {#each criticalFindings as finding, index (index)}
+          <li>
+            <p class="font-medium">{finding.rule}</p>
+            <p class="mt-1 text-xs italic">“{finding.evidence}”</p>
+            {#if onEvidence}
+              <Button class="mt-2" size="sm" variant="outline" onclick={() => onEvidence?.(finding.evidenceTurnIndex)}>
+                {$t('learning_coach.view_evidence')}
+              </Button>
+            {/if}
+          </li>
+        {/each}
+      </ul>
+    {/if}
+    {#if feedback.gradingRevision}
+      <details class="ui:text-muted-foreground mt-2 text-xs">
+        <summary class="cursor-pointer">{$t('learning_coach.grading_revision')}</summary>
+        <code class="mt-1 block break-all">{feedback.gradingRevision}</code>
+      </details>
+    {/if}
 
     {#if gradedBySkills}
       <p class="mt-5 text-xs font-semibold tracking-wide uppercase">{$t('skills.call.title')}</p>
@@ -108,6 +147,22 @@
             {/if}
             {#if grade?.evidence}
               <p class="mt-2 border-l-2 pl-2 text-xs italic">“{grade.evidence}”</p>
+              {#if grade.evidenceTurnIndex !== undefined && onEvidence}
+                {@const turnIndex = grade.evidenceTurnIndex}
+                <Button class="mt-2" size="sm" variant="outline" onclick={() => onEvidence?.(turnIndex)}>
+                  {$t('learning_coach.view_evidence')}
+                </Button>
+              {/if}
+              {#if call.coachAvailable}
+                <Button
+                  class="mt-2"
+                  size="sm"
+                  variant="outline"
+                  href={`/lms/coach?call=${call.id}&skill=${skill.skillId}`}
+                >
+                  {$t('learning_coach.rehearse_evidence')}
+                </Button>
+              {/if}
             {/if}
             {#if grade?.comment}
               <p class="mt-1.5 text-xs">{grade.comment}</p>

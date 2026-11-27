@@ -137,16 +137,21 @@
           <h1 class="text-xl font-semibold">{$t('practice.catalog.title')}</h1>
           <p class="ui:text-muted-foreground mt-1 text-sm">{$t('practice.catalog.subtitle')}</p>
         </div>
-        <Button
-          href="/lms/practice/coaching-feedback"
-          variant="outline"
-          size="sm"
-          class="min-h-11"
-          testId="practice-coaching-feedback"
-        >
-          <MessageSquareQuoteIcon aria-hidden="true" />
-          {$t('practice.coaching_feedback.title')}
-        </Button>
+        <div class="flex flex-wrap gap-2">
+          {#if home?.learningPilot}
+            <Button href="/lms/coach" size="sm" class="min-h-11">{$t('learning_coach.title')}</Button>
+          {/if}
+          <Button
+            href="/lms/practice/coaching-feedback"
+            variant="outline"
+            size="sm"
+            class="min-h-11"
+            testId="practice-coaching-feedback"
+          >
+            <MessageSquareQuoteIcon aria-hidden="true" />
+            {$t('practice.coaching_feedback.title')}
+          </Button>
+        </div>
       </div>
       {#if aiUnavailable}
         <Alert.Root variant="warning" class="mt-4">

@@ -52,6 +52,7 @@ import { learningInstance } from '@api/middlewares/learning-instance';
 import { publicApiRouter } from '@api/routes/public-api';
 import { practiceRouter } from '@api/routes/practice';
 import { skillsRouter } from '@api/routes/skills';
+import { coachRouter } from '@api/routes/coach';
 
 // Create Hono app with chaining for RPC support
 export const app = new Hono()
@@ -302,6 +303,7 @@ export const app = new Hono()
   .route('/agent', agentRouter)
   .route('/practice', practiceRouter)
   .route('/skills', skillsRouter)
+  .route('/coach', coachRouter)
 
   // Error handling
   .onError((err, c) => {

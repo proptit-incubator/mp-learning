@@ -29,6 +29,7 @@ export const ZPracticeScenarioCreate = z.object({
   tip: z.string().trim().max(500).default(''),
   openingLine: z.string().trim().max(500).default(''),
   evaluationCriteria: z.string().trim().max(2000).default(''),
+  criticalErrors: z.string().trim().max(1000).optional(),
   voiceId: z.string().trim().max(64).nullable().default(null),
   isPublished: z.boolean().default(true),
   skillIds: z.array(z.uuid()).max(SKILL_MAX_PER_SCENARIO).default([])
@@ -84,6 +85,7 @@ export const ZPracticeScenarioUpdate = z
     tip: z.string().trim().max(500).optional(),
     openingLine: z.string().trim().max(500).optional(),
     evaluationCriteria: z.string().trim().max(2000).optional(),
+    criticalErrors: z.string().trim().max(1000).optional(),
     voiceId: z.string().trim().max(64).nullable().optional(),
     isPublished: z.boolean().optional(),
     skillIds: z.array(z.uuid()).max(SKILL_MAX_PER_SCENARIO).optional()
@@ -125,6 +127,7 @@ export type TPracticeReviewChecklistItem = z.infer<typeof ZPracticeReviewCheckli
 export const ZPracticeCallReview = z.object({
   score: z.number().int().min(0).max(100).nullable(),
   comment: z.string().trim().max(2000),
+  qaOutcome: z.enum(['PASSED', 'FAILED']).optional(),
   playbackSeconds: z.number().int().min(0).nullable().optional(),
   checklist: z.array(ZPracticeReviewChecklistItem).min(1).max(PRACTICE_REVIEW_CHECKLIST_LIMIT).optional(),
   skillLevels: z.array(ZPracticeSkillLevelInput).max(SKILL_MAX_PER_SCENARIO).default([])
@@ -150,7 +153,10 @@ const ZPracticeResultsPageQuery = z.object({
 
 export const ZPracticePendingResultsQuery = ZPracticeResultsPageQuery.extend({
   scenarioId: z.uuid().optional(),
-  waiting48h: z.enum(['true', 'false']).optional().transform((value) => value === 'true')
+  waiting48h: z
+    .enum(['true', 'false'])
+    .optional()
+    .transform((value) => value === 'true')
 });
 export type TPracticePendingResultsQuery = z.infer<typeof ZPracticePendingResultsQuery>;
 
@@ -182,7 +188,30 @@ export const ZPracticeFeedback = z.object({
 export type TPracticeFeedback = z.infer<typeof ZPracticeFeedback> & {
   skills?: TPracticeSkillAssessment[];
   passed?: boolean;
+  gradingRevision?: string;
+  insufficientEvidence?: boolean;
+  criticalFindings?: { rule: string; evidenceTurnIndex: number; evidence: string }[];
+  qaOutcome?: 'PASSED' | 'FAILED';
 };
+
+export const ZCoachDefinition = z.object({
+  name: z.string().trim().min(1).max(100),
+  guidance: z.string().trim().max(2000),
+  sources: z
+    .array(
+      z.object({
+        courseId: z.uuid(),
+        excerpt: z.string().trim().min(1).max(3000)
+      })
+    )
+    .max(20)
+});
+export type TCoachDefinition = z.infer<typeof ZCoachDefinition>;
+
+export const ZCoachStudioSave = ZCoachDefinition.extend({
+  revision: z.number().int().nonnegative(),
+  publish: z.boolean()
+});
 
 export const PRACTICE_ASSIGNMENT_MAX_PEOPLE = 500;
 

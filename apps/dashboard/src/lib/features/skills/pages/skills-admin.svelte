@@ -63,7 +63,7 @@
 
   const allSkills = $derived(skillsApi.skills ?? []);
   const activeSkills = $derived(allSkills.filter((skill) => skill.status === 'ACTIVE'));
-  const archivedCount = $derived(allSkills.length - activeSkills.length);
+  const archivedCount = $derived(allSkills.filter((skill) => skill.status === 'ARCHIVED').length);
   const skillById = $derived(new Map(allSkills.map((skill) => [skill.id, skill])));
   const usage = $derived.by(() => {
     const counts = new Map<string, SkillUsage>();
@@ -93,8 +93,8 @@
     const term = foldVietnamese(search.trim());
     const visible = allSkills.filter(
       (skill) =>
-        (showArchived || skill.status === 'ACTIVE') &&
-        (!term || foldVietnamese(`${skill.name} ${skill.category} ${skill.description}`).includes(term))
+        (showArchived || skill.status !== 'ARCHIVED') &&
+        (!term || foldVietnamese([skill.name, skill.category, skill.description, ...(skill.aliases ?? [])].join(' ')).includes(term))
     );
     const byCategory = new Map<string, Skill[]>();
     for (const skill of visible) {
@@ -272,6 +272,9 @@
                       <button type="button" class="min-w-0 flex-1 basis-72 text-left" onclick={() => viewSkill(skill)}>
                         <span class="block font-medium hover:underline">
                           {skill.name}
+                          {#if skill.status === 'DRAFT'}
+                            <span class="ui:bg-muted ml-1 rounded px-1.5 py-0.5 text-[11px] font-normal">{$t('learning_coach.skill_draft')}</span>
+                          {/if}
                           {#if skill.status === 'ARCHIVED'}
                             <span class="ui:bg-muted ml-1 rounded px-1.5 py-0.5 text-[11px] font-normal"
                               >{$t('skills.library.archived')}</span
@@ -313,9 +316,10 @@
                           </DropdownMenu.Item>
                           <DropdownMenu.Item onclick={() => openSkill(skill)}>{$t('skills.actions.edit')}</DropdownMenu.Item>
                           <DropdownMenu.Item
+                            disabled={skill.status === 'DRAFT' && described < 4}
                             onclick={() => skillsApi.setSkillArchived(skill.id, skill.status === 'ACTIVE')}
                           >
-                            {$t(skill.status === 'ACTIVE' ? 'skills.library.archive' : 'skills.library.restore')}
+                            {$t(skill.status === 'DRAFT' ? 'learning_coach.publish_skill' : skill.status === 'ACTIVE' ? 'skills.library.archive' : 'skills.library.restore')}
                           </DropdownMenu.Item>
                         </DropdownMenu.Content>
                       </DropdownMenu.Root>

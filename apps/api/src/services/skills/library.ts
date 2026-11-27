@@ -40,6 +40,14 @@ export async function createOrganizationSkill(orgId: string, actorId: string, da
 export async function updateOrganizationSkill(orgId: string, skillId: string, data: TSkillUpdate) {
   if (data.name && (await isSkillNameTaken(orgId, data.name, skillId))) nameTaken();
 
+  if (data.status === 'ACTIVE') {
+    const current = await getOrganizationSkill(orgId, skillId);
+    const descriptors = data.levelDescriptors ?? current.levelDescriptors;
+    if (current.status === 'DRAFT' && (descriptors.length !== 4 || descriptors.some((text) => !text.trim()))) {
+      throw new AppError('Describe all four skill levels before publishing', ErrorCodes.VALIDATION_ERROR, 400, 'levelDescriptors');
+    }
+  }
+
   const skill = await updateSkill(orgId, skillId, data);
   if (!skill) throw new AppError('Skill not found', ErrorCodes.SKILL_NOT_FOUND, 404);
 

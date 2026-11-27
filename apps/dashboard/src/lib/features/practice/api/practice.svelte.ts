@@ -92,7 +92,14 @@ class PracticeApi extends BaseApiWithErrors {
         this.home = response.data;
       },
       onError: () => {
-        this.home = { jobRole: null, skills: [], assignments: [], recommendations: [], scenarios: [] };
+        this.home = {
+          jobRole: null,
+          skills: [],
+          assignments: [],
+          recommendations: [],
+          scenarios: [],
+          learningPilot: false
+        };
         snackbar.error('practice.errors.load_failed');
       }
     });

@@ -39,6 +39,7 @@
     ScenarioFormDialog
   } from '$features/practice/components';
   import PracticeResults from '$features/practice/components/practice-results.svelte';
+  import CoachStudio from '$features/coach/components/coach-studio.svelte';
   import { scenarioToDraft, scoreToneClass } from '$features/practice/utils/practice-utils';
   import { DEFAULT_SCENARIO_LIBRARY_FILTERS, filterScenarioLibrary } from '$features/practice/utils/scenario-library';
   import {
@@ -192,7 +193,11 @@
     void practiceApi.updateScenario(scenario.id, { isPublished }, successKey);
   }
 
-  function updateResultsSelection(mode: PracticeResultsMode | null, pendingPage = 1, filters: PracticeResultsFilters = {}) {
+  function updateResultsSelection(
+    mode: PracticeResultsMode | null,
+    pendingPage = 1,
+    filters: PracticeResultsFilters = {}
+  ) {
     const url = new URL(page.url);
     for (const key of PRACTICE_RESULTS_QUERY_KEYS) url.searchParams.delete(key);
     if (mode) {
@@ -209,7 +214,11 @@
   function selectTab(value: string) {
     activeTab = value;
     if (value === 'results') {
-      updateResultsSelection(resultsSelection?.mode ?? 'pending', resultsSelection?.page ?? 1, resultsSelection?.filters);
+      updateResultsSelection(
+        resultsSelection?.mode ?? 'pending',
+        resultsSelection?.page ?? 1,
+        resultsSelection?.filters
+      );
     } else updateResultsSelection(null);
   }
 </script>
@@ -246,6 +255,7 @@
           <UnderlineTabs.Trigger value="scenarios">{$t('practice.admin.tabs.scenarios')}</UnderlineTabs.Trigger>
           <UnderlineTabs.Trigger value="results">{$t('practice.admin.tabs.results')}</UnderlineTabs.Trigger>
           <UnderlineTabs.Trigger value="stats">{$t('practice.admin.tabs.stats')}</UnderlineTabs.Trigger>
+          <UnderlineTabs.Trigger value="coach">{$t('learning_coach.studio_title')}</UnderlineTabs.Trigger>
         </UnderlineTabs.List>
 
         <UnderlineTabs.Content value="scenarios" class="mt-4 min-w-0">
@@ -278,7 +288,10 @@
                   <Label for="practice-scenario-publication">{$t('practice.admin.library.publication')}</Label>
                   <Select.Root type="single" bind:value={filters.publication}>
                     <Select.Trigger id="practice-scenario-publication" class="w-full max-w-full">
-                      {$t(publicationOptions.find((option) => option.value === filters.publication)?.labelKey ?? 'practice.admin.library.all_publications')}
+                      {$t(
+                        publicationOptions.find((option) => option.value === filters.publication)?.labelKey ??
+                          'practice.admin.library.all_publications'
+                      )}
                     </Select.Trigger>
                     <Select.Content>
                       {#each publicationOptions as option (option.value)}
@@ -291,7 +304,10 @@
                   <Label for="practice-scenario-difficulty">{$t('practice.admin.table.difficulty')}</Label>
                   <Select.Root type="single" bind:value={filters.difficulty}>
                     <Select.Trigger id="practice-scenario-difficulty" class="w-full max-w-full">
-                      {$t(difficultyOptions.find((option) => option.value === filters.difficulty)?.labelKey ?? 'practice.admin.library.all_difficulties')}
+                      {$t(
+                        difficultyOptions.find((option) => option.value === filters.difficulty)?.labelKey ??
+                          'practice.admin.library.all_difficulties'
+                      )}
                     </Select.Trigger>
                     <Select.Content>
                       {#each difficultyOptions as option (option.value)}
@@ -316,10 +332,23 @@
                 </div>
               </div>
               <div class="flex flex-wrap items-center justify-between gap-2">
-                <p class="ui:text-muted-foreground text-sm tabular-nums" role="status" data-testid="practice-scenario-count">
-                  {$t('practice.admin.library.count', { count: visibleScenarios.length, total: managedScenarios.length })}
+                <p
+                  class="ui:text-muted-foreground text-sm tabular-nums"
+                  role="status"
+                  data-testid="practice-scenario-count"
+                >
+                  {$t('practice.admin.library.count', {
+                    count: visibleScenarios.length,
+                    total: managedScenarios.length
+                  })}
                 </p>
-                <Button variant="outline" size="sm" onclick={resetFilters} disabled={!hasFilters} testId="practice-scenario-reset">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onclick={resetFilters}
+                  disabled={!hasFilters}
+                  testId="practice-scenario-reset"
+                >
                   {$t('practice.admin.library.reset')}
                 </Button>
               </div>
@@ -465,6 +494,11 @@
         <UnderlineTabs.Content value="stats" class="mt-4">
           {#if activeTab === 'stats'}
             <PracticeStatsOverview />
+          {/if}
+        </UnderlineTabs.Content>
+        <UnderlineTabs.Content value="coach" class="mt-4 min-w-0">
+          {#if activeTab === 'coach' && $currentOrg.id}
+            {#key $currentOrg.id}<CoachStudio />{/key}
           {/if}
         </UnderlineTabs.Content>
       </UnderlineTabs.Root>

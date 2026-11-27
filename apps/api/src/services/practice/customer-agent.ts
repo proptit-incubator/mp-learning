@@ -129,7 +129,9 @@ const DEFAULT_CRITERIA = `- Chào hỏi và xác nhận thông tin khách hàng
 
 const SKILL_LEVEL_NAMES = ['Đang học', 'Cơ bản', 'Thành thạo', 'Xuất sắc'];
 
-function formatSkillRubric(skills: TSkill[]): string {
+type RubricSkill = Pick<TSkill, 'id' | 'name' | 'description' | 'levelDescriptors'>;
+
+function formatSkillRubric(skills: RubricSkill[]): string {
   return skills
     .map((skill) => {
       const levels = SKILL_LEVEL_NAMES.map(
@@ -147,10 +149,19 @@ const ZFeedbackNarrative = z.object({
   improvements: z.array(z.string()).max(3).describe('Điểm cần cải thiện, mỗi ý một câu')
 });
 
-function skillGradingSchema(skills: TSkill[]) {
+function skillGradingSchema(skills: RubricSkill[], criticalRules: string[]) {
   const skillIds = skills.map((skill) => skill.id) as [string, ...string[]];
 
   return ZFeedbackNarrative.extend({
+    criticalFindings: z
+      .array(
+        z.object({
+          ruleIndex: z.number().int().min(1).max(Math.max(1, criticalRules.length)),
+          evidence: z.string()
+        })
+      )
+      .max(5)
+      .describe('Chỉ ghi lỗi nghiêm trọng có trích dẫn nguyên văn từ lời nhân viên. Không có lỗi thì trả mảng rỗng.'),
     skills: z
       .array(
         z.object({
@@ -168,7 +179,7 @@ function skillGradingSchema(skills: TSkill[]) {
 }
 
 /** Keeps one grade per assessed skill, in case the model repeats or invents one. */
-function keepAssessedSkills(skills: TSkill[], grades: NonNullable<TPracticeFeedback['skills']>) {
+function keepAssessedSkills(skills: RubricSkill[], grades: NonNullable<TPracticeFeedback['skills']>) {
   const assessed = new Set(skills.map((skill) => skill.id));
   const seen = new Set<string>();
 
@@ -177,6 +188,25 @@ function keepAssessedSkills(skills: TSkill[], grades: NonNullable<TPracticeFeedb
     seen.add(grade.skillId);
 
     return true;
+  });
+}
+
+function normalizeEvidence(text: string) {
+  return text
+    .normalize('NFC')
+    .toLowerCase()
+    .replace(/[\p{P}\s]+/gu, ' ')
+    .trim();
+}
+
+export function findPracticeEvidenceTurn(evidence: string, transcript: TPracticeTurn[]) {
+  const quote = normalizeEvidence(evidence);
+  if (!quote) return -1;
+
+  return transcript.findIndex((turn) => {
+    if (turn.speaker !== 'agent') return false;
+
+    return ` ${normalizeEvidence(turn.text)} `.includes(` ${quote} `);
   });
 }
 
@@ -193,39 +223,55 @@ async function evaluateBySkills(
   scenario: TPracticeScenario,
   transcript: TPracticeTurn[],
   modelId: VoiceCallModelId,
-  skills: TSkill[]
+  skills: RubricSkill[]
 ): Promise<TPracticeFeedback> {
   const difficulty = scenario.difficulty as TPracticeDifficulty;
+  const criticalRules = (scenario.criticalErrors ?? '')
+    .split(/\r?\n/)
+    .map((rule) => rule.trim())
+    .filter(Boolean)
+    .slice(0, 5);
+  const numberedRules = criticalRules.map((rule, index) => `${index + 1}. ${rule}`).join('\n');
   const prompt = `${scenarioSection(scenario)}
 
 ## Kỹ năng cần chấm theo mức
 Với mỗi kỹ năng, chọn mức có mô tả khớp nhất với điều nhân viên thực sự đã nói và làm trong cuộc gọi. Chỉ chọn mức cao khi có câu nói làm căn cứ. Không suy đoán điều không có trong cuộc gọi.
-${formatSkillRubric(skills)}${optionalSection('Lưu ý riêng của tình huống khi chấm', scenario.evaluationCriteria)}
+${formatSkillRubric(skills)}${optionalSection('Lưu ý riêng của tình huống khi chấm', scenario.evaluationCriteria)}${optionalSection('Lỗi nghiêm trọng cần chuyển QA', numberedRules)}
 
 ## Nội dung cuộc gọi
 ${formatTranscript(transcript)}`;
 
   const { object } = await generateObject({
     model: createPracticeModel(modelId),
-    schema: skillGradingSchema(skills),
+    schema: skillGradingSchema(skills, criticalRules),
     system: GRADER_SYSTEM_PROMPT,
     prompt,
     maxRetries: 1,
     providerOptions: PROVIDER_OPTIONS
   });
 
-  const grades = keepAssessedSkills(skills, object.skills).map((grade) => ({
-    ...grade,
-    level: capPracticeLevel(grade.level, difficulty)
-  }));
+  const grades = keepAssessedSkills(skills, object.skills).flatMap((grade) => {
+    const turnIndex = findPracticeEvidenceTurn(grade.evidence, transcript);
+    if (turnIndex < 0) return [];
+
+    return [{ ...grade, evidenceTurnIndex: turnIndex, level: capPracticeLevel(grade.level, difficulty) }];
+  });
   const result = gradePracticeSkills(
     grades.map((grade) => grade.level),
     difficulty
   );
+  const insufficientEvidence = grades.length !== skills.length;
+  const findings = object.criticalFindings.flatMap(({ ruleIndex, evidence }) => {
+    const rule = criticalRules[ruleIndex - 1];
+    const evidenceTurnIndex = findPracticeEvidenceTurn(evidence, transcript);
+    return rule && evidenceTurnIndex >= 0 ? [{ rule, evidence, evidenceTurnIndex }] : [];
+  });
 
   return {
     score: result?.score ?? 0,
-    passed: result?.passed ?? false,
+    passed: !insufficientEvidence && !findings.length && (result?.passed ?? false),
+    insufficientEvidence,
+    criticalFindings: findings,
     summary: object.summary,
     strengths: object.strengths,
     improvements: object.improvements,
@@ -242,7 +288,7 @@ export async function evaluatePracticeCall(
   scenario: TPracticeScenario,
   transcript: TPracticeTurn[],
   modelId: VoiceCallModelId,
-  skills: TSkill[] = []
+  skills: RubricSkill[] = []
 ): Promise<TPracticeFeedback> {
   if (skills.length) return evaluateBySkills(scenario, transcript, modelId, skills);
 

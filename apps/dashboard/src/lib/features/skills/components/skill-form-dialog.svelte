@@ -6,6 +6,7 @@
   import { Button } from '@cio/ui/base/button';
   import { InputField } from '@cio/ui/custom/input-field';
   import { TextareaField } from '@cio/ui/custom/textarea-field';
+  import { FieldDraft } from '@cio/ui/hooks/field-draft.svelte';
   import { SKILL_ICONS } from '@cio/utils/validation/skills';
   import SparklesIcon from '@lucide/svelte/icons/sparkles';
 
@@ -36,11 +37,18 @@
             category: skill.category,
             icon: skill.icon,
             description: skill.description,
+            aliases: skill.aliases ?? [],
             levelDescriptors: [...skill.levelDescriptors, '', '', '', ''].slice(0, 4)
           }
         : { name: '', category: '', icon: '', description: '', levelDescriptors: ['', '', '', ''] }
     )
   );
+  const aliases = new FieldDraft({
+    value: () => draft.aliases ?? [],
+    format: (values) => values.join('\n'),
+    parse: (value) => [...new Set(value.split(/\r?\n/).map((alias) => alias.trim()).filter(Boolean))],
+    onChange: (values) => { draft.aliases = values; }
+  });
   let jobContext = $state('');
   let isAddingCategory = $state(false);
 
@@ -76,8 +84,8 @@
     draft.levelDescriptors = result.levelDescriptors.slice(0, 4);
   }
 
-  async function handleSubmit() {
-    const saved = await skillsApi.saveSkill(skill?.id ?? null, draft);
+  async function handleSubmit(status?: 'DRAFT') {
+    const saved = await skillsApi.saveSkill(skill?.id ?? null, { ...draft, status });
     if (saved) handleOpenChange(false);
   }
 </script>
@@ -154,6 +162,13 @@
         errorMessage={skillsApi.errors.description}
         rows={2}
       />
+      <TextareaField
+        label={$t('learning_coach.skill_aliases')}
+        helperMessage={$t('learning_coach.skill_aliases_hint')}
+        bind:value={() => aliases.draft, (value) => aliases.input(value)}
+        rows={2}
+        errorMessage={skillsApi.errors.aliases}
+      />
 
       <Field.Separator />
 
@@ -184,7 +199,10 @@
 
     <Dialog.Footer>
       <Button variant="outline" onclick={() => handleOpenChange(false)}>{$t('skills.actions.cancel')}</Button>
-      <Button loading={skillsApi.isSaving} onclick={handleSubmit} testId="skill-save">{$t('skills.actions.save')}</Button>
+      {#if !skill}
+        <Button variant="secondary" disabled={skillsApi.isSaving} onclick={() => handleSubmit('DRAFT')}>{$t('learning_coach.save_draft')}</Button>
+      {/if}
+      <Button loading={skillsApi.isSaving} onclick={() => handleSubmit()} testId="skill-save">{$t('skills.actions.save')}</Button>
     </Dialog.Footer>
   </Dialog.Content>
 </Dialog.Root>

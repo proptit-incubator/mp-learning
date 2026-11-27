@@ -7,7 +7,8 @@ import * as schema from '@db/schema';
 import { db, type DbOrTxClient } from '@db/drizzle';
 import { reportingLineSql } from '@db/queries/organization/employees';
 
-export type SkillValues = Pick<TSkill, 'name' | 'category' | 'icon' | 'description' | 'levelDescriptors'>;
+export type SkillValues = Pick<TSkill, 'name' | 'category' | 'icon' | 'description' | 'levelDescriptors'> &
+  Partial<Pick<TSkill, 'aliases' | 'status'>>;
 
 export type JobRoleValues = Pick<
   TJobRole,
@@ -65,7 +66,7 @@ export async function insertSkill(orgId: string, createdBy: string, values: Skil
 export async function updateSkill(
   orgId: string,
   skillId: string,
-  values: Partial<SkillValues & { status: 'ACTIVE' | 'ARCHIVED' }>
+  values: Partial<SkillValues>
 ) {
   const [row] = await db
     .update(schema.skill)
@@ -380,7 +381,9 @@ export async function listSkillRatings(orgId: string, profileIds: string[], skil
       createdAt: schema.skillRating.createdAt,
       practiceCallId: schema.skillRating.practiceCallId,
       ratedByName: schema.profile.fullname,
-      scenarioTitle: schema.practiceScenario.title
+      scenarioTitle: schema.practiceScenario.title,
+      scenarioId: schema.practiceCall.scenarioId,
+      gradingRevision: sql<string | null>`case when ${schema.practiceCall.passed} is not null and ${schema.practiceCall.feedback}->>'qaOutcome' is null then ${schema.practiceCall.feedback}->>'gradingRevision' end`
     })
     .from(schema.skillRating)
     .leftJoin(schema.profile, eq(schema.profile.id, schema.skillRating.ratedBy))

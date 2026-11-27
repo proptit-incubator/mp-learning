@@ -4,7 +4,7 @@ export const SKILL_LEVELS = [1, 2, 3, 4] as const;
 export const SKILL_LEVEL_COUNT = SKILL_LEVELS.length;
 export const ZSkillLevel = z.number().int().min(1).max(4);
 
-export const SKILL_STATUSES = ['ACTIVE', 'ARCHIVED'] as const;
+export const SKILL_STATUSES = ['DRAFT', 'ACTIVE', 'ARCHIVED'] as const;
 export type TSkillStatus = (typeof SKILL_STATUSES)[number];
 
 /** Rating sources, strongest first: the displayed level comes from the first source that has a usable rating. */
@@ -78,6 +78,8 @@ export const ZSkillCreate = z.object({
   category: z.string().trim().max(60).default(''),
   icon: ZSkillIcon.default(''),
   description: z.string().trim().max(1000).default(''),
+  aliases: z.array(z.string().trim().min(1).max(120)).max(20).optional(),
+  status: z.enum(['DRAFT', 'ACTIVE']).optional(),
   levelDescriptors: ZLevelDescriptors.default(['', '', '', ''])
 });
 export type TSkillCreate = z.infer<typeof ZSkillCreate>;
@@ -87,6 +89,7 @@ export const ZSkillUpdate = z.object({
   category: z.string().trim().max(60).optional(),
   icon: ZSkillIcon.optional(),
   description: z.string().trim().max(1000).optional(),
+  aliases: ZSkillCreate.shape.aliases,
   levelDescriptors: ZLevelDescriptors.optional(),
   status: z.enum(SKILL_STATUSES).optional()
 });
@@ -200,6 +203,7 @@ export const ZSkillTeamQuery = z.object({
 export type TSkillTeamQuery = z.infer<typeof ZSkillTeamQuery>;
 
 export const ZPracticeSkillAssessment = z.object({
+  evidenceTurnIndex: z.number().int().nonnegative().optional(),
   skillId: z.uuid(),
   level: ZSkillLevel,
   evidence: z.string(),

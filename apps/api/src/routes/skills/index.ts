@@ -57,6 +57,7 @@ export const skillsRouter = new Hono()
     try {
       const orgId = c.req.header('cio-org-id')!;
       const { includeArchived } = c.req.valid('query');
+      if (includeArchived === 'true') await assertSkillManager(orgId, c.get('user')!.id);
       const skills = await listOrganizationSkills(orgId, includeArchived === 'true');
 
       return c.json({ success: true, data: skills }, 200);

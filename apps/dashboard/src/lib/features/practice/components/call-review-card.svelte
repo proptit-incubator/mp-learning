@@ -47,6 +47,7 @@
   let draft = $state<PracticeReviewDraft>({ score: null, comment: '' });
   let skillLevels = $state<Record<string, number | null>>({});
   let checklistSaveError = $state(false);
+  let qaOutcome = $state<'PASSED' | 'FAILED' | undefined>(undefined);
 
   const checklistChoices = [
     { mark: 'ACHIEVED', key: 'practice.review_checklist.achieved' },
@@ -102,6 +103,7 @@
   }
 
   function startEditing() {
+    qaOutcome = call.feedback?.qaOutcome;
     draft.score = review?.score ?? null;
     draft.comment = review?.comment ?? '';
     draft.playbackSeconds = undefined;
@@ -134,7 +136,8 @@
       comment: draft.comment,
       playbackSeconds: draft.playbackSeconds,
       checklist: submittedChecklist,
-      skillLevels: levels
+      skillLevels: levels,
+      qaOutcome
     });
     if (!updated) {
       checklistSaveError = submittedChecklist !== undefined;
@@ -168,6 +171,30 @@
     </div>
 
     {#if isEditing && canReview && isEnded}
+      {#if call.feedback?.criticalFindings?.length && !call.feedback.qaOutcome}
+        <div class="mt-4 space-y-2">
+          <p class="text-sm font-medium">{$t('learning_coach.qa_decision')}</p>
+          <div class="flex flex-wrap gap-2">
+            <Button
+              size="sm"
+              variant={qaOutcome === 'PASSED' ? 'default' : 'outline'}
+              aria-pressed={qaOutcome === 'PASSED'}
+              onclick={() => (qaOutcome = 'PASSED')}
+            >
+              {$t('learning_coach.qa_passed')}
+            </Button>
+            <Button
+              size="sm"
+              variant={qaOutcome === 'FAILED' ? 'default' : 'outline'}
+              aria-pressed={qaOutcome === 'FAILED'}
+              onclick={() => (qaOutcome = 'FAILED')}
+            >
+              {$t('learning_coach.qa_failed')}
+            </Button>
+          </div>
+          <p class="ui:text-muted-foreground text-xs">{$t('learning_coach.qa_decision_hint')}</p>
+        </div>
+      {/if}
       <div class="mt-3 flex flex-col gap-3">
         {#if call.skills.length}
           <div>

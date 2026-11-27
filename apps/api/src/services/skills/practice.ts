@@ -41,7 +41,8 @@ export async function scenarioSkillIdsById(scenarioIds: string[]) {
 export async function recordPracticeSkillGrades(
   call: TPracticeCall,
   scenario: TPracticeScenario,
-  feedback: TPracticeFeedback | null
+  feedback: TPracticeFeedback | null,
+  client?: DbOrTxClient
 ) {
   const grades = feedback?.skills ?? [];
   const difficulty = scenario.difficulty as 'EASY' | 'MEDIUM' | 'HARD';
@@ -56,8 +57,10 @@ export async function recordPracticeSkillGrades(
       level: capPracticeLevel(grade.level, difficulty),
       source: 'PRACTICE',
       practiceCallId: call.id,
+      createdAt: call.endedAt ?? call.startedAt,
       comment: grade.comment
-    }))
+    })),
+    client
   );
 }
 
@@ -70,7 +73,8 @@ export async function recordReviewSkillLevels(
   comment: string,
   client?: DbOrTxClient
 ) {
-  const assessed = new Set((await getScenarioSkills(scenario, client)).map((skill) => skill.id));
+  const skills = call.scenarioSnapshot?.skills ?? (await getScenarioSkills(scenario, client));
+  const assessed = new Set(skills.map((skill) => skill.id));
   if (skillLevels.some((entry) => !assessed.has(entry.skillId))) {
     throw new AppError('Skill is not assessed in this scenario', ErrorCodes.VALIDATION_ERROR, 400, 'skillLevels');
   }
@@ -98,7 +102,10 @@ export async function getCallSkillLevels(call: TPracticeCall, scenario: TPractic
 }
 
 export async function getCallSkillAssessment(call: TPracticeCall, scenario: TPracticeScenario) {
-  const [skills, ratings] = await Promise.all([getScenarioSkills(scenario), listCallSkillRatings(call.id)]);
+  const [skills, ratings] = await Promise.all([
+    call.scenarioSnapshot?.skills ?? getScenarioSkills(scenario),
+    listCallSkillRatings(call.id)
+  ]);
 
   return {
     skills: skills.map((skill) => ({

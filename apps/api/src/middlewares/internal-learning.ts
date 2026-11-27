@@ -27,6 +27,7 @@ const LEARNING_PATH_TEAM_ACTIONS_PATH = /^\/learning-paths\/team-actions\/?$/;
 const ALLOWED_PATHS = [
   /^\/(?:docs|health)?$/,
   /^\/session\/?$/,
+  /^\/coach\/(studio|turn|transcribe)\/?$/,
   new RegExp(`^/api/auth/(?:${AUTH_ENDPOINTS.join('|')})/?$`),
   /^\/(account|employees|course|certificate|hls|transcripts|media|jobs|mail|organization|dash|community|report|internal|agent|practice|skills)(\/|$)/,
   /^\/learning-paths(?:\/(?:mine|evaluations-mine|team|courses|roles|role-targets|practice-scenarios|[^/]+\/(?:assign|progress|progress-export|role-rules|lifecycle|evaluation|reminders|(?:qa|deadline)\/[^/]+)))?\/?$/,

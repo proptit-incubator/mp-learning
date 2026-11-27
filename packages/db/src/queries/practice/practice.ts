@@ -205,10 +205,21 @@ export async function getPracticeCall(callId: string, transaction?: TxClient): P
 
 export async function updatePracticeCall(
   callId: string,
-  data: Partial<TNewPracticeCall>
+  data: Partial<TNewPracticeCall>,
+  options?: { client?: DbOrTxClient; activeOnly?: boolean }
 ): Promise<TPracticeCall | null> {
   try {
-    const [call] = await db.update(schema.practiceCall).set(data).where(eq(schema.practiceCall.id, callId)).returning();
+    const client = options?.client ?? db;
+    const [call] = await client
+      .update(schema.practiceCall)
+      .set(data)
+      .where(
+        and(
+          eq(schema.practiceCall.id, callId),
+          options?.activeOnly ? eq(schema.practiceCall.status, 'ACTIVE') : undefined
+        )
+      )
+      .returning();
 
     return call ?? null;
   } catch (error) {

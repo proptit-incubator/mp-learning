@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import {
   createPracticeCall,
   getPracticeCall,
@@ -184,6 +185,9 @@ async function toCallDetail(call: TPracticeCall, scenario: TPracticeScenario, vi
       call.transcript.some(({ speaker }) => speaker === 'agent') &&
       (call.reviewScore !== null || hasReviewSkillLevel)
   );
+  const learnerEmployee =
+    call.profileId === viewer.userId ? await getSkillEmployeeByProfile(call.organizationId, viewer.userId) : null;
+  const coachAvailable = Boolean(learnerEmployee);
 
   return {
     id: call.id,
@@ -196,8 +200,12 @@ async function toCallDetail(call: TPracticeCall, scenario: TPracticeScenario, vi
     passed: call.passed,
     passLevel: PRACTICE_PASS_LEVEL[scenario.difficulty as keyof typeof PRACTICE_PASS_LEVEL],
     canReview,
+    coachAvailable,
     canReassignPractice,
-    feedback: call.feedback,
+    feedback: call.feedback && {
+      ...call.feedback,
+      gradingRevision: canReview ? call.feedback.gradingRevision : undefined
+    },
     startedAt: call.startedAt,
     endedAt: call.endedAt,
     durationSeconds: call.durationSeconds,
@@ -259,7 +267,7 @@ async function loadCallWithScenario(callId: string, transaction?: TxClient) {
     throw new AppError('Practice scenario not found', ErrorCodes.PRACTICE_SCENARIO_NOT_FOUND, 404);
   }
 
-  return { call, scenario };
+  return { call, scenario: { ...scenario, ...call.scenarioSnapshot?.scenario } };
 }
 
 export async function getPracticeCapabilities(orgId: string) {
@@ -287,7 +295,52 @@ export async function startPracticeCall(orgId: string, viewer: PracticeViewer, s
     throw new AppError('Practice scenario not found', ErrorCodes.PRACTICE_SCENARIO_NOT_FOUND, 404);
   }
 
-  const call = await createPracticeCall({ organizationId: orgId, scenarioId, profileId: viewer.userId });
+  const {
+    title,
+    summary,
+    topic,
+    difficulty,
+    customerName,
+    persona,
+    hiddenContext,
+    objective,
+    tip,
+    openingLine,
+    evaluationCriteria,
+    criticalErrors,
+    voiceId
+  } = scenario;
+  const rubric = await getScenarioSkills(scenario);
+  const skills = rubric.map(({ id, name, description, levelDescriptors }) => ({
+    id,
+    name,
+    description,
+    levelDescriptors
+  }));
+  const scenarioSnapshot = {
+    scenario: {
+      title,
+      summary,
+      topic,
+      difficulty,
+      customerName,
+      persona,
+      hiddenContext,
+      objective,
+      tip,
+      openingLine,
+      evaluationCriteria,
+      criticalErrors,
+      voiceId
+    },
+    skills
+  };
+  const call = await createPracticeCall({
+    organizationId: orgId,
+    scenarioId,
+    profileId: viewer.userId,
+    scenarioSnapshot
+  });
 
   return toCallDetail(call, scenario, viewer);
 }
@@ -338,9 +391,31 @@ async function gradeTranscript(scenario: TPracticeScenario, call: TPracticeCall)
 
   try {
     const { voiceCallModel } = await getPracticeAiSettings(call.organizationId);
-    const skills = await getScenarioSkills(scenario);
+    const skills = call.scenarioSnapshot?.skills ?? (await getScenarioSkills(scenario));
+    const feedback = await evaluatePracticeCall(scenario, call.transcript, voiceCallModel, skills);
+    if (!call.scenarioSnapshot || !skills.length) return feedback;
 
-    return await evaluatePracticeCall(scenario, call.transcript, voiceCallModel, skills);
+    const gradingRevision = createHash('sha256')
+      .update(
+        JSON.stringify([
+          'practice-rubric-v1',
+          voiceCallModel,
+          scenario.id,
+          scenario.difficulty,
+          scenario.persona,
+          scenario.hiddenContext,
+          scenario.objective,
+          scenario.tip,
+          scenario.openingLine,
+          scenario.evaluationCriteria,
+          scenario.criticalErrors,
+          [...skills]
+            .sort((left, right) => left.id.localeCompare(right.id))
+            .map(({ id, name, description, levelDescriptors }) => [id, name, description, levelDescriptors])
+        ])
+      )
+      .digest('hex');
+    return { ...feedback, gradingRevision };
   } catch (error) {
     console.error('practice call evaluation failed:', error);
 
@@ -372,41 +447,61 @@ export async function endPracticeCall(callId: string, viewer: PracticeViewer) {
 
   const endedAt = new Date();
   const durationSeconds = Math.max(0, Math.round((endedAt.getTime() - Date.parse(call.startedAt)) / 1000));
-  const finishedCall = { ...call, transcript };
-  const recordingKey = await saveRecording(call, durationSeconds);
-  const feedback = await gradeTranscript(scenario, finishedCall);
-  const score = feedback?.score ?? null;
-  const recordingFields = recordingKey ? { recordingKey, recordingContentType: PRACTICE_RECORDING_CONTENT_TYPE } : {};
-
-  const updated = await updatePracticeCall(callId, {
-    status: 'ENDED',
-    transcript,
-    endedAt: endedAt.toISOString(),
-    durationSeconds,
-    score,
-    passed: feedback?.passed ?? null,
-    feedback,
-    ...recordingFields
-  });
+  const updated = await updatePracticeCall(
+    callId,
+    {
+      status: 'ENDED',
+      transcript,
+      endedAt: endedAt.toISOString(),
+      durationSeconds
+    },
+    { activeOnly: true }
+  );
 
   if (!updated) {
-    throw new AppError('Practice call not found', ErrorCodes.PRACTICE_CALL_NOT_FOUND, 404);
+    return getPracticeCallDetail(callId, viewer);
   }
 
-  if (recordingKey) await queueRecordingCompression(callId, recordingKey);
-  await recordSkillGrades(updated, scenario, feedback);
+  const recordingKey = await saveRecording(call, durationSeconds).catch((error: unknown) => {
+    console.error('practice recording could not be saved:', error);
+    return null;
+  });
+  let saved = updated;
+  if (recordingKey) {
+    saved =
+      (await updatePracticeCall(callId, { recordingKey, recordingContentType: PRACTICE_RECORDING_CONTENT_TYPE })) ??
+      updated;
+    await queueRecordingCompression(callId, recordingKey);
+  }
 
-  return toCallDetail(updated, scenario, viewer);
+  const feedback = await gradeTranscript(scenario, saved);
+  const graded = feedback ? await savePracticeGrade(saved, scenario, feedback) : saved;
+  return toCallDetail(graded, scenario, viewer);
 }
 
-/** Saves the call's skill levels and closes the person's assignment of the scenario when the call passed. */
-async function recordSkillGrades(call: TPracticeCall, scenario: TPracticeScenario, feedback: TPracticeFeedback | null) {
-  try {
-    await recordPracticeSkillGrades(call, scenario, feedback);
-    if (call.passed) await completePracticeAssignment(scenario.id, call.profileId, call.id);
-  } catch (error) {
-    console.error('practice skill grades could not be saved:', error);
-  }
+async function savePracticeGrade(call: TPracticeCall, scenario: TPracticeScenario, feedback: TPracticeFeedback) {
+  return db.transaction(async (transaction) => {
+    const current = await getPracticeCall(call.id, transaction);
+    if (!current) throw new AppError('Practice call not found', ErrorCodes.PRACTICE_CALL_NOT_FOUND, 404);
+    if (current.feedback?.qaOutcome) return current;
+
+    const held = feedback.insufficientEvidence || Boolean(feedback.criticalFindings?.length);
+    const row = await updatePracticeCall(
+      call.id,
+      {
+        score: held ? null : feedback.score,
+        passed: held ? null : (feedback.passed ?? null),
+        feedback
+      },
+      { client: transaction }
+    );
+    if (!row) throw new AppError('Practice call not found', ErrorCodes.PRACTICE_CALL_NOT_FOUND, 404);
+
+    await recordPracticeSkillGrades(row, scenario, feedback, transaction);
+    if (row.passed) await completePracticeAssignment(scenario.id, call.profileId, call.id, transaction);
+
+    return row;
+  });
 }
 
 async function queueRecordingCompression(callId: string, sourceKey: string) {
@@ -443,16 +538,7 @@ export async function regradePracticeCall(callId: string, viewer: PracticeViewer
     throw new AppError('Practice call could not be graded', ErrorCodes.PRACTICE_GRADING_FAILED, 502);
   }
 
-  const updated = await updatePracticeCall(callId, {
-    score: feedback.score,
-    passed: feedback.passed ?? null,
-    feedback
-  });
-  if (!updated) {
-    throw new AppError('Practice call not found', ErrorCodes.PRACTICE_CALL_NOT_FOUND, 404);
-  }
-
-  await recordSkillGrades(updated, scenario, feedback);
+  const updated = await savePracticeGrade(call, scenario, feedback);
 
   return toCallDetail(updated, scenario, viewer);
 }
@@ -481,6 +567,28 @@ export async function reviewPracticeCall(
     }
 
     assertCallEnded(call);
+    const qaOutcome = review.qaOutcome ?? call.feedback?.qaOutcome;
+    if (call.feedback?.criticalFindings?.length && !qaOutcome) {
+      throw new AppError('A QA decision is required', ErrorCodes.VALIDATION_ERROR, 400);
+    }
+    if (call.feedback?.qaOutcome && call.feedback.qaOutcome !== qaOutcome) {
+      throw new AppError('QA decision already recorded', ErrorCodes.VALIDATION_ERROR, 409);
+    }
+
+    if (qaOutcome) {
+      const passLevel = PRACTICE_PASS_LEVEL[scenario.difficulty as keyof typeof PRACTICE_PASS_LEVEL];
+      const assessed = call.scenarioSnapshot?.skills ?? (await getScenarioSkills(scenario, transaction));
+      const levels = new Map(review.skillLevels.map((entry) => [entry.skillId, entry.level]));
+      const passedEverySkill =
+        assessed.length > 0 && assessed.every((skill) => (levels.get(skill.id) ?? 0) >= passLevel);
+      if (
+        !call.feedback?.criticalFindings?.length ||
+        !review.comment.trim() ||
+        (qaOutcome === 'PASSED' && !passedEverySkill)
+      ) {
+        throw new AppError('QA decision requires a comment and passing skill levels', ErrorCodes.VALIDATION_ERROR, 400);
+      }
+    }
     if (
       review.playbackSeconds != null &&
       (call.recordingKey !== initial.recordingKey ||
@@ -519,7 +627,21 @@ export async function reviewPracticeCall(
       throw new AppError('Practice call not found', ErrorCodes.PRACTICE_CALL_NOT_FOUND, 404);
     }
 
-    return { updated, scenario };
+    if (!qaOutcome || !call.feedback) return { updated, scenario };
+
+    const adjudicated = await updatePracticeCall(
+      callId,
+      {
+        passed: qaOutcome === 'PASSED',
+        score: updated.reviewScore,
+        feedback: { ...call.feedback, qaOutcome }
+      },
+      { client: transaction }
+    );
+    if (!adjudicated) throw new AppError('Practice call not found', ErrorCodes.PRACTICE_CALL_NOT_FOUND, 404);
+    if (adjudicated.passed) await completePracticeAssignment(scenario.id, updated.profileId, callId, transaction);
+
+    return { updated: adjudicated, scenario };
   });
 
   return toCallDetail(updated, scenario, viewer);

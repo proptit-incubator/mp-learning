@@ -337,6 +337,12 @@
                 rows={4}
                 testId="practice-scenario-criteria"
               />
+              <TextareaField
+                label={$t('learning_coach.critical_rules')}
+                helperMessage={$t('learning_coach.critical_rules_hint')}
+                bind:value={draft.criticalErrors}
+                rows={3}
+              />
             </Field.Group>
           </Field.Set>
         </Field.Group>

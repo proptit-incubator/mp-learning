@@ -10,7 +10,6 @@ import {
 } from '@cio/db/queries/skills';
 import { listOpenPracticeAssignments, listUnreviewedPracticeCalls } from '@cio/db/queries/practice';
 import type { TSkill } from '@cio/db/types';
-import { summarizeSkillRatings, type SkillLevelSummary } from '@cio/utils/functions/skill-level';
 import { requiredForRole, roleReadiness } from '@cio/utils/functions/skill-readiness';
 import {
   SKILL_RATING_SOURCES,
@@ -22,6 +21,7 @@ import {
 import { AppError, ErrorCodes } from '@api/utils/errors';
 import { resolveProfileAccess, resolveSkillScope } from './access';
 import { requireActiveSkills } from './library';
+import { summarizeLearningSkill } from './pilot';
 
 const HISTORY_LIMIT = 60;
 const RECOMMENDATIONS_PER_SKILL = 3;
@@ -41,16 +41,6 @@ function publicSkill(skill: TSkill) {
     description: skill.description,
     levelDescriptors: skill.levelDescriptors
   };
-}
-
-function summarize(ratings: Rating[]): SkillLevelSummary {
-  return summarizeSkillRatings(
-    ratings.map((rating) => ({
-      source: rating.source as TSkillRatingSource,
-      level: rating.level,
-      createdAt: rating.createdAt
-    }))
-  );
 }
 
 function gapOf(level: number | null, targetLevel: number | null): number | null {
@@ -87,7 +77,7 @@ export async function getSkillProfile(orgId: string, actorId: string, profileId:
   );
 
   const summaryBySkill = new Map(
-    skills.map((skill) => [skill.id, summarize(ratings.filter((rating) => rating.skillId === skill.id))])
+    skills.map((skill) => [skill.id, summarizeLearningSkill(ratings.filter((rating) => rating.skillId === skill.id), orgId, role?.id)])
   );
   const rolePaths = roles
     .map((candidate) => {
@@ -95,7 +85,7 @@ export async function getSkillProfile(orgId: string, actorId: string, profileId:
         (roleSkill) => {
           const summary = summaryBySkill.get(roleSkill.skillId)!;
 
-          return { ...roleSkill, level: summary.level, source: summary.source };
+          return { ...roleSkill, level: summary.level, source: summary.source, verified: summary.verified };
         }
       );
       const missing = required.filter((requirement) => (requirement.level ?? 0) < requirement.targetLevel);
@@ -153,11 +143,15 @@ export async function getSkillProfile(orgId: string, actorId: string, profileId:
       level: summary.level,
       source: summary.source,
       bySource: summary.bySource,
+      practiceEvidence: summary.practiceEvidence,
       gap: gapOf(summary.level, targetLevel)
     };
   });
 
-  const gapSkillIds = entries.filter((entry) => (entry.gap ?? 0) > 0).map((entry) => entry.skill.id);
+  const gapSkillIds = entries
+    .filter((entry) => (entry.gap ?? 0) > 0)
+    .sort((left, right) => Number(right.isCore) - Number(left.isCore) || (right.gap ?? 0) - (left.gap ?? 0))
+    .map((entry) => entry.skill.id);
   const [scenarios, courses] = await Promise.all([
     listScenariosForSkills(orgId, gapSkillIds),
     listCoursesForSkills(orgId, profileId, gapSkillIds, actorId)
@@ -198,6 +192,7 @@ export async function getSkillProfile(orgId: string, actorId: string, profileId:
     },
     jobRole: role ? { id: role.id, name: role.name, description: role.description } : null,
     rolePaths,
+    learningPilot: true,
     pathSkills,
     skills: entries,
     summary: { roleSkills: roleSkills.size, metTarget },
@@ -268,7 +263,7 @@ export async function getTeamSkills(orgId: string, actorId: string, filter: TSki
     const roleSkills = new Map((role?.skills ?? []).map((roleSkill) => [roleSkill.skillId, roleSkill]));
     const cells = Object.fromEntries(
       columns.map((column) => {
-        const summary = summarize(ratingsByKey.get(`${employee.profileId}:${column.id}`) ?? []);
+        const summary = summarizeLearningSkill(ratingsByKey.get(`${employee.profileId}:${column.id}`) ?? [], orgId, role?.id);
         const roleSkill = roleSkills.get(column.id);
 
         return [
@@ -276,6 +271,7 @@ export async function getTeamSkills(orgId: string, actorId: string, filter: TSki
           {
             level: summary.level,
             source: summary.source,
+            verified: summary.verified,
             targetLevel: roleSkill?.targetLevel ?? null,
             isCore: roleSkill?.isCore ?? false
           }

@@ -283,6 +283,14 @@
                 : ''}
             </span>
           {/if}
+          {#if entry.practiceEvidence && (!entry.practiceEvidence.qualifies || entry.source === 'PRACTICE')}
+            <span class="ui:text-muted-foreground text-[11px]">
+              {$t(entry.practiceEvidence.qualifies ? 'learning_coach.evidence_ready' : 'learning_coach.evidence_progress', {
+                samples: entry.practiceEvidence.samples,
+                scenarios: entry.practiceEvidence.scenarios
+              })}
+            </span>
+          {/if}
         </div>
         {#if canRate}
           <Button variant="outline" size="sm" onclick={() => openRating(entry)}>
@@ -310,6 +318,11 @@
       {#if isOpen}
         <div class="ui:bg-muted/30 grid gap-4 px-4 py-4 text-sm md:grid-cols-2">
           <div class="space-y-3">
+            {#if profile.learningPilot && profile.viewer.isSelf}
+              <Button href={`/lms/coach?skill=${entry.skill.id}`} size="sm" variant="outline">
+                {$t('learning_coach.open_for_skill')}
+              </Button>
+            {/if}
             {#if entry.skill.description}
               <p>{entry.skill.description}</p>
             {/if}

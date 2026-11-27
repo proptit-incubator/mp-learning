@@ -181,7 +181,8 @@
 
         <footer class="border-t px-4 py-3">
           {#if controller.phase === 'idle'}
-            <div class="flex justify-center">
+            <div class="flex flex-col items-center gap-2">
+              <p class="ui:text-muted-foreground text-center text-xs">{$t('learning_coach.practice_visibility')}</p>
               <Button size="lg" disabled={aiUnavailable} onclick={handleStart} testId="practice-call-start">
                 <PhoneIcon class="size-4" />
                 {$t('practice.call.start')}

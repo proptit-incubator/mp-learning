@@ -28,7 +28,12 @@ import type { AnswerData } from '@cio/question-types';
 import type { CourseProgressionMode } from '@cio/utils/functions/course-progression';
 import type { TCourseQuickReference, TLiveTrainingRsvpResponse } from '@cio/utils/validation/course';
 import type { EmployeeRole } from '@cio/utils/validation/organization';
-import type { TPracticeFeedback, TPracticeReviewChecklistItem, TPracticeTurn } from '@cio/utils/validation/practice';
+import type {
+  TCoachDefinition,
+  TPracticeFeedback,
+  TPracticeReviewChecklistItem,
+  TPracticeTurn
+} from '@cio/utils/validation/practice';
 import { LESSON_VERSION_KIND_VALUES } from '@cio/utils/constants/lesson-version';
 import type { LessonSlide } from '@cio/utils/functions/slide-embed';
 import {
@@ -971,7 +976,10 @@ export const quickReferenceFavorite = pgTable(
     savedAt: timestamp('saved_at', { withTimezone: true, mode: 'string' }).notNull().defaultNow()
   },
   (table) => [
-    primaryKey({ name: 'quick_reference_favorite_pk', columns: [table.organizationId, table.profileId, table.courseId] }),
+    primaryKey({
+      name: 'quick_reference_favorite_pk',
+      columns: [table.organizationId, table.profileId, table.courseId]
+    }),
     index('quick_reference_favorite_course_idx').on(table.courseId)
   ]
 );
@@ -1632,7 +1640,10 @@ export const liveTrainingRsvp = pgTable(
       .on(table.lessonId, table.revision, table.startsAt, table.waitingSince, table.employeeId)
       .where(sql`${table.response} = 'waiting'`),
     check('live_training_rsvp_response_check', sql`${table.response} in ('attending', 'unable', 'waiting')`),
-    check('live_training_rsvp_waiting_since_check', sql`(${table.response} = 'waiting') = (${table.waitingSince} is not null)`)
+    check(
+      'live_training_rsvp_waiting_since_check',
+      sql`(${table.response} = 'waiting') = (${table.waitingSince} is not null)`
+    )
   ]
 );
 
@@ -4221,6 +4232,15 @@ export const webhookDelivery = pgTable(
   ]
 );
 
+export const learningCoachDefinition = pgTable('learning_coach_definition', {
+  organizationId: uuid('organization_id')
+    .primaryKey()
+    .references(() => organization.id, { onDelete: 'cascade' }),
+  revision: integer().notNull(),
+  draft: jsonb().$type<TCoachDefinition>().notNull(),
+  published: jsonb().$type<TCoachDefinition>()
+});
+
 export const practiceScenario = pgTable(
   'practice_scenario',
   {
@@ -4239,6 +4259,7 @@ export const practiceScenario = pgTable(
     tip: text().notNull().default(''),
     openingLine: text('opening_line').notNull().default(''),
     evaluationCriteria: text('evaluation_criteria').notNull().default(''),
+    criticalErrors: text('critical_errors').notNull().default(''),
     voiceId: varchar('voice_id', { length: 64 }),
     isPublished: boolean('is_published').notNull().default(true),
     createdBy: uuid('created_by').references(() => profile.id),
@@ -4274,6 +4295,24 @@ export const practiceCall = pgTable(
     score: integer(),
     passed: boolean(),
     feedback: jsonb().$type<TPracticeFeedback>(),
+    scenarioSnapshot: jsonb('scenario_snapshot').$type<{
+      scenario: {
+        title: string;
+        summary: string;
+        topic: string;
+        difficulty: string;
+        customerName: string;
+        persona: string;
+        hiddenContext: string;
+        objective: string;
+        tip: string;
+        openingLine: string;
+        evaluationCriteria: string;
+        criticalErrors?: string;
+        voiceId: string | null;
+      };
+      skills: { id: string; name: string; description: string; levelDescriptors: string[] }[];
+    }>(),
     startedAt: timestamp('started_at', { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
     endedAt: timestamp('ended_at', { withTimezone: true, mode: 'string' }),
     durationSeconds: integer('duration_seconds'),
@@ -4315,6 +4354,10 @@ export const skill = pgTable(
     category: text().notNull().default(''),
     icon: varchar({ length: 40 }).notNull().default(''),
     description: text().notNull().default(''),
+    aliases: jsonb()
+      .$type<string[]>()
+      .notNull()
+      .default(sql`'[]'::jsonb`),
     levelDescriptors: jsonb('level_descriptors')
       .$type<string[]>()
       .notNull()
@@ -4327,7 +4370,7 @@ export const skill = pgTable(
   (table) => [
     index('skill_org_idx').on(table.organizationId, table.status),
     uniqueIndex('skill_org_name_unique').on(table.organizationId, sql`lower(${table.name})`),
-    check('skill_status_check', sql`${table.status} IN ('ACTIVE','ARCHIVED')`),
+    check('skill_status_check', sql`${table.status} IN ('DRAFT','ACTIVE','ARCHIVED')`),
     check('skill_name_check', sql`btrim(${table.name}) <> ''`)
   ]
 );

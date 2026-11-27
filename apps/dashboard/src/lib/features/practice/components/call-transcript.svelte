@@ -79,7 +79,12 @@
       {message.text}
     </button>
   {:else}
-    <p class={bubbleClass}>{message.text}</p>
+    <p
+      data-message-id={message.id}
+      class="{bubbleClass} {message.id === activeMessageId ? 'ui:ring-primary ring-2 ring-offset-2' : ''}"
+    >
+      {message.text}
+    </p>
   {/if}
 {/snippet}
 

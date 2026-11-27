@@ -80,6 +80,7 @@ export function emptyScenarioDraft(): PracticeScenarioDraft {
     tip: '',
     openingLine: '',
     evaluationCriteria: '',
+    criticalErrors: '',
     voiceId: '',
     isPublished: true,
     skillIds: []
@@ -99,6 +100,7 @@ export function scenarioToDraft(scenario: ManagedPracticeScenario): PracticeScen
     tip: scenario.tip,
     openingLine: scenario.openingLine,
     evaluationCriteria: scenario.evaluationCriteria,
+    criticalErrors: scenario.criticalErrors,
     voiceId: scenario.voiceId ?? '',
     isPublished: scenario.isPublished,
     skillIds: [...scenario.skillIds]

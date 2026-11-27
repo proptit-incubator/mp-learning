@@ -13,6 +13,8 @@ export interface SonioxStreamOptions {
   model: string;
   maxEndpointDelayMs: number;
   contextText: string;
+  onReady?: () => void;
+  onFinished?: () => void;
   onPartial: (text: string) => void;
   onUtterance: (text: string) => void;
   /** Soniox refused the stream (bad key, config or quota); retrying would fail the same way. */
@@ -69,6 +71,7 @@ export class SonioxStream {
 
       this.pendingAudio = [];
       this.pendingBytes = 0;
+      this.options.onReady?.();
     });
     socket.on('message', (data, isBinary) => {
       if (isBinary) return;
@@ -176,6 +179,7 @@ export class SonioxStream {
 
     if (response.finished === true) {
       this.flushUtterance();
+      this.options.onFinished?.();
       this.socket?.close();
     }
 

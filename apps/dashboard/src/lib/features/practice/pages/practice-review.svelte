@@ -140,6 +140,18 @@
     }))
   );
   const playingMessageId = $derived(playbackTime > 0 ? activeTranscriptMessageId(messages, playbackTime) : null);
+  let selectedEvidence = $state<{ callId: string; messageId: string } | null>(null);
+  const evidenceMessageId = $derived(
+    selectedEvidence && selectedEvidence.callId === call?.id ? selectedEvidence.messageId : null
+  );
+
+  function selectEvidence(turnIndex: number) {
+    const message = messages[turnIndex];
+    if (!message || !call) return;
+
+    if (message.offsetSeconds !== undefined) playFrom(message);
+    selectedEvidence = { callId: call.id, messageId: message.id };
+  }
 
   function seekPlayback(seconds: number) {
     playbackTime = seconds;
@@ -257,8 +269,11 @@
           <CallTranscript
             customerName={call.scenario.customerName}
             {messages}
-            activeMessageId={playingMessageId}
-            onSelectMessage={playFrom}
+            activeMessageId={evidenceMessageId ?? playingMessageId}
+            onSelectMessage={(message) => {
+              selectedEvidence = null;
+              playFrom(message);
+            }}
           >
             {#snippet empty()}
               <p class="ui:text-muted-foreground py-10 text-center text-sm">{$t('practice.review.empty_transcript')}</p>
@@ -283,7 +298,7 @@
       </div>
 
       <aside class="flex min-w-0 flex-col gap-6">
-        <CallFeedbackCard {call} onUpdated={updateCall} />
+        <CallFeedbackCard {call} onUpdated={updateCall} onEvidence={selectEvidence} />
         {#key scopeKey}
           <CallReviewCard
             {call}

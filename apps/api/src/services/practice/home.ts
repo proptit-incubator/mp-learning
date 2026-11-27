@@ -16,8 +16,7 @@ import {
   PRACTICE_PASS_LEVEL,
   type PracticeDifficulty
 } from '@cio/utils/functions/practice-grade';
-import { summarizeSkillRatings } from '@cio/utils/functions/skill-level';
-import type { TSkillRatingSource } from '@cio/utils/validation/skills';
+import { summarizeLearningSkill } from '@api/services/skills/pilot';
 
 const RECOMMENDATION_LIMIT = 3;
 const RECENT_PASS_DAYS = 7;
@@ -50,14 +49,10 @@ export async function getPracticeHome(orgId: string, profileId: string) {
   const progressById = new Map(progress.map((row) => [row.scenarioId, row]));
 
   function levelOf(skillId: string) {
-    return summarizeSkillRatings(
-      ratings
-        .filter((rating) => rating.skillId === skillId)
-        .map((rating) => ({
-          source: rating.source as TSkillRatingSource,
-          level: rating.level,
-          createdAt: rating.createdAt
-        }))
+    return summarizeLearningSkill(
+      ratings.filter((rating) => rating.skillId === skillId),
+      orgId,
+      role?.id
     ).level;
   }
 
@@ -118,6 +113,7 @@ export async function getPracticeHome(orgId: string, profileId: string) {
     skills: roleSkills,
     assignments: assignments.map(({ profileId: _profileId, assignedBy: _assignedBy, ...assignment }) => assignment),
     recommendations,
+    learningPilot: true,
     scenarios: catalog
   };
 }

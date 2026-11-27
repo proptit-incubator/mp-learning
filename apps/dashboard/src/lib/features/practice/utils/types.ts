@@ -1,5 +1,9 @@
 import { classroomio, type InferResponseType } from '$lib/utils/services/api';
-import type { TPracticeNoticeCode, TPracticePendingResultsQuery, TPracticeSpeaker } from '@cio/utils/validation/practice';
+import type {
+  TPracticeNoticeCode,
+  TPracticePendingResultsQuery,
+  TPracticeSpeaker
+} from '@cio/utils/validation/practice';
 
 export type GetPracticeScenariosRequest = typeof classroomio.practice.scenarios.$get;
 export type GetManagedPracticeScenariosRequest = typeof classroomio.practice.scenarios.manage.$get;
@@ -118,6 +122,7 @@ export interface PracticeScenarioDraft {
   tip: string;
   openingLine: string;
   evaluationCriteria: string;
+  criticalErrors?: string;
   voiceId: string;
   isPublished: boolean;
   /** Skills the AI grades level by level. Absent on AI assistant drafts, which keep the scenario's skills. */
