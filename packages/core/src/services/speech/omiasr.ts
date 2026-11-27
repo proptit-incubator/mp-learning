@@ -11,6 +11,8 @@ export const OMIASR_BYTES_PER_SECOND = OMIASR_SAMPLE_RATE * 2;
 const CHUNK_BYTES = OMIASR_BYTES_PER_SECOND / 5;
 const TAIL_SILENCE_BYTES = OMIASR_BYTES_PER_SECOND * 2;
 const BATCH_DEADLINE_SLACK_SECONDS = 120;
+/** 200 ms of audio every 20 ms, ten times real time. OmiASR's VAD endpoints on wall-clock time, so unpaced audio merges into one utterance. */
+export const BATCH_CHUNK_PACE_MS = 20;
 /** The call agent's endpoint: an utterance closes after 1 s without speech. */
 export const CALL_AGENT_SPEECH_TIMEOUT_SECONDS = 1;
 const NON_RETRYABLE_CODES = new Set<number>([
@@ -174,8 +176,24 @@ export function openOmiAsrStream(
   };
 }
 
-async function sendRecording(stream: OmiAsrStream, pcm: Buffer): Promise<void> {
+function pause(milliseconds: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, milliseconds));
+}
+
+/**
+ * Writes a whole recording in 200 ms chunks, waiting `paceMs` between chunks and for the transport
+ * to drain when it asks, then ends the stream.
+ */
+export async function sendOmiAsrRecording(
+  stream: OmiAsrStream,
+  pcm: Buffer,
+  paceMs: number = BATCH_CHUNK_PACE_MS
+): Promise<void> {
   for (let offset = 0; offset < pcm.length; offset += CHUNK_BYTES) {
+    if (offset > 0 && paceMs > 0) {
+      await pause(paceMs);
+    }
+
     if (!stream.write(pcm.subarray(offset, offset + CHUNK_BYTES))) {
       await stream.drained();
     }
@@ -184,8 +202,8 @@ async function sendRecording(stream: OmiAsrStream, pcm: Buffer): Promise<void> {
 }
 
 /**
- * Streams a whole 8 kHz S16LE mono recording to OmiASR and resolves with every reply. Rejects on
- * a failed stream or when it outlives the audio by two minutes.
+ * Streams a whole 8 kHz S16LE mono recording to OmiASR at ten times real time and resolves with
+ * every reply. Rejects on a failed stream or when it outlives the audio by two minutes.
  */
 export function recognizeOmiAsrPcm(
   config: OmiAsrConfig,
@@ -208,7 +226,7 @@ export function recognizeOmiAsrPcm(
       { deadline, speechTimeoutSeconds: options.speechTimeoutSeconds }
     );
 
-    sendRecording(stream, pcm).catch((error: unknown) => {
+    sendOmiAsrRecording(stream, pcm).catch((error: unknown) => {
       stream.cancel();
       reject(error);
     });

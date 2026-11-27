@@ -1,7 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { decodeTextReply, encodeVoiceRequest, type OmiAsrReply } from '@cio/core/services/speech/omiasr-codec';
-import { omiAsrRequestEntries } from '@cio/core/services/speech/omiasr';
+import { omiAsrRequestEntries, sendOmiAsrRecording, type OmiAsrStream } from '@cio/core/services/speech/omiasr';
 
 import { omiAsrRepliesToSegments } from './segments';
 
@@ -153,5 +153,66 @@ describe('omiAsrRequestEntries', () => {
       speech_max: '70'
     });
     expect(transcript).toEqual({ ...callAgent, speech_timeout: '0.3' });
+  });
+});
+
+describe('sendOmiAsrRecording', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  function fakeStream(writeResults: boolean[] = []) {
+    const writes: number[] = [];
+    const stream: OmiAsrStream = {
+      write: vi.fn((pcm: Buffer) => {
+        writes.push(pcm.length);
+        return writeResults.shift() ?? true;
+      }),
+      drained: vi.fn(async () => undefined),
+      end: vi.fn(),
+      cancel: vi.fn()
+    };
+
+    return { stream, writes };
+  }
+
+  it('sends one 200 ms chunk per 20 ms, then ends the stream', async () => {
+    vi.useFakeTimers();
+    const { stream, writes } = fakeStream();
+
+    const sending = sendOmiAsrRecording(stream, Buffer.alloc(3200 * 3 + 800));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(writes).toEqual([3200]);
+
+    await vi.advanceTimersByTimeAsync(19);
+    expect(writes).toEqual([3200]);
+
+    await vi.advanceTimersByTimeAsync(1);
+    expect(writes).toEqual([3200, 3200]);
+
+    await vi.advanceTimersByTimeAsync(40);
+    await sending;
+    expect(writes).toEqual([3200, 3200, 3200, 800]);
+    expect(stream.end).toHaveBeenCalledOnce();
+  });
+
+  it('waits for the transport to drain when it asks', async () => {
+    vi.useFakeTimers();
+    const { stream } = fakeStream([false, true]);
+
+    const sending = sendOmiAsrRecording(stream, Buffer.alloc(6400));
+    await vi.advanceTimersByTimeAsync(20);
+    await sending;
+
+    expect(stream.drained).toHaveBeenCalledOnce();
+    expect(stream.write).toHaveBeenCalledTimes(2);
+  });
+
+  it('sends back to back without a pace', async () => {
+    const { stream, writes } = fakeStream();
+
+    await sendOmiAsrRecording(stream, Buffer.alloc(3200 * 4), 0);
+
+    expect(writes).toEqual([3200, 3200, 3200, 3200]);
   });
 });
