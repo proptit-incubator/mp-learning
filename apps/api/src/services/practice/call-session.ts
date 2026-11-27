@@ -13,7 +13,7 @@ import { updatePracticeCall } from '@cio/db/queries/practice';
 import { streamCustomerReply } from './customer-agent';
 import { CallRecording } from './voice/call-recording';
 import { SentenceChunker } from './voice/sentence-chunker';
-import { SonioxStream } from './voice/soniox-stream';
+import { createSpeechToTextStream, isSpeechToTextConfigured, type SpeechToTextStream } from './voice/speech-to-text';
 import { SilentSynthesizer, TtsStream, type SpeechSynthesizer, type TtsAudioChunk } from './voice/tts-stream';
 
 export const MAX_CALL_DURATION_MS = 20 * 60_000;
@@ -75,9 +75,7 @@ export function getActivePracticeSession(callId: string): PracticeCallSession | 
   return activeSessions.get(callId);
 }
 
-export function isSpeechToTextConfigured(): boolean {
-  return Boolean(env.SONIOX_API_KEY);
-}
+export { isSpeechToTextConfigured };
 
 export function isTextToSpeechConfigured(): boolean {
   return Boolean(env.TTS_URL && env.TTS_TOKEN);
@@ -126,7 +124,7 @@ export class PracticeCallSession {
   private readonly transcript: TPracticeTurn[];
   private readonly tts: SpeechSynthesizer;
   private readonly recording: CallRecording;
-  private stt: SonioxStream | null = null;
+  private stt: SpeechToTextStream | null = null;
   private sttBlocked = false;
   private currentReply: CustomerReply | null = null;
   private replyCounter = 0;
@@ -243,11 +241,7 @@ export class PracticeCallSession {
   private startListening() {
     const contextText = [this.scenario.topic, this.scenario.title].filter(Boolean).join('. ');
 
-    const stream = new SonioxStream({
-      apiKey: env.SONIOX_API_KEY!,
-      model: env.SONIOX_MODEL,
-      maxEndpointDelayMs: env.SONIOX_MAX_ENDPOINT_DELAY_MS,
-      contextText,
+    const stream = createSpeechToTextStream(contextText, {
       onPartial: (text) => this.handleAgentPartial(text),
       onUtterance: (text) => this.commitAgentTurn(text),
       onError: (message) => {
@@ -261,6 +255,8 @@ export class PracticeCallSession {
         if (this.stt === stream) this.stt = null;
       }
     });
+
+    if (!stream) return;
 
     this.stt = stream;
     stream.start();

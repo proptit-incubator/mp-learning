@@ -23,7 +23,16 @@ export const ZTranscriptResponse = z.object({
   segments: z.array(ZTranscriptSegment),
   vttUrl: z.string().min(1),
   vttUrlExpiresAt: z.string(),
-  durationSeconds: z.number().nullable()
+  durationSeconds: z.number().nullable(),
+  source: z.object({
+    provider: z.string().describe('Who supplied the text: script, omiasr, openai, or a caption provider.'),
+    model: z
+      .string()
+      .describe('The engine, e.g. whisper-1, omiasr, or for a script the aligner such as omiasr-segment-align.'),
+    text: z
+      .enum(['script', 'vtt', 'speech_recognition', 'platform_captions'])
+      .describe('Where the words came from; script and vtt are supplied text, never recognised.')
+  })
 });
 export type TTranscriptResponse = z.infer<typeof ZTranscriptResponse>;
 

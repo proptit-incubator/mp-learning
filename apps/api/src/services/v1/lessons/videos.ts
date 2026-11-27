@@ -11,6 +11,7 @@ import {
   saveSuppliedTranscript
 } from '@api/services/v1/media/transcript';
 import { AppError, ErrorCodes } from '@api/utils/errors';
+import { isSpeechRecognitionConfigured } from '@cio/core/config/transcription';
 
 /** Shape persisted on `lesson.videos`, which the internal readers already expect. */
 export interface ResolvedLessonVideo {
@@ -176,7 +177,7 @@ async function queuePostUploadWork(orgId: string, actorId: string, assetId: stri
       assetId,
       storageKey,
       triggeredByProfileId: actorId,
-      withTranscription: Boolean(process.env.OPENAI_API_KEY)
+      withTranscription: isSpeechRecognitionConfigured()
     });
   } catch (error) {
     console.error('Failed to queue media post-processing', { assetId, error });

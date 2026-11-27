@@ -3,8 +3,15 @@ import { describe, expect, it } from 'vitest';
 import {
   alignScriptToWords,
   normalizeAlignmentToken,
+  segmentsToWordTimings,
   type TranscriptWordTiming
 } from '../src/functions/transcript-alignment';
+import {
+  isFinalScriptTranscript,
+  isScriptAwaitingAlignment,
+  scriptAlignmentModel,
+  transcriptTextSource
+} from '../src/functions/transcript-source';
 import { parseWebVtt, segmentsToWebVtt } from '../src/functions/transcript-vtt';
 
 function timedWords(text: string, secondsPerWord = 0.5, startAt = 0): TranscriptWordTiming[] {
@@ -164,5 +171,59 @@ describe('parseWebVtt', () => {
     const vtt = 'WEBVTT\n\n00:00:01.000 --> nope\nmất\n\n00:00:02.000 --> 00:00:03.000\n\n';
 
     expect(parseWebVtt(vtt)).toEqual([]);
+  });
+});
+
+describe('segmentsToWordTimings', () => {
+  it('spreads each segment over its words by length, inside the segment bounds', () => {
+    const words = segmentsToWordTimings([
+      { start: 10, end: 14, text: 'a bbb' },
+      { start: 20, end: 21, text: 'xin' }
+    ]);
+
+    expect(words).toEqual([
+      { word: 'a', start: 10, end: 11.333333333333334 },
+      { word: 'bbb', start: 11.333333333333334, end: 14 },
+      { word: 'xin', start: 20, end: 21 }
+    ]);
+  });
+
+  it('lets a script be aligned to utterance-timed speech', () => {
+    const words = segmentsToWordTimings([
+      { start: 0.2, end: 2.4, text: 'chào mừng đến với MVT' },
+      { start: 3, end: 5.6, text: 'nhắn tin qua Zolo nhé' }
+    ]);
+
+    const { segments } = alignScriptToWords('Chào mừng đến với MPT. Nhắn tin qua Zalo nhé.', words);
+
+    expect(segments.map((segment) => segment.text)).toEqual(['Chào mừng đến với MPT.', 'Nhắn tin qua Zalo nhé.']);
+    expect(segments[0].start).toBeCloseTo(0.05);
+    expect(segments[1].start).toBeCloseTo(2.85);
+  });
+});
+
+describe('transcript source', () => {
+  it('names a script alignment after the engine and its timing granularity', () => {
+    expect(scriptAlignmentModel('whisper-1', 'word')).toBe('whisper-1-word-align');
+    expect(scriptAlignmentModel('omiasr', 'segment')).toBe('omiasr-segment-align');
+  });
+
+  it.each([
+    [{ provider: 'script', model: 'omiasr-segment-align' }, 'script'],
+    [{ provider: 'script', model: 'unaligned' }, 'script'],
+    [{ provider: 'script', model: 'vtt' }, 'vtt'],
+    [{ provider: 'openai', model: 'whisper-1' }, 'speech_recognition'],
+    [{ provider: 'omiasr', model: 'omiasr' }, 'speech_recognition'],
+    [{ provider: 'supadata', model: 'youtube-native' }, 'platform_captions']
+  ])('classifies %o as %s', (transcript, expected) => {
+    expect(transcriptTextSource(transcript)).toBe(expected);
+  });
+
+  it('protects every supplied transcript except a script still waiting for timing', () => {
+    expect(isScriptAwaitingAlignment({ provider: 'script', model: 'unaligned' })).toBe(true);
+    expect(isFinalScriptTranscript({ provider: 'script', model: 'unaligned' })).toBe(false);
+    expect(isFinalScriptTranscript({ provider: 'script', model: 'whisper-1-word-align' })).toBe(true);
+    expect(isFinalScriptTranscript({ provider: 'script', model: 'vtt' })).toBe(true);
+    expect(isFinalScriptTranscript({ provider: 'openai', model: 'whisper-1' })).toBe(false);
   });
 });

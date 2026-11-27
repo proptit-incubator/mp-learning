@@ -49,6 +49,8 @@
     "@cio/question-types": "workspace:*",
     "@cio/tsconfig": "workspace:*",
     "@cio/utils": "workspace:*",
+    "@grpc/grpc-js": "^1.14.7",
+    "@supadata/js": "^1.4.0",
     "ai": "^6.0.158",
     "axios": "^1.4.0",
     "drizzle-orm": "^0.44.7",
@@ -59,7 +61,6 @@
     "nanoid": "^5.1.5",
     "pdf-parse": "^1.1.1",
     "redis": "^4.7.0",
-    "@supadata/js": "^1.4.0",
     "zod": "^4.2.1"
   },
   "devDependencies": {

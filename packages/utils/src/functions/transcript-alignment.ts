@@ -39,6 +39,26 @@ export function normalizeAlignmentToken(token: string): string {
 }
 
 /**
+ * Spreads each recognised segment's time span over its words in proportion to their length,
+ * for recognisers that time whole utterances (VAD segments) rather than words.
+ */
+export function segmentsToWordTimings(segments: TranscriptVttSegment[]): TranscriptWordTiming[] {
+  return segments.flatMap((segment) => {
+    const segmentWords = segment.text.split(/\s+/).filter(Boolean);
+    const totalWeight = segmentWords.reduce((sum, word) => sum + word.length + 1, 0);
+    const secondsPerWeight = Math.max(segment.end - segment.start, 0) / Math.max(totalWeight, 1);
+    let cursor = segment.start;
+
+    return segmentWords.map((word) => {
+      const start = cursor;
+      cursor += (word.length + 1) * secondsPerWeight;
+
+      return { word, start, end: cursor };
+    });
+  });
+}
+
+/**
  * Times every word of `script` against recognised `words` and groups them into caption cues.
  * Lines that are only a bracketed marker (`[Slide 2]`) are not narration and are dropped.
  * Displayed text always comes from the script; recognised words only supply timestamps, and
@@ -332,24 +352,4 @@ function longestMatch(
   }
 
   return [bestReference, bestHypothesis, bestSize];
-}
-
-/** `media_transcript.provider` for a transcript whose text was supplied rather than recognised. */
-export const SCRIPT_TRANSCRIPT_PROVIDER = 'script';
-
-/** `media_transcript.model` values under {@link SCRIPT_TRANSCRIPT_PROVIDER}. */
-export const SCRIPT_TRANSCRIPT_MODEL = {
-  unaligned: 'unaligned',
-  aligned: 'whisper-1',
-  vtt: 'vtt'
-} as const;
-
-/** True for a supplied script still waiting to be timed against the audio. */
-export function isScriptAwaitingAlignment(transcript: { provider: string; model: string }): boolean {
-  return transcript.provider === SCRIPT_TRANSCRIPT_PROVIDER && transcript.model === SCRIPT_TRANSCRIPT_MODEL.unaligned;
-}
-
-/** True for a supplied transcript that recognition must not replace. */
-export function isFinalScriptTranscript(transcript: { provider: string; model: string }): boolean {
-  return transcript.provider === SCRIPT_TRANSCRIPT_PROVIDER && !isScriptAwaitingAlignment(transcript);
 }

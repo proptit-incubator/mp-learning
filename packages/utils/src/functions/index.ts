@@ -9,6 +9,7 @@ export * from './slide-embed';
 export * from './slug';
 export * from './transcript-vtt';
 export * from './transcript-alignment';
+export * from './transcript-source';
 export * from './network';
 export * from './links';
 export * from './vimeo';

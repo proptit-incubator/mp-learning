@@ -1,6 +1,7 @@
 import WebSocket from 'ws';
 
 import { parseJsonFrame } from './raw-data';
+import type { SpeechToTextCallbacks, SpeechToTextStream } from './speech-to-text';
 
 const SONIOX_URL = 'wss://stt-rt.soniox.com/transcribe-websocket';
 export const STT_SAMPLE_RATE = 16000;
@@ -8,17 +9,11 @@ const MAX_PENDING_AUDIO_BYTES = STT_SAMPLE_RATE * 2 * 10;
 const END_TOKEN = '<end>';
 const FINALIZE_TOKEN = '<fin>';
 
-export interface SonioxStreamOptions {
+export interface SonioxStreamOptions extends SpeechToTextCallbacks {
   apiKey: string;
   model: string;
   maxEndpointDelayMs: number;
   contextText: string;
-  onPartial: (text: string) => void;
-  onUtterance: (text: string) => void;
-  /** Soniox refused the stream (bad key, config or quota); retrying would fail the same way. */
-  onError: (message: string) => void;
-  /** The stream dropped (timeout, network, server error); a new stream can pick up the next audio. */
-  onDisconnect: (reason: string) => void;
 }
 
 const RETRYABLE_ERROR_CODES = new Set([408, 500, 503]);
@@ -45,7 +40,7 @@ function readTokens(response: Record<string, unknown>): SonioxToken[] {
  * One Soniox real-time transcription stream. Takes PCM s16le mono 16 kHz audio and reports the live caption
  * plus every utterance Soniox closes with an endpoint.
  */
-export class SonioxStream {
+export class SonioxStream implements SpeechToTextStream {
   private socket: WebSocket | null = null;
   private pendingAudio: Buffer[] = [];
   private pendingBytes = 0;

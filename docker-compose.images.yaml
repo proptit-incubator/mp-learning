@@ -241,6 +241,9 @@ services:
       SMTP_SENDER: ${SMTP_SENDER:-}
       # Transcription + OpenAI-backed agent runs.
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      # In-house OmiASR (gRPC host:port + token, the call agent's engine); when both are set it replaces Whisper for video transcripts and Soniox for practice calls.
+      OMIASR_ADDR: ${OMIASR_ADDR:-}
+      OMIASR_TOKEN: ${OMIASR_TOKEN:-}
       CIO_DEPLOYMENT_METHOD: ${CIO_DEPLOYMENT_METHOD:-}
       CIO_TELEMETRY_DISABLED: ${CIO_TELEMETRY_DISABLED:-}
       LICENSE_KEY: ${LICENSE_KEY:-}

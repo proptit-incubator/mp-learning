@@ -171,6 +171,9 @@ services:
       UNSPLASH_API_KEY: ${UNSPLASH_API_KEY:-}
       GOOGLE_API_KEY: ${GOOGLE_API_KEY:-}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      # In-house OmiASR (gRPC host:port + token, the call agent's engine); when both are set it replaces Whisper for video transcripts and Soniox for practice calls.
+      OMIASR_ADDR: ${OMIASR_ADDR:-}
+      OMIASR_TOKEN: ${OMIASR_TOKEN:-}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       # false turns AI off for the whole server; without a provider key AI is off anyway.
       AI_ENABLED: ${AI_ENABLED:-true}
@@ -286,6 +289,9 @@ services:
       SMTP_SENDER: ${SMTP_SENDER:-}
       # Transcription + OpenAI-backed agent runs.
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      # In-house OmiASR (gRPC host:port + token, the call agent's engine); when both are set it replaces Whisper for video transcripts and Soniox for practice calls.
+      OMIASR_ADDR: ${OMIASR_ADDR:-}
+      OMIASR_TOKEN: ${OMIASR_TOKEN:-}
       GOOGLE_API_KEY: ${GOOGLE_API_KEY:-}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       # false turns AI off for the whole server; without a provider key AI is off anyway.

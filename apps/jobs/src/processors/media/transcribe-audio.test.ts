@@ -7,14 +7,12 @@ const mocks = vi.hoisted(() => ({
   updateMediaJob: vi.fn(),
   upsertJobStep: vi.fn(),
   upsertMediaTranscript: vi.fn(),
-  transcribeAudioFile: vi.fn(),
+  recognize: vi.fn(),
+  resolveSpeechRecognizer: vi.fn(),
   downloadObjectToTempFile: vi.fn(),
-  uploadBufferToBucket: vi.fn(),
-  stat: vi.fn(),
-  env: { OPENAI_API_KEY: 'sk-test' as string | undefined }
+  uploadBufferToBucket: vi.fn()
 }));
 
-vi.mock('node:fs/promises', () => ({ stat: mocks.stat }));
 vi.mock('@cio/db/queries', () => ({
   getJobStep: mocks.getJobStep,
   getMediaJobById: mocks.getMediaJobById,
@@ -23,12 +21,8 @@ vi.mock('@cio/db/queries', () => ({
   upsertJobStep: mocks.upsertJobStep,
   upsertMediaTranscript: mocks.upsertMediaTranscript
 }));
-vi.mock('../../config/env', () => ({ env: mocks.env }));
-vi.mock('../../services/transcription/openai', () => ({
-  AudioFileTooLargeError: class extends Error {},
-  WHISPER_MAX_FILE_BYTES: 25 * 1024 * 1024,
-  transcribeAudioFile: mocks.transcribeAudioFile
-}));
+vi.mock('../../services/transcription/openai', () => ({ AudioFileTooLargeError: class extends Error {} }));
+vi.mock('../../services/transcription/recognizer', () => ({ resolveSpeechRecognizer: mocks.resolveSpeechRecognizer }));
 vi.mock('../../utils/storage', () => ({
   downloadObjectToTempFile: mocks.downloadObjectToTempFile,
   mediaBucket: () => 'media',
@@ -54,52 +48,92 @@ const payload = {
   actorContext: { userId: null, organizationId: ORG_ID }
 };
 
-const whisperResult = {
+const HEARD = 'chào mừng đến với MVT nhắn tin qua Zolo nhé';
+
+const whisper = { provider: 'openai', engine: 'whisper-1', timing: 'word', recognize: mocks.recognize };
+const omiAsr = { provider: 'omiasr', engine: 'omiasr', timing: 'segment', recognize: mocks.recognize };
+
+const wordTimedRecognition = {
   language: 'vi',
   durationSeconds: 6,
-  fullText: 'Chào mừng đến với MVT. Nhắn tin qua Zolo nhé.',
-  segments: [{ start: 0, end: 6, text: 'Chào mừng đến với MVT. Nhắn tin qua Zolo nhé.' }],
-  words: 'chào mừng đến với MVT nhắn tin qua Zolo nhé'
-    .split(' ')
-    .map((word, index) => ({ word, start: index * 0.5, end: index * 0.5 + 0.4 }))
+  text: HEARD,
+  segments: [{ start: 0, end: 6, text: HEARD }],
+  words: HEARD.split(' ').map((word, index) => ({ word, start: index * 0.5, end: index * 0.5 + 0.4 })),
+  costCents: 1
+};
+
+const segmentTimedRecognition = {
+  language: 'vi',
+  durationSeconds: 6,
+  text: HEARD,
+  segments: [
+    { start: 0.2, end: 2.4, text: 'chào mừng đến với MVT' },
+    { start: 3, end: 5.6, text: 'nhắn tin qua Zolo nhé' }
+  ],
+  words: [],
+  costCents: 0
 };
 
 describe('processTranscribeAudio', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mocks.env.OPENAI_API_KEY = 'sk-test';
+    mocks.resolveSpeechRecognizer.mockReturnValue(whisper);
     mocks.getJobStep.mockImplementation(async (_domain: string, _runId: string, stepKey: string) =>
       stepKey === 'extract-audio' ? { result: { bucket: 'media', key: 'audio/a.mp3' } } : null
     );
     mocks.getMediaJobById.mockResolvedValue({ warnings: [], costCents: 0 });
     mocks.getMediaTranscriptByAsset.mockResolvedValue(null);
     mocks.downloadObjectToTempFile.mockResolvedValue('/tmp/whisper-input.mp3');
-    mocks.stat.mockResolvedValue({ size: 1024 });
-    mocks.transcribeAudioFile.mockResolvedValue(whisperResult);
+    mocks.recognize.mockResolvedValue(wordTimedRecognition);
   });
 
-  it('stores what Whisper heard when no transcript was supplied', async () => {
-    await processTranscribeAudio(payload);
+  it.each([
+    ['Whisper', whisper, wordTimedRecognition],
+    ['OmiASR', omiAsr, segmentTimedRecognition]
+  ])(
+    'stores what %s heard, labelled with its engine, when no transcript was supplied',
+    async (_label, recognizer, recognition) => {
+      mocks.resolveSpeechRecognizer.mockReturnValue(recognizer);
+      mocks.recognize.mockResolvedValue(recognition);
 
-    expect(mocks.transcribeAudioFile).toHaveBeenCalledWith(expect.objectContaining({ wordTimestamps: false }));
-    expect(mocks.upsertMediaTranscript).toHaveBeenCalledWith(
-      expect.objectContaining({ provider: 'openai', model: 'whisper-1', text: whisperResult.fullText })
-    );
-  });
+      await processTranscribeAudio(payload);
 
-  it('times a supplied script with word timestamps but keeps its exact words', async () => {
+      expect(mocks.recognize).toHaveBeenCalledWith(expect.any(String), { wordTimestamps: false });
+      expect(mocks.upsertMediaTranscript).toHaveBeenCalledWith(
+        expect.objectContaining({ provider: recognizer.provider, model: recognizer.engine, text: HEARD })
+      );
+    }
+  );
+
+  it.each([
+    ['Whisper word timestamps', whisper, wordTimedRecognition, 'whisper-1-word-align'],
+    ['OmiASR segments', omiAsr, segmentTimedRecognition, 'omiasr-segment-align']
+  ])('times a supplied script with %s but keeps its exact words', async (_label, recognizer, recognition, model) => {
+    mocks.resolveSpeechRecognizer.mockReturnValue(recognizer);
+    mocks.recognize.mockResolvedValue(recognition);
     mocks.getMediaTranscriptByAsset.mockResolvedValue({ provider: 'script', model: 'unaligned', text: SCRIPT });
 
     const result = await processTranscribeAudio(payload);
 
-    expect(mocks.transcribeAudioFile).toHaveBeenCalledWith(expect.objectContaining({ wordTimestamps: true }));
+    expect(mocks.recognize).toHaveBeenCalledWith(expect.any(String), { wordTimestamps: true });
     const stored = mocks.upsertMediaTranscript.mock.calls[0][0];
-    expect(stored).toMatchObject({ provider: 'script', model: 'whisper-1', text: SCRIPT, language: 'vi' });
+    expect(stored).toMatchObject({ provider: 'script', model, text: SCRIPT, language: 'vi' });
     expect(stored.segments.map((segment: { text: string }) => segment.text)).toEqual([
       'Chào mừng đến với MPT.',
       'Nhắn tin qua Zalo nhé.'
     ]);
     expect(result.provider).toBe('script');
+  });
+
+  it('skips with a warning when no recogniser is configured', async () => {
+    mocks.resolveSpeechRecognizer.mockReturnValue(null);
+
+    const result = await processTranscribeAudio(payload);
+
+    expect(result.provider).toBe('skipped');
+    expect(mocks.updateMediaJob).toHaveBeenCalledWith(MEDIA_JOB_ID, {
+      warnings: ['transcription-skipped-no-recognizer']
+    });
   });
 
   it.each([
@@ -111,7 +145,7 @@ describe('processTranscribeAudio', () => {
     const result = await processTranscribeAudio(payload);
 
     expect(result.provider).toBe('skipped');
-    expect(mocks.transcribeAudioFile).not.toHaveBeenCalled();
+    expect(mocks.recognize).not.toHaveBeenCalled();
     expect(mocks.upsertMediaTranscript).not.toHaveBeenCalled();
     expect(mocks.updateMediaJob).toHaveBeenCalledWith(MEDIA_JOB_ID, {
       warnings: ['transcription-skipped-supplied-transcript-kept']
@@ -123,11 +157,11 @@ describe('processTranscribeAudio', () => {
     });
   });
 
-  it('fails rather than storing an untimed script when Whisper returns no words', async () => {
+  it('fails rather than storing an untimed script when the recogniser heard nothing', async () => {
     mocks.getMediaTranscriptByAsset.mockResolvedValue({ provider: 'script', model: 'unaligned', text: SCRIPT });
-    mocks.transcribeAudioFile.mockResolvedValue({ ...whisperResult, words: [] });
+    mocks.recognize.mockResolvedValue({ ...wordTimedRecognition, segments: [], words: [] });
 
-    await expect(processTranscribeAudio(payload)).rejects.toThrow(/no word timestamps/);
+    await expect(processTranscribeAudio(payload)).rejects.toThrow(/no speech timings/);
     expect(mocks.upsertMediaTranscript).not.toHaveBeenCalled();
   });
 });

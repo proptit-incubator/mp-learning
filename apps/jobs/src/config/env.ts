@@ -47,8 +47,12 @@ const envSchema = z.object({
   /** Where the encoder calls back to. Must be reachable from Fly. */
   ENCODER_CALLBACK_API_URL: z.string().optional(),
 
-  /** Optional OpenAI key — when unset, transcribe-audio jobs no-op and OpenAI-backed agent runs fail config checks. */
+  /** Optional OpenAI key — transcribe-audio falls back to Whisper with it when OmiASR is not configured. */
   OPENAI_API_KEY: z.string().optional(),
+
+  /** In-house OmiASR gRPC address (host:port); with OMIASR_TOKEN it is the transcribe-audio recogniser. */
+  OMIASR_ADDR: z.string().optional(),
+  OMIASR_TOKEN: z.string().optional(),
 
   /** Supadata API key for YouTube caption fetching. Leave unset to disable YouTube transcript jobs. */
   SUPADATA_API_KEY: z.string().optional(),

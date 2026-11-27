@@ -51,7 +51,9 @@ import {
 import { extractVimeoDetails, toCanonicalVimeoUrl, getYoutubeVideoId } from '@cio/utils';
 import { getS3Client, getStorageConfig } from '../../config/storage';
 import { enqueueAssetStorageCleanup, isRedisConfigured, type TAssetStorageCleanupPayload } from '@cio/jobs';
-import type { TAsset } from '@cio/db/types';
+import type { TAsset, TMediaTranscript } from '@cio/db/types';
+import { transcriptTextSource } from '@cio/utils/functions';
+import { isSpeechRecognitionConfigured } from '../../config/transcription';
 
 type YouTubeOEmbedResponse = {
   title?: unknown;
@@ -558,7 +560,7 @@ async function enqueueMediaPostProcessingForAsset(input: {
       assetId: input.assetId,
       storageKey: input.storageKey,
       triggeredByProfileId: input.triggeredByProfileId,
-      withTranscription: Boolean(process.env.OPENAI_API_KEY)
+      withTranscription: isSpeechRecognitionConfigured()
     });
   } catch (error) {
     console.error('enqueueMediaPostProcessingForAsset failed:', error);
@@ -913,7 +915,7 @@ export async function getTranscriptForOrganizationAssetService(
     // tenant-router Worker in prod or via CORS-allowed cross-origin in
     // local dev. `vttUrlExpiresAt` is no longer meaningful — leaving it
     // here so existing callers don't break, but it's a far-future stamp.
-    return toTranscriptResponse(assetId, row.language, row.segments, row.durationSeconds, row.updatedAt);
+    return toTranscriptResponse(assetId, row);
   } catch (error) {
     if (error instanceof AppError) throw error;
     throw new AppError(
@@ -931,21 +933,17 @@ export async function getTranscriptForOrganizationAssetService(
  * edit. `vttUrlExpiresAt` is no longer meaningful — kept so existing callers
  * don't break.
  */
-function toTranscriptResponse(
-  assetId: string,
-  language: string,
-  segments: TTranscriptResponse['segments'],
-  durationSeconds: number | null,
-  updatedAt: string
-): TTranscriptResponse {
-  const version = Number.isNaN(Date.parse(updatedAt)) ? '' : `?v=${Date.parse(updatedAt)}`;
+function toTranscriptResponse(assetId: string, row: TMediaTranscript): TTranscriptResponse {
+  const version = Number.isNaN(Date.parse(row.updatedAt)) ? '' : `?v=${Date.parse(row.updatedAt)}`;
+  const textSource = transcriptTextSource(row);
 
   return {
-    language,
-    segments,
+    language: row.language,
+    segments: row.segments,
     vttUrl: `/transcripts/${assetId}/track.vtt${version}`,
     vttUrlExpiresAt: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString(),
-    durationSeconds: durationSeconds ?? null
+    durationSeconds: row.durationSeconds ?? null,
+    source: { provider: row.provider, model: row.model, text: textSource }
   };
 }
 
@@ -971,7 +969,7 @@ export async function updateTranscriptForOrganizationAssetService(
       throw new AppError('Transcript not found', ErrorCodes.ASSET_NOT_FOUND, 404);
     }
 
-    return toTranscriptResponse(assetId, row.language, row.segments, row.durationSeconds, row.updatedAt);
+    return toTranscriptResponse(assetId, row);
   } catch (error) {
     if (error instanceof AppError) throw error;
     throw new AppError(
@@ -1439,7 +1437,7 @@ export async function finalizeHlsAssetService(
 
     const finalized = assertAssetExists(updated);
 
-    if (data.audioKey && process.env.OPENAI_API_KEY) {
+    if (data.audioKey && isSpeechRecognitionConfigured()) {
       void enqueueAudioTranscriptionForAsset({
         organizationId: orgId,
         assetId,

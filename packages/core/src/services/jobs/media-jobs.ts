@@ -21,6 +21,7 @@ import {
 
 import { logRedisUnavailableOnce } from '../../utils/redis/redis';
 import type { TMediaJob } from '@cio/db/types';
+import { isSpeechRecognitionConfigured } from '../../config/transcription';
 
 export interface StartTranscriptionOnlyMediaJobInput {
   organizationId: string;
@@ -30,10 +31,10 @@ export interface StartTranscriptionOnlyMediaJobInput {
 
 /**
  * Manual transcription: new `media_job` + extract-audio → transcribe-audio only.
- * Requires OpenAI key, upload video asset, and no other active media_job for the asset.
+ * Requires a speech recogniser (OmiASR or OpenAI), an upload video asset, and no other active media_job for the asset.
  */
 export async function startTranscriptionOnlyMediaJob(input: StartTranscriptionOnlyMediaJobInput): Promise<TMediaJob> {
-  if (!process.env.OPENAI_API_KEY) {
+  if (!isSpeechRecognitionConfigured()) {
     throw new AppError('Transcription not configured', ErrorCodes.OPENAI_KEY_MISSING, 503);
   }
 
