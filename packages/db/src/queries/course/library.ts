@@ -42,7 +42,6 @@ export async function getCourseLibrary(
     page?: number;
     limit?: number;
     search?: string;
-    skill?: string;
     sort?: string;
     recommended?: boolean;
     saved?: '1';
@@ -66,13 +65,6 @@ export async function getCourseLibrary(
     courseLibraryCatalogSql(organizationId),
     or(visibility, membership),
     options.courseId ? eq(schema.course.id, options.courseId) : undefined,
-    options.skill
-      ? sql`exists (
-      select 1 from course_skill cs join skill s on s.id = cs.skill_id
-      where cs.course_id = ${schema.course.id} and s.id = ${options.skill}
-        and s.organization_id = ${organizationId} and s.status = 'ACTIVE'
-    )`
-      : undefined,
     searchPattern
       ? or(
           sql`${folded(sql`${schema.course.title}`)} like ${searchPattern}`,

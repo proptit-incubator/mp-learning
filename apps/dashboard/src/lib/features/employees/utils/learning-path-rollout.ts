@@ -4,8 +4,7 @@ export function isRolloutBlocked(path: LearningPath) {
   return (
     Boolean(path.archivedAt) ||
     !path.courses.length ||
-    path.courses.some(({ courseId, title }) => !courseId || title === null) ||
-    Boolean(path.practiceScenarioId && path.practiceScenarioTitle === null)
+    path.courses.some(({ courseId, title }) => !courseId || title === null)
   );
 }
 
@@ -15,8 +14,6 @@ export function rolloutSignature(path: LearningPath) {
     path.basedOnTitle,
     path.archivedAt,
     path.sequential,
-    path.courses.map(({ courseId, title, required }) => [courseId, title, required]),
-    path.practiceScenarioId,
-    path.practiceScenarioTitle
+    path.courses.map(({ courseId, title, required }) => [courseId, title, required])
   ]);
 }

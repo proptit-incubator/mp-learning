@@ -10,8 +10,7 @@ const path = {
   requiredSatisfied: 0,
   requiredTotal: 1,
   nextRequiredItemId: 'required',
-  courses: [{ id: 'required', courseId: 'course-1', title: 'Verify caller', state: 'not_started' }],
-  readiness: null
+  courses: [{ id: 'required', courseId: 'course-1', title: 'Verify caller', state: 'not_started' }]
 };
 const available = new Set(['course-1', 'course-2']);
 
@@ -32,19 +31,5 @@ describe('learner next action', () => {
     };
     expect(getPathFocus([locked, path, urgent], available, now)?.pathId).toBe('urgent');
     expect(getPathFocus([path], new Set(), now)).toBeNull();
-  });
-
-  it('offers a mandatory retry but never offers optional practice or a duplicate pending QA action', () => {
-    const qa = {
-      ...path,
-      completed: true,
-      readiness: { status: 'retry', scenarioId: 'scenario-1', scenarioTitle: 'Handle the call' }
-    };
-    expect(getPathFocus([path, qa], available, now)).toMatchObject({
-      kind: 'practice',
-      state: 'retry',
-      itemId: 'scenario-1'
-    });
-    expect(getPathFocus([{ ...qa, readiness: { ...qa.readiness, status: 'pending' } }], available, now)).toBeNull();
   });
 });

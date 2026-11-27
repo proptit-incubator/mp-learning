@@ -10,14 +10,12 @@ import SettingsIcon from '@lucide/svelte/icons/settings';
 import WorkflowIcon from '@lucide/svelte/icons/workflow';
 import LifeBuoyIcon from '@lucide/svelte/icons/life-buoy';
 import BookOpenIcon from '@lucide/svelte/icons/book-open';
-import TargetIcon from '@lucide/svelte/icons/target';
 
 const ICONS: Record<string, typeof BookOpenIcon> = {
   'getting-started': RocketIcon,
   learning: GraduationCapIcon,
   employees: UsersIcon,
   assignments: SendIcon,
-  skills: TargetIcon,
   'course-authoring': PencilRulerIcon,
   ai: SparklesIcon,
   'grading-certificates': AwardIcon,

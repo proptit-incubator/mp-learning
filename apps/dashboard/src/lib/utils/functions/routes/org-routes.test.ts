@@ -8,9 +8,9 @@ describe('orgSectionRoute', () => {
     expect(orgSectionRoute('/courses')).toBe('/org/_/courses');
     expect(orgSectionRoute('/courses/templates')).toBe('/org/_/courses/templates');
     expect(orgSectionRoute('/studio')).toBe('/org/_');
-    expect(orgSectionRoute('/practice')).toBe('/org/_/practice');
-    expect(orgSectionRoute('/practice/calls/abc')).toBe('/org/_/practice/calls/abc');
-    expect(orgSectionRoute('/skills')).toBe('/org/_/skills');
+    expect(orgSectionRoute('/practice')).toBeUndefined();
+    expect(orgSectionRoute('/practice/calls/abc')).toBeUndefined();
+    expect(orgSectionRoute('/skills')).toBeUndefined();
   });
 
   it('leaves course pages, learner pages and the API proxy alone', () => {

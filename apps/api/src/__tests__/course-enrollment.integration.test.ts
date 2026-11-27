@@ -227,432 +227,9 @@ integration('course enrollment on isolated PostgreSQL', () => {
     });
   });
 
-  it('binds training readiness to reviewed, same-tenant calls and retains audit decisions across retries', async () => {
-    const paths = await import('@api/services/learning-paths');
-    const course = await createCourse();
-    const foreignOrg = randomUUID();
-    await database.db.insert(database.organization).values({ id: foreignOrg, name: 'Other test tenant' });
-    const scenarioData = {
-      organizationId,
-      title: 'CSKH returns',
-      customerName: 'Test customer',
-      persona: 'Asked for a refund'
-    };
-    const [scenario, other, draft, foreign] = await database.db
-      .insert(database.practiceScenario)
-      .values([
-        scenarioData,
-        { ...scenarioData, title: 'Other call' },
-        { ...scenarioData, isPublished: false },
-        { ...scenarioData, organizationId: foreignOrg }
-      ])
-      .returning();
-    const definition = {
-      title: 'CSKH QA',
-      description: '',
-      sequential: true,
-      courses: [{ courseId: course.id, required: true }]
-    };
-
-    for (const practiceScenarioId of [draft.id, foreign.id]) {
-      await expect(
-        paths.createTrainingPath(organizationId, actorId, { ...definition, practiceScenarioId })
-      ).rejects.toMatchObject({ statusCode: 400 });
-    }
-    expect(await paths.searchTrainingPathScenarios(organizationId, actorId, 'CSKH')).toEqual([
-      { id: scenario.id, title: scenario.title }
-    ]);
-    const path = await paths.createTrainingPath(organizationId, actorId, {
-      ...definition,
-      practiceScenarioId: scenario.id
-    });
-    await paths.assignTrainingPath(organizationId, actorId, path.id, { employeeIds: [employeeId], dueDate: null });
-
-    async function insertCall(overrides: Partial<typeof database.practiceCall.$inferInsert> = {}) {
-      const [call] = await database.db
-        .insert(database.practiceCall)
-        .values({
-          organizationId,
-          scenarioId: scenario.id,
-          profileId: learnerId,
-          status: 'ENDED',
-          transcript: [{ speaker: 'agent', text: 'How can I help?', at: new Date().toISOString() }],
-          endedAt: database.sql`now()`,
-          passed: true,
-          score: 99,
-          ...overrides
-        })
-        .returning();
-      return call;
-    }
-
-    const readyState = async () => (await paths.listMyTrainingPaths(organizationId, learnerId))[0].readiness;
-    const reportRow = async () => (await paths.getTrainingPathProgress(organizationId, actorId, path.id, 1)).rows[0];
-    const decide = (reviewer: string, callId: string, callReviewedAt: string, decision: 'retry' | 'approved') =>
-      paths.decideTrainingPathQa(organizationId, reviewer, path.id, employeeId, {
-        callId,
-        callReviewedAt,
-        decision,
-        note: decision === 'retry' ? 'Improve verification.' : 'Safe for supervised practice.'
-      });
-
-    const reviewedAt = '2090-01-01T00:00:00.000000Z';
-    const human = { reviewScore: 85, reviewedBy: actorId, reviewedAt };
-    const startedBeforeAssignment = '2020-01-01T00:00:00.000Z';
-    await insertCall({ ...human, startedAt: startedBeforeAssignment });
-    await insertCall({ ...human, scenarioId: other.id });
-    await insertCall({ ...human, organizationId: foreignOrg, scenarioId: foreign.id });
-    await insertCall({ ...human, profileId: actorId });
-    await insertCall({ ...human, status: 'ACTIVE' });
-    await insertCall({ ...human, transcript: [] });
-    expect(await readyState()).toMatchObject({ status: 'coursework' });
-
-    const attemptedEarly = await insertCall(human);
-    await expect(decide(actorId, attemptedEarly.id, reviewedAt, 'approved')).rejects.toMatchObject({ statusCode: 409 });
-    const [assignedCourse] = await database.db
-      .select()
-      .from(database.courseEnrollment)
-      .where(database.eq(database.courseEnrollment.courseId, course.id));
-    await enrollment.waiveEnrollment(assignedCourse.id, { actorId, reason: 'Verified coursework' });
-    expect(await readyState()).toMatchObject({ status: 'pending' });
-
-    const first = await insertCall();
-    expect((await reportRow()).readiness).toEqual({
-      status: 'pending',
-      callId: first.id,
-      callReviewedAt: null,
-      useTeamReview: false
-    });
-    await expect(decide(actorId, first.id, reviewedAt, 'approved')).rejects.toMatchObject({ statusCode: 409 });
-    await expect(decide(actorId, attemptedEarly.id, reviewedAt, 'approved')).rejects.toMatchObject({ statusCode: 409 });
-
-    await database.db
-      .update(database.practiceCall)
-      .set({ ...human, reviewedBy: learnerId })
-      .where(database.eq(database.practiceCall.id, first.id));
-    expect((await reportRow()).readiness?.callReviewedAt).toBeNull();
-    await database.db
-      .update(database.employee)
-      .set({ roles: ['ADMIN'] })
-      .where(database.eq(database.employee.id, employeeId));
-    await expect(decide(learnerId, first.id, reviewedAt, 'approved')).rejects.toMatchObject({ statusCode: 403 });
-    await database.db.update(database.employee).set({ roles: [] }).where(database.eq(database.employee.id, employeeId));
-
-    await database.db.update(database.practiceCall).set(human).where(database.eq(database.practiceCall.id, first.id));
-    expect((await reportRow()).readiness).toEqual({
-      status: 'pending',
-      callId: first.id,
-      callReviewedAt: reviewedAt,
-      useTeamReview: false
-    });
-    await expect(decide(actorId, first.id, '2091-01-01T00:00:00.000000Z', 'retry')).rejects.toMatchObject({
-      statusCode: 409
-    });
-    await decide(actorId, first.id, reviewedAt, 'retry');
-    expect(await readyState()).toMatchObject({ status: 'retry', note: 'Improve verification.' });
-    await expect(decide(actorId, first.id, reviewedAt, 'approved')).rejects.toMatchObject({ statusCode: 409 });
-
-    const next = await insertCall(human);
-    await decide(actorId, next.id, reviewedAt, 'approved');
-    expect(await readyState()).toMatchObject({ status: 'approved', note: 'Safe for supervised practice.' });
-    await database.db
-      .update(database.practiceCall)
-      .set({ passed: false, score: 1 })
-      .where(database.eq(database.practiceCall.id, next.id));
-    expect(await readyState()).toMatchObject({ status: 'approved' });
-    const decisions = await database.db.select().from(database.learningPathQaDecision);
-    expect(decisions).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({ callId: first.id, decision: 'retry', reviewerId: actorId }),
-        expect.objectContaining({ callId: next.id, decision: 'approved', reviewerId: actorId })
-      ])
-    );
-  });
-
-  it('limits team learning paths and QA approval to current active direct reports', async () => {
-    const paths = await import('@api/services/learning-paths');
-    const addEmployee = async (overrides: Parameters<typeof createEmployee>[1] = {}) => {
-      const profileId = randomUUID();
-      await createProfile(profileId);
-      return { profileId, ...(await createEmployee(profileId, overrides)) };
-    };
-    const manager = await addEmployee({ fullname: 'Team lead' });
-    const outside = await addEmployee({ fullname: 'Outside team' });
-    const indirect = await addEmployee({ fullname: 'Indirect report', managerId: employeeId });
-    await database.db
-      .update(database.employee)
-      .set({ managerId: manager.employee.id })
-      .where(database.eq(database.employee.id, employeeId));
-    const lesson = await createCourse();
-    const [scenario] = await database.db
-      .insert(database.practiceScenario)
-      .values({
-        organizationId,
-        title: 'Service simulation',
-        customerName: 'Test caller',
-        persona: 'Synthetic caller'
-      })
-      .returning();
-    async function makePath(title: string, employeeIds: string[]) {
-      const path = await paths.createTrainingPath(organizationId, actorId, {
-        title,
-        description: '',
-        sequential: true,
-        practiceScenarioId: scenario.id,
-        courses: [{ courseId: lesson.id, required: true }]
-      });
-      await paths.assignTrainingPath(organizationId, actorId, path.id, { employeeIds, dueDate: null });
-      return path;
-    }
-    const shared = await makePath('Shared path', [employeeId, outside.employee.id, indirect.employee.id]);
-    const privatePath = await makePath('Outside team only', [outside.employee.id]);
-    expect(await paths.listTeamTrainingPaths(organizationId, manager.profileId)).toEqual([
-      { id: shared.id, title: 'Shared path' }
-    ]);
-    await expect(paths.listTeamTrainingPaths(organizationId, outside.profileId)).rejects.toMatchObject({
-      statusCode: 403
-    });
-    await expect(
-      paths.getTrainingPathProgress(organizationId, manager.profileId, privatePath.id, 1, true)
-    ).rejects.toMatchObject({ statusCode: 404 });
-    await expect(
-      paths.getTrainingPathProgress(organizationId, manager.profileId, privatePath.id, 1)
-    ).rejects.toMatchObject({ statusCode: 404 });
-    expect(
-      (await paths.getTrainingPathProgress(organizationId, manager.profileId, shared.id, 1)).rows.map(
-        ({ employeeId }) => employeeId
-      )
-    ).toEqual([employeeId]);
-    expect((await paths.getTrainingPathProgress(organizationId, actorId, shared.id, 1)).rows).toHaveLength(3);
-    const exactProgress = (reviewerId: string, requestedEmployee: string, team: boolean) =>
-      paths.getTrainingPathProgress(organizationId, reviewerId, shared.id, 1, team, { employeeId: requestedEmployee });
-    expect(await exactProgress(manager.profileId, employeeId, true)).toMatchObject({
-      total: 1,
-      rows: [{ employeeId }]
-    });
-    expect(await exactProgress(manager.profileId, outside.employee.id, true)).toMatchObject({ total: 0, rows: [] });
-    expect(await exactProgress(actorId, outside.employee.id, false)).toMatchObject({
-      total: 1,
-      rows: [{ employeeId: outside.employee.id }]
-    });
-
-    const [enrollmentRow] = await database.db
-      .select()
-      .from(database.courseEnrollment)
-      .where(database.eq(database.courseEnrollment.employeeId, employeeId));
-    await enrollment.waiveEnrollment(enrollmentRow.id, { actorId, reason: 'Course completion verified' });
-    const reviewedAt = '2090-01-01T00:00:00.000000Z';
-    const [call] = await database.db
-      .insert(database.practiceCall)
-      .values({
-        organizationId,
-        scenarioId: scenario.id,
-        profileId: learnerId,
-        status: 'ENDED',
-        endedAt: database.sql`now()`,
-        reviewedAt,
-        reviewedBy: manager.profileId,
-        transcript: [{ speaker: 'agent', text: 'Synthetic call', at: new Date().toISOString() }]
-      })
-      .returning();
-    const QA = {
-      callId: call.id,
-      callReviewedAt: reviewedAt,
-      decision: 'approved' as const,
-      note: 'Ready for supervised calls.'
-    };
-    const [skill] = await database.db
-      .insert(database.skill)
-      .values({
-        organizationId,
-        name: 'Customer verification'
-      })
-      .returning();
-    await database.db.insert(database.practiceScenarioSkill).values({ skillId: skill.id, scenarioId: scenario.id });
-    const rating = { organizationId, skillId: skill.id, profileId: learnerId, practiceCallId: call.id, level: 4 };
-    await database.db.insert(database.skillRating).values({ ...rating, source: 'PRACTICE' });
-    const filteredTeam = (qa: 'call_review' | 'signoff') =>
-      paths.getTrainingPathProgress(organizationId, manager.profileId, shared.id, 1, true, { qa });
-    expect(await filteredTeam('call_review')).toMatchObject({ total: 1, rows: [{ employeeId }] });
-    expect(await filteredTeam('signoff')).toMatchObject({ total: 0, rows: [] });
-    await expect(
-      paths.decideTrainingPathQa(organizationId, manager.profileId, shared.id, employeeId, QA)
-    ).rejects.toMatchObject({ statusCode: 409 });
-    await database.db.insert(database.skillRating).values({ ...rating, source: 'REVIEW', ratedBy: manager.profileId });
-    expect(await filteredTeam('call_review')).toMatchObject({ total: 0, rows: [] });
-    expect(await filteredTeam('signoff')).toMatchObject({ total: 1, rows: [{ employeeId }] });
-    const qaCsv = await paths.exportTrainingPathProgress(organizationId, manager.profileId, shared.id, true, {
-      qa: 'signoff'
-    });
-    expect(qaCsv.trimEnd().split('\r\n')).toHaveLength(2);
-    expect(qaCsv).not.toContain('Synthetic call');
-    const [current] = (await paths.getTrainingPathProgress(organizationId, manager.profileId, shared.id, 1, true)).rows;
-    expect(current.readiness).toEqual({
-      status: 'pending',
-      callId: call.id,
-      callReviewedAt: reviewedAt,
-      useTeamReview: true
-    });
-    await expect(
-      paths.decideTrainingPathQa(organizationId, manager.profileId, shared.id, indirect.employee.id, QA)
-    ).rejects.toMatchObject({ statusCode: 404 });
-    await expect(
-      paths.decideTrainingPathQa(organizationId, manager.profileId, shared.id, outside.employee.id, QA)
-    ).rejects.toMatchObject({ statusCode: 404 });
-
-    await paths.decideTrainingPathQa(organizationId, manager.profileId, shared.id, employeeId, QA);
-    expect(await filteredTeam('signoff')).toMatchObject({ total: 0, rows: [] });
-    expect((await paths.listMyTrainingPaths(organizationId, learnerId))[0].readiness?.status).toBe('approved');
-    await database.db
-      .update(database.employee)
-      .set({ managerId: outside.employee.id })
-      .where(database.eq(database.employee.id, employeeId));
-    await expect(
-      paths.decideTrainingPathQa(organizationId, manager.profileId, shared.id, employeeId, QA)
-    ).rejects.toMatchObject({ statusCode: 403 });
-    expect(
-      (await paths.getTrainingPathProgress(organizationId, outside.profileId, shared.id, 1, true)).rows
-    ).toMatchObject([{ employeeId, readiness: { status: 'approved' } }]);
-  });
-
-  it('retains historical QA decisions but requires new practice after required coursework is renewed', async () => {
-    const paths = await import('@api/services/learning-paths');
-    const { reopenExpiredCompletionCycle } = await import('@cio/db/queries/course/reset-progress');
-    const required = await createCourse({ recertificationMonths: 1 });
-    const optional = await createCourse({ recertificationMonths: 1 });
-    const [scenario] = await database.db
-      .insert(database.practiceScenario)
-      .values({
-        organizationId,
-        title: 'Recurring CSKH call',
-        customerName: 'Test caller',
-        persona: 'Synthetic caller'
-      })
-      .returning();
-    const path = await paths.createTrainingPath(organizationId, actorId, {
-      title: 'Annual QA',
-      description: '',
-      sequential: true,
-      practiceScenarioId: scenario.id,
-      courses: [
-        { courseId: required.id, required: true },
-        { courseId: optional.id, required: false }
-      ]
-    });
-    await paths.assignTrainingPath(organizationId, actorId, path.id, { employeeIds: [employeeId], dueDate: null });
-
-    function readPath() {
-      return paths.listMyTrainingPaths(organizationId, learnerId).then((entries) => entries[0]);
-    }
-    async function complete(courseId: string) {
-      const [courseGroup] = await database.db
-        .select({ groupId: database.course.groupId })
-        .from(database.course)
-        .where(database.eq(database.course.id, courseId));
-      const [member] = await database.db
-        .select({ id: database.groupmember.id })
-        .from(database.groupmember)
-        .where(
-          database.and(
-            database.eq(database.groupmember.groupId, courseGroup.groupId!),
-            database.eq(database.groupmember.profileId, learnerId)
-          )
-        );
-      const identity = { courseId, groupMemberId: member.id, profileId: learnerId };
-      const completion = await enrollment.recordCourseCompletion({
-        ...identity,
-        completedAt: new Date().toISOString(),
-        recertificationMonths: 1
-      });
-      if (!completion) throw new Error('Expected to record a new completion');
-      return { identity, completion };
-    }
-    async function expire(id: string) {
-      await database.db
-        .update(database.courseCompletionRecord)
-        .set({ validUntil: '2020-01-01T00:00:00Z' })
-        .where(database.eq(database.courseCompletionRecord.id, id));
-    }
-    async function openRenewal(identity: Parameters<typeof reopenExpiredCompletionCycle>[1]) {
-      expect(await database.db.transaction((tx) => reopenExpiredCompletionCycle(tx, identity))).toBe(1);
-    }
-    const callReviewedAt = '2090-01-01T00:00:00.000000Z';
-    async function practiceAndApprove() {
-      const [call] = await database.db
-        .insert(database.practiceCall)
-        .values({
-          organizationId,
-          scenarioId: scenario.id,
-          profileId: learnerId,
-          status: 'ENDED',
-          endedAt: database.sql`now()`,
-          reviewedAt: callReviewedAt,
-          reviewedBy: actorId,
-          reviewScore: 90,
-          transcript: [{ speaker: 'agent', text: 'I can help check your request.', at: new Date().toISOString() }]
-        })
-        .returning();
-      await paths.decideTrainingPathQa(organizationId, actorId, path.id, employeeId, {
-        callId: call.id,
-        callReviewedAt,
-        decision: 'approved',
-        note: 'Procedure correctly applied.'
-      });
-      return call.id;
-    }
-
-    const first = await complete(required.id);
-    const nonRequired = await complete(optional.id);
-    const firstCall = await practiceAndApprove();
-    expect(await readPath()).toMatchObject({ completed: true, requiredExpired: 0, readiness: { status: 'approved' } });
-
-    await expire(nonRequired.completion.id);
-    await openRenewal(nonRequired.identity);
-    expect(await readPath()).toMatchObject({ completed: true, requiredExpired: 0, readiness: { status: 'approved' } });
-
-    await expire(first.completion.id);
-    expect(await readPath()).toMatchObject({
-      completed: false,
-      requiredExpired: 1,
-      readiness: { status: 'coursework' }
-    });
-    expect((await paths.getTrainingPathProgress(organizationId, actorId, path.id, 1)).rows[0]).toMatchObject({
-      completed: false,
-      requiredExpired: 1
-    });
-
-    await openRenewal(first.identity);
-    expect((await complete(required.id)).completion.cycle_number).toBe(2);
-    expect(await readPath()).toMatchObject({
-      completed: true,
-      requiredExpired: 0,
-      readiness: { status: 'practice', note: null }
-    });
-    await expect(
-      paths.decideTrainingPathQa(organizationId, actorId, path.id, employeeId, {
-        callId: firstCall,
-        callReviewedAt,
-        decision: 'approved',
-        note: 'Prior attempt'
-      })
-    ).rejects.toMatchObject({ statusCode: 409 });
-
-    const renewedCall = await practiceAndApprove();
-    expect(await readPath()).toMatchObject({ completed: true, readiness: { status: 'approved' } });
-    const history = await database.db
-      .select({ callId: database.learningPathQaDecision.callId })
-      .from(database.learningPathQaDecision)
-      .innerJoin(
-        database.learningPathAssignment,
-        database.eq(database.learningPathQaDecision.assignmentId, database.learningPathAssignment.id)
-      )
-      .where(database.eq(database.learningPathAssignment.pathId, path.id));
-    expect(history.map(({ callId }) => callId).sort()).toEqual([firstCall, renewedCall].sort());
-  });
-
   it('applies automatic path rules only for eligible future role changes and preserves earlier assignments', async () => {
     const paths = await import('@api/services/learning-paths');
-    const roles = await import('@api/services/skills/roles');
+    const roles = await import('@api/services/job-roles');
     const course = await createCourse();
     const [role, other] = await database.db
       .insert(database.jobRole)
@@ -674,7 +251,8 @@ integration('course enrollment on isolated PostgreSQL', () => {
       courses: [{ courseId: course.id, required: true }]
     });
 
-    const add = (ids: string[]) => roles.setJobRoleEmployees(organizationId, role.id, { add: ids, remove: [] });
+    const add = (ids: string[]) =>
+      roles.setJobRoleEmployees(organizationId, actorId, role.id, { add: ids, remove: [] });
     await add([employeeId]);
 
     const enable = { roleId: role.id, enabled: true, dueDays: 14 };
@@ -732,7 +310,7 @@ integration('course enrollment on isolated PostgreSQL', () => {
     expect(await add([another.id])).toMatchObject({ pathsAssigned: 0 });
     expect((await paths.listTrainingPathRoleRules(organizationId, actorId, path.id)).canAssign).toBe(false);
 
-    await roles.setJobRoleEmployees(organizationId, other.id, { add: [draft.id], remove: [] });
+    await roles.setJobRoleEmployees(organizationId, actorId, other.id, { add: [draft.id], remove: [] });
     expect((await paths.getTrainingPathProgress(organizationId, actorId, path.id, 1)).rows).toMatchObject([
       { employeeId: draft.id, automatic: true }
     ]);
@@ -740,7 +318,7 @@ integration('course enrollment on isolated PostgreSQL', () => {
 
   it('archives and restores paths without revoking existing learning or silently re-enabling automatic rules', async () => {
     const paths = await import('@api/services/learning-paths');
-    const roles = await import('@api/services/skills/roles');
+    const roles = await import('@api/services/job-roles');
     const required = await createCourse();
     const [role] = await database.db
       .insert(database.jobRole)
@@ -779,7 +357,9 @@ integration('course enrollment on isolated PostgreSQL', () => {
     await expect(paths.saveTrainingPathRoleRule(organizationId, actorId, path.id, rule)).rejects.toMatchObject({
       statusCode: 409
     });
-    expect(await roles.setJobRoleEmployees(organizationId, role.id, { add: [first.id], remove: [] })).toMatchObject({
+    expect(
+      await roles.setJobRoleEmployees(organizationId, actorId, role.id, { add: [first.id], remove: [] })
+    ).toMatchObject({
       pathsAssigned: 0
     });
 
@@ -799,7 +379,9 @@ integration('course enrollment on isolated PostgreSQL', () => {
       archivedAt: null
     });
     const second = (await createEmployee(null)).employee;
-    expect(await roles.setJobRoleEmployees(organizationId, role.id, { add: [second.id], remove: [] })).toMatchObject({
+    expect(
+      await roles.setJobRoleEmployees(organizationId, actorId, role.id, { add: [second.id], remove: [] })
+    ).toMatchObject({
       pathsAssigned: 0
     });
     expect((await paths.getTrainingPathProgress(organizationId, actorId, path.id, 1)).rows).toHaveLength(1);
@@ -808,7 +390,7 @@ integration('course enrollment on isolated PostgreSQL', () => {
     ).toMatchObject({ assigned: 1 });
   });
 
-  it('records a new version from an accessible path without copying assignments, QA rules or the old definition', async () => {
+  it('records a new version from an accessible path without copying assignments or the old definition', async () => {
     const paths = await import('@api/services/learning-paths');
     const required = await createCourse({ title: 'Initial procedure' });
     const revised = await createCourse({ title: 'Revised procedure' });

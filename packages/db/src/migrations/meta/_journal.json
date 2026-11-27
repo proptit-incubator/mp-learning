@@ -568,6 +568,13 @@
       "when": 1795679728563,
       "tag": "0083_training_collection_saves",
       "breakpoints": true
+    },
+    {
+      "idx": 84,
+      "version": "7",
+      "when": 1795770157413,
+      "tag": "0084_remove_skills_and_ai_call_practice",
+      "breakpoints": true
     }
   ]
 }

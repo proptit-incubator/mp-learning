@@ -6,7 +6,6 @@ import {
   createTrainingPath,
   setTrainingPathLifecycle,
   setTrainingPathReminders,
-  decideTrainingPathQa,
   getTrainingPathProgress,
   getTrainingPathCourseDetails,
   getTeamTrainingActionCenter,
@@ -19,8 +18,7 @@ import {
   saveTrainingPathRoleRule,
   listTrainingPaths,
   previewTrainingPathRoleTargets,
-  searchTrainingPathCourses,
-  searchTrainingPathScenarios
+  searchTrainingPathCourses
 } from '@api/services/learning-paths';
 import { handleError } from '@api/utils/errors';
 import {
@@ -44,8 +42,6 @@ import {
   ZLearningPathProgressQuery,
   ZLearningPathRoleTargets,
   ZLearningPathRoleRule,
-  ZLearningPathQaParam,
-  ZLearningPathQaDecision,
   ZLearningPathEvaluationConfig,
   ZLearningPathEvaluationInput
 } from '@cio/utils/validation/learning-path';
@@ -85,18 +81,6 @@ export const learningPathsRouter = new Hono()
       return context.json({ success: true, data }, 200);
     } catch (error) {
       return handleError(context, error, 'Failed to search learning path courses');
-    }
-  })
-  .get('/practice-scenarios', zValidator('query', ZLearningPathCourseSearch), async (context) => {
-    try {
-      const data = await searchTrainingPathScenarios(
-        context.req.header('cio-org-id')!,
-        context.get('user')!.id,
-        context.req.valid('query').search
-      );
-      return context.json({ success: true, data }, 200);
-    } catch (error) {
-      return handleError(context, error, 'Failed to search learning path practice scenarios');
     }
   })
   .get('/team', async (context) => {
@@ -167,8 +151,7 @@ export const learningPathsRouter = new Hono()
           {
             employeeId: context.req.valid('query').employeeId,
             search: context.req.valid('query').search,
-            status: context.req.valid('query').status,
-            qa: context.req.valid('query').qa
+            status: context.req.valid('query').status
           }
         );
         return context.json({ success: true, data }, 200);
@@ -210,7 +193,7 @@ export const learningPathsRouter = new Hono()
           context.get('user')!.id,
           context.req.valid('param').pathId,
           query.team === '1',
-          { employeeId: query.employeeId, search: query.search, status: query.status, qa: query.qa }
+          { employeeId: query.employeeId, search: query.search, status: query.status }
         );
         return context.body(csv, 200, {
           'Content-Type': 'text/csv; charset=utf-8',
@@ -367,26 +350,6 @@ export const learningPathsRouter = new Hono()
         return context.json({ success: true, data }, 200);
       } catch (error) {
         return handleError(context, error, 'Failed to save automatic path assignment rule');
-      }
-    }
-  )
-  .post(
-    '/:pathId/qa/:employeeId',
-    zValidator('param', ZLearningPathQaParam),
-    zValidator('json', ZLearningPathQaDecision),
-    async (context) => {
-      try {
-        const { pathId, employeeId } = context.req.valid('param');
-        const data = await decideTrainingPathQa(
-          context.req.header('cio-org-id')!,
-          context.get('user')!.id,
-          pathId,
-          employeeId,
-          context.req.valid('json')
-        );
-        return context.json({ success: true, data }, 201);
-      } catch (error) {
-        return handleError(context, error, 'Failed to record learning path QA decision');
       }
     }
   )

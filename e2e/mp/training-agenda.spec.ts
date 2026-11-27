@@ -11,9 +11,6 @@ import {
 } from '../helpers/mp';
 
 const password = 'E2e-agenda-password-1';
-const practiceFeed = /\/proxy\/practice\/home\/assignments\/mine\/?(?:\?.*)?$/;
-const agendaPracticeFeed = (url: URL) =>
-  url.pathname === '/proxy/practice/home/assignments/mine' && url.search === '?limit=25';
 const pathFeed = /\/proxy\/learning-paths\/mine\/?(?:\?.*)?$/;
 const sessionFeed = /\/proxy\/organization\/agenda-sessions\/?(?:\?.*)?$/;
 
@@ -68,21 +65,6 @@ async function assignPath(
   return { id: path.id, title, date, href: `/courses/${courseId}/lessons?next=true` };
 }
 
-async function assignPractice(admin: AdminSession, title: string, profileId: string, date: string | null) {
-  const { data: scenario } = await apiCall<{ data: { id: string } }>(admin, 'post', '/practice/scenarios', {
-    title,
-    customerName: 'Synthetic caller',
-    persona: 'Needs help verifying an order.'
-  });
-  const assignment = await apiCall(admin, 'post', '/practice/home/assignments', {
-    scenarioId: scenario.id,
-    profileIds: [profileId],
-    dueDate: date
-  });
-  expect(assignment.data).toEqual({ assigned: 1, requested: 1 });
-  return { id: scenario.id, title, date, href: `/lms/practice/${scenario.id}` };
-}
-
 async function scheduleSession(
   admin: AdminSession,
   courseId: string,
@@ -107,7 +89,7 @@ async function scheduleSession(
   return { id: lesson.id, title, href: `/courses/${courseId}/lessons/${lesson.id}`, callUrl, startsAt };
 }
 
-test('employees see their own dated training and practice in the mobile agenda and can retry a failed feed', async ({
+test('employees see their own dated training in the mobile agenda and can retry a failed feed', async ({
   page,
   browser
 }) => {
@@ -130,14 +112,6 @@ test('employees see their own dated training and practice in the mobile agenda a
       name: 'Agenda peer ' + run,
       email: `agenda-peer-${run.toLowerCase()}@e2e.test`
     });
-    const skill = await apiCall<{ data: { id: string } }>(admin, 'post', '/skills', { name: 'Agenda skill ' + run });
-    const role = await apiCall<{ data: { id: string } }>(admin, 'post', '/skills/roles', {
-      name: 'Agenda role ' + run,
-      skills: [{ skillId: skill.data.id, targetLevel: 2, isCore: true }]
-    });
-    await apiCall(admin, 'put', `/skills/roles/${role.data.id}/employees`, {
-      add: [learner.employeeId, peer.employeeId]
-    });
     const peerPage = await peerContext.newPage();
     const learnerProfileId = await activateAndSignIn(page, learner.token, learnerCode, admin.organizationId);
     const peerProfileId = await activateAndSignIn(peerPage, peer.token, peerCode, admin.organizationId);
@@ -147,14 +121,11 @@ test('employees see their own dated training and practice in the mobile agenda a
     const courseId = await createCourse(admin, courseTitle);
     const completedCourseId = await createCourse(admin, 'Agenda completed course ' + run);
     const dates = { overdue: vietnamDate(-2), today: vietnamDate(0), upcoming: vietnamDate(3) };
-    const dated = [];
+    const dated: { group: string; date: string; path: Awaited<ReturnType<typeof assignPath>> }[] = [];
     for (const [group, date] of Object.entries(dates)) {
       const path = await assignPath(admin, `Agenda path ${group} ${run}`, courseId, learner.employeeId, date);
-      const practice = await assignPractice(admin, `Agenda practice ${group} ${run}`, learnerProfileId, date);
-      dated.push({ group, date, path, practice });
+      dated.push({ group, date, path });
     }
-    const laterPractice = await assignPractice(admin, 'Agenda later practice ' + run, learnerProfileId, vietnamDate(7));
-    const undatedPractice = await assignPractice(admin, 'Agenda undated practice ' + run, learnerProfileId, null);
     const undatedPath = await assignPath(admin, 'Agenda undated path ' + run, courseId, learner.employeeId, null);
     const completedPath = await assignPath(
       admin,
@@ -164,7 +135,6 @@ test('employees see their own dated training and practice in the mobile agenda a
       dates.today
     );
     const peerPath = await assignPath(admin, 'Agenda peer path ' + run, courseId, peer.employeeId, dates.today);
-    const peerPractice = await assignPractice(admin, 'Agenda peer practice ' + run, peerProfileId, dates.today);
     const sessionCourseTitle = 'Agenda session course ' + run;
     const sessionCourseId = await createCourse(admin, sessionCourseTitle);
     const session = await scheduleSession(
@@ -192,16 +162,6 @@ test('employees see their own dated training and practice in the mobile agenda a
     await page.getByTestId('lesson-mark-complete').click();
     await expect(page.getByTestId('lesson-mark-complete')).toHaveCount(0);
 
-    const homeFeed = page.waitForResponse((response) => practiceFeed.test(response.url()));
-    await page.goto('/lms');
-    const homeResponse = await homeFeed;
-    expect(homeResponse.ok()).toBeTruthy();
-    expect(new URL(homeResponse.url()).searchParams.has('limit')).toBe(false);
-    expect((await homeResponse.json()).data.map((row: { scenarioId: string }) => row.scenarioId)).toEqual(
-      dated.map(({ practice }) => practice.id)
-    );
-    await expect(page.getByTestId('learning-home-practice-assignments').getByRole('listitem')).toHaveCount(3);
-
     await page.goto('/lms/mylearning');
     await expect(page.getByTestId('assigned-learning-path').filter({ hasText: completedPath.title })).toHaveAttribute(
       'data-state',
@@ -209,14 +169,6 @@ test('employees see their own dated training and practice in the mobile agenda a
     );
     const openAgenda = page.getByTestId('my-learning-agenda');
     await expect(openAgenda).toHaveAttribute('href', '/lms/agenda');
-    let failedPracticeRequests = 0;
-    const failAgendaPractice = async (route: Route) => {
-      if (route.request().method() !== 'GET') return route.fallback();
-
-      await route.fulfill({ status: 503, json: { success: false } });
-      failedPracticeRequests++;
-    };
-    await page.route(agendaPracticeFeed, failAgendaPractice);
     const pathsLoaded = page.waitForResponse((response) => pathFeed.test(response.url()));
     const sessionsLoaded = page.waitForResponse((response) => sessionFeed.test(response.url()));
     await openAgenda.click();
@@ -242,13 +194,10 @@ test('employees see their own dated training and practice in the mobile agenda a
 
     const agenda = page.getByTestId('learning-agenda');
     const pathItems = agenda.getByTestId('agenda-item-path');
-    const practiceItems = agenda.getByTestId('agenda-item-practice');
     const sessionItems = agenda.getByTestId('agenda-item-session');
     const sessionLink = agenda.getByTestId('agenda-upcoming').getByTestId('agenda-item-session');
     const error = agenda.getByRole('alert');
-    await expect(error).toContainText(/Không tải được bài luyện được giao|Could not load your assigned practice/);
     await expect(pathItems).toHaveCount(3);
-    await expect(practiceItems).toHaveCount(0);
     await expect(sessionItems).toHaveCount(1);
     await expect(sessionLink).toContainText(session.title);
     await expect(sessionLink).toContainText(sessionCourseTitle);
@@ -259,28 +208,6 @@ test('employees see their own dated training and practice in the mobile agenda a
     await expect(agenda.getByText(hiddenSession.title, { exact: true })).toHaveCount(0);
     await expect(agenda.locator(`a[href="${session.callUrl}"]`)).toHaveCount(0);
     await expect(agenda.getByTestId('agenda-overdue').getByTestId('agenda-item-session')).toHaveCount(0);
-    await expect(error).toBeVisible();
-    expect(failedPracticeRequests).toBeGreaterThan(0);
-    await page.unroute(agendaPracticeFeed, failAgendaPractice);
-    const practiceLoaded = page.waitForResponse(
-      (response) => response.request().method() === 'GET' && agendaPracticeFeed(new URL(response.url()))
-    );
-    await error.getByRole('button').click();
-    const practiceResponse = await practiceLoaded;
-    expect(practiceResponse.ok()).toBeTruthy();
-    expect(new URL(practiceResponse.url()).searchParams.get('limit')).toBe('25');
-    expect((await practiceResponse.json()).data).toEqual(
-      [...dated.map(({ practice }) => practice), laterPractice, undatedPractice].map((practice) => ({
-        scenarioId: practice.id,
-        scenarioTitle: practice.title,
-        dueDate: practice.date,
-        note: ''
-      }))
-    );
-    await expect(error).toHaveCount(0);
-    await expect(pathItems).toHaveCount(3);
-    await expect(practiceItems).toHaveCount(4);
-
     const failAgendaSessions = async (route: Route) => {
       if (route.request().method() !== 'GET') return route.fallback();
 
@@ -292,7 +219,6 @@ test('employees see their own dated training and practice in the mobile agenda a
       /Không tải được các buổi học trực tuyến|Could not load your upcoming live sessions/
     );
     await expect(pathItems).toHaveCount(3);
-    await expect(practiceItems).toHaveCount(4);
     await expect(sessionItems).toHaveCount(0);
     await page.unroute(sessionFeed, failAgendaSessions);
     const sessionsRetried = page.waitForResponse((response) => sessionFeed.test(response.url()));
@@ -301,30 +227,18 @@ test('employees see their own dated training and practice in the mobile agenda a
     await expect(error).toHaveCount(0);
     await expect(sessionLink).toHaveAttribute('href', session.href);
 
-    for (const { group, date, path, practice } of dated) {
+    for (const { group, date, path } of dated) {
       const section = agenda.getByTestId('agenda-' + group);
       const pathLink = section.getByTestId('agenda-item-path').filter({ hasText: path.title });
-      const practiceLink = section.getByTestId('agenda-item-practice').filter({ hasText: practice.title });
       await expect(pathLink).toBeVisible();
       await expect(pathLink).toContainText(courseTitle);
       await expect(pathLink).toHaveAttribute('href', path.href);
       await expect(pathLink.locator('time')).toHaveAttribute('datetime', date);
-      await expect(practiceLink).toBeVisible();
-      await expect(practiceLink).toHaveAttribute('href', practice.href);
-      await expect(practiceLink.locator('time')).toHaveAttribute('datetime', date);
     }
-    const laterLink = agenda.getByTestId('agenda-upcoming').getByTestId('agenda-item-practice').last();
-    await expect(laterLink).toContainText(laterPractice.title);
-    await expect(laterLink).toHaveAttribute('href', laterPractice.href);
-    for (const excluded of [undatedPath, completedPath, undatedPractice, peerPath, peerPractice]) {
+    for (const excluded of [undatedPath, completedPath, peerPath]) {
       await expect(agenda.getByText(excluded.title, { exact: true })).toHaveCount(0);
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(391);
-    const invalidLimit = await page.request.get('/proxy/practice/home/assignments/mine?limit=26', {
-      headers: { 'cio-org-id': admin.organizationId }
-    });
-    expect(invalidLimit.status()).toBe(400);
-
     const peerSessionsLoaded = peerPage.waitForResponse((response) => sessionFeed.test(response.url()));
     await peerPage.goto('/lms/agenda');
     const peerSessionsResponse = await peerSessionsLoaded;
@@ -333,8 +247,6 @@ test('employees see their own dated training and practice in the mobile agenda a
     const peerAgenda = peerPage.getByTestId('learning-agenda');
     await expect(peerAgenda.getByTestId('agenda-item-path')).toHaveCount(1);
     await expect(peerAgenda.getByTestId('agenda-item-path')).toContainText(peerPath.title);
-    await expect(peerAgenda.getByTestId('agenda-item-practice')).toHaveCount(1);
-    await expect(peerAgenda.getByTestId('agenda-item-practice')).toContainText(peerPractice.title);
     await expect(peerAgenda.getByTestId('agenda-item-session')).toHaveCount(0);
     await expect(peerAgenda.getByRole('alert')).toHaveCount(0);
 
@@ -345,10 +257,6 @@ test('employees see their own dated training and practice in the mobile agenda a
       page.getByRole('heading', { level: 3, name: /^(?:Buổi học trực tuyến|Live Session)(?: live session)?$/ })
     ).toBeVisible();
     await page.goto('/lms/agenda');
-    await laterLink.click();
-    await expect(page).toHaveURL(laterPractice.href);
-    await expect(page.getByTestId('practice-call-start')).toBeVisible();
-    await page.goto('/lms/agenda');
     await pathItems.first().click();
     await expect(page).toHaveURL(new RegExp(`/courses/${courseId}/lessons`));
     await expect(page.getByTestId('lesson-mark-complete')).toBeVisible();
@@ -358,17 +266,24 @@ test('employees see their own dated training and practice in the mobile agenda a
   }
 });
 
-test('learner agenda lists all accessible live lessons and only current own responses', async ({ page, browser }, testInfo) => {
+test('learner agenda lists all accessible live lessons and only current own responses', async ({
+  page,
+  browser
+}, testInfo) => {
   test.setTimeout(150_000);
   const run = randomUUID().slice(0, 8).toUpperCase();
   const admin = await signInAdmin();
   const peerContext = await browser.newContext({ baseURL: BASE_URL });
   try {
     const learner = await createEmployee(admin, {
-      code: `SHIFT-${run}`, name: 'Nhân viên ca sáng', email: `shift-${run}@e2e.test`
+      code: `SHIFT-${run}`,
+      name: 'Nhân viên ca sáng',
+      email: `shift-${run}@e2e.test`
     });
     const peer = await createEmployee(admin, {
-      code: `SHIFT-PEER-${run}`, name: `Synthetic peer ${run}`, email: `shift-peer-${run}@e2e.test`
+      code: `SHIFT-PEER-${run}`,
+      name: `Synthetic peer ${run}`,
+      email: `shift-peer-${run}@e2e.test`
     });
     const peerPage = await peerContext.newPage();
     await activateAndSignIn(page, learner.token, `SHIFT-${run}`, admin.organizationId);
@@ -396,10 +311,16 @@ test('learner agenda lists all accessible live lessons and only current own resp
     const outside = await scheduleSession(admin, courseId, 'Outside horizon', at('00:00', vietnamDate(14)), true, 7);
     await apiCall(admin, 'put', `/course/${courseId}/lesson/${waiting.id}`, { sessionConfirmationCapacity: 1 });
     await apiCall(admin, 'post', '/employees/assignments', {
-      courseIds: [courseId, sequentialCourse], employeeIds: [learner.employeeId], message: '', sendEmail: false
+      courseIds: [courseId, sequentialCourse],
+      employeeIds: [learner.employeeId],
+      message: '',
+      sendEmail: false
     });
     await apiCall(admin, 'post', '/employees/assignments', {
-      courseIds: [courseId, privateCourse], employeeIds: [peer.employeeId], message: '', sendEmail: false
+      courseIds: [courseId, privateCourse],
+      employeeIds: [peer.employeeId],
+      message: '',
+      sendEmail: false
     });
 
     type Rsvp = { startsAt: string; revision: string; response: string | null };
@@ -417,31 +338,38 @@ test('learner agenda lists all accessible live lessons and only current own resp
     await respond(own, waiting.id, 'waiting');
     const prior = await respond(own, revised.id, 'attending');
     await apiCall(admin, 'put', `/course/${courseId}/lesson/${revised.id}`, { sessionDurationMinutes: 60 });
-    const { data: current } = await apiCall<{ data: Rsvp }>(own, 'get', `/course/${courseId}/lesson/${revised.id}/rsvp`);
+    const { data: current } = await apiCall<{ data: Rsvp }>(
+      own,
+      'get',
+      `/course/${courseId}/lesson/${revised.id}/rsvp`
+    );
     expect(current.revision).not.toBe(prior.revision);
     expect(current.response).toBeNull();
 
     await page.setViewportSize({ width: 390, height: 844 });
     const loaded = page.waitForResponse((response) => sessionFeed.test(response.url()));
     const pathsLoaded = page.waitForResponse((response) => pathFeed.test(response.url()));
-    const practiceLoaded = page.waitForResponse((response) => agendaPracticeFeed(new URL(response.url())));
     await page.goto('/lms/agenda');
     const response = await loaded;
     expect(response.ok()).toBeTruthy();
     expect(response.headers()['cache-control']).toBe('private, no-store');
     const expected = [confirmed, waiting, revised].map((lesson, index) => ({
-      courseId, courseTitle, lessonId: lesson.id, lessonTitle: lesson.title, lessonAt: lesson.startsAt,
-      sessionDurationMinutes: index === 2 ? 60 : 90, response: ['attending', 'waiting', null][index]
+      courseId,
+      courseTitle,
+      lessonId: lesson.id,
+      lessonTitle: lesson.title,
+      lessonAt: lesson.startsAt,
+      sessionDurationMinutes: index === 2 ? 60 : 90,
+      response: ['attending', 'waiting', null][index]
     }));
     expect(await response.json()).toEqual({ success: true, data: { items: expected, limit: 60, truncated: false } });
-    for (const feed of [await pathsLoaded, await practiceLoaded]) {
-      expect(feed.ok()).toBeTruthy();
-      expect(await feed.json()).toEqual({ success: true, data: [] });
-    }
+    const pathsResponse = await pathsLoaded;
+    expect(pathsResponse.ok()).toBeTruthy();
+    expect(await pathsResponse.json()).toEqual({ success: true, data: [] });
     const agenda = page.getByTestId('learning-agenda');
     const rows = agenda.getByTestId('agenda-item-session');
     await expect(rows).toHaveCount(3);
-    await expect(agenda.getByText(/Đang tải (lộ trình học|bài luyện được giao|các buổi học trực tuyến)/)).toHaveCount(0);
+    await expect(agenda.getByText(/Đang tải (lộ trình học|các buổi học trực tuyến)/)).toHaveCount(0);
     await expect(agenda.getByTestId('agenda-overdue')).toHaveCount(0);
     await expect(agenda.getByTestId('agenda-today')).toHaveCount(0);
     await expect(agenda.getByTestId('agenda-upcoming').getByTestId('agenda-item-session')).toHaveCount(3);
@@ -464,16 +392,28 @@ test('learner agenda lists all accessible live lessons and only current own resp
     for (const width of [390, 1440]) {
       await page.setViewportSize({ width, height: width === 390 ? 844 : 1000 });
       await expect(rows.first()).toBeVisible();
-      await expect.poll(() => rows.first().evaluate((element) => {
-        const rect = element.getBoundingClientRect();
-        const center = rect.left + rect.width / 2;
-        return rect.top >= 0 && rect.bottom <= innerHeight && rect.left >= 0 && rect.right <= innerWidth &&
-          [rect.top + 4, rect.top + rect.height / 2, rect.bottom - 4].every((y) =>
-            element.contains(document.elementFromPoint(center, y))
-          );
-      })).toBe(true);
+      await expect
+        .poll(() =>
+          rows.first().evaluate((element) => {
+            const rect = element.getBoundingClientRect();
+            const center = rect.left + rect.width / 2;
+            return (
+              rect.top >= 0 &&
+              rect.bottom <= innerHeight &&
+              rect.left >= 0 &&
+              rect.right <= innerWidth &&
+              [rect.top + 4, rect.top + rect.height / 2, rect.bottom - 4].every((y) =>
+                element.contains(document.elementFromPoint(center, y))
+              )
+            );
+          })
+        )
+        .toBe(true);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
-      await testInfo.attach(`agenda-vi-${width}`, { body: await page.screenshot({ fullPage: false }), contentType: 'image/png' });
+      await testInfo.attach(`agenda-vi-${width}`, {
+        body: await page.screenshot({ fullPage: false }),
+        contentType: 'image/png'
+      });
     }
     await rows.nth(1).click();
     await expect(page).toHaveURL(waiting.href);
@@ -836,7 +776,7 @@ test('L&D reviews and records only selected unmarked live-session learners, with
     });
     await activateAndSignIn(staffPage, staff.token, staffCode, admin.organizationId, '/courses');
     const facilitator = { api: staffPage.request, organizationId: admin.organizationId };
-    const learners = [];
+    const learners: (Awaited<ReturnType<typeof createEmployee>> & { code: string; name: string })[] = [];
     for (const label of ['A', 'B', 'C', 'D']) {
       const code = `BULK-${label}-${run}`;
       const name = `Attendance learner ${label} ${run}`;
@@ -849,9 +789,29 @@ test('L&D reviews and records only selected unmarked live-session learners, with
     }
 
     const courseId = await createCourse(facilitator, `Selected attendance ${run}`);
-    const ended = await scheduleSession(facilitator, courseId, `Ended training ${run}`, `${vietnamDate(-1)}T09:30:00+07:00`, true);
-    const raceLesson = await scheduleSession(facilitator, courseId, `Concurrent attendance ${run}`, `${vietnamDate(-1)}T13:30:00+07:00`, true, 3);
-    const upcoming = await scheduleSession(facilitator, courseId, `Upcoming training ${run}`, `${vietnamDate(2)}T09:30:00+07:00`, true, 4);
+    const ended = await scheduleSession(
+      facilitator,
+      courseId,
+      `Ended training ${run}`,
+      `${vietnamDate(-1)}T09:30:00+07:00`,
+      true
+    );
+    const raceLesson = await scheduleSession(
+      facilitator,
+      courseId,
+      `Concurrent attendance ${run}`,
+      `${vietnamDate(-1)}T13:30:00+07:00`,
+      true,
+      3
+    );
+    const upcoming = await scheduleSession(
+      facilitator,
+      courseId,
+      `Upcoming training ${run}`,
+      `${vietnamDate(2)}T09:30:00+07:00`,
+      true,
+      4
+    );
     await apiCall(admin, 'post', '/employees/assignments', {
       courseIds: [courseId],
       employeeIds: learners.map((learner) => learner.employeeId),
@@ -868,16 +828,22 @@ test('L&D reviews and records only selected unmarked live-session learners, with
       }>(facilitator, 'get', `/course/${courseId}`);
       return data;
     };
-    const readMarks = async (lessonId = ended.id) => (await readCourse()).attendance.filter((record) => record.lessonId === lessonId);
+    const readMarks = async (lessonId = ended.id) =>
+      (await readCourse()).attendance.filter((record) => record.lessonId === lessonId);
     const initialCourse = await readCourse();
-    const studentIds = learners.map((learner) => initialCourse.group.members.find((member) => member.profile?.fullname === learner.name)?.id);
+    const studentIds = learners.map(
+      (learner) => initialCourse.group.members.find((member) => member.profile?.fullname === learner.name)?.id
+    );
     expect(studentIds.every(Boolean)).toBe(true);
     const [firstId, secondId, thirdId, fourthId] = studentIds as string[];
     const endpoint = `/proxy/course/${courseId}/attendance/present-selection`;
     const headers = { 'cio-org-id': admin.organizationId };
     const denied = await page.request.post(endpoint, { headers, data: { lessonId: ended.id, studentIds: [firstId] } });
     expect(denied.status()).toBe(403);
-    const future = await staffPage.request.post(endpoint, { headers, data: { lessonId: upcoming.id, studentIds: [firstId] } });
+    const future = await staffPage.request.post(endpoint, {
+      headers,
+      data: { lessonId: upcoming.id, studentIds: [firstId] }
+    });
     expect(future.status()).toBe(404);
     expect(await readMarks(upcoming.id)).toEqual([]);
 
@@ -896,7 +862,8 @@ test('L&D reviews and records only selected unmarked live-session learners, with
     const confirm = staffPage.getByTestId('attendance-selection-confirm');
     const dialog = staffPage.getByRole('dialog');
     const reviewNames = staffPage.getByTestId('attendance-selection-names');
-    const cell = (id: string) => staffPage.locator(`[data-testid="attendance-cell"][data-student-id="${id}"] [data-state]`);
+    const cell = (id: string) =>
+      staffPage.locator(`[data-testid="attendance-cell"][data-student-id="${id}"] [data-state]`);
     const feedback = staffPage.getByTestId('attendance-selection-feedback');
 
     await expect(staffPage.getByRole('checkbox')).toHaveCount(0);
@@ -929,9 +896,14 @@ test('L&D reviews and records only selected unmarked live-session learners, with
 
     await reviewAction.click();
     await apiCall(admin, 'post', `/course/${courseId}/attendance`, {
-      courseId, lessonId: ended.id, studentId: secondId, isPresent: false
+      courseId,
+      lessonId: ended.id,
+      studentId: secondId,
+      isPresent: false
     });
-    const conflictResponse = staffPage.waitForResponse((response) => new URL(response.url()).pathname.endsWith('/attendance/present-selection'));
+    const conflictResponse = staffPage.waitForResponse((response) =>
+      new URL(response.url()).pathname.endsWith('/attendance/present-selection')
+    );
     await confirm.click();
     const conflict = await conflictResponse;
     expect(conflict.status()).toBe(409);
@@ -952,17 +924,24 @@ test('L&D reviews and records only selected unmarked live-session learners, with
     await expect(reviewNames).not.toContainText(learners[3].name);
     expect(await readMarks()).toHaveLength(1);
 
-    for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
+    for (const viewport of [
+      { width: 390, height: 844 },
+      { width: 1440, height: 900 }
+    ]) {
       await staffPage.setViewportSize(viewport);
       await expect(confirm).toBeInViewport();
       await expect(dialog.getByRole('button', { name: /^(Hủy|Cancel)$/ })).toBeInViewport();
-      expect(await staffPage.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(viewport.width + 1);
+      expect(await staffPage.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+        viewport.width + 1
+      );
       if (process.env.MP_UX_SCREENSHOTS) {
         await staffPage.screenshot({ path: testInfo.outputPath(`attendance-review-${viewport.width}.png`) });
       }
     }
 
-    const successResponse = staffPage.waitForResponse((response) => new URL(response.url()).pathname.endsWith('/attendance/present-selection'));
+    const successResponse = staffPage.waitForResponse((response) =>
+      new URL(response.url()).pathname.endsWith('/attendance/present-selection')
+    );
     await confirm.click();
     expect((await successResponse).status()).toBe(201);
     await expect(feedback).toContainText(/Đã ghi nhận có mặt cho 2 học viên|Recorded 2 learners as present/);
@@ -978,17 +957,20 @@ test('L&D reviews and records only selected unmarked live-session learners, with
     await expect(cell(fourthId)).toHaveAttribute('data-state', 'not_recorded');
     const records = await readMarks();
     expect(records).toHaveLength(3);
-    expect(records).toEqual(expect.arrayContaining([
-      expect.objectContaining({ studentId: firstId, isPresent: true }),
-      expect.objectContaining({ studentId: thirdId, isPresent: true }),
-      expect.objectContaining({ studentId: secondId, isPresent: false })
-    ]));
+    expect(records).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ studentId: firstId, isPresent: true }),
+        expect.objectContaining({ studentId: thirdId, isPresent: true }),
+        expect.objectContaining({ studentId: secondId, isPresent: false })
+      ])
+    );
     expect(records.some((record) => record.studentId === fourthId)).toBe(false);
 
     const [batch, single] = await Promise.all([
       staffPage.request.post(endpoint, { headers, data: { lessonId: raceLesson.id, studentIds: [firstId, secondId] } }),
       admin.api.post(`/proxy/course/${courseId}/attendance`, {
-        headers, data: { courseId, lessonId: raceLesson.id, studentId: secondId, isPresent: false }
+        headers,
+        data: { courseId, lessonId: raceLesson.id, studentId: secondId, isPresent: false }
       })
     ]);
     expect(single.status()).toBe(201);

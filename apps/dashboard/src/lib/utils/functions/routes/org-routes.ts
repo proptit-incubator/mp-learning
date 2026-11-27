@@ -9,7 +9,7 @@ export const ORG_ROUTE_SLUG = '_';
 export const ORG_HOME_PATH = '/studio';
 
 const ORG_SECTIONS =
-  /^\/(dash|employees|analytics|media|tags|community|settings|automation|mcp|audience|practice|skills|live-training)(\/.*)?$/;
+  /^\/(dash|employees|analytics|media|tags|community|settings|automation|mcp|audience|live-training)(\/.*)?$/;
 const ORG_EXACT_PAGES = /^\/(courses|courses\/templates|courses\/quick-reference-review|api)\/?$/;
 
 /** The internal `/org/_/...` route for a short admin path, or undefined for every other path. */

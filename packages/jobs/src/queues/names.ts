@@ -28,8 +28,7 @@ export const JOB_NAMES = {
     probeMetadata: 'probe-metadata',
     generateThumbnail: 'generate-thumbnail',
     extractAudio: 'extract-audio',
-    compressVideo: 'compress-video',
-    compressPracticeRecording: 'compress-practice-recording'
+    compressVideo: 'compress-video'
   },
   mediaTranscribe: {
     transcribeAudio: 'transcribe-audio'
@@ -70,7 +69,6 @@ export const JOB_NAMES = {
     courseRoleReconcile: 'course-role-reconcile',
     memberActivityReconcile: 'member-activity-reconcile',
     webhookRetention: 'webhook-retention',
-    webhookSweep: 'webhook-sweep',
-    practiceRecordingRetention: 'practice-recording-retention'
+    webhookSweep: 'webhook-sweep'
   }
 } as const;

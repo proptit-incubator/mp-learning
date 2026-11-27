@@ -29,7 +29,6 @@ export const ZLearningPathCreate = z.strictObject({
   title: z.string().trim().min(1).max(160),
   description: z.string().trim().max(2000).default(''),
   sequential: z.boolean().default(true),
-  practiceScenarioId: z.uuid().toLowerCase().nullable().optional(),
   basedOnPathId: z.uuid().toLowerCase().optional(),
   courses: ZPathCourses
 });
@@ -55,8 +54,7 @@ export const ZLearningPathProgressQuery = z.object({
   team: z.literal('1').optional(),
   employeeId: z.uuid().optional(),
   search: z.string().trim().max(100).optional(),
-  status: z.enum(['active', 'completed', 'overdue', 'renewing', 'dueSoon']).optional(),
-  qa: z.enum(['call_review', 'signoff']).optional()
+  status: z.enum(['active', 'completed', 'overdue', 'renewing', 'dueSoon']).optional()
 });
 
 export const ZLearningPathParam = z.object({ pathId: z.uuid() });
@@ -66,7 +64,6 @@ export const ZLearningPathCourseDetailsQuery = ZLearningPathProgressQuery.pick({
 export type TLearningPathCreate = z.infer<typeof ZLearningPathCreate>;
 export type TLearningPathAssignment = z.infer<typeof ZLearningPathAssignment>;
 
-export const ZLearningPathQaParam = ZLearningPathParam.extend({ employeeId: z.uuid() });
 export const ZLearningPathDeadlineParam = ZLearningPathParam.extend({ employeeId: z.uuid() });
 export const ZLearningPathDeadlineChange = z.strictObject({
   expectedRevision: z.number().int().min(0),
@@ -75,14 +72,6 @@ export const ZLearningPathDeadlineChange = z.strictObject({
   reason: z.string().trim().min(1).max(300)
 });
 export type TLearningPathDeadlineChange = z.infer<typeof ZLearningPathDeadlineChange>;
-export const ZLearningPathQaDecision = z.strictObject({
-  callId: z.uuid(),
-  callReviewedAt: z.iso.datetime({ offset: true }),
-  decision: z.enum(['approved', 'retry']),
-  note: z.string().trim().min(1).max(1000)
-});
-export type TLearningPathQaDecision = z.infer<typeof ZLearningPathQaDecision>;
-
 export const ZLearningPathRoleRule = z.strictObject({
   roleId: z.uuid().toLowerCase(),
   enabled: z.boolean(),

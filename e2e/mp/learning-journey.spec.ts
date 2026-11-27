@@ -23,22 +23,17 @@ const PASSWORD = 'E2e-learner-password-1';
 const MANAGER = { code: 'LEAD' + RUN, name: 'CSKH Test Lead', email: 'lead-' + RUN.toLowerCase() + '@e2e.test' };
 const COURSE_TITLE = `An toàn thông tin ${RUN}`;
 
-const PATH_TITLE = 'E2E readiness ' + RUN;
+const PATH_TITLE = 'E2E learning path ' + RUN;
 
 let session: AdminSession;
 let activationToken = '';
 let employeeId = '';
 let managerEmployeeId = '';
 let jobRoleId = '';
-let scenarioId = '';
 let courseId = '';
 let learnerStorage: Awaited<ReturnType<AdminSession['api']['storageState']>>;
-const SCENARIO_TITLE = 'CSKH roleplay ' + RUN;
-const DISCOVERY_SKILL = 'Customer verification ' + RUN;
-const DISCOVERY_SCENARIO = 'Verify a caller ' + RUN;
 const UNTAGGED_COURSE = 'Untagged library course ' + RUN;
 const lessonBookmarksEndpoint = /\/proxy\/organization\/lesson-bookmarks\/?(?:\?.*)?$/;
-let discoverySkillId = '';
 
 /** Reuses the administrator's API session, since sign-in is rate limited per address. */
 async function signInAdminPage(page: Page) {
@@ -69,29 +64,13 @@ test.beforeAll(async ({ browser }) => {
   const employee = await createEmployee(session, { ...EMPLOYEE, managerId: manager.employeeId });
   employeeId = employee.employeeId;
   activationToken = employee.token;
-  const skill = await apiCall<{ data: { id: string } }>(session, 'post', '/skills', { name: DISCOVERY_SKILL });
-  discoverySkillId = skill.data.id;
-  const role = await apiCall<{ data: { id: string } }>(session, 'post', '/skills/roles', {
-    name: 'CSKH ' + RUN,
-    skills: [{ skillId: discoverySkillId, targetLevel: 2, isCore: true }]
+  const role = await apiCall<{ data: { id: string } }>(session, 'post', '/employees/job-roles', {
+    name: 'CSKH ' + RUN
   });
   jobRoleId = role.data.id;
-  await apiCall(session, 'put', '/skills/courses/' + courseId, { skills: [{ skillId: discoverySkillId, level: 2 }] });
   const untaggedCourseId = await createCourse(session, UNTAGGED_COURSE);
   await apiCall(session, 'put', '/course/' + untaggedCourseId, { metadata: { allowSelfEnrollment: true } });
-  await apiCall(session, 'post', '/practice/scenarios', {
-    title: DISCOVERY_SCENARIO,
-    customerName: 'Synthetic caller',
-    persona: 'Needs order verification.',
-    skillIds: [discoverySkillId]
-  });
-  const scenario = await apiCall<{ data: { id: string } }>(session, 'post', '/practice/scenarios', {
-    title: SCENARIO_TITLE,
-    customerName: 'Synthetic customer',
-    persona: 'Needs help checking an order.'
-  });
-  scenarioId = scenario.data.id;
-  await apiCall(session, 'put', '/skills/roles/' + jobRoleId + '/employees', { add: [employeeId] });
+  await apiCall(session, 'put', '/employees/job-roles/' + jobRoleId + '/employees', { add: [employeeId] });
   await apiCall(session, 'post', '/employees/assignments', {
     courseIds: [courseId],
     employeeIds: [employee.employeeId],
@@ -112,10 +91,6 @@ test('L&D creates and assigns a learning path through the workspace', async ({ p
   await page.getByTestId('learning-path-course-search').fill(COURSE_TITLE);
   await page.getByTestId('learning-path-find-courses').click();
   await page.getByTestId('learning-path-course-option').filter({ hasText: COURSE_TITLE }).getByRole('button').click();
-  await page.getByTestId('learning-path-qa-toggle').click();
-  await page.getByTestId('learning-path-scenario-search').fill(SCENARIO_TITLE);
-  await page.getByTestId('learning-path-scenario-search').press('Enter');
-  await page.getByTestId('learning-path-practice-scenario').selectOption(scenarioId);
   await page.getByTestId('learning-path-create').click();
   await page.getByTestId('learning-path-continue-to-assignment').click();
   await page.getByTestId('learning-path-role').selectOption(jobRoleId);
@@ -187,7 +162,9 @@ test('L&D creates and assigns a learning path through the workspace', async ({ p
 test('My Courses omits Saved Lessons for a bootstrap member without an employee record', async ({ page }) => {
   const { profile } = await apiCall<{ profile: { locale: string | null } }>(session, 'get', '/account/profile');
   try {
-    const updated = await apiCall<{ profile: { locale: string } }>(session, 'put', '/account/profile', { locale: 'vi' });
+    const updated = await apiCall<{ profile: { locale: string } }>(session, 'put', '/account/profile', {
+      locale: 'vi'
+    });
     expect(updated.profile.locale).toBe('vi');
     await signInAdminPage(page);
     await page.context().addCookies([{ name: 'classroomio_locale', value: 'vi', url: BASE_URL }]);
@@ -282,7 +259,6 @@ test('the employee signs in with their employee code and finishes the assigned c
   await expect(savedLessons.getByTestId('saved-lesson-row')).toHaveCount(0);
   const pathCard = page.getByTestId('assigned-learning-path').filter({ hasText: PATH_TITLE });
   await expect(pathCard).toHaveAttribute('data-state', 'active');
-  await expect(pathCard.getByTestId('learning-path-readiness')).toHaveAttribute('data-readiness', 'coursework');
   await page.getByTestId('my-learning-training-record').click();
   await expect(page).toHaveURL(/\/lms\/training-record$/);
   await expect(page.getByTestId('training-record-empty')).toBeVisible();
@@ -370,9 +346,6 @@ test('the employee signs in with their employee code and finishes the assigned c
     await page.goto('/lms/mylearning');
     await expect(pathCard).toHaveAttribute('data-state', 'completed');
   });
-  const readiness = pathCard.getByTestId('learning-path-readiness');
-  await expect(readiness).toHaveAttribute('data-readiness', 'practice');
-  await expect(readiness.getByRole('link')).toHaveAttribute('href', '/lms/practice/' + scenarioId);
   await test.step('show completion and the issued certificate in the private record on a phone', async () => {
     const viewport = page.viewportSize();
     await page.setViewportSize({ width: 390, height: 844 });
@@ -400,8 +373,6 @@ test('the employee signs in with their employee code and finishes the assigned c
     if (viewport) await page.setViewportSize(viewport);
   });
   await page.goto('/lms');
-  await expect(page.getByTestId('learning-home-focus').getByRole('heading')).toHaveText(SCENARIO_TITLE);
-  await expect(page.getByTestId('learning-continue')).toHaveAttribute('href', '/lms/practice/' + scenarioId);
 
   learnerStorage = await page.context().storageState();
 });
@@ -466,40 +437,18 @@ test('My Courses keeps the library action above secondary learning tools in Viet
   }
 });
 
-test('the employee browses courses and matching call practice by skill', async ({ page }) => {
-  await page.context().addCookies(learnerStorage.cookies);
-  await page.goto('/lms/explore');
-  await expect(page.getByText(UNTAGGED_COURSE, { exact: true })).toBeVisible();
-  const filter = page.getByTestId('explore-skill-filter');
-  await filter.selectOption({ label: DISCOVERY_SKILL });
-  await expect(page).toHaveURL(new RegExp('skill=' + discoverySkillId));
-  await expect(page.getByText(COURSE_TITLE, { exact: true })).toBeVisible();
-  await expect(page.getByText(UNTAGGED_COURSE, { exact: true })).toHaveCount(0);
-  await page.reload();
-  await expect(filter).toHaveValue(discoverySkillId);
-  await page.getByTestId('explore-practice-link').click();
-  await expect(page).toHaveURL(new RegExp('/lms/practice\\?skill=' + discoverySkillId));
-  const results = page.getByTestId('practice-catalog-results');
-  await expect(results.getByText(DISCOVERY_SCENARIO, { exact: true })).toBeVisible();
-  await expect(results.getByText(SCENARIO_TITLE, { exact: true })).toHaveCount(0);
-});
-
 test('catalog discovery survives course navigation and resets filters on a phone', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.context().addCookies(learnerStorage.cookies);
   await page.goto('/lms/explore?sort=lessons&source=discovery');
 
   const search = page.getByTestId('explore-search');
-  const skill = page.getByTestId('explore-skill-filter');
   const clear = page.getByTestId('explore-clear-filters');
   const card = page.getByTestId('library-course-card').filter({ hasText: COURSE_TITLE });
-  await expect(skill.getByRole('option', { name: DISCOVERY_SKILL })).toBeAttached();
   await search.fill(COURSE_TITLE);
-  await skill.selectOption(discoverySkillId);
   await expect(page).toHaveURL(
     (url) =>
       url.searchParams.get('search') === COURSE_TITLE &&
-      url.searchParams.get('skill') === discoverySkillId &&
       url.searchParams.get('sort') === 'lessons' &&
       url.searchParams.get('source') === 'discovery'
   );
@@ -514,7 +463,6 @@ test('catalog discovery survives course navigation and resets filters on a phone
   await page.goBack();
   await expect(page).toHaveURL(catalogUrl.href);
   await expect(search).toHaveValue(COURSE_TITLE);
-  await expect(skill).toHaveValue(discoverySkillId);
 
   await card.getByRole('link').click();
   await page.getByTestId('library-back-to-catalog').click();
@@ -545,7 +493,6 @@ test('catalog discovery survives course navigation and resets filters on a phone
   await expect(page).toHaveURL((url) => url.searchParams.toString() === 'source=discovery&saved=1');
   await expect(search).toHaveValue('');
   await expect(search).toBeFocused();
-  await expect(skill).toHaveValue('');
   await expect(page.getByTestId('library-filter-saved')).toHaveAttribute('aria-pressed', 'true');
 });
 
@@ -629,229 +576,6 @@ test('L&D sees the completed learning path and the training report counts the co
   await page.goto('/lms/analytics');
   await expect(page.getByTestId('learning-report-department')).toBeVisible();
 });
-
-async function seedSimulatedCall(skillEvidence = false) {
-  const sql = database();
-  try {
-    const transcript = [{ speaker: 'agent', text: 'I can help check your order.', at: new Date().toISOString() }];
-    const [call] = await sql<{ id: string }[]>`
-      insert into practice_call (organization_id, scenario_id, profile_id, status, transcript, score, passed, ended_at)
-      select e.organization_id, ${scenarioId}, m.profile_id, 'ENDED', ${sql.json(transcript)}, 95, true, now()
-      from employee e join organizationmember m on m.id = e.member_id
-      where e.id = ${employeeId} and e.organization_id = ${session.organizationId}
-      returning id
-    `;
-    if (skillEvidence) {
-      await sql`
-        insert into skill_rating (organization_id, profile_id, skill_id, level, source, practice_call_id)
-        select organization_id, profile_id, ${discoverySkillId}, 2, 'PRACTICE', id
-        from practice_call where id = ${call.id}
-      `;
-    }
-    return call.id;
-  } finally {
-    await sql.end();
-  }
-}
-
-test('course completion and AI scores cannot bypass an explicit human QA decision', async ({
-  page,
-  browser
-}, testInfo) => {
-  const callId = await seedSimulatedCall(true);
-  const ratedLearner = await browser.newContext({
-    storageState: learnerStorage,
-    viewport: { width: 390, height: 844 }
-  });
-  try {
-    const learnerPage = await ratedLearner.newPage();
-    await learnerPage.goto('/lms/skills');
-    const skillTarget = learnerPage.getByTestId('role-skill-target').filter({ hasText: 'CSKH ' + RUN });
-    await expect(skillTarget).toHaveAttribute('data-attainment', 'READY');
-    await expect(skillTarget.getByTestId('role-skill-evidence')).toContainText(/AI/);
-    await learnerPage.goto('/lms/mylearning');
-    await expect(
-      learnerPage
-        .getByTestId('assigned-learning-path')
-        .filter({ hasText: PATH_TITLE })
-        .getByTestId('learning-path-readiness')
-    ).toHaveAttribute('data-readiness', 'pending');
-  } finally {
-    await ratedLearner.close();
-  }
-  await signInAdminPage(page);
-  await page.goto('/lms/employees');
-  await page.getByTestId('employee-tab-learning-paths').click();
-  await page.getByTestId('learning-path-report-select').selectOption({ label: PATH_TITLE });
-  const reload = page.getByTestId('learning-path-load-report');
-  await reload.click();
-  const row = page.getByTestId('learning-path-report-row').filter({ hasText: EMPLOYEE.code });
-  const readiness = row.getByTestId('learning-path-report-readiness');
-  await expect(row).toHaveAttribute('data-state', 'completed');
-  await expect(readiness).toHaveAttribute('data-readiness', 'pending');
-  await expect(row.getByTestId('learning-path-qa-approve')).toHaveCount(0);
-  const callLink = row.getByRole('link');
-  await expect(callLink).toHaveAttribute('href', new RegExp('/practice/calls/' + callId + '\\?qaPath='));
-  await callLink.click();
-  const adminReview = page.getByTestId('practice-trainer-review');
-  await adminReview.getByTestId('practice-trainer-review-edit').click();
-  await adminReview.locator('textarea').fill('Comment only: clarify next steps.');
-  await adminReview.getByTestId('practice-trainer-review-save').click();
-  await expect(adminReview.getByTestId('practice-review-not-ready-for-qa')).toBeVisible();
-  await expect(adminReview.getByTestId('practice-return-to-path-qa')).toHaveCount(0);
-  await adminReview.getByTestId('practice-trainer-review-edit').click();
-  await adminReview.getByRole('spinbutton').fill('62');
-  await adminReview.locator('textarea').fill('Clarify the next steps.');
-  await adminReview.getByTestId('practice-trainer-review-save').click();
-  await adminReview.getByTestId('practice-return-to-path-qa').click();
-
-  await expect(page).toHaveURL(/\/lms\/employees\?qaPath=/);
-  await expect(page.getByTestId('learning-path-report-row')).toHaveCount(1);
-  await expect(row.getByTestId('learning-path-qa-actions')).toBeFocused();
-  await row.getByTestId('learning-path-qa-note').fill('Explain when to follow up.');
-  await row.getByTestId('learning-path-qa-retry').click();
-  await expect(readiness).toHaveAttribute('data-readiness', 'retry');
-
-  const learner = await browser.newContext({ storageState: learnerStorage });
-  const manager = await browser.newContext();
-  try {
-    const learnerPage = await learner.newPage();
-    await learnerPage.goto('/lms/mylearning');
-    const learnerReadiness = learnerPage
-      .getByTestId('assigned-learning-path')
-      .filter({ hasText: PATH_TITLE })
-      .getByTestId('learning-path-readiness');
-    await expect(learnerReadiness).toHaveAttribute('data-readiness', 'retry');
-    await expect(learnerReadiness).toContainText('Explain when to follow up.');
-
-    const hrCallId = await seedSimulatedCall();
-    const roleDb = database();
-    const hr = await browser.newContext();
-    try {
-      await roleDb`update employee set roles = array['HR'] where id = ${managerEmployeeId}`;
-      const hrPage = await hr.newPage();
-      await hrPage.goto('/login');
-      await hrPage.getByTestId('auth-login-email').fill(MANAGER.code);
-      await hrPage.getByTestId('auth-login-password').fill(PASSWORD);
-      await hrPage.getByTestId('auth-login-submit').click();
-      await expect(hrPage).not.toHaveURL(/\/login$/);
-      await hrPage.goto('/lms/employees');
-      await hrPage.getByTestId('employee-tab-learning-paths').click();
-      await hrPage.getByTestId('learning-path-report-select').selectOption({ label: PATH_TITLE });
-      await hrPage.getByTestId('learning-path-load-report').click();
-      const hrRow = hrPage.getByTestId('learning-path-report-row').filter({ hasText: EMPLOYEE.code });
-      const hrCall = hrRow.getByRole('link');
-      await expect(hrCall).toHaveAttribute('href', new RegExp('/lms/practice/calls/' + hrCallId + '\\?qaPath='));
-      await hrCall.click();
-      const hrReview = hrPage.getByTestId('practice-trainer-review');
-      await hrReview.getByTestId('practice-trainer-review-edit').click();
-      await hrReview.getByRole('spinbutton').fill('81');
-      await hrReview.locator('textarea').fill('HR reviewed the employee practice.');
-      await hrReview.getByTestId('practice-trainer-review-save').click();
-      await hrReview.getByTestId('practice-return-to-path-qa').click();
-      await expect(hrPage).toHaveURL(/\/lms\/employees\?qaPath=/);
-      await expect(hrRow.getByTestId('learning-path-qa-actions')).toBeFocused();
-    } finally {
-      await hr.close();
-      await roleDb`update employee set roles = array[]::text[] where id = ${managerEmployeeId}`;
-      await roleDb.end();
-    }
-
-    const nextCallId = await seedSimulatedCall();
-    const managerPage = await manager.newPage();
-    await managerPage.goto('/login');
-    await managerPage.getByTestId('auth-login-email').fill(MANAGER.code);
-    await managerPage.getByTestId('auth-login-password').fill(PASSWORD);
-    await managerPage.getByTestId('auth-login-submit').click();
-    await expect(managerPage.getByTestId('team-skills-navigation')).toBeVisible();
-    await managerPage.getByTestId('team-skills-navigation').click();
-
-    const panel = managerPage.getByTestId('team-learning-paths');
-    await panel.getByTestId('learning-path-report-select').selectOption({ label: PATH_TITLE });
-    await panel.getByTestId('learning-path-load-report').click();
-    const qaStage = panel.getByTestId('learning-path-report-qa-filter');
-    await qaStage.selectOption('call_review');
-    const directReport = panel.getByTestId('learning-path-report-row').filter({ hasText: EMPLOYEE.code });
-    const teamCall = directReport.getByRole('link');
-    await expect(teamCall).toHaveAttribute('href', new RegExp('/lms/practice/calls/' + nextCallId + '\\?qaPath='));
-    await teamCall.click();
-    const review = managerPage.getByTestId('practice-trainer-review');
-    await review.getByTestId('practice-trainer-review-edit').click();
-    await review.getByRole('spinbutton').fill('88');
-    await review.locator('textarea').fill('Sets an explicit time and next steps.');
-    await review.getByTestId('practice-trainer-review-save').click();
-    await managerPage.setViewportSize({ width: 390, height: 844 });
-    const returnToQa = review.getByTestId('practice-return-to-path-qa');
-    await expect(returnToQa).toBeVisible();
-    expect((await returnToQa.boundingBox())!.height).toBeGreaterThanOrEqual(40);
-    await returnToQa.click();
-    await expect(managerPage).toHaveURL(/\/lms\/skills\/team\?qaPath=/);
-    await expect(panel.getByTestId('learning-path-report-row')).toHaveCount(1);
-    await expect(directReport.getByTestId('learning-path-qa-actions')).toBeFocused();
-    await expect(directReport.getByTestId('learning-path-qa-actions')).toBeInViewport({ ratio: 0.5 });
-    if (process.env.MP_UX_SCREENSHOTS) {
-      await managerPage.screenshot({ path: testInfo.outputPath('qa-return-viewport.png') });
-    }
-    await directReport.getByTestId('learning-path-qa-note').fill('Can now take calls with supervision.');
-    const approval = directReport.getByTestId('learning-path-qa-approve');
-    expect((await approval.boundingBox())!.height).toBeGreaterThanOrEqual(40);
-    expect(await directReport.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
-    if (process.env.MP_UX_SCREENSHOTS) {
-      await directReport.screenshot({ path: testInfo.outputPath('qa-mobile.png') });
-    }
-    const latestCall = await seedSimulatedCall();
-    const staleResponse = managerPage.waitForResponse(
-      (response) => new URL(response.url()).pathname.includes('/qa/') && response.status() === 409
-    );
-    await approval.click();
-    await staleResponse;
-    await expect(directReport.getByTestId('learning-path-qa-approve')).toHaveCount(0);
-    await expect(directReport.getByRole('link')).toHaveAttribute('href', new RegExp('/calls/' + latestCall));
-    await directReport.getByRole('link').click();
-    await review.getByTestId('practice-trainer-review-edit').click();
-    await review.getByRole('spinbutton').fill('91');
-    await review.locator('textarea').fill('Confirms the follow-up commitment.');
-    await review.getByTestId('practice-trainer-review-save').click();
-    await expect(returnToQa).toBeVisible();
-    const alreadyReviewedCall = await seedSimulatedCall();
-    await apiCall(session, 'put', '/practice/calls/' + alreadyReviewedCall + '/review', {
-      score: 92,
-      comment: 'L&D finished reviewing the newest attempt.'
-    });
-    await returnToQa.click();
-    await expect(directReport.getByTestId('learning-path-qa-actions')).toBeFocused();
-    await expect(directReport.getByRole('link')).toHaveAttribute('href', new RegExp('/calls/' + alreadyReviewedCall));
-    await expect(approval).toHaveCount(0);
-    await directReport.getByRole('link').click();
-    await returnToQa.click();
-    await expect(directReport.getByTestId('learning-path-qa-actions')).toBeFocused();
-    await directReport.getByTestId('learning-path-qa-note').fill('Can now take calls with supervision.');
-    await approval.click();
-    await expect(directReport.getByTestId('learning-path-report-readiness')).toHaveAttribute(
-      'data-readiness',
-      'approved'
-    );
-    await panel.getByTestId('learning-path-qa-show-all').click();
-    await qaStage.selectOption('signoff');
-    await expect(directReport).toHaveCount(0);
-    await qaStage.selectOption('');
-    await expect(directReport.getByTestId('learning-path-report-readiness')).toHaveAttribute(
-      'data-readiness',
-      'approved'
-    );
-
-    await reload.click();
-    await expect(readiness).toHaveAttribute('data-readiness', 'approved');
-
-    await learnerPage.reload();
-    await expect(learnerReadiness).toHaveAttribute('data-readiness', 'approved');
-    await expect(learnerReadiness).toContainText('Can now take calls with supervision.');
-  } finally {
-    await learner.close();
-    await manager.close();
-  }
-});
-
 test('L&D enables automatic assignment and a new role member receives the path', async ({ page, browser }) => {
   const title = 'Automatic CSKH path ' + RUN;
   const roleTitle = 'Future hires ' + RUN;
@@ -860,7 +584,7 @@ test('L&D enables automatic assignment and a new role member receives the path',
     courses: [{ courseId }]
   });
   const pathId = path.data.id;
-  const newRole = await apiCall<{ data: { id: string } }>(session, 'post', '/skills/roles', { name: roleTitle });
+  const newRole = await apiCall<{ data: { id: string } }>(session, 'post', '/employees/job-roles', { name: roleTitle });
   const role = newRole.data.id;
 
   await signInAdminPage(page);
@@ -876,7 +600,7 @@ test('L&D enables automatic assignment and a new role member receives the path',
   const roleChange = await apiCall<{ data: { pathsAssigned: number } }>(
     session,
     'put',
-    '/skills/roles/' + role + '/employees',
+    '/employees/job-roles/' + role + '/employees',
     {
       add: [employeeId]
     }
@@ -925,7 +649,6 @@ test('expired required training is visible in the learner and L&D views', async 
     await learnerPage.goto('/lms/mylearning');
     const path = learnerPage.getByTestId('assigned-learning-path').filter({ hasText: PATH_TITLE });
     await expect(path).toHaveAttribute('data-state', 'renewing');
-    await expect(path.getByTestId('learning-path-readiness')).toHaveAttribute('data-readiness', 'coursework');
     await expect(path.getByRole('link', { name: COURSE_TITLE })).toBeVisible();
 
     await signInAdminPage(page);
@@ -935,7 +658,6 @@ test('expired required training is visible in the learner and L&D views', async 
     await page.getByTestId('learning-path-load-report').click();
     const row = page.getByTestId('learning-path-report-row').filter({ hasText: EMPLOYEE.code });
     await expect(row).toHaveAttribute('data-state', 'renewing');
-    await expect(row.getByTestId('learning-path-qa-approve')).toHaveCount(0);
   } finally {
     await learner.close();
   }
@@ -992,7 +714,6 @@ test('learning paths and reviewer controls fit a phone viewport', async ({ page,
     await expect(path.getByRole('progressbar')).toBeVisible();
     const primaryAction = path.getByTestId('learning-path-continue');
     await expect(primaryAction).toBeVisible();
-    await expect(path.getByTestId('learning-path-readiness')).not.toContainText('Can now take calls with supervision.');
     expect((await primaryAction.boundingBox())!.height).toBeGreaterThanOrEqual(40);
     expect(await path.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
     const pathBox = (await path.boundingBox())!;
@@ -1043,7 +764,6 @@ test('learning paths and reviewer controls fit a phone viewport', async ({ page,
     expect(csv).toContain('employee_code');
     expect(csv).toContain(EMPLOYEE.code);
     expect(csv).toContain('renewing');
-    expect(csv).not.toContain('Can now take calls with supervision.');
     if (process.env.MP_UX_SCREENSHOTS) await report.screenshot({ path: testInfo.outputPath('report-mobile.png') });
 
     await page.setViewportSize({ width: 1440, height: 1000 });
@@ -1204,7 +924,6 @@ test('L&D opens an independent new version with editable courses and keeps the o
   await page.getByTestId('learning-path-template-confirm').click();
   await expect(page.getByTestId('learning-path-version-source')).toContainText(PATH_TITLE);
   await expect(page.getByTestId('learning-path-title')).toBeFocused();
-  await expect(page.getByTestId('learning-path-practice-scenario')).toHaveValue(scenarioId);
   const title = 'Version two ' + RUN;
   await page.getByTestId('learning-path-title').fill(title);
   await page.getByTestId('learning-path-create').click();
@@ -1328,7 +1047,7 @@ test('L&D opts in and a learner submits feedback without exposing a small cohort
 
 test('L&D can select and assign an employee from the last role preview page on a phone', async ({ page }, testInfo) => {
   const longName = `PAGE-101-${RUN}-${'X'.repeat(90)}`;
-  const role = await apiCall<{ data: { id: string } }>(session, 'post', '/skills/roles', {
+  const role = await apiCall<{ data: { id: string } }>(session, 'post', '/employees/job-roles', {
     name: 'Paged cohort ' + RUN
   });
   const roleId = role.data.id;

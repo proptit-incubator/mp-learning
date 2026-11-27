@@ -13,7 +13,10 @@ async function signIn(page: Page, code: string, destination: string) {
   await expect(page).toHaveURL(new URL(destination, BASE_URL).href);
 }
 
-test('staff and managers inspect required course blockers without changing learner or QA status', async ({ page, browser }) => {
+test('staff and managers inspect required course blockers without changing learner status', async ({
+  page,
+  browser
+}) => {
   test.setTimeout(180_000);
   const suffix = randomUUID().slice(0, 8).toUpperCase();
   const admin = await signInAdmin();
@@ -70,13 +73,8 @@ test('staff and managers inspect required course blockers without changing learn
     const courseIds: string[] = [];
     for (const title of titles) courseIds.push(await createCourse(admin, title));
     const [completedCourse, waivedCourse, expiredCourse, ongoingCourse, , unavailableCourse] = courseIds;
-    const scenario = await apiCall<{ data: { id: string } }>(admin, 'post', '/practice/scenarios', {
-      title: `QA ${suffix}`,
-      customerName: 'Synthetic caller',
-      persona: 'Needs help checking an order.'
-    });
     const pathTitle = `Chi tiết khóa bắt buộc ${suffix}`;
-    const qaPathTitle = `Chờ QA ${suffix}`;
+    const qaPathTitle = `Archived training ${suffix}`;
     const path = await apiCall<{ data: { id: string } }>(admin, 'post', '/learning-paths', {
       title: pathTitle,
       sequential: false,
@@ -84,7 +82,6 @@ test('staff and managers inspect required course blockers without changing learn
     });
     const qaPath = await apiCall<{ data: { id: string } }>(admin, 'post', '/learning-paths', {
       title: qaPathTitle,
-      practiceScenarioId: scenario.data.id,
       courses: [completedCourse, waivedCourse].map((courseId) => ({ courseId, required: true }))
     });
     const [{ now }] = await sql<{ now: string }[]>`select now()::text as now`;
@@ -128,13 +125,6 @@ test('staff and managers inspect required course blockers without changing learn
         where l.course_id = ${ongoingCourse}
       `;
       await transaction`update course set is_published = false where id = ${unavailableCourse}`;
-      const transcript = [{ speaker: 'agent', text: 'I can help check your order.', at: systemTime.toISOString() }];
-      await transaction`
-        insert into practice_call (organization_id, scenario_id, profile_id, status, transcript, score, passed, ended_at)
-        select e.organization_id, ${scenario.data.id}, m.profile_id, 'ENDED', ${transaction.json(transcript)}, 95, true, now()
-        from employee e join organizationmember m on m.id = e.member_id
-        where e.id = ${learner.employeeId} and e.organization_id = ${admin.organizationId}
-      `;
     });
     await apiCall(admin, 'put', `/learning-paths/${qaPath.data.id}/lifecycle`, { archived: true });
 
@@ -149,7 +139,7 @@ test('staff and managers inspect required course blockers without changing learn
           response.request().method() === 'GET',
         { timeout: 30_000 }
       ),
-      signIn(manager, managerCode, '/lms/skills/team')
+      signIn(manager, managerCode, '/lms/employees').then(() => manager.getByTestId('employee-tab-team-paths').click())
     ]);
     expect(teamActions.status()).toBe(200);
     expect(teamActions.headers()['cache-control']).toContain('private, no-store');
@@ -167,7 +157,8 @@ test('staff and managers inspect required course blockers without changing learn
     ).toBeVisible();
     expect((await page.request.get('/proxy/learning-paths/team-actions', { headers })).status()).toBe(403);
 
-    const detailUrl = (pathId: string, employeeId: string) => `/learning-paths/${pathId}/progress/${employeeId}/courses`;
+    const detailUrl = (pathId: string, employeeId: string) =>
+      `/learning-paths/${pathId}/progress/${employeeId}/courses`;
     const pathId = path.data.id;
     const endpoint = detailUrl(pathId, learner.employeeId);
     const expected = ['completed', 'waived', 'expired', 'in_progress', 'not_started', 'unavailable'];
@@ -188,7 +179,9 @@ test('staff and managers inspect required course blockers without changing learn
     expect(missing.status()).toBe(404);
     expect(await denied.json()).toEqual(await missing.json());
     expect((await staff.request.get(`/proxy${endpoint}?team=1`, { headers })).status()).toBe(404);
-    expect((await manager.request.get(`/proxy${detailUrl(pathId, outsider.employeeId)}`, { headers })).status()).toBe(404);
+    expect((await manager.request.get(`/proxy${detailUrl(pathId, outsider.employeeId)}`, { headers })).status()).toBe(
+      404
+    );
     expect((await page.request.get(`/proxy${endpoint}`, { headers })).status()).toBe(403);
     expect((await staff.request.get(`/proxy${detailUrl(pathId, 'invalid')}`, { headers })).status()).toBe(400);
     const outsiderDetails = await apiCall<{ data: { state: string }[] }>(
@@ -197,19 +190,30 @@ test('staff and managers inspect required course blockers without changing learn
       detailUrl(pathId, outsider.employeeId)
     );
     expect(outsiderDetails.data.map(({ state }) => state)).toEqual([
-      'not_started', 'not_started', 'not_started', 'not_started', 'not_started', 'unavailable'
+      'not_started',
+      'not_started',
+      'not_started',
+      'not_started',
+      'not_started',
+      'unavailable'
     ]);
 
-    const learnerPaths = await apiCall<{ data: { id: string; requiredSatisfied: number; requiredExpired: number; courses: { required: boolean; state: string }[] }[] }>(
-      { api: page.request, organizationId: admin.organizationId },
-      'get',
-      '/learning-paths/mine'
-    );
+    const learnerPaths = await apiCall<{
+      data: {
+        id: string;
+        requiredSatisfied: number;
+        requiredExpired: number;
+        courses: { required: boolean; state: string }[];
+      }[];
+    }>({ api: page.request, organizationId: admin.organizationId }, 'get', '/learning-paths/mine');
     const learnerPath = learnerPaths.data.find(({ id }) => id === pathId)!;
     expect(learnerPath.requiredSatisfied).toBe(2);
     expect(learnerPath.requiredExpired).toBe(1);
     expect(learnerPath.courses.filter(({ required }) => required).map(({ state }) => state)).toEqual(expected);
-    await expect(page.getByTestId('assigned-learning-path').filter({ hasText: pathTitle })).toHaveAttribute('data-state', 'renewing');
+    await expect(page.getByTestId('assigned-learning-path').filter({ hasText: pathTitle })).toHaveAttribute(
+      'data-state',
+      'renewing'
+    );
 
     await staff.getByTestId('employee-tab-learning-paths').click();
     const report = staff.getByTestId('learning-path-report');
@@ -248,14 +252,12 @@ test('staff and managers inspect required course blockers without changing learn
     await report.getByTestId('learning-path-report-select').selectOption(qaPath.data.id);
     await report.getByTestId('learning-path-load-report').click();
     await expect(row).toHaveAttribute('data-state', 'completed');
-    await expect(row.getByTestId('learning-path-report-readiness')).toHaveAttribute('data-readiness', 'pending');
     await expect(row.getByTestId('learning-path-course-details-toggle')).toHaveAttribute('aria-expanded', 'false');
     await row.getByTestId('learning-path-course-details-toggle').click();
     await expect(items).toHaveCount(2);
     await expect(items.nth(0)).toHaveAttribute('data-state', 'completed');
     await expect(items.nth(1)).toHaveAttribute('data-state', 'waived');
     await expect(details).not.toContainText(/Hạn hoàn thành|Due date|Ready for supervised work|Sẵn sàng làm việc/i);
-    await expect(page.getByTestId('assigned-learning-path').filter({ hasText: qaPathTitle }).getByTestId('learning-path-readiness')).toHaveAttribute('data-readiness', 'pending');
 
     const teamReport = manager.getByTestId('team-learning-paths');
     await teamReport.getByTestId('learning-path-report-select').selectOption(pathId);

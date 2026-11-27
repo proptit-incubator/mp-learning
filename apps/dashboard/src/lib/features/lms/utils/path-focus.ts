@@ -7,13 +7,11 @@ type PathFocusSource = {
   requiredTotal: number;
   nextRequiredItemId: string | null;
   courses: readonly { id: string; courseId: string | null; title: string | null; state: string }[];
-  readiness: { status: string; scenarioId: string | null; scenarioTitle: string | null } | null;
 };
 
 type FocusAction = {
   pathId: string;
   pathTitle: string;
-  kind: 'course' | 'practice';
   title: string;
   itemId: string;
   dueDate: string | null;
@@ -49,25 +47,10 @@ export function getPathFocus(
       course.state !== 'locked' &&
       availableCourseIds.has(course.courseId)
     ) {
-      candidates.push({ ...common, kind: 'course', itemId: course.courseId, title: course.title, state: course.state });
-    } else if (
-      path.completed &&
-      path.readiness &&
-      ['practice', 'retry'].includes(path.readiness.status) &&
-      path.readiness.scenarioId &&
-      path.readiness.scenarioTitle
-    ) {
-      candidates.push({
-        ...common,
-        kind: 'practice',
-        itemId: path.readiness.scenarioId,
-        title: path.readiness.scenarioTitle,
-        state: path.readiness.status
-      });
+      candidates.push({ ...common, itemId: course.courseId, title: course.title, state: course.state });
     }
   }
-  const rank = (action: FocusAction) =>
-    action.state === 'expired' ? 0 : deadline(action.dueDate) < now ? 1 : action.state === 'retry' ? 2 : 3;
+  const rank = (action: FocusAction) => (action.state === 'expired' ? 0 : deadline(action.dueDate) < now ? 1 : 2);
   return (
     candidates.sort((a, b) => {
       const priority = rank(a) - rank(b);

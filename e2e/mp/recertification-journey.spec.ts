@@ -53,8 +53,10 @@ test('a CSKH employee earns a new certificate by retaking required training on m
       email: `${reviewerCode.toLowerCase()}@e2e.test`,
       roles: ['LND']
     });
-    const role = await apiCall<{ data: { id: string } }>(admin, 'post', '/skills/roles', { name: `CSKH ${suffix}` });
-    await apiCall(admin, 'put', `/skills/roles/${role.data.id}/employees`, { add: [learner.employeeId] });
+    const role = await apiCall<{ data: { id: string } }>(admin, 'post', '/employees/job-roles', {
+      name: `CSKH ${suffix}`
+    });
+    await apiCall(admin, 'put', `/employees/job-roles/${role.data.id}/employees`, { add: [learner.employeeId] });
     const courseId = await createCourse(admin, courseTitle);
     await apiCall(admin, 'put', `/course/${courseId}`, { recertificationMonths: 12 });
     const path = await apiCall<{ data: { id: string } }>(admin, 'post', '/learning-paths', {
@@ -160,7 +162,9 @@ test('a CSKH employee earns a new certificate by retaking required training on m
       await expect(walletCard.getByRole('link')).toHaveCount(1);
       await expect(walletCard.getByRole('link')).toHaveAttribute('href', `/courses/${courseId}/certificates`);
       expect(await walletCard.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
-      expect(await expiringFilter.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
+      expect(await expiringFilter.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(
+        1
+      );
 
       await search.fill('no-matching-certificate');
       await expect(resultCount).toHaveText(/^(Showing 0 of 1 certificates|Hiển thị 0 trên 1 chứng chỉ)$/);

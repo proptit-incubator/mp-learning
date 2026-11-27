@@ -28,7 +28,6 @@ import type { AnswerData } from '@cio/question-types';
 import type { CourseProgressionMode } from '@cio/utils/functions/course-progression';
 import type { TCourseQuickReference, TLiveTrainingRsvpResponse } from '@cio/utils/validation/course';
 import type { EmployeeRole } from '@cio/utils/validation/organization';
-import type { TPracticeFeedback, TPracticeReviewChecklistItem, TPracticeTurn } from '@cio/utils/validation/practice';
 import { LESSON_VERSION_KIND_VALUES } from '@cio/utils/constants/lesson-version';
 import type { LessonSlide } from '@cio/utils/functions/slide-embed';
 import {
@@ -971,7 +970,10 @@ export const quickReferenceFavorite = pgTable(
     savedAt: timestamp('saved_at', { withTimezone: true, mode: 'string' }).notNull().defaultNow()
   },
   (table) => [
-    primaryKey({ name: 'quick_reference_favorite_pk', columns: [table.organizationId, table.profileId, table.courseId] }),
+    primaryKey({
+      name: 'quick_reference_favorite_pk',
+      columns: [table.organizationId, table.profileId, table.courseId]
+    }),
     index('quick_reference_favorite_course_idx').on(table.courseId)
   ]
 );
@@ -1632,7 +1634,10 @@ export const liveTrainingRsvp = pgTable(
       .on(table.lessonId, table.revision, table.startsAt, table.waitingSince, table.employeeId)
       .where(sql`${table.response} = 'waiting'`),
     check('live_training_rsvp_response_check', sql`${table.response} in ('attending', 'unable', 'waiting')`),
-    check('live_training_rsvp_waiting_since_check', sql`(${table.response} = 'waiting') = (${table.waitingSince} is not null)`)
+    check(
+      'live_training_rsvp_waiting_since_check',
+      sql`(${table.response} = 'waiting') = (${table.waitingSince} is not null)`
+    )
   ]
 );
 
@@ -2563,9 +2568,6 @@ export const organization = pgTable(
         authorMonthlyLimit?: number | null;
         learnerMonthlyMessages?: number;
         adminAssistantModel?: string;
-        voiceCallModel?: string;
-        voiceCallVoice?: string | null;
-        voiceCallRecordingDays?: number;
         learnerChatModel?: string;
       };
       language?: {
@@ -4221,117 +4223,6 @@ export const webhookDelivery = pgTable(
   ]
 );
 
-export const practiceScenario = pgTable(
-  'practice_scenario',
-  {
-    id: uuid().defaultRandom().primaryKey(),
-    organizationId: uuid('organization_id')
-      .notNull()
-      .references(() => organization.id),
-    title: text().notNull(),
-    summary: text().notNull().default(''),
-    topic: text().notNull().default(''),
-    difficulty: varchar({ length: 10 }).notNull().default('MEDIUM'),
-    customerName: text('customer_name').notNull(),
-    persona: text().notNull(),
-    hiddenContext: text('hidden_context').notNull().default(''),
-    objective: text().notNull().default(''),
-    tip: text().notNull().default(''),
-    openingLine: text('opening_line').notNull().default(''),
-    evaluationCriteria: text('evaluation_criteria').notNull().default(''),
-    voiceId: varchar('voice_id', { length: 64 }),
-    isPublished: boolean('is_published').notNull().default(true),
-    createdBy: uuid('created_by').references(() => profile.id),
-    createdAt: timestamp('created_at', { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
-    updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
-    deletedAt: timestamp('deleted_at', { withTimezone: true, mode: 'string' })
-  },
-  (table) => [
-    index('practice_scenario_org_idx').on(table.organizationId, table.deletedAt),
-    check('practice_scenario_difficulty_check', sql`${table.difficulty} IN ('EASY','MEDIUM','HARD')`),
-    check('practice_scenario_title_check', sql`btrim(${table.title}) <> ''`)
-  ]
-);
-
-export const practiceCall = pgTable(
-  'practice_call',
-  {
-    id: uuid().defaultRandom().primaryKey(),
-    organizationId: uuid('organization_id')
-      .notNull()
-      .references(() => organization.id),
-    scenarioId: uuid('scenario_id')
-      .notNull()
-      .references(() => practiceScenario.id),
-    profileId: uuid('profile_id')
-      .notNull()
-      .references(() => profile.id),
-    status: varchar({ length: 10 }).notNull().default('ACTIVE'),
-    transcript: jsonb()
-      .$type<TPracticeTurn[]>()
-      .notNull()
-      .default(sql`'[]'::jsonb`),
-    score: integer(),
-    passed: boolean(),
-    feedback: jsonb().$type<TPracticeFeedback>(),
-    startedAt: timestamp('started_at', { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
-    endedAt: timestamp('ended_at', { withTimezone: true, mode: 'string' }),
-    durationSeconds: integer('duration_seconds'),
-    recordingKey: text('recording_key'),
-    recordingContentType: varchar('recording_content_type', { length: 100 }),
-    recordingDeletedAt: timestamp('recording_deleted_at', { withTimezone: true, mode: 'string' }),
-    reviewScore: integer('review_score'),
-    reviewComment: text('review_comment').notNull().default(''),
-    reviewPlaybackSeconds: integer('review_playback_seconds'),
-    reviewChecklist: jsonb('review_checklist').$type<TPracticeReviewChecklistItem[]>(),
-    reviewedBy: uuid('reviewed_by').references(() => profile.id),
-    reviewedAt: timestamp('reviewed_at', { withTimezone: true, mode: 'string' }),
-    feedbackSeenRevision: timestamp('feedback_seen_revision', { withTimezone: true, mode: 'string' })
-  },
-  (table) => [
-    index('practice_call_profile_idx').on(table.organizationId, table.profileId, table.startedAt),
-    index('practice_call_scenario_idx').on(table.scenarioId),
-    check('practice_call_status_check', sql`${table.status} IN ('ACTIVE','ENDED')`),
-    check('practice_call_score_check', sql`${table.score} IS NULL OR ${table.score} BETWEEN 0 AND 100`),
-    check(
-      'practice_call_review_score_check',
-      sql`${table.reviewScore} IS NULL OR ${table.reviewScore} BETWEEN 0 AND 100`
-    ),
-    check(
-      'practice_call_review_playback_check',
-      sql`${table.reviewPlaybackSeconds} IS NULL OR (${table.status} = 'ENDED' AND ${table.endedAt} IS NOT NULL AND ${table.durationSeconds} IS NOT NULL AND ${table.reviewPlaybackSeconds} BETWEEN 0 AND ${table.durationSeconds})`
-    )
-  ]
-);
-
-export const skill = pgTable(
-  'skill',
-  {
-    id: uuid().defaultRandom().primaryKey(),
-    organizationId: uuid('organization_id')
-      .notNull()
-      .references(() => organization.id),
-    name: text().notNull(),
-    category: text().notNull().default(''),
-    icon: varchar({ length: 40 }).notNull().default(''),
-    description: text().notNull().default(''),
-    levelDescriptors: jsonb('level_descriptors')
-      .$type<string[]>()
-      .notNull()
-      .default(sql`'[]'::jsonb`),
-    status: varchar({ length: 10 }).notNull().default('ACTIVE'),
-    createdBy: uuid('created_by').references(() => profile.id),
-    createdAt: timestamp('created_at', { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
-    updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'string' }).defaultNow().notNull()
-  },
-  (table) => [
-    index('skill_org_idx').on(table.organizationId, table.status),
-    uniqueIndex('skill_org_name_unique').on(table.organizationId, sql`lower(${table.name})`),
-    check('skill_status_check', sql`${table.status} IN ('ACTIVE','ARCHIVED')`),
-    check('skill_name_check', sql`btrim(${table.name}) <> ''`)
-  ]
-);
-
 export const jobRole = pgTable(
   'job_role',
   {
@@ -4352,140 +4243,6 @@ export const jobRole = pgTable(
   (table) => [
     uniqueIndex('job_role_org_name_unique').on(table.organizationId, sql`lower(${table.name})`),
     check('job_role_name_check', sql`btrim(${table.name}) <> ''`)
-  ]
-);
-
-export const jobRoleSkill = pgTable(
-  'job_role_skill',
-  {
-    jobRoleId: uuid('job_role_id')
-      .notNull()
-      .references(() => jobRole.id, { onDelete: 'cascade' }),
-    skillId: uuid('skill_id')
-      .notNull()
-      .references(() => skill.id, { onDelete: 'cascade' }),
-    targetLevel: integer('target_level').notNull(),
-    isCore: boolean('is_core').notNull().default(true)
-  },
-  (table) => [
-    primaryKey({ columns: [table.jobRoleId, table.skillId] }),
-    check('job_role_skill_level_check', sql`${table.targetLevel} BETWEEN 1 AND 4`)
-  ]
-);
-
-export const courseSkill = pgTable(
-  'course_skill',
-  {
-    courseId: uuid('course_id')
-      .notNull()
-      .references(() => course.id, { onDelete: 'cascade' }),
-    skillId: uuid('skill_id')
-      .notNull()
-      .references(() => skill.id, { onDelete: 'cascade' }),
-    level: integer().notNull()
-  },
-  (table) => [
-    primaryKey({ columns: [table.courseId, table.skillId] }),
-    index('course_skill_skill_idx').on(table.skillId),
-    check('course_skill_level_check', sql`${table.level} BETWEEN 1 AND 4`)
-  ]
-);
-
-export const practiceScenarioSkill = pgTable(
-  'practice_scenario_skill',
-  {
-    scenarioId: uuid('scenario_id')
-      .notNull()
-      .references(() => practiceScenario.id, { onDelete: 'cascade' }),
-    skillId: uuid('skill_id')
-      .notNull()
-      .references(() => skill.id, { onDelete: 'cascade' })
-  },
-  (table) => [
-    primaryKey({ columns: [table.scenarioId, table.skillId] }),
-    index('practice_scenario_skill_skill_idx').on(table.skillId)
-  ]
-);
-
-export const skillRating = pgTable(
-  'skill_rating',
-  {
-    id: uuid().defaultRandom().primaryKey(),
-    organizationId: uuid('organization_id')
-      .notNull()
-      .references(() => organization.id),
-    profileId: uuid('profile_id')
-      .notNull()
-      .references(() => profile.id),
-    skillId: uuid('skill_id')
-      .notNull()
-      .references(() => skill.id, { onDelete: 'cascade' }),
-    level: integer().notNull(),
-    source: varchar({ length: 10 }).notNull(),
-    ratedBy: uuid('rated_by').references(() => profile.id),
-    practiceCallId: uuid('practice_call_id').references(() => practiceCall.id, { onDelete: 'cascade' }),
-    comment: text().notNull().default(''),
-    createdAt: timestamp('created_at', { withTimezone: true, mode: 'string' }).defaultNow().notNull()
-  },
-  (table) => [
-    index('skill_rating_profile_idx').on(table.organizationId, table.profileId, table.skillId, table.createdAt),
-    index('skill_rating_call_idx').on(table.practiceCallId),
-    check('skill_rating_level_check', sql`${table.level} BETWEEN 1 AND 4`),
-    check('skill_rating_source_check', sql`${table.source} IN ('REVIEW','PRACTICE','MANAGER','SELF')`)
-  ]
-);
-
-export const personalSkillPlanItem = pgTable(
-  'personal_skill_plan_item',
-  {
-    organizationId: uuid('organization_id')
-      .notNull()
-      .references(() => organization.id, { onDelete: 'cascade' }),
-    profileId: uuid('profile_id')
-      .notNull()
-      .references(() => profile.id, { onDelete: 'cascade' }),
-    skillId: uuid('skill_id')
-      .notNull()
-      .references(() => skill.id, { onDelete: 'cascade' }),
-    addedAt: timestamp('added_at', { withTimezone: true, mode: 'string' }).notNull().defaultNow(),
-    targetDate: date('target_date', { mode: 'string' })
-  },
-  (table) => [
-    primaryKey({
-      name: 'personal_skill_plan_item_pk',
-      columns: [table.organizationId, table.profileId, table.skillId]
-    }),
-    index('personal_skill_plan_item_skill_idx').on(table.skillId)
-  ]
-);
-
-export const practiceAssignment = pgTable(
-  'practice_assignment',
-  {
-    id: uuid().defaultRandom().primaryKey(),
-    organizationId: uuid('organization_id')
-      .notNull()
-      .references(() => organization.id),
-    scenarioId: uuid('scenario_id')
-      .notNull()
-      .references(() => practiceScenario.id, { onDelete: 'cascade' }),
-    profileId: uuid('profile_id')
-      .notNull()
-      .references(() => profile.id),
-    assignedBy: uuid('assigned_by').references(() => profile.id),
-    note: text().notNull().default(''),
-    dueDate: date('due_date'),
-    requiresFreshAttempt: boolean('requires_fresh_attempt').notNull().default(false),
-    sourceCallId: uuid('source_call_id').references(() => practiceCall.id, { onDelete: 'set null' }),
-    createdAt: timestamp('created_at', { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
-    completedAt: timestamp('completed_at', { withTimezone: true, mode: 'string' }),
-    completedCallId: uuid('completed_call_id').references(() => practiceCall.id, { onDelete: 'set null' })
-  },
-  (table) => [
-    uniqueIndex('practice_assignment_open_unique')
-      .on(table.scenarioId, table.profileId)
-      .where(sql`${table.completedAt} IS NULL`),
-    index('practice_assignment_profile_idx').on(table.organizationId, table.profileId, table.completedAt)
   ]
 );
 
@@ -4539,7 +4296,6 @@ export const learningPath = pgTable(
     title: varchar({ length: 160 }).notNull(),
     description: text().notNull().default(''),
     sequential: boolean().notNull().default(true),
-    practiceScenarioId: uuid('practice_scenario_id').references(() => practiceScenario.id),
     basedOnPathId: uuid('based_on_path_id'),
     evaluationEnabled: boolean('evaluation_enabled').notNull().default(false),
     deadlineRemindersEnabled: boolean('deadline_reminders_enabled').notNull().default(false),
@@ -4646,30 +4402,6 @@ export const learningPathDeadlineChange = pgTable(
     index('learning_path_deadline_history_idx').on(table.assignmentId, table.changedAt.desc()),
     check('learning_path_deadline_reason_check', sql`btrim(${table.reason}) <> ''`),
     check('learning_path_deadline_distinct_check', sql`${table.previousDueDate} IS DISTINCT FROM ${table.dueDate}`)
-  ]
-);
-
-export const learningPathQaDecision = pgTable(
-  'learning_path_qa_decision',
-  {
-    id: uuid().defaultRandom().primaryKey(),
-    assignmentId: uuid('assignment_id')
-      .notNull()
-      .references(() => learningPathAssignment.id, { onDelete: 'cascade' }),
-    callId: uuid('call_id')
-      .notNull()
-      .references(() => practiceCall.id),
-    reviewerId: uuid('reviewer_id').references(() => profile.id, { onDelete: 'set null' }),
-    callReviewedAt: timestamp('call_reviewed_at', { withTimezone: true, mode: 'string' }).notNull(),
-    decision: varchar({ length: 16 }).$type<'approved' | 'retry'>().notNull(),
-    note: varchar({ length: 1000 }).notNull(),
-    createdAt: timestamp('created_at', { withTimezone: true, mode: 'string' }).defaultNow().notNull()
-  },
-  (table) => [
-    unique('learning_path_qa_attempt_unique').on(table.assignmentId, table.callId),
-    index('learning_path_qa_recent_idx').on(table.assignmentId, table.createdAt.desc()),
-    check('learning_path_qa_decision_check', sql`${table.decision} IN ('approved', 'retry')`),
-    check('learning_path_qa_note_check', sql`btrim(${table.note}) <> ''`)
   ]
 );
 

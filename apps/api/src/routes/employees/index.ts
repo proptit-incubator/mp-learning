@@ -15,7 +15,10 @@ import {
   ZCreateDepartment,
   ZDepartmentParam,
   ZRenameDepartment,
-  ZUpdateEmployee
+  ZUpdateEmployee,
+  ZJobRoleCreate,
+  ZJobRoleParam,
+  ZJobRoleEmployeesUpdate
 } from '@cio/utils/validation/organization';
 import {
   addDepartment,
@@ -38,6 +41,8 @@ import {
   sendEmployeeActivation,
   setEmployeeStatus
 } from '@api/services/organization/employees';
+
+import { createJobRole, setJobRoleEmployees } from '@api/services/job-roles';
 
 const activationRateLimit = createRateLimiter({
   windowMs: 15 * 60 * 1000,
@@ -71,6 +76,36 @@ export const employeesRouter = new Hono()
     }
   })
   .use('*', authMiddleware)
+  .post('/job-roles', zValidator('json', ZJobRoleCreate), async (context) => {
+    try {
+      const data = await createJobRole(
+        context.req.header('cio-org-id') ?? '',
+        context.get('user')!.id,
+        context.req.valid('json').name
+      );
+      return context.json({ success: true as const, data }, 201);
+    } catch (error) {
+      return handleError(context, error, 'employees.errors.generic');
+    }
+  })
+  .put(
+    '/job-roles/:jobRoleId/employees',
+    zValidator('param', ZJobRoleParam),
+    zValidator('json', ZJobRoleEmployeesUpdate),
+    async (context) => {
+      try {
+        const data = await setJobRoleEmployees(
+          context.req.header('cio-org-id') ?? '',
+          context.get('user')!.id,
+          context.req.valid('param').jobRoleId,
+          context.req.valid('json')
+        );
+        return context.json({ success: true as const, data });
+      } catch (error) {
+        return handleError(context, error, 'employees.errors.generic');
+      }
+    }
+  )
   .get('/access', async (context) => {
     const orgId = context.req.header('cio-org-id') ?? '';
     const data = orgId ? await getEmployeeAccess(orgId, context.get('user')!.id) : null;

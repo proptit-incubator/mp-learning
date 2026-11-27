@@ -37,14 +37,14 @@
   import Building2Icon from '@lucide/svelte/icons/building-2';
   import * as Tabs from '@cio/ui/base/tabs';
   import DepartmentsPanel from '../components/departments-panel.svelte';
+  import TeamLearningPaths from '../components/team-learning-paths.svelte';
   import LearningPathsPanel from '../components/learning-paths-panel.svelte';
-  import { readPathQaContext } from '../utils/learning-path-qa-context';
   import { DepartmentsApi } from '../api/departments.svelte';
   import { EnrollmentStateBadge } from '$features/enrollment';
 
   const api = new EmployeesApi();
   const departmentsApi = new DepartmentsApi();
-  let activeTab = $state<'directory' | 'departments' | 'paths'>('directory');
+  let activeTab = $state<'directory' | 'departments' | 'paths' | 'team-paths'>('directory');
   let loadedLocation = '';
   const search = new DebouncedSearch({
     onApply: (value) => {
@@ -61,6 +61,7 @@
     }
   });
   const canGrantRoles = $derived(api.roster?.access.canGrantRoles ?? false);
+  const isManager = $derived(api.roster?.access.isManager ?? false);
   const canAssignTraining = $derived(api.roster?.access.canAssignTraining ?? false);
   const canManagePeople = $derived(api.roster?.access.canManagePeople ?? false);
   const departmentNames = $derived(
@@ -129,7 +130,6 @@
     if (access?.canManagePeople) void departmentsApi.load();
     if (loadedLocation !== location) return;
 
-    if (access?.canAssignTraining && readPathQaContext(parameters)) activeTab = 'paths';
     if (api.profileId && api.roster?.rows[0]) await api.view(api.roster.rows[0]);
     if (parameters.get('action') === 'import' && api.roster?.access.canManagePeople) await openImport();
     if (parameters.get('action') === 'create' && api.roster?.access.canManagePeople) await api.openCreate();
@@ -164,7 +164,7 @@
   <Page.Body>
     {#snippet child()}
       <Tabs.Root bind:value={activeTab} class="gap-4">
-        {#if canManagePeople || canAssignTraining}
+        {#if canManagePeople || canAssignTraining || isManager}
           <Tabs.List class="employee-page-tabs">
             <Tabs.Trigger value="directory" data-testid="employee-tab-directory"
               ><UsersIcon size={16} />{$t('employees.directory')}</Tabs.Trigger
@@ -177,6 +177,11 @@
             {#if canAssignTraining}
               <Tabs.Trigger value="paths" data-testid="employee-tab-learning-paths"
                 >{$t('learning_paths.admin.manage')}</Tabs.Trigger
+              >
+            {/if}
+            {#if isManager}
+              <Tabs.Trigger value="team-paths" data-testid="employee-tab-team-paths"
+                >{$t('learning_paths.report.team_title')}</Tabs.Trigger
               >
             {/if}
           </Tabs.List>
@@ -454,6 +459,15 @@
             {#key $currentOrg.id}
               <LearningPathsPanel />
             {/key}
+          </Tabs.Content>
+        {/if}
+        {#if isManager}
+          <Tabs.Content value="team-paths">
+            {#if activeTab === 'team-paths'}
+              {#key $currentOrg.id}
+                <TeamLearningPaths />
+              {/key}
+            {/if}
           </Tabs.Content>
         {/if}
       </Tabs.Root>

@@ -2,7 +2,6 @@
   import { onDestroy, untrack } from 'svelte';
   import { afterNavigate, beforeNavigate, goto } from '$app/navigation';
   import { navigating, page } from '$app/state';
-  import { classroomio } from '$lib/utils/services/api';
   import { profile } from '$lib/utils/store/user';
   import { currentOrg } from '$lib/utils/store/org';
   import { t } from '$lib/utils/functions/translations';
@@ -45,32 +44,6 @@
   let refresh = $state(0);
   const savedOnly = $derived(catalog.saved);
   const viewScope = $derived(`${$currentOrg.id}:${$profile.id}:${savedOnly}`);
-  let skills = $state<{ id: string; name: string }[]>([]);
-  const validSkill = $derived(catalog.skill);
-  let skillLoadFailed = $state(false);
-
-  $effect(() => {
-    if (!$currentOrg.id || !$profile.id) return;
-
-    const controller = new AbortController();
-    skills = [];
-    skillLoadFailed = false;
-    void loadSkills(controller.signal);
-    return () => controller.abort();
-  });
-
-  async function loadSkills(signal: AbortSignal) {
-    try {
-      const response = await classroomio.skills.$get({ query: {} }, { init: { signal } });
-      const result = await response.json();
-      if (signal.aborted) return;
-
-      if (result.success) skills = result.data.map(({ id, name }) => ({ id, name }));
-      else skillLoadFailed = true;
-    } catch {
-      if (!signal.aborted) skillLoadFailed = true;
-    }
-  }
 
   const search = new DebouncedSearch({
     initial: untrack(() => catalog.search),
@@ -158,7 +131,6 @@
         page: query.page,
         search: query.search || undefined,
         sort: query.saved ? undefined : query.sort,
-        skill: query.skill || undefined,
         saved: query.saved ? '1' : undefined
       },
       scope
@@ -279,22 +251,6 @@
       {/if}
     </InputGroup.Root>
   </div>
-  <div class="grid min-w-0 gap-2 lg:w-56">
-    <Label for="explore-skill-filter">{$t('learning_discovery.filter')}</Label>
-    <select
-      id="explore-skill-filter"
-      class="ui:border-input ui:bg-card ui:focus-visible:border-ring ui:focus-visible:ring-ring/50 min-h-10 w-full min-w-0 rounded-lg border px-3 text-sm focus-visible:ring-[3px] focus-visible:outline-none"
-      value={validSkill}
-      onchange={(event) => changeFilters({ skill: event.currentTarget.value })}
-      data-testid="explore-skill-filter"
-    >
-      <option value="">{$t('learning_discovery.all_skills')}</option>
-      {#if validSkill && !skills.some(({ id }) => id === validSkill)}
-        <option value={validSkill}>{$t('learning_discovery.selected_skill')}</option>
-      {/if}
-      {#each skills as skill (skill.id)}<option value={skill.id}>{skill.name}</option>{/each}
-    </select>
-  </div>
   {#if !savedOnly}
     <div class="grid min-w-0 gap-2 lg:w-48">
       <Label id="explore-sort-label" for="explore-sort">{$t('learning_discovery.sort_label')}</Label>
@@ -325,16 +281,6 @@
     </Button>
   {/if}
 </div>
-{#if skillLoadFailed}<p role="status" class="ui:text-muted-foreground mb-3 text-sm">
-    {$t('learning_discovery.skill_error')}
-  </p>{/if}
-{#if validSkill}
-  <a
-    class="ui:text-primary mb-4 inline-flex text-sm underline"
-    data-testid="explore-practice-link"
-    href={'/lms/practice?skill=' + validSkill}>{$t('learning_discovery.practice_for_skill')}</a
-  >
-{/if}
 {#if !libraryApi.courses && !libraryApi.loadFailed}
   <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
     {#each [0, 1, 2] as index (index)}<Skeleton class="h-64 rounded-xl" />{/each}

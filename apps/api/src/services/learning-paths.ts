@@ -3,8 +3,6 @@ import * as schema from '@cio/db/schema';
 import {
   ASSIGNABLE_EMPLOYEE_STATUSES,
   createEnrollments,
-  enrollmentStateSql,
-  enrollmentValidUntilSql,
   getLearnerEnrollmentSummaries,
   resolveEmployeeIds
 } from '@cio/db/queries/course/enrollment';
@@ -20,7 +18,6 @@ import type {
   TLearningPathAssignment,
   TLearningPathCreate,
   TLearningPathDeadlineChange,
-  TLearningPathQaDecision,
   TLearningPathRoleRule
 } from '@cio/utils/validation/learning-path';
 import { and, asc, desc, eq, exists, ilike, inArray, isNull, sql, type SQL } from 'drizzle-orm';
@@ -96,30 +93,6 @@ export async function searchTrainingPathCourses(orgId: string, actorId: string, 
     .limit(25);
 }
 
-function availableScenarios(orgId: string, client: DbOrTxClient, scenarioId?: string, search?: string) {
-  return client
-    .select({ id: schema.practiceScenario.id, title: schema.practiceScenario.title })
-    .from(schema.practiceScenario)
-    .where(
-      and(
-        eq(schema.practiceScenario.organizationId, orgId),
-        eq(schema.practiceScenario.isPublished, true),
-        isNull(schema.practiceScenario.deletedAt),
-        scenarioId ? eq(schema.practiceScenario.id, scenarioId) : undefined,
-        search
-          ? ilike(schema.practiceScenario.title, '%' + search.replace(/[\\%_]/g, (character) => '\\' + character) + '%')
-          : undefined
-      )
-    )
-    .orderBy(asc(schema.practiceScenario.title), asc(schema.practiceScenario.id))
-    .limit(25);
-}
-
-export async function searchTrainingPathScenarios(orgId: string, actorId: string, search: string) {
-  await requirePathManager(orgId, actorId);
-  return availableScenarios(orgId, db, undefined, search);
-}
-
 export async function listTrainingPathRoles(orgId: string, actorId: string) {
   await requirePathManager(orgId, actorId);
   return db
@@ -183,58 +156,26 @@ export async function listTrainingPaths(orgId: string, actorId: string) {
     .orderBy(desc(schema.learningPath.createdAt));
   const items = await getPathCourses(paths.map(({ id }) => id));
   const courseIds = [...new Set(items.flatMap(nonNullCourseId))];
-  const scenarioIds = [
-    ...new Set(paths.flatMap(({ practiceScenarioId }) => (practiceScenarioId ? [practiceScenarioId] : [])))
-  ];
-  const [courses, scenarios] = await Promise.all([
-    getAvailableCourses(orgId, courseIds, db),
-    scenarioIds.length
-      ? db
-          .select({ id: schema.practiceScenario.id, title: schema.practiceScenario.title })
-          .from(schema.practiceScenario)
-          .where(
-            and(
-              inArray(schema.practiceScenario.id, scenarioIds),
-              eq(schema.practiceScenario.organizationId, orgId),
-              eq(schema.practiceScenario.isPublished, true),
-              isNull(schema.practiceScenario.deletedAt)
-            )
-          )
-      : []
-  ]);
+  const courses = await getAvailableCourses(orgId, courseIds, db);
   const byId = new Map(courses.map((course) => [course.id, course.title]));
   const titleByPath = new Map(paths.map(({ id, title }) => [id, title]));
-  const titleByScenario = new Map(scenarios.map(({ id, title }) => [id, title]));
 
-  return paths.map(
-    ({
-      id,
-      title,
-      description,
-      sequential,
-      practiceScenarioId,
-      archivedAt,
-      basedOnPathId,
-      deadlineRemindersEnabled
-    }) => ({
-      id,
-      title,
-      description,
-      sequential,
-      practiceScenarioId,
-      practiceScenarioTitle: practiceScenarioId ? (titleByScenario.get(practiceScenarioId) ?? null) : null,
-      basedOnPathId: basedOnPathId && titleByPath.has(basedOnPathId) ? basedOnPathId : null,
-      basedOnTitle: basedOnPathId ? (titleByPath.get(basedOnPathId) ?? null) : null,
-      archivedAt: archivedAt ? new Date(archivedAt).toISOString() : null,
-      deadlineRemindersEnabled,
-      courses: items
-        .filter((item) => item.pathId === id)
-        .map((item) => ({
-          ...item,
-          title: item.courseId ? (byId.get(item.courseId) ?? null) : null
-        }))
-    })
-  );
+  return paths.map(({ id, title, description, sequential, archivedAt, basedOnPathId, deadlineRemindersEnabled }) => ({
+    id,
+    title,
+    description,
+    sequential,
+    basedOnPathId: basedOnPathId && titleByPath.has(basedOnPathId) ? basedOnPathId : null,
+    basedOnTitle: basedOnPathId ? (titleByPath.get(basedOnPathId) ?? null) : null,
+    archivedAt: archivedAt ? new Date(archivedAt).toISOString() : null,
+    deadlineRemindersEnabled,
+    courses: items
+      .filter((item) => item.pathId === id)
+      .map((item) => ({
+        ...item,
+        title: item.courseId ? (byId.get(item.courseId) ?? null) : null
+      }))
+  }));
 }
 
 export async function createTrainingPath(orgId: string, actorId: string, input: TLearningPathCreate) {
@@ -245,9 +186,6 @@ export async function createTrainingPath(orgId: string, actorId: string, input: 
     const courseIds = input.courses.map(({ courseId }) => courseId);
     const available = await getAvailableCourses(orgId, courseIds, transaction);
     if (available.length !== courseIds.length) throw unavailableCourses();
-    if (input.practiceScenarioId && !(await availableScenarios(orgId, transaction, input.practiceScenarioId)).length) {
-      throw new AppError('Practice scenario is unavailable', ErrorCodes.VALIDATION_ERROR, 400, 'practiceScenarioId');
-    }
 
     const [path] = await transaction
       .insert(schema.learningPath)
@@ -256,7 +194,6 @@ export async function createTrainingPath(orgId: string, actorId: string, input: 
         title: input.title,
         description: input.description,
         sequential: input.sequential,
-        practiceScenarioId: input.practiceScenarioId,
         basedOnPathId: input.basedOnPathId,
         createdBy: actorId
       })
@@ -272,22 +209,16 @@ export async function createTrainingPath(orgId: string, actorId: string, input: 
   });
 }
 
-async function pathAssignmentContent(orgId: string, pathId: string, scenarioId: string | null, client: DbOrTxClient) {
+async function pathAssignmentContent(orgId: string, pathId: string, client: DbOrTxClient) {
   const items = await getPathCourses([pathId], client);
   const courseIds = items.flatMap(nonNullCourseId);
   const available = await getAvailableCourses(orgId, courseIds, client);
   if (!items.length || available.length !== items.length) return { error: 'courses' as const };
-  if (scenarioId && !(await availableScenarios(orgId, client, scenarioId)).length) {
-    return { error: 'practiceScenarioId' as const };
-  }
   return { courseIds };
 }
 
 function requireCandidateContent(content: Awaited<ReturnType<typeof pathAssignmentContent>>) {
   if (content.error === 'courses') throw unavailableCourses();
-  if (content.error) {
-    throw new AppError('Practice scenario is unavailable', ErrorCodes.VALIDATION_ERROR, 400, 'practiceScenarioId');
-  }
   return content.courseIds;
 }
 
@@ -336,7 +267,6 @@ async function findPathDefinition(orgId: string, pathId: string, client: DbOrTxC
   const [path] = await client
     .select({
       id: schema.learningPath.id,
-      practiceScenarioId: schema.learningPath.practiceScenarioId,
       archivedAt: schema.learningPath.archivedAt
     })
     .from(schema.learningPath)
@@ -359,8 +289,7 @@ export async function setTrainingPathLifecycle(orgId: string, actorId: string, p
     if (Boolean(path.archivedAt) === archived) {
       return { id: pathId, archivedAt: path.archivedAt ? new Date(path.archivedAt).toISOString() : null };
     }
-    if (!archived)
-      requireCandidateContent(await pathAssignmentContent(orgId, pathId, path.practiceScenarioId, transaction));
+    if (!archived) requireCandidateContent(await pathAssignmentContent(orgId, pathId, transaction));
 
     const archivedAt = archived ? new Date().toISOString() : null;
     await transaction
@@ -508,7 +437,7 @@ export async function listTrainingPathRoleRules(orgId: string, actorId: string, 
       .innerJoin(schema.jobRole, eq(schema.jobRole.id, schema.learningPathRoleRule.jobRoleId))
       .where(and(eq(schema.learningPathRoleRule.pathId, pathId), eq(schema.jobRole.organizationId, orgId)))
       .orderBy(asc(schema.jobRole.name), asc(schema.jobRole.id)),
-    pathAssignmentContent(orgId, pathId, path.practiceScenarioId, db)
+    pathAssignmentContent(orgId, pathId, db)
   ]);
   return { rules, canAssign: !path.archivedAt && !content.error };
 }
@@ -530,8 +459,7 @@ export async function saveTrainingPathRoleRule(
       .where(and(eq(schema.jobRole.id, input.roleId), eq(schema.jobRole.organizationId, orgId)))
       .for('share');
     if (!role) throw new AppError('Job role not found', ErrorCodes.JOB_ROLE_NOT_FOUND, 404);
-    if (input.enabled)
-      requireCandidateContent(await pathAssignmentContent(orgId, path.id, path.practiceScenarioId, transaction));
+    if (input.enabled) requireCandidateContent(await pathAssignmentContent(orgId, path.id, transaction));
 
     const values = { enabled: input.enabled, dueDays: input.dueDays, updatedBy: actorId };
     const [rule] = await transaction
@@ -558,7 +486,6 @@ export async function applyTrainingPathRoleRules(
   const rules = await transaction
     .select({
       pathId: schema.learningPath.id,
-      scenarioId: schema.learningPath.practiceScenarioId,
       ruleId: schema.learningPathRoleRule.id,
       dueDays: schema.learningPathRoleRule.dueDays,
       assignedBy: schema.learningPathRoleRule.updatedBy
@@ -578,7 +505,7 @@ export async function applyTrainingPathRoleRules(
   const now = Date.now();
   let total = 0;
   for (const rule of rules) {
-    const content = await pathAssignmentContent(orgId, rule.pathId, rule.scenarioId, transaction);
+    const content = await pathAssignmentContent(orgId, rule.pathId, transaction);
     if (content.error) continue;
     const dueDate = rule.dueDays ? new Date(now + rule.dueDays * 86_400_000).toISOString() : null;
     const { assigned } = await insertPathAssignments(transaction, {
@@ -605,9 +532,7 @@ export async function assignTrainingPath(
     await requirePathManager(orgId, actorId, transaction);
     const path = await findPathDefinition(orgId, pathId, transaction);
     requireActivePath(path);
-    const courseIds = requireCandidateContent(
-      await pathAssignmentContent(orgId, pathId, path.practiceScenarioId, transaction)
-    );
+    const courseIds = requireCandidateContent(await pathAssignmentContent(orgId, pathId, transaction));
 
     const employeeIds = await resolveEmployeeIds(orgId, { employeeIds: input.employeeIds }, transaction);
     if (!employeeIds.length || employeeIds.length !== input.employeeIds.length) {
@@ -624,19 +549,6 @@ export async function assignTrainingPath(
   });
 }
 
-type PathEnrollmentState = { employeeId: string; courseId: string; state: string; validUntil: string | null };
-
-async function getPathEnrollmentStates(employeeIds: string[], courseIds: string[], client: DbOrTxClient = db) {
-  if (!employeeIds.length || !courseIds.length) return [];
-
-  return client.execute<PathEnrollmentState>(sql`select distinct on (ce.employee_id, ce.course_id)
-      ce.employee_id "employeeId", ce.course_id "courseId", ${enrollmentStateSql('ce')} state,
-      ${enrollmentValidUntilSql('ce')} "validUntil"
-    from course_enrollment ce
-    where ce.status <> 'REVOKED' and ${inArray(sql`ce.employee_id`, employeeIds)} and ${inArray(sql`ce.course_id`, courseIds)}
-    order by ce.employee_id, ce.course_id, case ce.kind when 'ASSIGNED' then 0 else 1 end, ce.created_at desc`);
-}
-
 function pathEvidence(
   enrollment: { state: string; validUntil: string | null } | undefined
 ): LearningPathItemEvidence | undefined {
@@ -649,112 +561,6 @@ function pathEvidence(
 
 function pathIsOverdue(completed: boolean, dueDate: string | null, now: number) {
   return !completed && !!dueDate && Date.parse(dueDate) < now;
-}
-
-type QaEvidence = {
-  assignmentId: string;
-  profileId: string | null;
-  scenarioId: string;
-  scenarioTitle: string | null;
-  callId: string | null;
-  callReviewedAt: string | null;
-  decision: 'approved' | 'retry' | null;
-  decisionCallId: string | null;
-  note: string | null;
-};
-
-function qaEvidenceSql(orgId: string, predicate: SQL) {
-  return sql`
-    select a.id "assignmentId", m.profile_id "profileId", p.practice_scenario_id "scenarioId",
-      case when s.is_published and s.deleted_at is null then s.title else null end "scenarioTitle",
-      attempt.id "callId", attempt.reviewed_at "callReviewedAt",
-      verdict.decision, verdict.call_id "decisionCallId", verdict.note
-    from learning_path_assignment a
-    join learning_path p on p.id = a.path_id and p.organization_id = ${orgId}
-    join employee e on e.id = a.employee_id and e.organization_id = p.organization_id
-    join practice_scenario s on s.id = p.practice_scenario_id and s.organization_id = p.organization_id
-    left join organizationmember m on m.id = e.member_id and m.organization_id = p.organization_id
-      and m.status = 'ACTIVE' and e.status = 'ACTIVE'
-    left join lateral (
-      select greatest(a.created_at, max(ccr.reopened_at)) since
-      from learning_path_course item
-      join course_completion_record ccr on ccr.course_id = item.course_id and ccr.profile_id = m.profile_id
-      where item.path_id = p.id and item.required and ccr.reopened_at is not null
-    ) cycle on true
-    left join lateral (
-      select c.id, case when c.reviewed_by <> c.profile_id
-        and (c.review_score is not null or exists (
-          select 1 from skill_rating sr
-          where sr.practice_call_id = c.id and sr.organization_id = c.organization_id
-            and sr.profile_id = c.profile_id and sr.source = 'REVIEW' and sr.rated_by = c.reviewed_by
-        ))
-        and c.reviewed_at >= c.ended_at then
-        to_char(c.reviewed_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') end reviewed_at
-      from practice_call c
-      where c.organization_id = p.organization_id and c.profile_id = m.profile_id
-        and c.scenario_id = p.practice_scenario_id and c.started_at >= cycle.since
-        and c.status = 'ENDED' and c.ended_at is not null
-        and c.transcript @> '[{"speaker":"agent"}]'::jsonb
-      order by c.started_at desc, c.id desc
-      limit 1
-    ) attempt on true
-    left join lateral (
-      select d.decision, d.call_id, d.note
-      from learning_path_qa_decision d
-      join practice_call signed on signed.id = d.call_id and signed.started_at >= cycle.since
-      where d.assignment_id = a.id
-      order by d.created_at desc, d.id desc limit 1
-    ) verdict on true
-    where ${predicate}
-  `;
-}
-
-async function getQaEvidence(orgId: string, assignmentIds: string[], client: DbOrTxClient = db) {
-  if (!assignmentIds.length) return new Map<string, QaEvidence>();
-  const rows = await client.execute<QaEvidence>(qaEvidenceSql(orgId, inArray(sql`a.id`, assignmentIds)));
-  return new Map(rows.map((row) => [row.assignmentId, row]));
-}
-
-function getReadiness(evidence: QaEvidence | undefined, completed: boolean) {
-  if (!evidence) return null;
-
-  const status = !completed
-    ? 'coursework'
-    : evidence.decision === 'approved'
-      ? 'approved'
-      : evidence.callId && evidence.decisionCallId === evidence.callId
-        ? 'retry'
-        : evidence.callId
-          ? 'pending'
-          : evidence.scenarioTitle
-            ? 'practice'
-            : 'unavailable';
-
-  return {
-    status,
-    note: evidence.note,
-    scenarioId: evidence.scenarioTitle ? evidence.scenarioId : null,
-    scenarioTitle: evidence.scenarioTitle
-  };
-}
-
-function requiredCoursework(
-  items: Awaited<ReturnType<typeof getPathCourses>>,
-  enrollmentByCourse: Map<string, PathEnrollmentState>,
-  sequential: boolean
-) {
-  const evidenceByItem = new Map<string, LearningPathItemEvidence>();
-  for (const item of items) {
-    if (!item.courseId) continue;
-
-    const evidence = pathEvidence(enrollmentByCourse.get(item.courseId));
-    if (evidence) evidenceByItem.set(item.id, evidence);
-  }
-  return getLearningPathProgress({ items, evidenceByItem, sequential });
-}
-
-function qaConflict() {
-  return new AppError('Readiness changed; refresh and review the current attempt', ErrorCodes.VALIDATION_ERROR, 409);
 }
 
 async function requireDirectTeamManager(orgId: string, actorId: string) {
@@ -785,95 +591,11 @@ export async function listTeamTrainingPaths(orgId: string, actorId: string) {
     .orderBy(asc(schema.learningPath.title), asc(schema.learningPath.id));
 }
 
-export async function decideTrainingPathQa(
-  orgId: string,
-  actorId: string,
-  pathId: string,
-  employeeId: string,
-  input: TLearningPathQaDecision
-) {
-  return db.transaction(async (transaction) => {
-    await lockEmployeeOrganization(orgId, transaction);
-    const access = await getEmployeeAccess(orgId, actorId, transaction);
-    const managementId = access?.isManager ? access.employeeId : null;
-    if ((!access?.canManageCourses && !managementId) || access?.employeeId === employeeId) {
-      throw new AppError('Unauthorized', ErrorCodes.FORBIDDEN, 403);
-    }
-
-    const [assignment] = await transaction
-      .select({
-        id: schema.learningPathAssignment.id,
-        sequential: schema.learningPath.sequential
-      })
-      .from(schema.learningPathAssignment)
-      .innerJoin(schema.learningPath, eq(schema.learningPathAssignment.pathId, schema.learningPath.id))
-      .innerJoin(schema.employee, eq(schema.employee.id, schema.learningPathAssignment.employeeId))
-      .where(
-        and(
-          eq(schema.learningPathAssignment.pathId, pathId),
-          eq(schema.learningPathAssignment.employeeId, employeeId),
-          eq(schema.learningPath.organizationId, orgId),
-          eq(schema.employee.organizationId, orgId),
-          !access?.canManageCourses && managementId ? directReportFilter(orgId, managementId) : undefined
-        )
-      )
-      .limit(1)
-      .for('share', { of: schema.employee });
-    if (!assignment) throw new AppError('Learning path assignment not found', ErrorCodes.NOT_FOUND, 404);
-
-    const evidence = (await getQaEvidence(orgId, [assignment.id], transaction)).get(assignment.id);
-    if (
-      !evidence ||
-      evidence.profileId === actorId ||
-      evidence.decision === 'approved' ||
-      evidence.decisionCallId === input.callId ||
-      evidence.callId !== input.callId ||
-      evidence.callReviewedAt !== input.callReviewedAt
-    )
-      throw qaConflict();
-
-    const items = await getPathCourses([pathId], transaction);
-    const available = await getAvailableCourses(orgId, items.flatMap(nonNullCourseId), transaction);
-    const states = await getPathEnrollmentStates(
-      [employeeId],
-      available.map(({ id }) => id),
-      transaction
-    );
-    if (
-      !requiredCoursework(items, new Map(states.map((state) => [state.courseId, state])), assignment.sequential)
-        .completed
-    ) {
-      throw qaConflict();
-    }
-
-    const [review] = await transaction
-      .select({ id: schema.practiceCall.id })
-      .from(schema.practiceCall)
-      .where(and(eq(schema.practiceCall.id, input.callId), eq(schema.practiceCall.reviewedAt, input.callReviewedAt)))
-      .for('share');
-    if (!review) throw qaConflict();
-
-    await transaction.insert(schema.learningPathQaDecision).values({
-      assignmentId: assignment.id,
-      callId: input.callId,
-      callReviewedAt: input.callReviewedAt,
-      decision: input.decision,
-      reviewerId: actorId,
-      note: input.note
-    });
-
-    return { decision: input.decision };
-  });
-}
-
 export type PathReportFilter = {
   employeeId?: string;
   search?: string;
   status?: 'active' | 'completed' | 'overdue' | 'renewing' | 'dueSoon';
-  qa?: 'call_review' | 'signoff';
 };
-
-type QaReportAccess = { actorId: string; canManageCourses: boolean; managerId: string | null };
 
 type PathReportRow = {
   assignmentId: string;
@@ -899,8 +621,7 @@ async function getPathReportPopulation(
   page: number,
   directReports: SQL | undefined,
   filter: PathReportFilter,
-  size = 25,
-  qaAccess?: QaReportAccess
+  size = 25
 ) {
   const query = foldVietnamese(filter.search ?? '');
   const like = '%' + query.replace(/[\\%_]/g, (char) => '\\' + char) + '%';
@@ -910,32 +631,6 @@ async function getPathReportPopulation(
     or lower(translate(employee.employee_code, ${VIETNAMESE_ACCENTED}, ${VIETNAMESE_PLAIN})) like ${like}
   )`
     : sql`true`;
-  const qaMatch = filter.qa
-    ? qaAccess?.canManageCourses
-      ? sql`true`
-      : qaAccess?.managerId
-        ? sql`manager_id = ${qaAccess.managerId}`
-        : sql`false`
-    : null;
-  const qaCte = filter.qa
-    ? sql`, qa as (${qaEvidenceSql(
-        orgId,
-        sql`a.id in (
-        select id from status where path_status = 'completed' and employee_status = 'ACTIVE' and ${qaMatch}
-      )`
-      )})`
-    : sql``;
-  const qaWhere =
-    filter.qa && qaAccess
-      ? sql`and exists (
-        select 1 from qa where qa."assignmentId" = status.id
-          and qa."profileId" <> ${qaAccess.actorId} and qa."callId" is not null
-          and qa.decision is distinct from 'approved' and qa."decisionCallId" is distinct from qa."callId"
-          and ${filter.qa === 'signoff' ? sql`qa."callReviewedAt" is not null` : sql`qa."callReviewedAt" is null`}
-      )`
-      : filter.qa
-        ? sql`and false`
-        : sql``;
   const [result] = await db.execute<{
     rows: PathReportRow[];
     summary: {
@@ -955,8 +650,8 @@ async function getPathReportPopulation(
       where a.path_id = ${pathId} and employee.organization_id = ${orgId}
         and ${directReports ?? sql`true`} and ${match}
         and ${filter.employeeId ? sql`a.employee_id = ${filter.employeeId}` : sql`true`}
-    ), ${learningPathStatusCtes(orgId)} ${qaCte}, filtered as (
-      select * from status where ${filter.status ? sql`path_status = ${filter.status}` : sql`true`} ${qaWhere}
+    ), ${learningPathStatusCtes(orgId)}, filtered as (
+      select * from status where ${filter.status ? sql`path_status = ${filter.status}` : sql`true`}
     ), page as (
       select id "assignmentId", role_rule_id "roleRuleId", employee_id "employeeId",
         employee_code "employeeCode", manager_id "managerId", employee_status "employeeStatus", fullname,
@@ -997,7 +692,6 @@ async function getPathReportAccess(orgId: string, actorId: string, pathId: strin
       id: schema.learningPath.id,
       title: schema.learningPath.title,
       sequential: schema.learningPath.sequential,
-      practiceScenarioId: schema.learningPath.practiceScenarioId,
       archivedAt: schema.learningPath.archivedAt
     })
     .from(schema.learningPath)
@@ -1035,13 +729,9 @@ export async function exportTrainingPathProgress(
   teamOnly: boolean,
   filter: PathReportFilter
 ) {
-  const { access, managerId, directReports } = await getPathReportAccess(orgId, actorId, pathId, teamOnly);
+  const { directReports } = await getPathReportAccess(orgId, actorId, pathId, teamOnly);
   const maxRows = 5000;
-  const report = await getPathReportPopulation(orgId, pathId, 1, directReports, filter, maxRows, {
-    actorId,
-    canManageCourses: access?.canManageCourses ?? false,
-    managerId
-  });
+  const report = await getPathReportPopulation(orgId, pathId, 1, directReports, filter, maxRows);
   if (report.total > maxRows) {
     throw new AppError('Too many assignments to export; refine your filters', ErrorCodes.VALIDATION_ERROR, 413);
   }
@@ -1056,50 +746,25 @@ export async function getTrainingPathProgress(
   teamOnly = false,
   filter: PathReportFilter = {}
 ) {
-  const { path, access, managerId, directReports } = await getPathReportAccess(orgId, actorId, pathId, teamOnly);
+  const { path, access, directReports } = await getPathReportAccess(orgId, actorId, pathId, teamOnly);
   const {
     rows: assignments,
     summary,
     total,
     hasMore
-  } = await getPathReportPopulation(orgId, pathId, page, directReports, filter, 25, {
-    actorId,
-    canManageCourses: access?.canManageCourses ?? false,
-    managerId
+  } = await getPathReportPopulation(orgId, pathId, page, directReports, filter);
+  const rows = assignments.map(({ assignmentId, roleRuleId, managerId, employeeStatus, ...assignment }) => {
+    return {
+      ...assignment,
+      automatic: Boolean(roleRuleId),
+      canEditDeadline: Boolean(
+        !teamOnly &&
+          !path.archivedAt &&
+          access?.canAssignTraining &&
+          ASSIGNABLE_EMPLOYEE_STATUSES.some((status) => status === employeeStatus)
+      )
+    };
   });
-  const qaEvidence = await getQaEvidence(
-    orgId,
-    assignments.map(({ assignmentId }) => assignmentId)
-  );
-  const rows = assignments.map(
-    ({ assignmentId, roleRuleId, managerId: directManagerId, employeeStatus, ...assignment }) => {
-      const evidence = qaEvidence.get(assignmentId);
-      const readiness = getReadiness(evidence, assignment.completed);
-      const managerReview = Boolean(
-        managerId && directManagerId === managerId && assignment.employeeId !== managerId && employeeStatus === 'ACTIVE'
-      );
-      const canReview = (access?.canManageCourses || managerReview) && evidence?.profileId !== actorId;
-      const callId = canReview && readiness?.status === 'pending' ? (evidence?.callId ?? null) : null;
-      return {
-        ...assignment,
-        automatic: Boolean(roleRuleId),
-        canEditDeadline: Boolean(
-          !teamOnly &&
-            !path.archivedAt &&
-            access?.canAssignTraining &&
-            ASSIGNABLE_EMPLOYEE_STATUSES.some((status) => status === employeeStatus)
-        ),
-        readiness: readiness
-          ? {
-              status: readiness.status,
-              callId,
-              useTeamReview: Boolean(callId && (teamOnly || !access?.canManageCourses)),
-              callReviewedAt: callId ? (evidence?.callReviewedAt ?? null) : null
-            }
-          : null
-      };
-    }
-  );
 
   return {
     path,
@@ -1107,8 +772,7 @@ export async function getTrainingPathProgress(
     page,
     summary,
     total,
-    hasMore,
-    canFilterQa: Boolean(path.practiceScenarioId && (access?.canManageCourses || managerId))
+    hasMore
   };
 }
 
@@ -1119,7 +783,6 @@ export async function listMyTrainingPaths(orgId: string, actorId: string) {
   const assignments = await db
     .select({
       id: schema.learningPath.id,
-      assignmentId: schema.learningPathAssignment.id,
       title: schema.learningPath.title,
       description: schema.learningPath.description,
       sequential: schema.learningPath.sequential,
@@ -1145,12 +808,7 @@ export async function listMyTrainingPaths(orgId: string, actorId: string) {
   );
   const now = Date.now();
 
-  const qaEvidence = await getQaEvidence(
-    orgId,
-    assignments.map(({ assignmentId }) => assignmentId)
-  );
-
-  return assignments.map(({ assignmentId, ...assignment }) => {
+  return assignments.map((assignment) => {
     const pathItems = items.filter((item) => item.pathId === assignment.id);
     const evidenceByItem = new Map<string, LearningPathItemEvidence>();
     const itemDetails = pathItems.map((item) => {
@@ -1178,7 +836,6 @@ export async function listMyTrainingPaths(orgId: string, actorId: string) {
       requiredSatisfied: progress.requiredSatisfied,
       requiredExpired: progress.requiredExpired,
       completed: progress.completed,
-      readiness: getReadiness(qaEvidence.get(assignmentId), progress.completed),
       overdue: pathIsOverdue(progress.completed, assignment.dueDate, now),
       nextRequiredItemId: progress.nextRequiredItemId,
       courses: itemDetails.map((item) => ({

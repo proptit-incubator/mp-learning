@@ -130,10 +130,6 @@
     <div class="grid gap-4">
       {#each filtered as { path, state } (path.id)}
         {@const nextCourse = path.courses.find((item) => item.id === path.nextRequiredItemId && item.courseId)}
-        {@const practiceId =
-          path.readiness?.scenarioId && ['practice', 'retry'].includes(path.readiness.status)
-            ? path.readiness.scenarioId
-            : null}
         {@const evaluation = evaluationsByPath.get(path.id)}
         <article
           class="ui:bg-background min-w-0 overflow-hidden rounded-xl border"
@@ -168,29 +164,6 @@
                     state === 'renewing' ? 'learning_paths.retake_course' : 'learning_paths.continue_course'
                   )}<ArrowRight aria-hidden="true" />
                 </Button>
-              </div>
-            {/if}
-            {#if path.readiness}
-              <div
-                class="ui:bg-muted/25 min-w-0 space-y-2 rounded-lg border p-3 text-sm"
-                data-testid="learning-path-readiness"
-                data-readiness={path.readiness.status}
-              >
-                <p class="ui:text-muted-foreground text-xs font-medium">{$t('learning_paths.qa.title')}</p>
-                <p class="font-semibold">{$t('learning_paths.qa.state.' + path.readiness.status)}</p>
-                {#if practiceId}
-                  {#if path.readiness.scenarioTitle}<p class="ui:text-muted-foreground break-words">
-                      {path.readiness.scenarioTitle}
-                    </p>{/if}
-                  <Button href={'/lms/practice/' + practiceId} class="min-h-10">
-                    {$t('learning_paths.qa.practice_now')}<ArrowRight aria-hidden="true" />
-                  </Button>
-                {/if}
-                {#if path.readiness.note && path.readiness.status !== 'coursework'}<p
-                    class="ui:text-muted-foreground break-words whitespace-pre-wrap"
-                  >
-                    {$t('learning_paths.qa.note')}: {path.readiness.note}
-                  </p>{/if}
               </div>
             {/if}
             {#if evaluation}

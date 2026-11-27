@@ -6,9 +6,7 @@ import { zValidator } from '@hono/zod-validator';
 import { ZAiPolicyUpdate } from '@cio/utils/validation/agent';
 import { getAiPolicy, isAiConfigured, updateAiPolicy } from '@cio/core/services/agent/usage';
 import { AIProvider, getProviderConfigForProvider } from '@cio/ai-assistant';
-import { env } from '@cio/core/config/env';
 import type { TAiPolicy } from '@cio/utils/validation/agent';
-import { TTS_VOICES } from '@api/services/practice/voice/tts-stream';
 
 /** What the settings page needs next to the policy: which providers have keys and which voices exist. */
 function buildPolicyResponse(policy: TAiPolicy) {
@@ -17,9 +15,7 @@ function buildPolicyResponse(policy: TAiPolicy) {
   return {
     policy,
     configured: isAiConfigured(),
-    providers,
-    voices: [...TTS_VOICES],
-    serverDefaultVoice: env.TTS_VOICE_ID
+    providers
   };
 }
 

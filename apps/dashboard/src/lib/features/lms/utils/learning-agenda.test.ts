@@ -17,7 +17,6 @@ const path = {
   nextRequiredItemId: target.id,
   courses: [target]
 };
-const practice = { scenarioId: 'scenario', scenarioTitle: 'Practice', dueDate: '2026-11-26' };
 
 function sessionCourse(id: string, lessonAt: string, sessionDurationMinutes = 60): AgendaSession {
   return {
@@ -32,17 +31,16 @@ function sessionCourse(id: string, lessonAt: string, sessionDurationMinutes = 60
 }
 
 describe('learning agenda', () => {
-  it('groups timestamps and date-only practice at Vietnam midnight', () => {
+  it('groups deadlines at Vietnam midnight', () => {
     const before = new Date('2026-11-25T16:59:59Z');
     const after = new Date('2026-11-25T17:00:00Z');
     expect(getVietnamDate(before)).toBe('2026-11-25');
     expect(getVietnamDate(after)).toBe('2026-11-26');
-    expect(groupLearningAgenda([path], [practice], before).upcoming).toHaveLength(2);
-    expect(groupLearningAgenda([path], [practice], after).today.map((item) => item.href)).toEqual([
-      '/courses/course/lessons?next=true',
-      '/lms/practice/scenario'
+    expect(groupLearningAgenda([path], before).upcoming).toHaveLength(1);
+    expect(groupLearningAgenda([path], after).today.map((item) => item.href)).toEqual([
+      '/courses/course/lessons?next=true'
     ]);
-    expect(groupLearningAgenda([{ ...path, dueDate: '2026-11-25 16:59:59+00' }], [], after).overdue).toHaveLength(1);
+    expect(groupLearningAgenda([{ ...path, dueDate: '2026-11-25 16:59:59+00' }], after).overdue).toHaveLength(1);
   });
 
   it('orders by date and stable identifier, skipping missing deadlines and inaccessible or finished paths', () => {
@@ -57,16 +55,10 @@ describe('learning agenda', () => {
       { ...path, id: 'a', dueDate: '2026-11-28T00:00:00Z' },
       { ...path, id: 'oldest', dueDate: '2026-11-20T00:00:00Z' }
     ];
-    const assignments = [
-      { ...practice, scenarioId: 'tomorrow', dueDate: '2026-11-27' },
-      { ...practice, scenarioId: 'old', dueDate: '2026-11-25' },
-      { ...practice, scenarioId: 'undated', dueDate: null },
-      { ...practice, scenarioId: 'invalid', dueDate: '2026-11-31' }
-    ];
-    const groups = groupLearningAgenda(paths, assignments, now);
-    expect(groups.overdue.map((item) => item.id)).toEqual(['path:oldest', 'practice:old']);
+    const groups = groupLearningAgenda(paths, now);
+    expect(groups.overdue.map((item) => item.id)).toEqual(['path:oldest']);
     expect(groups.today).toEqual([]);
-    expect(groups.upcoming.map((item) => item.id)).toEqual(['practice:tomorrow', 'path:a', 'path:z']);
+    expect(groups.upcoming.map((item) => item.id)).toEqual(['path:a', 'path:z']);
   });
 
   it('merges sessions by Vietnam date and chronological start time, keeping deadline behavior', () => {
@@ -78,16 +70,11 @@ describe('learning agenda', () => {
       sessionCourse('running', '2026-11-25T16:30:00Z', 90),
       sessionCourse('a-early', '2026-11-27T02:00:00Z')
     ];
-    const groups = groupLearningAgenda([path], [practice], now, courses);
+    const groups = groupLearningAgenda([path], now, courses);
     expect(groups.overdue).toEqual([]);
-    expect(groups.today.map((item) => item.id)).toEqual([
-      'path:path',
-      'practice:scenario',
-      'session:running',
-      'session:today'
-    ]);
+    expect(groups.today.map((item) => item.id)).toEqual(['path:path', 'session:running', 'session:today']);
     expect(groups.upcoming.map((item) => item.id)).toEqual(['session:a-early', 'session:z-early', 'session:late']);
-    expect(groups.today[2]).toEqual({
+    expect(groups.today[1]).toEqual({
       id: 'session:running',
       kind: 'session',
       title: 'Session running',
@@ -113,11 +100,11 @@ describe('learning agenda', () => {
       sessionCourse('..', '2026-11-27T02:00:00Z'),
       { ...sessionCourse('locked', '2026-11-27T02:00:00Z'), lessonTitle: '' }
     ];
-    const groups = groupLearningAgenda([], [], now, courses);
+    const groups = groupLearningAgenda([], now, courses);
     expect(groups.overdue).toEqual([]);
     expect(groups.upcoming).toEqual([]);
     expect(groups.today.map((item) => item.id)).toEqual(['session:long-running', 'session:starting-now']);
-    expect(groupLearningAgenda([], [], new Date('2026-11-26T03:00:00Z'), courses)).toEqual({
+    expect(groupLearningAgenda([], new Date('2026-11-26T03:00:00Z'), courses)).toEqual({
       overdue: [],
       today: [],
       upcoming: []

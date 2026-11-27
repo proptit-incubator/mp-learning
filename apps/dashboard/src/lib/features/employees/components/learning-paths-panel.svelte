@@ -15,7 +15,6 @@
   import CheckIcon from '@lucide/svelte/icons/check';
   import PlusIcon from '@lucide/svelte/icons/plus';
   import Trash2Icon from '@lucide/svelte/icons/trash-2';
-  import ChevronDownIcon from '@lucide/svelte/icons/chevron-down';
   import MoreHorizontalIcon from '@lucide/svelte/icons/more-horizontal';
   import { EmployeesApi } from '$features/employees/api/employees.svelte';
   import LearningPathEvaluationPanel from './learning-path-evaluation-panel.svelte';
@@ -63,19 +62,6 @@
   const courseSearchPending = $derived(courseLoading || courseSearch.draft.trim() !== courseSearch.applied);
   let courseSearchInput = $state<HTMLInputElement | null>(null);
   let employeeSearch = $state('');
-  let scenarioSearch = $state('');
-  let scenarioOptions = $state<{ id: string; title: string }[]>([]);
-  let selectedScenario = $state<{ id: string; title: string } | null>(null);
-  let scenarioLoading = $state(false);
-  let scenarioError = $state(false);
-  let scenarioOpen = $state(false);
-  let scenarioLoaded = false;
-  let scenarioSearchSequence = 0;
-  const scenarioChoices = $derived(
-    selectedScenario && !scenarioOptions.some(({ id }) => id === selectedScenario?.id)
-      ? [selectedScenario, ...scenarioOptions]
-      : scenarioOptions
-  );
   let roles = $state<{ id: string; name: string }[]>([]);
   let roleId = $state('');
   let rolePreview = $state<{
@@ -108,14 +94,10 @@
     const available = path.courses.flatMap((item) =>
       item.courseId && item.title ? [{ id: item.courseId, label: item.title, required: item.required }] : []
     );
-    const scenario =
-      path.practiceScenarioId && path.practiceScenarioTitle
-        ? { id: path.practiceScenarioId, title: path.practiceScenarioTitle }
-        : null;
     versionSource = {
       id,
       title: path.title,
-      missing: path.courses.length - available.length + Number(Boolean(path.practiceScenarioId && !scenario))
+      missing: path.courses.length - available.length
     };
     acceptedMissing = false;
     title = $t('learning_paths.version.copy_title', { title: path.title }).slice(0, 160);
@@ -123,9 +105,6 @@
     sequential = path.sequential;
     pendingCourseMenuActions.clear();
     chosenCourses = available;
-    selectedScenario = scenario;
-    scenarioOpen = Boolean(scenario);
-    if (scenarioOpen && !scenarioLoaded) void findScenarios();
     createdPath = null;
     handoffError = false;
     courseAnnouncement = '';
@@ -143,7 +122,7 @@
   let disposed = false;
   let saving = $state(false);
   let loadError = $state(false);
-  let createMessage = $state<'create_error' | 'stale_courses' | 'stale_scenario' | ''>('');
+  let createMessage = $state<'create_error' | 'stale_courses' | ''>('');
   let saveMessage = $state<'assign_error' | ''>('');
   let assignmentResult = $state<{ assigned: number; existing: number } | null>(null);
   let assignmentOrgId = $state('');
@@ -219,7 +198,6 @@
     disposed = true;
     loadSequence++;
     courseSearchSequence++;
-    scenarioSearchSequence++;
     courseSearch.destroy();
   });
 
@@ -296,36 +274,6 @@
     focusCourseMenuTarget(next ? document.getElementById(`path-required-${next.id}`) : courseSearchInput);
   }
 
-  async function toggleScenario() {
-    scenarioOpen = !scenarioOpen;
-    if (scenarioOpen && !scenarioLoaded && !scenarioLoading) await findScenarios();
-  }
-
-  async function findScenarios() {
-    const orgId = assignmentOrgId;
-    if (!orgId || disposed || orgId !== $currentOrg.id) return;
-
-    const request = ++scenarioSearchSequence;
-    scenarioLoading = true;
-    scenarioError = false;
-    try {
-      const response = await pathsApi['practice-scenarios'].$get({ query: { search: scenarioSearch.trim() } });
-      const result = await response.json();
-      if (request !== scenarioSearchSequence || orgId !== $currentOrg.id) return;
-
-      scenarioOptions = result.success ? result.data : [];
-      scenarioError = !result.success;
-      scenarioLoaded = result.success;
-    } catch {
-      if (request !== scenarioSearchSequence || orgId !== $currentOrg.id) return;
-
-      scenarioError = true;
-      scenarioOptions = [];
-    } finally {
-      if (request === scenarioSearchSequence && orgId === $currentOrg.id) scenarioLoading = false;
-    }
-  }
-
   async function moveCourse(index: number, offset: number, fromMenu = false) {
     const courses = [...chosenCourses];
     const target = index + offset;
@@ -385,7 +333,6 @@
           description: description.trim(),
           sequential,
           courses,
-          practiceScenarioId: selectedScenario?.id ?? null,
           basedOnPathId: versionSource?.id
         }
       });
@@ -398,12 +345,6 @@
           await tick();
           document.getElementById('path-course-error')?.focus();
           await findCourses();
-        } else if ('field' in result && result.field === 'practiceScenarioId') {
-          createMessage = 'stale_scenario';
-          scenarioOpen = true;
-          await tick();
-          document.getElementById('path-scenario-error')?.focus();
-          await findScenarios();
         } else createMessage = 'create_error';
         return;
       }
@@ -417,8 +358,6 @@
       sequential = true;
       pendingCourseMenuActions.clear();
       chosenCourses = [];
-      selectedScenario = null;
-      scenarioOpen = false;
       courseAnnouncement = '';
       await load();
       await tick();
@@ -632,23 +571,38 @@
   <Button href="#path-create" class="min-h-10">{$t('learning_paths.lifecycle.jump_create')}</Button>
   <Button href="#path-assign" variant="outline" class="min-h-10">{$t('learning_paths.lifecycle.jump_assign')}</Button>
   <div class="flex min-w-0 flex-wrap items-center gap-x-3">
-    <a class="ui:text-muted-foreground ui:hover:text-foreground py-2 text-sm underline-offset-4 hover:underline" href="#path-manage">
+    <a
+      class="ui:text-muted-foreground ui:hover:text-foreground py-2 text-sm underline-offset-4 hover:underline"
+      href="#path-manage"
+    >
       {$t('learning_paths.lifecycle.jump_manage')}
     </a>
-    <a class="ui:text-muted-foreground ui:hover:text-foreground py-2 text-sm underline-offset-4 hover:underline" href="#path-rules">
+    <a
+      class="ui:text-muted-foreground ui:hover:text-foreground py-2 text-sm underline-offset-4 hover:underline"
+      href="#path-rules"
+    >
       {$t('learning_paths.lifecycle.jump_rules')}
     </a>
-    <a class="ui:text-muted-foreground ui:hover:text-foreground py-2 text-sm underline-offset-4 hover:underline" href="#path-progress">
+    <a
+      class="ui:text-muted-foreground ui:hover:text-foreground py-2 text-sm underline-offset-4 hover:underline"
+      href="#path-progress"
+    >
       {$t('learning_paths.lifecycle.jump_progress')}
     </a>
-    <a class="ui:text-muted-foreground ui:hover:text-foreground py-2 text-sm underline-offset-4 hover:underline" href="#path-evaluation">
+    <a
+      class="ui:text-muted-foreground ui:hover:text-foreground py-2 text-sm underline-offset-4 hover:underline"
+      href="#path-evaluation"
+    >
       {$t('learning_paths.evaluation.shortcut')}
     </a>
   </div>
 </nav>
 <div class="grid min-w-0 items-start gap-6">
   {#if loadError}
-    <div role="alert" class="ui:bg-warning-soft ui:text-warning-foreground flex flex-wrap items-center gap-2 rounded-lg p-3 text-sm">
+    <div
+      role="alert"
+      class="ui:bg-warning-soft ui:text-warning-foreground flex flex-wrap items-center gap-2 rounded-lg p-3 text-sm"
+    >
       {$t('learning_paths.admin.load_error')}
       <Button type="button" variant="outline" size="sm" onclick={load}>{$t('mp_workspace.retry')}</Button>
     </div>
@@ -660,7 +614,10 @@
     </header>
     {#if createdPath}
       <div class="grid gap-4 p-4 sm:p-6" data-testid="learning-path-create-success">
-        <div class="ui:bg-success-soft ui:text-success-foreground flex min-w-0 items-start gap-3 rounded-lg p-4" role="status">
+        <div
+          class="ui:bg-success-soft ui:text-success-foreground flex min-w-0 items-start gap-3 rounded-lg p-4"
+          role="status"
+        >
           <CheckIcon class="mt-0.5 size-5 shrink-0" />
           <div class="min-w-0 space-y-1">
             <h3 bind:this={successHeading} tabindex="-1" class="font-semibold">{$t('learning_paths.admin.created')}</h3>
@@ -697,7 +654,9 @@
               role="status"
               data-testid="learning-path-version-source"
             >
-              <p class="font-medium [overflow-wrap:anywhere]">{$t('learning_paths.version.based_on', { title: versionSource.title })}</p>
+              <p class="font-medium [overflow-wrap:anywhere]">
+                {$t('learning_paths.version.based_on', { title: versionSource.title })}
+              </p>
               <p>{$t('learning_paths.version.independent')}</p>
               {#if versionSource.missing}
                 <p>{$t('learning_paths.version.missing', { count: versionSource.missing })}</p>
@@ -727,7 +686,9 @@
                   />
                 </Field.Field>
                 <Field.Field>
-                  <Field.Label for="learning-path-description">{$t('learning_paths.builder.description_optional')}</Field.Label>
+                  <Field.Label for="learning-path-description"
+                    >{$t('learning_paths.builder.description_optional')}</Field.Label
+                  >
                   <Textarea id="learning-path-description" bind:value={description} maxlength={2000} rows={2} />
                 </Field.Field>
               </Field.Group>
@@ -740,15 +701,30 @@
                 <h3 class="text-base font-semibold">{$t('learning_paths.builder.curriculum')}</h3>
                 <p class="ui:text-muted-foreground text-sm">{$t('learning_paths.builder.curriculum_help')}</p>
               </div>
-              <div class="flex flex-wrap items-center gap-2 text-xs font-medium" data-testid="learning-path-builder-counts" aria-live="polite">
-                <span class="ui:bg-muted rounded-md px-2.5 py-1.5">{$t('learning_paths.builder.selected_count', { count: chosenCourses.length })}</span>
-                <span class="ui:bg-primary/10 ui:text-primary rounded-md px-2.5 py-1.5">{$t('learning_paths.rollout.required_count', { count: requiredCount })}</span>
-                <span class="ui:bg-muted rounded-md px-2.5 py-1.5">{$t('learning_paths.rollout.optional_count', { count: chosenCourses.length - requiredCount })}</span>
+              <div
+                class="flex flex-wrap items-center gap-2 text-xs font-medium"
+                data-testid="learning-path-builder-counts"
+                aria-live="polite"
+              >
+                <span class="ui:bg-muted rounded-md px-2.5 py-1.5"
+                  >{$t('learning_paths.builder.selected_count', { count: chosenCourses.length })}</span
+                >
+                <span class="ui:bg-primary/10 ui:text-primary rounded-md px-2.5 py-1.5"
+                  >{$t('learning_paths.rollout.required_count', { count: requiredCount })}</span
+                >
+                <span class="ui:bg-muted rounded-md px-2.5 py-1.5"
+                  >{$t('learning_paths.rollout.optional_count', { count: chosenCourses.length - requiredCount })}</span
+                >
               </div>
             </div>
             <p class="sr-only" role="status">{courseAnnouncement}</p>
-            <div class="grid min-w-0 items-start gap-4 [grid-template-columns:repeat(auto-fit,minmax(min(100%,23rem),1fr))]">
-              <section class="ui:border-border min-w-0 space-y-3 rounded-lg border p-3 sm:p-4" aria-labelledby="path-discovery-heading">
+            <div
+              class="grid min-w-0 [grid-template-columns:repeat(auto-fit,minmax(min(100%,23rem),1fr))] items-start gap-4"
+            >
+              <section
+                class="ui:border-border min-w-0 space-y-3 rounded-lg border p-3 sm:p-4"
+                aria-labelledby="path-discovery-heading"
+              >
                 <div class="space-y-1">
                   <h4 id="path-discovery-heading" class="font-semibold">{$t('learning_paths.builder.find_courses')}</h4>
                   <p class="ui:text-muted-foreground text-sm">{$t('learning_paths.builder.eligible_courses')}</p>
@@ -770,47 +746,81 @@
                       autocomplete="off"
                     />
                   </Field.Field>
-                  <Button type="button" size="sm" variant="outline" class="min-h-11" testId="learning-path-find-courses" onclick={findCourses}>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    class="min-h-11"
+                    testId="learning-path-find-courses"
+                    onclick={findCourses}
+                  >
                     {$t('learning_paths.admin.search')}
                   </Button>
                 </div>
                 {#if courseSearchPending}
-                  <p role="status" class="ui:text-muted-foreground rounded-lg border border-dashed p-4 text-sm">{$t('learning_paths.builder.searching')}</p>
+                  <p role="status" class="ui:text-muted-foreground rounded-lg border border-dashed p-4 text-sm">
+                    {$t('learning_paths.builder.searching')}
+                  </p>
                 {:else if courseError}
-                  <div class="ui:bg-warning-soft ui:text-warning-foreground space-y-2 rounded-lg p-3 text-sm" role="alert">
+                  <div
+                    class="ui:bg-warning-soft ui:text-warning-foreground space-y-2 rounded-lg p-3 text-sm"
+                    role="alert"
+                  >
                     <p>{$t('learning_paths.builder.course_error')}</p>
-                    <Button type="button" variant="outline" class="min-h-10" onclick={findCourses}>{$t('mp_workspace.retry')}</Button>
+                    <Button type="button" variant="outline" class="min-h-10" onclick={findCourses}
+                      >{$t('mp_workspace.retry')}</Button
+                    >
                   </div>
                 {:else if !courseOptions.length}
                   <p class="ui:text-muted-foreground rounded-lg border border-dashed p-4 text-sm" role="status">
-                    {$t(courseSearch.applied ? 'learning_paths.builder.no_results' : 'learning_paths.builder.no_courses')}
+                    {$t(
+                      courseSearch.applied ? 'learning_paths.builder.no_results' : 'learning_paths.builder.no_courses'
+                    )}
                   </p>
                 {:else}
                   <p class="ui:text-muted-foreground text-xs" role="status">
-                    {$t(courseOptions.length === 25 ? 'learning_paths.builder.result_limit' : 'learning_paths.builder.result_count', { count: courseOptions.length })}
+                    {$t(
+                      courseOptions.length === 25
+                        ? 'learning_paths.builder.result_limit'
+                        : 'learning_paths.builder.result_count',
+                      { count: courseOptions.length }
+                    )}
                   </p>
                   <ul class="grid gap-2" aria-busy={courseSearchPending}>
                     {#each courseOptions.slice(0, visibleCourseCount) as course (course.id)}
                       {@const selected = chosenCourses.some(({ id }) => id === course.id)}
-                      <li data-testid="learning-path-course-option" class="ui:border-border flex min-w-0 items-center justify-between gap-2 rounded-lg border p-2.5">
+                      <li
+                        data-testid="learning-path-course-option"
+                        class="ui:border-border flex min-w-0 items-center justify-between gap-2 rounded-lg border p-2.5"
+                      >
                         <span class="min-w-0 flex-1 text-sm font-medium [overflow-wrap:anywhere]">{course.title}</span>
                         <Button
                           type="button"
                           size="sm"
                           variant={selected ? 'secondary' : 'outline'}
                           class="min-h-11 shrink-0"
-                          aria-label={$t(selected ? 'learning_paths.builder.added_course' : 'learning_paths.builder.add_course', { title: course.title })}
+                          aria-label={$t(
+                            selected ? 'learning_paths.builder.added_course' : 'learning_paths.builder.add_course',
+                            { title: course.title }
+                          )}
                           aria-disabled={selected}
                           disabled={!selected && chosenCourses.length >= 50}
                           onclick={() => addCourse(course)}
                         >
-                          {#if selected}<CheckIcon />{$t('learning_paths.builder.added')}{:else}<PlusIcon />{$t('learning_paths.admin.add')}{/if}
+                          {#if selected}<CheckIcon />{$t('learning_paths.builder.added')}{:else}<PlusIcon />{$t(
+                              'learning_paths.admin.add'
+                            )}{/if}
                         </Button>
                       </li>
                     {/each}
                   </ul>
                   {#if visibleCourseCount < courseOptions.length}
-                    <Button type="button" variant="outline" class="min-h-11 w-full" onclick={() => (visibleCourseCount += 5)}>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      class="min-h-11 w-full"
+                      onclick={() => (visibleCourseCount += 5)}
+                    >
                       {$t('learning_paths.builder.show_more', { count: courseOptions.length - visibleCourseCount })}
                     </Button>
                   {/if}
@@ -820,7 +830,7 @@
                     <Button
                       href="#path-curriculum"
                       variant="link"
-                      class="min-h-11 w-full whitespace-normal text-center"
+                      class="min-h-11 w-full text-center whitespace-normal"
                       testId="learning-path-view-selection"
                     >
                       {$t('learning_paths.builder.view_selection', { count: chosenCourses.length })}<ArrowDownIcon />
@@ -829,9 +839,14 @@
                 {/if}
               </section>
 
-              <section class="ui:bg-muted/20 ui:border-border min-w-0 space-y-3 rounded-lg border p-3 sm:p-4" aria-labelledby="path-curriculum">
+              <section
+                class="ui:bg-muted/20 ui:border-border min-w-0 space-y-3 rounded-lg border p-3 sm:p-4"
+                aria-labelledby="path-curriculum"
+              >
                 <div class="space-y-1">
-                  <h4 id="path-curriculum" tabindex="-1" class="scroll-mt-24 font-semibold">{$t('learning_paths.builder.ordered_courses')}</h4>
+                  <h4 id="path-curriculum" tabindex="-1" class="scroll-mt-24 font-semibold">
+                    {$t('learning_paths.builder.ordered_courses')}
+                  </h4>
                   <p class="ui:text-muted-foreground text-sm">{$t('learning_paths.builder.order_help')}</p>
                 </div>
                 {#if createMessage === 'stale_courses'}
@@ -847,10 +862,18 @@
                 {#if chosenCourses.length}
                   <ol class="grid gap-2" data-testid="learning-path-builder-curriculum">
                     {#each chosenCourses as course, index (course.id)}
-                      <li class="ui:bg-card ui:border-border min-w-0 space-y-1 rounded-lg border p-2.5" data-testid="learning-path-builder-course">
+                      <li
+                        class="ui:bg-card ui:border-border min-w-0 space-y-1 rounded-lg border p-2.5"
+                        data-testid="learning-path-builder-course"
+                      >
                         <div class="flex min-w-0 items-start gap-2.5">
-                          <span class="ui:bg-muted ui:text-muted-foreground flex size-7 shrink-0 items-center justify-center rounded-md text-sm font-semibold">{index + 1}</span>
-                          <span class="min-w-0 flex-1 pt-1 text-sm font-medium [overflow-wrap:anywhere]">{course.label}</span>
+                          <span
+                            class="ui:bg-muted ui:text-muted-foreground flex size-7 shrink-0 items-center justify-center rounded-md text-sm font-semibold"
+                            >{index + 1}</span
+                          >
+                          <span class="min-w-0 flex-1 pt-1 text-sm font-medium [overflow-wrap:anywhere]"
+                            >{course.label}</span
+                          >
                         </div>
                         <div class="flex min-w-0 flex-wrap items-center justify-between gap-1">
                           <Button
@@ -878,8 +901,8 @@
                               title={$t('learning_paths.admin.up')}
                               testId="learning-path-course-up"
                               disabled={index === 0}
-                              onclick={() => moveCourse(index, -1)}
-                            ><ArrowUpIcon /></Button>
+                              onclick={() => moveCourse(index, -1)}><ArrowUpIcon /></Button
+                            >
                             <Button
                               id={'path-down-' + course.id}
                               type="button"
@@ -890,8 +913,8 @@
                               title={$t('learning_paths.admin.down')}
                               testId="learning-path-course-down"
                               disabled={index === chosenCourses.length - 1}
-                              onclick={() => moveCourse(index, 1)}
-                            ><ArrowDownIcon /></Button>
+                              onclick={() => moveCourse(index, 1)}><ArrowDownIcon /></Button
+                            >
                             <DropdownMenu.Root onOpenChangeComplete={(open) => finishCourseMenuAction(course.id, open)}>
                               <DropdownMenu.Trigger id={'path-actions-' + course.id} disabled={saving}>
                                 {#snippet child({ props })}
@@ -903,25 +926,30 @@
                                     class={courseActionClass}
                                     aria-label={$t('learning_paths.builder.course_actions', { title: course.label })}
                                     title={$t('learning_paths.builder.more_actions')}
-                                    testId="learning-path-course-actions"
-                                  ><MoreHorizontalIcon /></Button>
+                                    testId="learning-path-course-actions"><MoreHorizontalIcon /></Button
+                                  >
                                 {/snippet}
                               </DropdownMenu.Trigger>
-                              <DropdownMenu.Content align="end" onCloseAutoFocus={(event) => preventCourseMenuAutoFocus(course.id, event)}>
+                              <DropdownMenu.Content
+                                align="end"
+                                onCloseAutoFocus={(event) => preventCourseMenuAutoFocus(course.id, event)}
+                              >
                                 <DropdownMenu.Item
                                   class="min-h-11"
                                   data-testid="learning-path-course-first"
                                   aria-label={$t('learning_paths.builder.move_first', { title: course.label })}
                                   disabled={saving || index === 0}
                                   onSelect={() => pendingCourseMenuActions.set(course.id, 'first')}
-                                ><ChevronsUpIcon />{$t('learning_paths.builder.first')}</DropdownMenu.Item>
+                                  ><ChevronsUpIcon />{$t('learning_paths.builder.first')}</DropdownMenu.Item
+                                >
                                 <DropdownMenu.Item
                                   class="min-h-11"
                                   data-testid="learning-path-course-last"
                                   aria-label={$t('learning_paths.builder.move_last', { title: course.label })}
                                   disabled={saving || index === chosenCourses.length - 1}
                                   onSelect={() => pendingCourseMenuActions.set(course.id, 'last')}
-                                ><ChevronsDownIcon />{$t('learning_paths.builder.last')}</DropdownMenu.Item>
+                                  ><ChevronsDownIcon />{$t('learning_paths.builder.last')}</DropdownMenu.Item
+                                >
                                 <DropdownMenu.Separator />
                                 <DropdownMenu.Item
                                   class="min-h-11"
@@ -929,7 +957,8 @@
                                   aria-label={$t('learning_paths.builder.remove_course', { title: course.label })}
                                   disabled={saving}
                                   onSelect={() => pendingCourseMenuActions.set(course.id, 'remove')}
-                                ><Trash2Icon />{$t('learning_paths.admin.remove')}</DropdownMenu.Item>
+                                  ><Trash2Icon />{$t('learning_paths.admin.remove')}</DropdownMenu.Item
+                                >
                               </DropdownMenu.Content>
                             </DropdownMenu.Root>
                           </div>
@@ -975,7 +1004,10 @@
                   />
                   <span class="min-w-0 space-y-1">
                     <span class="block font-semibold">{$t('learning_paths.builder.' + option + '_order')}</span>
-                    <span id={'path-order-help-' + option} class="ui:text-muted-foreground block text-sm leading-relaxed font-normal">
+                    <span
+                      id={'path-order-help-' + option}
+                      class="ui:text-muted-foreground block text-sm leading-relaxed font-normal"
+                    >
                       {$t('learning_paths.builder.' + option + '_help')}
                     </span>
                   </span>
@@ -983,82 +1015,6 @@
               {/each}
             </RadioGroup.Root>
           </Field.Set>
-
-          <div class="ui:border-border min-w-0 rounded-lg border">
-            <Button
-              type="button"
-              variant="ghost"
-              class="h-auto min-h-14 w-full min-w-0 justify-between gap-3 whitespace-normal px-3 py-3 text-left"
-              aria-expanded={scenarioOpen}
-              aria-controls={scenarioOpen ? 'path-qa-configuration' : undefined}
-              testId="learning-path-qa-toggle"
-              onclick={toggleScenario}
-            >
-              <span class="min-w-0 space-y-1">
-                <span class="block font-semibold">{$t('learning_paths.builder.qa_optional')}</span>
-                <span class="ui:text-muted-foreground block text-sm font-normal [overflow-wrap:anywhere]">
-                  {selectedScenario?.title ?? $t('learning_paths.qa.no_requirement')}
-                </span>
-              </span>
-              <ChevronDownIcon class={scenarioOpen ? 'rotate-180' : ''} />
-            </Button>
-            {#if scenarioOpen}
-              <div id="path-qa-configuration" class="ui:border-border grid min-w-0 gap-3 border-t p-3 sm:p-4">
-                <p class="ui:text-muted-foreground text-sm">{$t('learning_paths.qa.configuration_help')}</p>
-                {#if createMessage === 'stale_scenario'}
-                  <p
-                    id="path-scenario-error"
-                    tabindex="-1"
-                    class="ui:bg-warning-soft ui:text-warning-foreground rounded-lg p-3 text-sm"
-                    role="alert"
-                  >
-                    {$t('learning_paths.version.stale_scenario')}
-                  </p>
-                {/if}
-                <div class="flex min-w-0 items-end gap-2">
-                  <Field.Field class="min-w-0 flex-1">
-                    <Field.Label for="path-scenario-search">{$t('learning_paths.qa.search')}</Field.Label>
-                    <Input
-                      id="path-scenario-search"
-                      data-testid="learning-path-scenario-search"
-                      type="search"
-                      bind:value={scenarioSearch}
-                      maxlength={120}
-                      class="min-h-11"
-                      onkeydown={(event) => {
-                        if (event.key === 'Enter' && !event.isComposing) {
-                          event.preventDefault();
-                          void findScenarios();
-                        }
-                      }}
-                    />
-                  </Field.Field>
-                  <Button size="sm" variant="outline" type="button" class="min-h-11" onclick={findScenarios}>
-                    {$t('learning_paths.admin.search')}
-                  </Button>
-                </div>
-                {#if scenarioLoading}<p role="status" class="ui:text-muted-foreground text-sm">{$t('learning_paths.builder.searching')}</p>{/if}
-                {#if scenarioError}<p role="alert" class="text-sm">{$t('learning_paths.admin.load_error')}</p>{/if}
-                <label class="grid min-w-0 gap-1.5 text-sm font-medium">
-                  {$t('learning_paths.qa.scenario')}
-                  <select
-                    class="ui:bg-card ui:focus-visible:ring-ring min-h-11 w-full min-w-0 rounded-lg border px-3 py-2 text-base outline-none focus-visible:ring-2 md:text-sm"
-                    value={selectedScenario?.id ?? ''}
-                    data-testid="learning-path-practice-scenario"
-                    disabled={scenarioLoading}
-                    onchange={(event) => {
-                      selectedScenario = scenarioChoices.find(({ id }) => id === event.currentTarget.value) ?? null;
-                    }}
-                  >
-                    <option value="">{$t('learning_paths.qa.no_requirement')}</option>
-                    {#each scenarioChoices as scenario (scenario.id)}
-                      <option value={scenario.id}>{scenario.title}</option>
-                    {/each}
-                  </select>
-                </label>
-              </div>
-            {/if}
-          </div>
         </fieldset>
         <footer class="ui:border-border ui:bg-muted/20 grid min-w-0 gap-3 rounded-b-xl border-t p-4 sm:px-6">
           {#if createMessage === 'create_error'}
@@ -1068,10 +1024,18 @@
           {/if}
           <div class="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div class="min-w-0 space-y-1">
-              <p class="text-sm font-medium" role="status" data-testid="learning-path-create-status">{$t(createStatus)}</p>
+              <p class="text-sm font-medium" role="status" data-testid="learning-path-create-status">
+                {$t(createStatus)}
+              </p>
               <p class="ui:text-muted-foreground text-xs">{$t('learning_paths.builder.save_help')}</p>
             </div>
-            <Button type="submit" class="min-h-11 sm:w-auto" testId="learning-path-create" disabled={!canCreate} loading={saving}>
+            <Button
+              type="submit"
+              class="min-h-11 sm:w-auto"
+              testId="learning-path-create"
+              disabled={!canCreate}
+              loading={saving}
+            >
               {$t('learning_paths.admin.create_title')}
             </Button>
           </div>
@@ -1233,7 +1197,7 @@
               type="button"
               variant="outline"
               size="sm"
-              class="h-auto min-h-10 max-w-full whitespace-normal text-left"
+              class="h-auto min-h-10 max-w-full text-left whitespace-normal"
               disabled={loading || saving}
               onclick={load}
               testId="learning-path-rollout-refresh"

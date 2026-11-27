@@ -1,7 +1,7 @@
-import { getModelLabel, getModelProvider, type VoiceCallModelId } from '@cio/utils/agent-models';
+import { getModelLabel, getModelProvider, type AgentModelId } from '@cio/utils/agent-models';
 
 export interface AiModelOption {
-  id: VoiceCallModelId;
+  id: AgentModelId;
   label: string;
   /** False when the server has no API key for this model's provider. */
   available: boolean;
@@ -9,9 +9,9 @@ export interface AiModelOption {
 
 /** Models the organization can pick from, keeping the current choice listed even when its key was removed. */
 export function buildModelOptions(
-  modelIds: readonly VoiceCallModelId[],
+  modelIds: readonly AgentModelId[],
   providers: readonly string[],
-  current: VoiceCallModelId
+  current: AgentModelId
 ): AiModelOption[] {
   return modelIds
     .map((id) => ({ id, label: getModelLabel(id), available: providers.includes(getModelProvider(id)) }))

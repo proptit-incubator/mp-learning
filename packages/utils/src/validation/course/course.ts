@@ -9,7 +9,6 @@ export const ZGetRecommendedCourses = z.object({
   limit: z.string().transform(Number).pipe(z.number().int().min(1).max(50)).optional(),
   page: z.string().transform(Number).pipe(z.number().int().min(1)).optional(),
   search: z.string().trim().max(200).optional(),
-  skill: z.uuid().toLowerCase().optional(),
   saved: z.literal('1').optional(),
   sort: z.enum(['date_created', 'last_updated_at', 'published', 'lessons']).optional()
 });

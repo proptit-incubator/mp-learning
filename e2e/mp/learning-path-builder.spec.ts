@@ -63,7 +63,6 @@ test('L&D builds a learning path and chooses when to proceed to assignment on mo
         const draftDueDate = '2027-01-15T09:00';
         await assignmentDueDate.fill(draftDueDate);
         await expect(save).toBeDisabled();
-        await expect(builder.getByTestId('learning-path-qa-toggle')).toHaveAttribute('aria-expanded', 'false');
         await title.fill(pathTitle);
         await expect(status).toHaveText('Thêm ít nhất một khóa học vào lộ trình.');
 
@@ -109,7 +108,10 @@ test('L&D builds a learning path and chooses when to proceed to assignment on mo
         await expect(lastAction).toBeEnabled();
         await expect(removeAction).toBeEnabled();
         await expect(lastAction).toHaveAccessibleName(`Chuyển ${firstTitle} xuống cuối`);
-        await testInfo.attach(`${viewport.name}-course-actions`, { body: await page.screenshot(), contentType: 'image/png' });
+        await testInfo.attach(`${viewport.name}-course-actions`, {
+          body: await page.screenshot(),
+          contentType: 'image/png'
+        });
         await page.keyboard.press('Escape');
         await expect(firstActions).toBeFocused();
         await firstActions.click();
@@ -152,7 +154,10 @@ test('L&D builds a learning path and chooses when to proceed to assignment on mo
         await expect(courses.last()).toContainText(firstTitle);
 
         await courses.last().getByTestId('learning-path-course-required').click();
-        await expect(courses.last().getByTestId('learning-path-course-required')).toHaveAttribute('aria-pressed', 'false');
+        await expect(courses.last().getByTestId('learning-path-course-required')).toHaveAttribute(
+          'aria-pressed',
+          'false'
+        );
         await expect(builder.getByTestId('learning-path-builder-counts')).toContainText('1 khóa bắt buộc');
         await expect(builder.getByTestId('learning-path-builder-counts')).toContainText('1 khóa tự chọn');
         await courses.first().getByTestId('learning-path-course-required').click();
@@ -183,7 +188,10 @@ test('L&D builds a learning path and chooses when to proceed to assignment on mo
           expect(ordered!.y).toBeGreaterThan(discovery!.y + discovery!.height - 1);
           await expect(jump).toBeVisible();
         }
-        await testInfo.attach(`${viewport.name}-builder`, { body: await builder.screenshot(), contentType: 'image/png' });
+        await testInfo.attach(`${viewport.name}-builder`, {
+          body: await builder.screenshot(),
+          contentType: 'image/png'
+        });
 
         await expect(assignmentPath).toHaveValue(previousPathId);
         await save.click();
@@ -199,8 +207,7 @@ test('L&D builds a learning path and chooses when to proceed to assignment on mo
         expect(createPayloads.at(-1)).toMatchObject({
           title: pathTitle,
           sequential: false,
-          courses: expectedCourses,
-          practiceScenarioId: null
+          courses: expectedCourses
         });
         expect(assignmentRequests).toBe(0);
         await expect(assignmentPath).toHaveValue(previousPathId);
@@ -212,27 +219,41 @@ test('L&D builds a learning path and chooses when to proceed to assignment on mo
         expect(saved).toBeDefined();
         expect(saved!.sequential).toBe(false);
         expect(saved!.courses.map(({ courseId, required }) => ({ courseId, required }))).toEqual(expectedCourses);
-        const report = await apiCall<{ data: { rows: unknown[] } }>(admin, 'get', `/learning-paths/${saved!.id}/progress`);
+        const report = await apiCall<{ data: { rows: unknown[] } }>(
+          admin,
+          'get',
+          `/learning-paths/${saved!.id}/progress`
+        );
         expect(report.data.rows).toHaveLength(0);
-        await testInfo.attach(`${viewport.name}-created`, { body: await builder.screenshot(), contentType: 'image/png' });
+        await testInfo.attach(`${viewport.name}-created`, {
+          body: await builder.screenshot(),
+          contentType: 'image/png'
+        });
 
         await builder.getByTestId('learning-path-continue-to-assignment').click();
         await expect(assignmentPath).toHaveValue(saved!.id);
         await expect(assignmentPath).toBeFocused();
         await expect(assignmentPath).toBeInViewport({ ratio: 1 });
-        await expect.poll(() => assignmentPath.evaluate((element) => {
-          const rect = element.getBoundingClientRect();
-          const viewport = window.visualViewport;
-          const top = viewport?.offsetTop ?? 0;
-          const bottom = top + (viewport?.height ?? window.innerHeight);
-          const visibleControl = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
-          return rect.top >= top + 80 && rect.bottom <= bottom - 80 && visibleControl === element;
-        })).toBe(true);
+        await expect
+          .poll(() =>
+            assignmentPath.evaluate((element) => {
+              const rect = element.getBoundingClientRect();
+              const viewport = window.visualViewport;
+              const top = viewport?.offsetTop ?? 0;
+              const bottom = top + (viewport?.height ?? window.innerHeight);
+              const visibleControl = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
+              return rect.top >= top + 80 && rect.bottom <= bottom - 80 && visibleControl === element;
+            })
+          )
+          .toBe(true);
         await expect(assignmentDueDate).toHaveValue(draftDueDate);
         await expect(page.getByTestId('learning-path-assign')).toBeDisabled();
         expect(assignmentRequests).toBe(0);
         await expectNoHorizontalOverflow(page.locator('html'));
-        await testInfo.attach(`${viewport.name}-assignment`, { body: await page.screenshot(), contentType: 'image/png' });
+        await testInfo.attach(`${viewport.name}-assignment`, {
+          body: await page.screenshot(),
+          contentType: 'image/png'
+        });
         previousPathId = saved!.id;
       });
     }

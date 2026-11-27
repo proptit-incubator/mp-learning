@@ -25,7 +25,6 @@
   import UpcomingSessionsCard from '$features/lms/components/upcoming-sessions-card.svelte';
   import LibraryCourseCard from '../components/library-course-card.svelte';
   import SectionCard from '$features/ui/section-card.svelte';
-  import MyPracticeAssignmentsCard from '$features/practice/components/my-practice-assignments-card.svelte';
   import {
     getStudentCourseDueDate,
     getStudentCourseProgressPercent,
@@ -117,13 +116,7 @@
         ? getStudentCourseProgressPercent(heroCourse)
         : 0
   );
-  const focusHref = $derived(
-    focus?.kind === 'practice'
-      ? '/lms/practice/' + focus.itemId
-      : heroCourse
-        ? getStudentCourseContinuePath(heroCourse.id)
-        : null
-  );
+  const focusHref = $derived(heroCourse ? getStudentCourseContinuePath(heroCourse.id) : null);
   const upcomingSessions = $derived(
     learningApi.enrolledCourses
       .filter((course) => course.upcomingSession)
@@ -204,7 +197,10 @@
     {#if learningApi.isWorkspaceLoading || focusLoading}
       <Skeleton class="h-48 w-full rounded-2xl" />
     {:else}
-      <section class="ui:bg-card ui:shadow-card min-w-0 rounded-2xl border p-4 sm:p-6" data-testid="learning-home-focus">
+      <section
+        class="ui:bg-card ui:shadow-card min-w-0 rounded-2xl border p-4 sm:p-6"
+        data-testid="learning-home-focus"
+      >
         <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between sm:gap-8">
           <div class="min-w-0 flex-1 space-y-3">
             {#if focus || heroCourse}
@@ -216,9 +212,7 @@
                 : heroCourse
                   ? heroCourse.title
                   : $t(
-                      learningApi.enrolledCourses.length
-                        ? 'lms_home.hero_all_done_title'
-                        : 'lms_home.hero_empty_title'
+                      learningApi.enrolledCourses.length ? 'lms_home.hero_all_done_title' : 'lms_home.hero_empty_title'
                     )}
             </h2>
             {#if focus}
@@ -227,7 +221,7 @@
               </p>
               <div class="flex flex-wrap items-center gap-x-3 gap-y-2 text-xs">
                 <span class="ui:bg-muted ui:text-foreground rounded-md px-2 py-1 font-medium">
-                  {$t(focus.kind === 'practice' ? 'learning_paths.home.practice_required' : 'lms_home.mandatory')}
+                  {$t('lms_home.mandatory')}
                 </span>
                 {#if focus.state === 'expired'}
                   <span class="ui:bg-warning-soft ui:text-warning-foreground rounded-md px-2 py-1">
@@ -252,7 +246,9 @@
                   })}
                 </span>
                 {#if isStudentCourseAssigned(heroCourse)}
-                  <span class="ui:bg-muted ui:text-foreground inline-flex items-center gap-1.5 rounded-md px-2 py-1 font-medium">
+                  <span
+                    class="ui:bg-muted ui:text-foreground inline-flex items-center gap-1.5 rounded-md px-2 py-1 font-medium"
+                  >
                     <ShieldCheckIcon class="custom size-3.5 shrink-0" />{$t('lms_home.mandatory')}
                   </span>
                 {/if}
@@ -288,11 +284,7 @@
           {#if focusHref}
             <Button href={focusHref} size="lg" class="min-h-11 w-full gap-2 sm:w-auto" testId="learning-continue">
               <PlayIcon class="size-4" />{$t(
-                focus?.kind === 'practice'
-                  ? 'learning_paths.qa.practice_now'
-                  : focus?.state === 'expired'
-                    ? 'learning_paths.retake_course'
-                    : 'dashboard.continue_learning'
+                focus?.state === 'expired' ? 'learning_paths.retake_course' : 'dashboard.continue_learning'
               )}<ArrowRightIcon class="size-4" />
             </Button>
           {:else}
@@ -308,7 +300,9 @@
               data-testid="learning-home-overdue"
               class="ui:text-muted-foreground ui:hover:text-foreground inline-flex min-h-11 items-center gap-2 rounded-md text-xs"
             >
-              <span class="ui:bg-warning-soft ui:text-warning-foreground grid size-6 shrink-0 place-items-center rounded-md">
+              <span
+                class="ui:bg-warning-soft ui:text-warning-foreground grid size-6 shrink-0 place-items-center rounded-md"
+              >
                 <TriangleAlertIcon class="custom size-3.5" />
               </span>
               <span>{$t('mp_workspace.overdue_notice', { count: summary.overdue.length })}</span>
@@ -343,7 +337,10 @@
         </div>
         <div class="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
           {#each metrics as metric (metric.label)}
-            <a href={metric.href} class="ui:bg-muted/50 ui:hover:bg-muted min-w-0 rounded-lg px-3 py-2 transition-colors">
+            <a
+              href={metric.href}
+              class="ui:bg-muted/50 ui:hover:bg-muted min-w-0 rounded-lg px-3 py-2 transition-colors"
+            >
               {#if learningApi.isWorkspaceLoading}
                 <Skeleton class="mb-1 h-6 w-8" />
               {:else}
@@ -376,8 +373,6 @@
         {/if}
       </section>
     {/if}
-
-    <MyPracticeAssignmentsCard />
 
     {#if upcomingSessions.length}<UpcomingSessionsCard sessions={upcomingSessions} />{/if}
 

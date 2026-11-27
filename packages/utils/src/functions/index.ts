@@ -18,6 +18,3 @@ export * from './course-banner-image';
 export * from './whisper-language';
 export * from './live-session';
 export * from './employee-access';
-export * from './skill-level';
-export * from './skill-readiness';
-export * from './practice-grade';

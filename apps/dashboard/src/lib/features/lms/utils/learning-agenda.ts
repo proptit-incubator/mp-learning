@@ -1,15 +1,12 @@
 import { DEFAULT_SESSION_DURATION_MINUTES } from '@cio/utils/functions/live-session';
 import { getStudentCourseContinuePath } from '../../course/utils/student-course-navigation';
-import type { MyPracticeAssignments } from '../../practice/utils/types';
 import type { AgendaGroup, AgendaItem, AgendaSession, MyLearningPaths } from './types';
 
 type Path = MyLearningPaths[number];
 type AgendaPathSource = Pick<Path, 'id' | 'title' | 'dueDate' | 'completed' | 'nextRequiredItemId'> & {
   courses: readonly Pick<Path['courses'][number], 'id' | 'courseId' | 'title' | 'required' | 'state'>[];
 };
-type AgendaPracticeSource = Pick<MyPracticeAssignments[number], 'scenarioId' | 'scenarioTitle' | 'dueDate'>;
 
-export const AGENDA_PRACTICE_LIMIT = 25;
 export const AGENDA_GROUPS: readonly AgendaGroup[] = ['overdue', 'today', 'upcoming'];
 
 const vietnamDate = new Intl.DateTimeFormat('en-CA', {
@@ -47,7 +44,6 @@ function parseTimestamp(value: string): Date | null {
 
 export function groupLearningAgenda(
   paths: readonly AgendaPathSource[],
-  practice: readonly AgendaPracticeSource[],
   now: Date,
   sessions: readonly AgendaSession[] = []
 ): Record<AgendaGroup, AgendaItem[]> {
@@ -73,18 +69,6 @@ export function groupLearningAgenda(
       targetTitle: target.title,
       date,
       href: getStudentCourseContinuePath(target.courseId)
-    });
-  }
-  for (const assignment of practice) {
-    const date = dateOnly(assignment.dueDate);
-    if (!date || !assignment.scenarioId || !assignment.scenarioTitle) continue;
-
-    items.push({
-      id: `practice:${assignment.scenarioId}`,
-      kind: 'practice',
-      title: assignment.scenarioTitle,
-      date,
-      href: `/lms/practice/${assignment.scenarioId}`
     });
   }
   for (const session of sessions) {

@@ -25,7 +25,10 @@
   <div class="flex min-w-0 flex-wrap items-center justify-between gap-2">
     <p class="font-medium">{$t('learning_paths.rollout.title')}</p>
     <span class="min-w-0" role="status" data-testid="learning-path-rollout-status" data-state={state}>
-      <Badge class="max-w-full whitespace-normal text-left" variant={checking ? 'secondary' : blocked ? 'destructive' : 'success'}>
+      <Badge
+        class="max-w-full text-left whitespace-normal"
+        variant={checking ? 'secondary' : blocked ? 'destructive' : 'success'}
+      >
         {$t(`learning_paths.rollout.${state}`)}
       </Badge>
     </span>
@@ -34,7 +37,9 @@
     <p class="ui:text-danger-foreground" role="alert">{$t('learning_paths.rollout.blocker')}</p>
   {/if}
   <div class="flex min-w-0 flex-wrap gap-1.5" data-testid="learning-path-rollout-counts">
-    <Badge variant="outline" class="max-w-full whitespace-normal">{$t('learning_paths.rollout.required_count', { count: requiredCount })}</Badge>
+    <Badge variant="outline" class="max-w-full whitespace-normal"
+      >{$t('learning_paths.rollout.required_count', { count: requiredCount })}</Badge
+    >
     <Badge variant="secondary" class="max-w-full whitespace-normal">
       {$t('learning_paths.rollout.optional_count', { count: path.courses.length - requiredCount })}
     </Badge>
@@ -55,7 +60,11 @@
       >
         {$t('learning_paths.course_list')} ({path.courses.length})
       </summary>
-      <ol class="mt-2 grid min-w-0 gap-2" aria-label={$t('learning_paths.course_list')} data-testid="learning-path-rollout-courses">
+      <ol
+        class="mt-2 grid min-w-0 gap-2"
+        aria-label={$t('learning_paths.course_list')}
+        data-testid="learning-path-rollout-courses"
+      >
         {#each path.courses as course, index (course.id)}
           <li
             class="flex min-w-0 items-start gap-2 border-t pt-2"
@@ -79,19 +88,4 @@
   {:else}
     <p class="ui:text-danger-foreground">{$t('learning_paths.rollout.no_courses')}</p>
   {/if}
-  <div
-    class="grid min-w-0 gap-1 border-t pt-3"
-    data-testid="learning-path-rollout-qa"
-    data-qa={path.practiceScenarioId ? (path.practiceScenarioTitle === null ? 'unavailable' : 'required') : 'none'}
-  >
-    <p class="font-medium">{$t('learning_paths.qa.title')}</p>
-    {#if path.practiceScenarioId}
-      <p class="[overflow-wrap:anywhere]">
-        {path.practiceScenarioTitle ?? $t('learning_paths.qa.state.unavailable')}
-      </p>
-      <p class="ui:text-muted-foreground text-xs">{$t('learning_paths.rollout.qa_requirement')}</p>
-    {:else}
-      <p class="ui:text-muted-foreground">{$t('learning_paths.qa.no_requirement')}</p>
-    {/if}
-  </div>
 </div>

@@ -33,8 +33,13 @@ export type DeleteDepartmentRequest = (typeof classroomio.employees.departments)
 export type ListLearningPathsRequest = (typeof classroomio)['learning-paths']['$get'];
 export type LearningPaths = Extract<InferResponseType<ListLearningPathsRequest>, { success: true }>['data'];
 export type LearningPath = LearningPaths[number];
-export type LearningPathCourseDetailsRequest = (typeof classroomio)['learning-paths'][':pathId']['progress'][':employeeId']['courses']['$get'];
+export type LearningPathCourseDetailsRequest =
+  (typeof classroomio)['learning-paths'][':pathId']['progress'][':employeeId']['courses']['$get'];
 export type LearningPathCourseDetails = Extract<
   InferResponseType<LearningPathCourseDetailsRequest>,
   { success: true }
 >['data'];
+
+export type GetTeamTrainingActionsRequest = (typeof classroomio)['learning-paths']['team-actions']['$get'];
+export type TeamTrainingActions = Extract<InferResponseType<GetTeamTrainingActionsRequest>, { success: true }>['data'];
+export type TeamTrainingStatus = 'overdue' | 'renewing' | 'dueSoon';

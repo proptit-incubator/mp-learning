@@ -15,7 +15,6 @@
   import { BRAND } from '$lib/utils/constants/brand';
   import { env } from '$env/dynamic/public';
   import BookOpenIcon from '@lucide/svelte/icons/book-open';
-  import BadgeCheckIcon from '@lucide/svelte/icons/badge-check';
   import ChartColumnIcon from '@lucide/svelte/icons/chart-column';
   import LockIcon from '@lucide/svelte/icons/lock';
 
@@ -82,11 +81,6 @@
       icon: BookOpenIcon,
       titleKey: 'mp_learning.feature_paths',
       descriptionKey: 'mp_learning.feature_paths_description'
-    },
-    {
-      icon: BadgeCheckIcon,
-      titleKey: 'mp_learning.feature_practice',
-      descriptionKey: 'mp_learning.feature_practice_description'
     },
     {
       icon: ChartColumnIcon,

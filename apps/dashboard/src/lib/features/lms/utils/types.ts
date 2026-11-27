@@ -38,7 +38,7 @@ export type AgendaItem = {
   targetTitle?: string;
   date: string;
   href: string;
-} & ({ kind: 'path' | 'practice' } | { kind: 'session'; startsAt: string; sessionStatus: AgendaSessionStatus | null });
+} & ({ kind: 'path' } | { kind: 'session'; startsAt: string; sessionStatus: AgendaSessionStatus | null });
 export type AgendaFeed<T> = { status: 'loading' | 'error' } | { status: 'ready'; rows: T };
 
 export type TrainingRecordRequest = (typeof classroomio.organization)['training-record']['$get'];

@@ -7,22 +7,16 @@
   import { locale, t } from '$lib/utils/functions/translations';
   import { currentOrg } from '$lib/utils/store/org';
   import { profile } from '$lib/utils/store/user';
-  import { MyPracticeAssignmentsApi } from '$features/practice/api/my-practice-assignments.svelte';
-  import type { MyPracticeAssignments } from '$features/practice/utils/types';
   import { AgendaPathsApi } from '../api/agenda-paths.svelte';
   import { AgendaSessionsApi } from '../api/agenda-sessions.svelte';
-  import PersonalSkillAgenda from './personal-skill-agenda.svelte';
-  import { AGENDA_GROUPS, AGENDA_PRACTICE_LIMIT, getVietnamDate, groupLearningAgenda } from '../utils/learning-agenda';
+  import { AGENDA_GROUPS, getVietnamDate, groupLearningAgenda } from '../utils/learning-agenda';
   import type { AgendaFeed, AgendaSessions, MyLearningPaths } from '../utils/types';
 
   const pathsApi = new AgendaPathsApi();
-  const practiceApi = new MyPracticeAssignmentsApi();
   const sessionsApi = new AgendaSessionsApi();
   let paths = $state<AgendaFeed<MyLearningPaths>>({ status: 'loading' });
-  let practice = $state<AgendaFeed<MyPracticeAssignments>>({ status: 'loading' });
   let sessions = $state<AgendaFeed<AgendaSessions>>({ status: 'loading' });
   let pathsAttempt = $state(0);
-  let practiceAttempt = $state(0);
   let sessionsAttempt = $state(0);
   let now = $state(new Date());
   const vietnamDay = $derived(getVietnamDate(now));
@@ -30,14 +24,12 @@
   const groups = $derived(
     groupLearningAgenda(
       paths.status === 'ready' ? paths.rows : [],
-      practice.status === 'ready' ? practice.rows : [],
       now,
       sessions.status === 'ready' ? sessions.rows.items : []
     )
   );
-  const fullyLoaded = $derived(paths.status === 'ready' && practice.status === 'ready' && sessions.status === 'ready');
+  const fullyLoaded = $derived(paths.status === 'ready' && sessions.status === 'ready');
   const hasItems = $derived(AGENDA_GROUPS.some((group) => groups[group].length > 0));
-  const atPracticeLimit = $derived(practice.status === 'ready' && practice.rows.length === AGENDA_PRACTICE_LIMIT);
   const sessionsTruncated = $derived(sessions.status === 'ready' && sessions.rows.truncated);
   const dateFormatter = $derived(new Intl.DateTimeFormat($locale || 'vi', { dateStyle: 'medium', timeZone: 'UTC' }));
   const sessionFormatter = $derived(
@@ -64,13 +56,6 @@
   });
 
   $effect(() => {
-    const attempt = practiceAttempt;
-    const controller = new AbortController();
-    untrack(() => void loadPractice(attempt, controller.signal));
-    return () => controller.abort();
-  });
-
-  $effect(() => {
     const attempt = sessionsAttempt;
     const organizationId = $currentOrg.id;
     const profileId = $profile.id;
@@ -90,18 +75,23 @@
     paths = rows === null ? { status: 'error' } : { status: 'ready', rows };
   }
 
-  async function loadPractice(attempt: number, signal: AbortSignal) {
-    practice = { status: 'loading' };
-    const rows = await practiceApi.load(signal, AGENDA_PRACTICE_LIMIT);
-    if (signal.aborted || attempt !== practiceAttempt) return;
-
-    practice = rows === null ? { status: 'error' } : { status: 'ready', rows };
-  }
-
-  async function loadSessions(attempt: number, organizationId: string, profileId: string, day: string, signal: AbortSignal) {
+  async function loadSessions(
+    attempt: number,
+    organizationId: string,
+    profileId: string,
+    day: string,
+    signal: AbortSignal
+  ) {
     sessions = { status: 'loading' };
     const rows = await sessionsApi.load(signal, organizationId);
-    if (signal.aborted || attempt !== sessionsAttempt || organizationId !== $currentOrg.id || profileId !== $profile.id || day !== vietnamDay) return;
+    if (
+      signal.aborted ||
+      attempt !== sessionsAttempt ||
+      organizationId !== $currentOrg.id ||
+      profileId !== $profile.id ||
+      day !== vietnamDay
+    )
+      return;
 
     now = new Date();
     sessions = rows === null ? { status: 'error' } : { status: 'ready', rows };
@@ -121,17 +111,9 @@
   {/if}
 
   {#if sessionsTruncated}
-    <p role="status" class="ui:text-muted-foreground text-sm">{$t('learning_agenda.sessions_limit', { limit: sessions.status === 'ready' ? sessions.rows.limit : 0 })}</p>
-  {/if}
-  {#if practice.status === 'loading'}
-    <p role="status" class="ui:text-muted-foreground text-sm">{$t('learning_agenda.practice_loading')}</p>
-  {:else if practice.status === 'error'}
-    <div role="alert" class="ui:bg-card flex flex-wrap items-center justify-between gap-3 rounded-xl border p-4">
-      <p class="text-sm">{$t('learning_agenda.practice_error')}</p>
-      <Button variant="outline" size="sm" class="min-h-10" onclick={() => practiceAttempt++}>
-        {$t('mp_workspace.retry')}
-      </Button>
-    </div>
+    <p role="status" class="ui:text-muted-foreground text-sm">
+      {$t('learning_agenda.sessions_limit', { limit: sessions.status === 'ready' ? sessions.rows.limit : 0 })}
+    </p>
   {/if}
 
   {#if sessions.status === 'loading'}
@@ -141,15 +123,6 @@
       <p class="text-sm">{$t('learning_agenda.sessions_error')}</p>
       <Button variant="outline" size="sm" class="min-h-10" onclick={() => sessionsAttempt++}>
         {$t('mp_workspace.retry')}
-      </Button>
-    </div>
-  {/if}
-
-  {#if atPracticeLimit}
-    <div role="status" class="ui:bg-muted/40 flex flex-wrap items-center gap-2 rounded-xl border p-4 text-sm">
-      <p class="min-w-0 flex-1">{$t('learning_agenda.practice_limit')}</p>
-      <Button href="/lms/practice" variant="outline" size="sm" class="min-h-10">
-        {$t('practice.home_assignments.view_all')}
       </Button>
     </div>
   {/if}
@@ -186,17 +159,24 @@
                         </time>
                         {#if item.sessionStatus}
                           <Badge
-                            variant={item.sessionStatus === 'attending' ? 'success' : item.sessionStatus === 'waiting' ? 'warning' : item.sessionStatus === 'live' ? 'info' : 'secondary'}
+                            variant={item.sessionStatus === 'attending'
+                              ? 'success'
+                              : item.sessionStatus === 'waiting'
+                                ? 'warning'
+                                : item.sessionStatus === 'live'
+                                  ? 'info'
+                                  : 'secondary'}
                             data-testid="agenda-session-status"
                             data-status={item.sessionStatus}
-                          >{$t('learning_agenda.session_status.' + item.sessionStatus)}</Badge>
+                            >{$t('learning_agenda.session_status.' + item.sessionStatus)}</Badge
+                          >
                         {:else}
                           <Badge variant="secondary">{$t('learning_agenda.kind.session')}</Badge>
                         {/if}
                       {:else}
                         <Badge variant="secondary">{$t('learning_agenda.kind.' + item.kind)}</Badge>
                         <time datetime={item.date} class="ui:text-muted-foreground tabular-nums">
-                          {$t('practice.home_assignments.due', {
+                          {$t('learning_agenda.due', {
                             date: dateFormatter.format(new Date(item.date + 'T00:00:00Z'))
                           })}
                         </time>
@@ -214,9 +194,7 @@
                       {$t(
                         item.kind === 'session'
                           ? 'learning_agenda.open_session_lesson'
-                          : item.kind === 'path'
-                            ? 'learning_paths.continue_course'
-                            : 'practice.home_assignments.open'
+                          : 'learning_paths.continue_course'
                       )}
                     </p>
                   </div>
@@ -229,5 +207,4 @@
       {/if}
     {/each}
   {/if}
-  <PersonalSkillAgenda {now} />
 </div>

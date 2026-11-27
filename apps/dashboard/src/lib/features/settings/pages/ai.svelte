@@ -107,8 +107,6 @@
               bind:policy={draft}
               bind:learnerChatEnabled
               providers={aiSettingsApi.policy.providers}
-              voices={aiSettingsApi.policy.voices}
-              serverDefaultVoice={aiSettingsApi.policy.serverDefaultVoice}
               disabled={isSaving || !configured}
             />
           {/if}

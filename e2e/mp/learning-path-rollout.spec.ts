@@ -41,18 +41,9 @@ test('L&D reviews rollout content and pauses blocked automatic assignments on mo
     const courses: string[] = [];
     for (const title of titles) courses.push(await createCourse(admin, title));
     const optionalCourse = courses[4];
-    const scenarioTitle = `QA luyện gọi CSKH ${suffix}`;
-    const { data: scenario } = await apiCall<{ data: { id: string } }>(admin, 'post', '/practice/scenarios', {
-      title: scenarioTitle,
-      customerName: 'Synthetic caller',
-      persona: 'Needs help with an order.',
-      voiceId: null,
-      isPublished: true
-    });
     const { data: manualPath } = await apiCall<{ data: { id: string } }>(admin, 'post', '/learning-paths', {
       title: `Lộ trình CSKH ${suffix}`,
       sequential: true,
-      practiceScenarioId: scenario.id,
       courses: courses.map((courseId, index) => ({ courseId, required: index !== 4 }))
     });
     const { data: autoPath } = await apiCall<{ data: { id: string } }>(admin, 'post', '/learning-paths', {
@@ -64,15 +55,17 @@ test('L&D reviews rollout content and pauses blocked automatic assignments on mo
       ]
     });
     const roleName = `Telesale mới ${suffix}`;
-    const { data: role } = await apiCall<{ data: { id: string } }>(admin, 'post', '/skills/roles', { name: roleName });
+    const { data: role } = await apiCall<{ data: { id: string } }>(admin, 'post', '/employees/job-roles', {
+      name: roleName
+    });
     const manualEndpoint = `/learning-paths/${manualPath.id}`;
     const ruleEndpoint = `/learning-paths/${autoPath.id}/role-rules`;
     const getRules = async () =>
-      (await apiCall<{ data: { canAssign: boolean; rules: { roleId: string; dueDays: number | null; enabled: boolean }[] } }>(
-        admin,
-        'get',
-        ruleEndpoint
-      )).data;
+      (
+        await apiCall<{
+          data: { canAssign: boolean; rules: { roleId: string; dueDays: number | null; enabled: boolean }[] };
+        }>(admin, 'get', ruleEndpoint)
+      ).data;
     const assignments = async () =>
       sql`select employee_id, due_date from learning_path_assignment where path_id = ${manualPath.id}`;
 
@@ -97,7 +90,11 @@ test('L&D reviews rollout content and pauses blocked automatic assignments on mo
     const selectEmployee = async () => {
       await manual.getByTestId('learning-path-employee-search').fill(employeeCode);
       await manual.getByTestId('learning-path-find-employees').click();
-      await manual.getByTestId('learning-path-employee-option').filter({ hasText: employeeCode }).getByRole('button').click();
+      await manual
+        .getByTestId('learning-path-employee-option')
+        .filter({ hasText: employeeCode })
+        .getByRole('button')
+        .click();
     };
     await selectEmployee();
     const pathSelect = manual.getByTestId('learning-path-assignment-path');
@@ -107,8 +104,6 @@ test('L&D reviews rollout content and pauses blocked automatic assignments on mo
     await expect(manualPreview.getByTestId('learning-path-rollout-counts')).toContainText(/4 required|4 khóa bắt buộc/);
     await expect(manualPreview.getByTestId('learning-path-rollout-counts')).toContainText(/1 optional|1 khóa tự chọn/);
     await expect(manualPreview.getByTestId('learning-path-rollout-order')).toHaveAttribute('data-sequential', 'true');
-    await expect(manualPreview.getByTestId('learning-path-rollout-qa')).toHaveAttribute('data-qa', 'required');
-    await expect(manualPreview.getByTestId('learning-path-rollout-qa')).toContainText(scenarioTitle);
     const deadline = '2090-12-01T09:00';
     await manual.getByTestId('learning-path-assignment-due-date').fill(deadline);
     const expectedDeadline = await page.evaluate((value) => new Date(value).toISOString(), deadline);
@@ -135,10 +130,6 @@ test('L&D reviews rollout content and pauses blocked automatic assignments on mo
       await expect(items.nth(index)).toContainText(title);
       await expect(items.nth(index)).toHaveAttribute('data-required', String(index !== 4));
     }
-    const qa = reviewPreview.getByTestId('learning-path-rollout-qa');
-    await expect(qa).toContainText(scenarioTitle);
-    await expect(qa).toContainText(/supervised work|làm việc có giám sát/);
-    await expect(qa).toContainText(/AI pass alone is insufficient|Điểm đạt từ AI không thay/);
     await expectNoHorizontalOverflow(review);
     await expectNoHorizontalOverflow(review.getByRole('region'));
     await expectNoHorizontalOverflow(reviewPreview);
@@ -161,8 +152,6 @@ test('L&D reviews rollout content and pauses blocked automatic assignments on mo
     const rulePreview = automatic.getByTestId('learning-path-rollout-preview');
     await expect(rulePreview.getByTestId('learning-path-rollout-status')).toHaveAttribute('data-state', 'available');
     await expect(rulePreview.getByTestId('learning-path-rollout-order')).toHaveAttribute('data-sequential', 'false');
-    await expect(rulePreview.getByTestId('learning-path-rollout-qa')).toHaveAttribute('data-qa', 'none');
-    await expect(rulePreview.getByTestId('learning-path-rollout-qa')).toContainText(/No QA requirement|Không yêu cầu QA xác nhận/);
     await expect(rulePreview.getByTestId('learning-path-rollout-course')).toHaveCount(2);
     const ruleRole = automatic.getByTestId('learning-path-rule-role');
     const ruleDue = automatic.getByTestId('learning-path-rule-due');
@@ -188,22 +177,17 @@ test('L&D reviews rollout content and pauses blocked automatic assignments on mo
     await reviewTrigger.click();
     await expect(review).toBeVisible();
     await sql`update course set is_published = false where id = ${optionalCourse}`;
-    await sql`update practice_scenario set is_published = false where id = ${scenario.id}`;
     const confirm = review.getByTestId('learning-path-assign-confirm');
     await confirm.click();
     await expect(reviewPreview.getByTestId('learning-path-rollout-status')).toHaveAttribute('data-state', 'blocked');
     await expect(confirm).toBeDisabled();
-    await expect(reviewPreview.getByTestId('learning-path-rollout-qa')).toHaveAttribute('data-qa', 'unavailable');
-    await expect(reviewPreview).toContainText(/Practice scenario unavailable|Tình huống luyện gọi không khả dụng/);
     await toggle.click();
     const unavailable = items.nth(4);
     await expect(unavailable).toHaveAttribute('data-required', 'false');
     await expect(unavailable).toHaveAttribute('data-available', 'false');
     await expect(unavailable).toContainText(/Unavailable course|Khóa học không khả dụng/);
     await expect(reviewPreview).not.toContainText(titles[4]);
-    await expect(reviewPreview).not.toContainText(scenarioTitle);
     expect(await reviewPreview.innerHTML()).not.toContain(optionalCourse);
-    expect(await reviewPreview.innerHTML()).not.toContain(scenario.id);
     expect(assignmentRequests).toBe(1);
     expect(await assignments()).toHaveLength(1);
     await review.getByTestId('learning-path-review-cancel').click();
@@ -214,7 +198,10 @@ test('L&D reviews rollout content and pauses blocked automatic assignments on mo
     await automatic.getByTestId('learning-path-rollout-refresh').click();
     await ruleRole.selectOption(role.id);
     await expect(rulePreview.getByTestId('learning-path-rollout-status')).toHaveAttribute('data-state', 'blocked');
-    await expect(rulePreview.getByTestId('learning-path-rollout-course').nth(1)).toHaveAttribute('data-available', 'false');
+    await expect(rulePreview.getByTestId('learning-path-rollout-course').nth(1)).toHaveAttribute(
+      'data-available',
+      'false'
+    );
     await expect(rulePreview).not.toContainText(titles[4]);
     expect(await rulePreview.innerHTML()).not.toContain(optionalCourse);
     await expect(ruleDue).toHaveValue('14');
@@ -230,7 +217,10 @@ test('L&D reviews rollout content and pauses blocked automatic assignments on mo
     await ruleSave.click();
     await expect(ruleRow).toHaveAttribute('data-enabled', 'false');
     expect(ruleRequests).toBe(2);
-    expect(await getRules()).toMatchObject({ canAssign: false, rules: [{ roleId: role.id, dueDays: 14, enabled: false }] });
+    expect(await getRules()).toMatchObject({
+      canAssign: false,
+      rules: [{ roleId: role.id, dueDays: 14, enabled: false }]
+    });
     await ruleRole.selectOption(role.id);
     await ruleEnabled.check();
     await expect(ruleSave).toBeDisabled();

@@ -176,39 +176,6 @@ jobs:
       - name: Run end-to-end tests
         run: pnpm e2e
 
-      - name: Verify practice voice transport with synthetic providers
-        run: |
-          set -euo pipefail
-          psql postgresql://postgres:postgres@localhost:5432/postgres -c 'CREATE DATABASE mp_voice_e2e'
-          pnpm --filter @cio/db db:setup
-          (cd apps/api && PORT=3083 NODE_ENV=test exec node --import ../../e2e/helpers/synthetic-voice-provider.mjs dist/index.js) > voice-api.log 2>&1 &
-          voice_api=$!
-          (cd apps/dashboard && PORT=3084 NODE_ENV=production exec node server.js) > voice-dashboard.log 2>&1 &
-          voice_dashboard=$!
-          trap 'kill "$voice_api" "$voice_dashboard" 2>/dev/null || true' EXIT
-          for i in $(seq 1 60); do
-            if curl -fs http://localhost:3083/ >/dev/null && curl -fs http://localhost:3084/login >/dev/null; then
-              pnpm e2e voice-practice.spec.ts
-              exit
-            fi
-            sleep 2
-          done
-          cat voice-api.log voice-dashboard.log
-          exit 1
-        env:
-          MP_E2E_VOICE_SMOKE: '1'
-          E2E_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/mp_voice_e2e
-          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/mp_voice_e2e
-          E2E_BASE_URL: http://localhost:3084
-          PGBOUNCER_DATABASE_URL: ''
-          REDIS_URL: redis://localhost:6379
-          LMS_ALLOWED_EMAILS: admin@e2e.test
-          DASHBOARD_ORIGIN: http://localhost:3084
-          TRUSTED_ORIGINS: http://localhost:3084
-          ORIGIN: http://localhost:3084
-          PRIVATE_SERVER_URL: http://127.0.0.1:3083
-          PUBLIC_IS_SELFHOSTED: 'true'
-
       - name: Upload report
         if: failure()
         uses: actions/upload-artifact@v4
@@ -219,8 +186,6 @@ jobs:
             e2e/test-results
             api.log
             dashboard.log
-            voice-api.log
-            voice-dashboard.log
 
   docker:
     name: Build Docker images

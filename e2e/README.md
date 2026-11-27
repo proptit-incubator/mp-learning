@@ -19,20 +19,7 @@ E2E_BASE_URL=http://localhost:3092 E2E_DATABASE_URL=postgresql://…/mp_learning
 The first run signs `admin@e2e.test` up, which creates the organization. Steps a person would do by email, verifying
 the administrator and issuing an activation link, go straight to the database through `e2e/helpers/mp.ts`.
 
-Start the built dashboard with `node server.js` from `apps/dashboard`; the standalone `node build` command
-does not install the practice WebSocket proxy. The main CI journey runs the API in test mode because one
-synthetic actor sends requests much faster than an ordinary user.
-
-### Synthetic voice smoke
-
-The CI voice step starts a second API on an isolated loopback `_e2e` database with
-`NODE_ENV=test MP_E2E_VOICE_SMOKE=1 node --import ../../e2e/helpers/synthetic-voice-provider.mjs dist/index.js`.
-Set the dashboard's `PRIVATE_SERVER_URL` to that API and run `MP_E2E_VOICE_SMOKE=1 pnpm e2e voice-practice.spec.ts`.
-The browser uses Chromium's synthetic microphone and the real app WebSocket; the loader replaces speech,
-model and recording providers. It is not a check of live provider credentials or audio quality.
-This scenario rehearses a new telesales employee's first training cycle on a 390 px viewport: activation,
-role-based assignment, an initial skill gap, the required lesson, microphone recovery and call reconnect,
-then a manager's skill review and separate QA sign-off. The learner and L&D must both see the final result.
+Start the built dashboard with `node server.js` from `apps/dashboard`. Run the API in test mode so the synthetic actor can make requests at Playwright speed.
 
 ## Locators
 

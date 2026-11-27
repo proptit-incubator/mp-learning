@@ -17,8 +17,6 @@ describe('internal learning surfaces', () => {
     ['GET', '/learning-paths/courses'],
     ['GET', '/learning-paths/roles'],
     ['GET', '/learning-paths/role-targets'],
-    ['GET', '/learning-paths/practice-scenarios'],
-    ['POST', '/learning-paths/plan-id/qa/employee-id'],
     ['GET', '/learning-paths/plan-id/progress'],
     ['GET', '/learning-paths/plan-id/progress/employee-id/courses'],
     ['GET', '/learning-paths/plan-id/progress/employee-id/courses?team=1'],
@@ -119,6 +117,10 @@ describe('internal learning surfaces', () => {
     '/api/auth/admin/impersonate-user',
     '/api/auth/sso/register',
     '/api/auth/oauth-proxy-callback',
+    '/practice/calls/123/stream',
+    '/skills/profile/me',
+    '/learning-paths/practice-scenarios',
+    '/learning-paths/plan-id/qa/employee-id',
     '/some-route-added-upstream'
   ])('serves nothing at %s, which MP Learning has not reviewed', async (pathname) => {
     const response = await app.request(pathname, { method: 'POST' });
@@ -135,8 +137,6 @@ describe('internal learning surfaces', () => {
     '/certificate/verify/ABCDEFGH23',
     '/community',
     '/agent/chat',
-    '/practice/calls/123/stream',
-    '/skills/profile/me',
     '/public-api/v1/courses',
     '/invite/organization/pending',
     '/organization/team',

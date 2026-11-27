@@ -52,37 +52,8 @@ Sign in at `/login` using the printed employee code and the synthetic password. 
 | Actor code | Start page | Expected evidence after a successful run |
 | --- | --- | --- |
 | `DEMO-LND-<suffix>` | `/lms/employees` → Learning paths | Two onboarding paths with one published required course each; assignment and progress reports for both learners. |
-| `DEMO-MGR-<suffix>` | `/lms/skills/team` → Team learning paths | CSKH direct-report progress and required-course details; no access to the unrelated telesales employee's report. |
+| `DEMO-MGR-<suffix>` | `/lms/employees` → Team learning paths | CSKH direct-report progress and required-course details; no access to the unrelated telesales employee's report. |
 | `DEMO-CSKH-<suffix>` | `/lms/mylearning` | Completed CSKH complaint-handling lesson and passing knowledge check, no deadline. The course has a published quick reference; `/lms/training-record` shows dated coursework completion. |
 | `DEMO-SALE-<suffix>` | `/lms/mylearning` | Assigned, unfinished telesales objection-handling course and knowledge check, with a seven-day deadline from seeding. No CSKH path or access to its quick reference. |
 
-The content is fictional Vietnamese training material, with no actual customer data or approved operating procedure. Coursework completion is the automated evidence. QA readiness is a manual review gap in this original fixture: neither path has a practice scenario, live call, QA review or supervisor sign-off. Do not infer readiness for real work from a passing knowledge check.
-
-## Optional synthetic human QA sign-off
-
-On the same authorized disposable Linux setup, the independent QA case requires both opt-ins. Use the exact test title to select only this case (add `--list` for focused discovery before running):
-
-```bash
-read -rsp 'Synthetic pilot password: ' MP_PILOT_PASSWORD; printf '\n'
-export MP_PILOT_PASSWORD
-MP_ONBOARDING_PILOT=1 MP_ONBOARDING_PILOT_QA=1 pnpm e2e onboarding-pilot.spec.ts --grep 'seed one demo onboarding learner with scoped human QA sign-off$' --retries=0
-unset MP_PILOT_PASSWORD
-```
-
-This case creates a fresh suffix and four synthetic actors. Only the CSKH path has a linked, fictional QA scenario. The telesales path remains coursework-only and outside the CSKH manager's reporting scope. The test follows `course completion and AI scores cannot bypass an explicit human QA decision` in `e2e/mp/learning-journey.spec.ts`: create the scenario via `POST /practice/scenarios`, seed one ended practice attempt with a fabricated transcript and passing automated score, submit the manager's scored review via `PUT /practice/calls/:callId/review`, then submit the separate path decision via `POST /learning-paths/:pathId/qa/:employeeId`. No call is placed, no recording is made, and no provider, AI grading or skill-rating pipeline is invoked.
-
-Expected evidence after a successful run:
-
-| Check | Evidence |
-| --- | --- |
-| Coursework | Lesson completion alone leaves required coursework unfinished. Passing the quiz completes coursework and leaves readiness at `practice`. The dated coursework record remains visible after sign-off. |
-| Automated evidence | The synthetic passing score of 95 moves readiness to `pending`. An approval request without a valid human review revision returns `409 VALIDATION_ERROR`. |
-| Human review | The unrelated learner's review request returns `404 PRACTICE_CALL_NOT_FOUND`. The direct manager saves a separate score of 88 and comment. Readiness remains `pending` until the distinct QA decision. |
-| Authorization | The learner and unrelated learner cannot approve (`403 FORBIDDEN`). The CSKH manager cannot approve the telesales assignment or an unassigned path/learner pair (`404 NOT_FOUND`). A random instance ID returns `404 ORGANIZATION_NOT_FOUND` from the global instance guard. Course-management staff also have the existing authorized QA capability; this case exercises the direct-manager route. |
-| Sign-off and stability | The scoped manager's explicit approval returns 201. The decision row identifies the exact assignment, organization, learner, scenario, call, review revision and reviewer profile; replay returns `409 VALIDATION_ERROR`. The row, decision and creation timestamp remain unchanged after subsequent reads and browser navigation. L&D, the manager and learner see approval for the CSKH path only. |
-
-Use the printed `Demo QA pilot` suffix and the same actor-code pattern above. In `/lms/mylearning`, the CSKH learner should see completed coursework and a separate approved QA status with the fictional sign-off note. The manager can view that row in `/lms/skills/team` → Team learning paths. L&D can inspect the corresponding path report. The telesales learner should see only their own unfinished coursework path with a seven-day deadline and no QA status. These are synthetic application-state checks. A passing score, practice review, or recorded path sign-off does not authorize anyone to perform real work or certify operational readiness.
-
-## Verification limit
-
-The original pilot has previously passed on the isolated Linux preview. The optional QA extension and focused route/test contracts have been reviewed statically on Windows; its Linux execution, browser navigation and resulting reviewer screens still require verification on the authorized isolated preview. The sentinel is a runner attestation of service wiring; the read-only query verifies the test helper's database connection.
+The content is fictional Vietnamese training material, with no actual customer data or approved operating procedure. Coursework completion is the automated evidence.

@@ -27,11 +27,6 @@ export const HELP_CATEGORIES: HelpCategory[] = [
     description: 'Giao khóa học, theo dõi lượt giao, hạn hoàn thành, tự đăng ký và học lại định kỳ.'
   },
   {
-    slug: 'skills',
-    title: 'Kỹ năng',
-    description: 'Khung kỹ năng theo vị trí, hồ sơ kỹ năng của nhân viên và bản đồ kỹ năng của đội.'
-  },
-  {
     slug: 'course-authoring',
     title: 'Soạn khóa học',
     description: 'L&D: tạo khóa học, bài học, bài tập, điều kiện hoàn thành và xuất bản.'

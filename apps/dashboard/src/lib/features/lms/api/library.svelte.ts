@@ -34,7 +34,6 @@ export class LibraryApi extends BaseApiWithErrors {
       limit: String(query.limit ?? 12),
       page: String(query.page ?? 1),
       search: query.search,
-      skill: query.skill,
       saved: query.saved,
       sort: query.sort
     };

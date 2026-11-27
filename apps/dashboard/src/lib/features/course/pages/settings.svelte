@@ -11,7 +11,6 @@
 
   import ReorderMaterialTabs from '$features/course/components/reorder-material-tabs.svelte';
   import { CourseTagPicker } from '$features/course/components';
-  import CourseSkillsCard from '$features/skills/components/course-skills-card.svelte';
   import TemplateSettingsSection from '$features/course/components/template-settings-section.svelte';
   import CourseVideoRulesSection from '$features/course/components/course-video-rules-section.svelte';
   import CoursePublicationChecklist from '$features/course/components/course-publication-checklist.svelte';
@@ -592,9 +591,7 @@
     </Field.Group>
   </SettingsCard>
 
-  {#if courseApi.course?.id}
-    <CourseSkillsCard courseId={courseApi.course.id} />
-  {/if}
+  {#if courseApi.course?.id}{/if}
 
   {#if courseApi.course?.id && $currentOrg.id && $profile.id && !courseApi.course.isTemplate && !courseApi.course.publicForAll}
     {#key `${$currentOrg.id}:${$profile.id}:${courseApi.course.id}`}

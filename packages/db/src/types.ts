@@ -276,14 +276,4 @@ export type TNewWebhookEvent = typeof schema.webhookEvent.$inferInsert;
 export type TWebhookDelivery = typeof schema.webhookDelivery.$inferSelect;
 export type TNewWebhookDelivery = typeof schema.webhookDelivery.$inferInsert;
 
-export type TPracticeScenario = typeof schema.practiceScenario.$inferSelect;
-export type TNewPracticeScenario = typeof schema.practiceScenario.$inferInsert;
-export type TPracticeCall = typeof schema.practiceCall.$inferSelect;
-export type TNewPracticeCall = typeof schema.practiceCall.$inferInsert;
-export type TPracticeAssignment = typeof schema.practiceAssignment.$inferSelect;
-export type TSkill = typeof schema.skill.$inferSelect;
 export type TJobRole = typeof schema.jobRole.$inferSelect;
-export type TJobRoleSkill = typeof schema.jobRoleSkill.$inferSelect;
-export type TCourseSkill = typeof schema.courseSkill.$inferSelect;
-export type TSkillRating = typeof schema.skillRating.$inferSelect;
-export type TNewSkillRating = typeof schema.skillRating.$inferInsert;
