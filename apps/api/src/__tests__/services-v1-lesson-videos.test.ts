@@ -7,8 +7,11 @@ const mocks = vi.hoisted(() => ({
   headVideoObject: vi.fn(),
   deleteVideoObject: vi.fn(),
   startMediaJob: vi.fn(),
+  startTranscriptionOnlyMediaJob: vi.fn(),
   enqueueHlsEncode: vi.fn(),
-  isRedisConfigured: vi.fn()
+  isRedisConfigured: vi.fn(),
+  getMediaTranscriptByAsset: vi.fn(),
+  upsertMediaTranscript: vi.fn()
 }));
 
 vi.mock('@cio/db/queries/assets', () => ({
@@ -23,7 +26,13 @@ vi.mock('@cio/core/utils/s3', () => ({
 }));
 
 vi.mock('@cio/core/services/jobs/media-jobs', () => ({
-  startMediaJob: mocks.startMediaJob
+  startMediaJob: mocks.startMediaJob,
+  startTranscriptionOnlyMediaJob: mocks.startTranscriptionOnlyMediaJob
+}));
+
+vi.mock('@cio/db/queries', () => ({
+  getMediaTranscriptByAsset: mocks.getMediaTranscriptByAsset,
+  upsertMediaTranscript: mocks.upsertMediaTranscript
 }));
 
 vi.mock('@cio/jobs', () => ({
@@ -60,6 +69,9 @@ describe('resolveLessonVideos', () => {
     mocks.deleteVideoObject.mockResolvedValue(undefined);
     mocks.startMediaJob.mockResolvedValue(undefined);
     mocks.enqueueHlsEncode.mockResolvedValue(undefined);
+    mocks.startTranscriptionOnlyMediaJob.mockResolvedValue(undefined);
+    mocks.getMediaTranscriptByAsset.mockResolvedValue(null);
+    mocks.upsertMediaTranscript.mockResolvedValue(undefined);
     headOnlyMp4(10 * 1024 * 1024);
   });
 
@@ -164,5 +176,114 @@ describe('resolveLessonVideos', () => {
     expect(resolved[0].key).toBe(SOURCE_KEY);
     expect(mocks.startMediaJob).not.toHaveBeenCalled();
     expect(mocks.enqueueHlsEncode).not.toHaveBeenCalled();
+  });
+
+  describe('with a supplied transcript', () => {
+    const SCRIPT = 'Xin chào các bạn. Hãy nhắn tin qua Zalo.';
+    const completedAsset = { id: ASSET_ID, kind: 'video', provider: 'upload', storageKey: SOURCE_KEY };
+
+    function withTranscript(transcript: { script?: string; vtt?: string; language?: string }) {
+      return [{ type: 'upload' as const, assetId: ASSET_ID, transcript }];
+    }
+
+    it('stores an unaligned script before queueing the pipeline that will time it', async () => {
+      await resolveLessonVideos(ORG_ID, ACTOR_ID, withTranscript({ script: SCRIPT }));
+
+      expect(mocks.upsertMediaTranscript).toHaveBeenCalledWith(
+        expect.objectContaining({
+          organizationId: ORG_ID,
+          assetId: ASSET_ID,
+          provider: 'script',
+          model: 'unaligned',
+          text: SCRIPT,
+          segments: [],
+          language: 'vi'
+        })
+      );
+      expect(mocks.upsertMediaTranscript.mock.invocationCallOrder[0]).toBeLessThan(
+        mocks.startMediaJob.mock.invocationCallOrder[0]
+      );
+      expect(mocks.startTranscriptionOnlyMediaJob).not.toHaveBeenCalled();
+    });
+
+    it('queues alignment when the script arrives for an already-processed upload', async () => {
+      mocks.getAssetById.mockResolvedValue(completedAsset);
+
+      await resolveLessonVideos(ORG_ID, ACTOR_ID, withTranscript({ script: SCRIPT }));
+
+      expect(mocks.upsertMediaTranscript).toHaveBeenCalledOnce();
+      expect(mocks.startTranscriptionOnlyMediaJob).toHaveBeenCalledWith({
+        organizationId: ORG_ID,
+        assetId: ASSET_ID,
+        triggeredByProfileId: ACTOR_ID
+      });
+    });
+
+    it('does not re-time a script that is already aligned', async () => {
+      mocks.getAssetById.mockResolvedValue(completedAsset);
+      mocks.getMediaTranscriptByAsset.mockResolvedValue({ provider: 'script', model: 'whisper-1', text: SCRIPT });
+
+      await resolveLessonVideos(ORG_ID, ACTOR_ID, withTranscript({ script: SCRIPT }));
+
+      expect(mocks.upsertMediaTranscript).not.toHaveBeenCalled();
+      expect(mocks.startTranscriptionOnlyMediaJob).not.toHaveBeenCalled();
+    });
+
+    it('replaces a recognised transcript with a newly supplied script', async () => {
+      mocks.getAssetById.mockResolvedValue(completedAsset);
+      mocks.getMediaTranscriptByAsset.mockResolvedValue({ provider: 'openai', model: 'whisper-1', text: SCRIPT });
+
+      await resolveLessonVideos(ORG_ID, ACTOR_ID, withTranscript({ script: SCRIPT }));
+
+      expect(mocks.upsertMediaTranscript).toHaveBeenCalledOnce();
+      expect(mocks.startTranscriptionOnlyMediaJob).toHaveBeenCalledOnce();
+    });
+
+    it('keeps the attach working when alignment cannot be queued', async () => {
+      mocks.getAssetById.mockResolvedValue(completedAsset);
+      mocks.startTranscriptionOnlyMediaJob.mockRejectedValue(new Error('Transcription not configured'));
+
+      const resolved = await resolveLessonVideos(ORG_ID, ACTOR_ID, withTranscript({ script: SCRIPT }));
+
+      expect(resolved[0].key).toBe(SOURCE_KEY);
+    });
+
+    it('stores a VTT cue for cue without queueing transcription', async () => {
+      mocks.getAssetById.mockResolvedValue(completedAsset);
+      const vtt = 'WEBVTT\n\n00:00:00.000 --> 00:00:02.500\nXin chào.\n\n00:00:02.500 --> 00:00:05.000\nZalo OA.\n';
+
+      await resolveLessonVideos(ORG_ID, ACTOR_ID, withTranscript({ vtt, language: 'en' }));
+
+      expect(mocks.upsertMediaTranscript).toHaveBeenCalledWith(
+        expect.objectContaining({
+          provider: 'script',
+          model: 'vtt',
+          language: 'en',
+          text: 'Xin chào. Zalo OA.',
+          segments: [
+            { start: 0, end: 2.5, text: 'Xin chào.' },
+            { start: 2.5, end: 5, text: 'Zalo OA.' }
+          ]
+        })
+      );
+      expect(mocks.startTranscriptionOnlyMediaJob).not.toHaveBeenCalled();
+    });
+
+    it('rejects a VTT with no timed cues before touching the asset', async () => {
+      await expect(resolveLessonVideos(ORG_ID, ACTOR_ID, withTranscript({ vtt: 'WEBVTT\n\n' }))).rejects.toMatchObject({
+        statusCode: 400
+      });
+      expect(mocks.getAssetById).not.toHaveBeenCalled();
+      expect(mocks.upsertMediaTranscript).not.toHaveBeenCalled();
+    });
+
+    it('does not store a transcript for an asset from another organization', async () => {
+      mocks.getAssetById.mockResolvedValue(null);
+
+      await expect(resolveLessonVideos(ORG_ID, ACTOR_ID, withTranscript({ script: SCRIPT }))).rejects.toMatchObject({
+        statusCode: 404
+      });
+      expect(mocks.upsertMediaTranscript).not.toHaveBeenCalled();
+    });
   });
 });

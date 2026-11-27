@@ -1,13 +1,28 @@
 import { stat } from 'node:fs/promises';
 
-import { getJobStep, getMediaJobById, updateMediaJob, upsertJobStep, upsertMediaTranscript } from '@cio/db/queries';
+import {
+  getJobStep,
+  getMediaJobById,
+  getMediaTranscriptByAsset,
+  updateMediaJob,
+  upsertJobStep,
+  upsertMediaTranscript
+} from '@cio/db/queries';
 import { ZTranscribeAudioPayload, type TTranscribeAudioPayload } from '@cio/jobs/payloads/media';
+import {
+  SCRIPT_TRANSCRIPT_MODEL,
+  SCRIPT_TRANSCRIPT_PROVIDER,
+  alignScriptToWords,
+  isFinalScriptTranscript,
+  isScriptAwaitingAlignment
+} from '@cio/utils/functions';
 
 import { env } from '../../config/env';
 import {
   AudioFileTooLargeError,
   WHISPER_MAX_FILE_BYTES,
   transcribeAudioFile,
+  type TranscribeAudioFileResult,
   type TranscriptionSegment
 } from '../../services/transcription/openai';
 import { segmentsToWebVtt } from '../../services/transcription/vtt';
@@ -20,7 +35,7 @@ const DOMAIN = 'media';
 const EXTRACT_STEP_KEY = 'extract-audio';
 
 interface TranscribeResult {
-  provider: 'openai' | 'assemblyai' | 'deepgram' | 'skipped';
+  provider: 'openai' | 'assemblyai' | 'deepgram' | 'script' | 'skipped';
   text: string;
   language?: string;
   durationSeconds?: number;
@@ -38,10 +53,63 @@ async function mergeJobWarnings(mediaJobId: string, extra: string[]): Promise<vo
   await updateMediaJob(mediaJobId, { warnings: [...prior, ...extra] });
 }
 
+interface TranscriptContent {
+  provider: string;
+  model: string;
+  text: string;
+  segments: TranscriptionSegment[];
+  alignment?: { referenceTokenCount: number; matchedTokenCount: number };
+}
+
+function recognisedTranscript(whisper: TranscribeAudioFileResult): TranscriptContent {
+  const segments = whisper.segments.map((segment) => ({ start: segment.start, end: segment.end, text: segment.text }));
+  const joinedText = segments
+    .map((segment) => segment.text)
+    .join(' ')
+    .trim();
+
+  return { provider: 'openai', model: 'whisper-1', text: whisper.fullText || joinedText, segments };
+}
+
+/** Throws when Whisper returned no words to time the script against. */
+function alignedScriptTranscript(script: string, whisper: TranscribeAudioFileResult): TranscriptContent {
+  const { segments, referenceTokenCount, matchedTokenCount } = alignScriptToWords(script, whisper.words);
+  if (segments.length === 0) {
+    throw new Error('Whisper returned no word timestamps to align the narration script against');
+  }
+
+  return {
+    provider: SCRIPT_TRANSCRIPT_PROVIDER,
+    model: SCRIPT_TRANSCRIPT_MODEL.aligned,
+    text: script.trim(),
+    segments,
+    alignment: { referenceTokenCount, matchedTokenCount }
+  };
+}
+
+async function keepSuppliedTranscript(mediaJobId: string): Promise<TranscribeResult> {
+  const result: TranscribeResult = { provider: 'skipped', text: '' };
+  await upsertJobStep({
+    domain: DOMAIN,
+    runId: mediaJobId,
+    stepKey: STEP_KEY,
+    status: 'completed',
+    finishedAt: new Date().toISOString(),
+    result: { ...result, reason: 'supplied-transcript-kept' }
+  });
+  await mergeJobWarnings(mediaJobId, ['transcription-skipped-supplied-transcript-kept']);
+  await updateMediaJob(mediaJobId, { status: 'completed', stage: 'done', progressPercent: 100 });
+  log.info('transcribe-audio-skipped', { mediaJobId, reason: 'supplied-transcript-kept' });
+
+  return result;
+}
+
 /**
  * OpenAI Whisper (`whisper-1`) with verbose segment timestamps; persists VTT +
- * `media_transcript` row. Skips cleanly when `OPENAI_API_KEY` is unset or when
- * extracted audio exceeds the 25 MB API limit.
+ * `media_transcript` row. A supplied narration script awaiting alignment keeps its
+ * words and takes only Whisper's word timings; a finished supplied transcript is
+ * left untouched. Skips cleanly when `OPENAI_API_KEY` is unset or when extracted
+ * audio exceeds the 25 MB API limit.
  */
 export async function processTranscribeAudio(rawData: unknown): Promise<TranscribeResult> {
   const payload: TTranscribeAudioPayload = ZTranscribeAudioPayload.parse(rawData);
@@ -65,6 +133,13 @@ export async function processTranscribeAudio(rawData: unknown): Promise<Transcri
   });
 
   try {
+    const existingTranscript = await getMediaTranscriptByAsset(assetId, actorContext.organizationId);
+    if (existingTranscript && isFinalScriptTranscript(existingTranscript)) {
+      return await keepSuppliedTranscript(mediaJobId);
+    }
+
+    const script = existingTranscript && isScriptAwaitingAlignment(existingTranscript) ? existingTranscript.text : null;
+
     if (!env.OPENAI_API_KEY) {
       const result: TranscribeResult = { provider: 'skipped', text: '' };
       await upsertJobStep({
@@ -133,16 +208,12 @@ export async function processTranscribeAudio(rawData: unknown): Promise<Transcri
 
       const whisper = await transcribeAudioFile({
         apiKey: env.OPENAI_API_KEY,
-        localPath
+        localPath,
+        wordTimestamps: script !== null
       });
 
-      const normalizedSegments: TranscriptionSegment[] = whisper.segments.map((segment) => ({
-        start: segment.start,
-        end: segment.end,
-        text: segment.text
-      }));
-
-      const vttBody = segmentsToWebVtt(normalizedSegments);
+      const transcript = script === null ? recognisedTranscript(whisper) : alignedScriptTranscript(script, whisper);
+      const vttBody = segmentsToWebVtt(transcript.segments);
 
       const vttKey = `transcripts/${assetId}/${mediaJobId}.vtt`;
       const bucket = mediaBucket();
@@ -164,15 +235,10 @@ export async function processTranscribeAudio(rawData: unknown): Promise<Transcri
         assetId,
         mediaJobId,
         language: whisper.language,
-        provider: 'openai',
-        model: 'whisper-1',
-        text:
-          whisper.fullText ||
-          normalizedSegments
-            .map((segment) => segment.text)
-            .join(' ')
-            .trim(),
-        segments: normalizedSegments,
+        provider: transcript.provider,
+        model: transcript.model,
+        text: transcript.text,
+        segments: transcript.segments,
         vttStorageKey: vttKey,
         vttBucket: bucket,
         durationSeconds: Math.round(whisper.durationSeconds),
@@ -180,8 +246,8 @@ export async function processTranscribeAudio(rawData: unknown): Promise<Transcri
       });
 
       const result: TranscribeResult = {
-        provider: 'openai',
-        text: whisper.fullText,
+        provider: script === null ? 'openai' : 'script',
+        text: transcript.text,
         language: whisper.language,
         durationSeconds: whisper.durationSeconds,
         costCents: transcriptCost
@@ -195,7 +261,9 @@ export async function processTranscribeAudio(rawData: unknown): Promise<Transcri
         finishedAt: new Date().toISOString(),
         result: {
           language: whisper.language,
-          segmentCount: normalizedSegments.length,
+          provider: transcript.provider,
+          segmentCount: transcript.segments.length,
+          ...(transcript.alignment ?? {}),
           vttKey,
           costCents: transcriptCost
         } as Record<string, unknown>,
@@ -212,7 +280,9 @@ export async function processTranscribeAudio(rawData: unknown): Promise<Transcri
       log.info('transcribe-audio-done', {
         mediaJobId,
         language: whisper.language,
-        segmentCount: normalizedSegments.length
+        provider: transcript.provider,
+        segmentCount: transcript.segments.length,
+        ...(transcript.alignment ?? {})
       });
       return result;
     } catch (error) {

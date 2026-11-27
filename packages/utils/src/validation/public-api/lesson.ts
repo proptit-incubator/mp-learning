@@ -1,5 +1,6 @@
 import * as z from 'zod';
 
+import { ZPublicApiVideoTranscript } from './asset';
 import { ZPublicApiCourseParam } from './course';
 
 /**
@@ -9,7 +10,8 @@ import { ZPublicApiCourseParam } from './course';
  */
 const ZPublicApiUploadVideo = z.object({
   type: z.literal('upload'),
-  assetId: z.string().uuid().describe('From POST /assets, after its bytes have been uploaded.')
+  assetId: z.string().uuid().describe('From POST /assets, after its bytes have been uploaded.'),
+  transcript: ZPublicApiVideoTranscript.optional()
 });
 
 const ZPublicApiExternalVideo = z.object({

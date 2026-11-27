@@ -5,7 +5,7 @@ import { extname } from 'node:path';
 import type { ClassroomIoApiClient } from '../api-client';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { ZodRawShapeCompat } from '@modelcontextprotocol/sdk/server/zod-compat.js';
-import type { TPublicApiCreateAsset } from '@cio/utils/validation/public-api';
+import { ZPublicApiVideoTranscript, type TPublicApiCreateAsset } from '@cio/utils/validation/public-api';
 import * as z from 'zod';
 
 const MIME_TYPE_BY_EXTENSION: Record<string, TPublicApiCreateAsset['mimeType']> = {
@@ -33,7 +33,10 @@ function fileNameFromPath(filePath: string): string {
 }
 
 export const ZUploadVideoToolInput = z.object({
-  filePath: z.string().min(1).describe('Absolute local path to the video file to upload.')
+  filePath: z.string().min(1).describe('Absolute local path to the video file to upload.'),
+  transcript: ZPublicApiVideoTranscript.optional().describe(
+    'The known narration as { "script": "..." } or captions as { "vtt": "..." }, so the transcript shows those exact words; send it whenever the video was voiced from a script.'
+  )
 });
 
 const uploadVideoShape = ZUploadVideoToolInput.shape as unknown as ZodRawShapeCompat;
@@ -44,7 +47,7 @@ export function registerMediaUploadTools(server: McpServer, apiClient: Classroom
     'Upload a local video file (mp4, mov, avi, mkv) to ClassroomIO and return its assetId. Always attach it with create_lesson or update_lesson as { "type": "upload", "assetId": "..." } in videos[], which starts thumbnailing and adaptive-bitrate encoding, plus transcription when the server has it configured.',
     uploadVideoShape,
     async (args) => {
-      const { filePath } = ZUploadVideoToolInput.parse(args);
+      const { filePath, transcript } = ZUploadVideoToolInput.parse(args);
       const mimeType = resolveMimeType(filePath);
       const fileName = fileNameFromPath(filePath);
 
@@ -56,7 +59,8 @@ export function registerMediaUploadTools(server: McpServer, apiClient: Classroom
         kind: 'video',
         fileName,
         mimeType,
-        byteSize
+        byteSize,
+        transcript
       });
 
       // Streamed rather than read into a Buffer: a large video would otherwise

@@ -43,3 +43,47 @@ export function segmentsToWebVtt(segments: TranscriptVttSegment[]): string {
 
   return lines.join('\n');
 }
+
+const VTT_TIMESTAMP = /^(?:(\d+):)?(\d{1,2}):(\d{2})[.,](\d{3})$/;
+
+function parseVttTime(value: string): number | null {
+  const match = VTT_TIMESTAMP.exec(value.trim());
+  if (!match) return null;
+
+  const [, hours = '0', minutes, seconds, millis] = match;
+
+  return Number(hours) * 3600 + Number(minutes) * 60 + Number(seconds) + Number(millis) / 1000;
+}
+
+/**
+ * Reads the timed cues of a WEBVTT (or SRT-style) caption file. Cue text lines are joined with
+ * spaces and inline tags are dropped; blocks without a valid timing line are skipped.
+ */
+export function parseWebVtt(vtt: string): TranscriptVttSegment[] {
+  const segments: TranscriptVttSegment[] = [];
+  const blocks = vtt
+    .replace(/^﻿/, '')
+    .replace(/\r\n?/g, '\n')
+    .split(/\n{2,}/);
+
+  for (const block of blocks) {
+    const lines = block.split('\n');
+    const timingLineIndex = lines.findIndex((line) => line.includes('-->'));
+    if (timingLineIndex === -1) continue;
+
+    const [startText, endAndSettings = ''] = lines[timingLineIndex].split('-->');
+    const start = parseVttTime(startText);
+    const end = parseVttTime(endAndSettings.trim().split(/\s+/)[0] ?? '');
+    const text = lines
+      .slice(timingLineIndex + 1)
+      .join(' ')
+      .replace(/<[^>]*>/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (start === null || end === null || !text) continue;
+
+    segments.push({ start, end, text });
+  }
+
+  return segments;
+}

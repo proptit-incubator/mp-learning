@@ -4,7 +4,18 @@ const mocks = vi.hoisted(() => ({
   createHlsAssetPlaceholder: vi.fn(),
   deleteAsset: vi.fn(),
   generateVideoUploadPresignedUrl: vi.fn(),
-  getStorageConfig: vi.fn()
+  getStorageConfig: vi.fn(),
+  getMediaTranscriptByAsset: vi.fn(),
+  upsertMediaTranscript: vi.fn()
+}));
+
+vi.mock('@cio/db/queries', () => ({
+  getMediaTranscriptByAsset: mocks.getMediaTranscriptByAsset,
+  upsertMediaTranscript: mocks.upsertMediaTranscript
+}));
+
+vi.mock('@cio/core/services/jobs/media-jobs', () => ({
+  startTranscriptionOnlyMediaJob: vi.fn()
 }));
 
 vi.mock('@cio/db/queries/assets', () => ({
@@ -44,6 +55,35 @@ describe('createPublicApiAssetUploadService', () => {
     mocks.deleteAsset.mockResolvedValue({ id: ASSET_ID });
     mocks.generateVideoUploadPresignedUrl.mockResolvedValue('https://storage.example.com/signed?sig=x');
     mocks.getStorageConfig.mockReturnValue({ presignUploadExpiresSeconds: 3600 });
+    mocks.getMediaTranscriptByAsset.mockResolvedValue(null);
+    mocks.upsertMediaTranscript.mockResolvedValue(undefined);
+  });
+
+  it('stores a supplied script against the reserved asset for the pipeline to time', async () => {
+    await createPublicApiAssetUploadService(ORG_ID, ACTOR_ID, { ...payload, transcript: { script: 'Xin chào.' } });
+
+    expect(mocks.upsertMediaTranscript).toHaveBeenCalledWith(
+      expect.objectContaining({
+        organizationId: ORG_ID,
+        assetId: ASSET_ID,
+        provider: 'script',
+        model: 'unaligned',
+        text: 'Xin chào.'
+      })
+    );
+  });
+
+  it('rejects an unusable VTT before reserving anything', async () => {
+    await expect(
+      createPublicApiAssetUploadService(ORG_ID, ACTOR_ID, { ...payload, transcript: { vtt: 'not a caption file' } })
+    ).rejects.toMatchObject({ statusCode: 400 });
+    expect(mocks.createHlsAssetPlaceholder).not.toHaveBeenCalled();
+  });
+
+  it('stores no transcript when none is supplied', async () => {
+    await createPublicApiAssetUploadService(ORG_ID, ACTOR_ID, payload);
+
+    expect(mocks.upsertMediaTranscript).not.toHaveBeenCalled();
   });
 
   it('reserves the asset against the caller organization and actor', async () => {

@@ -3,7 +3,7 @@ import { stat } from 'node:fs/promises';
 
 import OpenAI from 'openai';
 
-import { normalizeWhisperLanguage } from '@cio/utils/functions';
+import { normalizeWhisperLanguage, type TranscriptWordTiming } from '@cio/utils/functions';
 
 /** OpenAI audio transcription file size limit (bytes). */
 export const WHISPER_MAX_FILE_BYTES = 25 * 1024 * 1024;
@@ -27,17 +27,21 @@ export interface TranscribeAudioFileResult {
   language: string;
   durationSeconds: number;
   segments: TranscriptionSegment[];
+  /** Empty unless `wordTimestamps` was requested. */
+  words: TranscriptWordTiming[];
   fullText: string;
 }
 
 /**
- * Calls Whisper with verbose_json + segment timestamps. Omit `language` for
- * auto-detection; the API returns the detected ISO 639-1 code.
+ * Calls Whisper with verbose_json + segment timestamps, plus word timestamps when
+ * `wordTimestamps` is set. Omit `language` for auto-detection; the API returns the
+ * detected ISO 639-1 code.
  */
 export async function transcribeAudioFile(params: {
   apiKey: string;
   localPath: string;
   language?: string;
+  wordTimestamps?: boolean;
 }): Promise<TranscribeAudioFileResult> {
   const fileStat = await stat(params.localPath);
   if (fileStat.size > WHISPER_MAX_FILE_BYTES) {
@@ -45,12 +49,13 @@ export async function transcribeAudioFile(params: {
   }
 
   const client = new OpenAI({ apiKey: params.apiKey });
+  const timestampGranularities: Array<'word' | 'segment'> = params.wordTimestamps ? ['word', 'segment'] : ['segment'];
 
   const response = await client.audio.transcriptions.create({
     file: createReadStream(params.localPath),
     model: 'whisper-1',
     response_format: 'verbose_json',
-    timestamp_granularities: ['segment'],
+    timestamp_granularities: timestampGranularities,
     ...(params.language ? { language: params.language } : {})
   });
 
@@ -65,5 +70,11 @@ export async function transcribeAudioFile(params: {
     text: seg.text.trim()
   }));
 
-  return { language, durationSeconds, segments, fullText };
+  const words: TranscriptWordTiming[] = (response.words ?? []).map((word) => ({
+    word: word.word,
+    start: word.start,
+    end: word.end
+  }));
+
+  return { language, durationSeconds, segments, words, fullText };
 }

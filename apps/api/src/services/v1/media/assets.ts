@@ -5,6 +5,7 @@ import { getStorageConfig } from '@cio/core/config/storage';
 import { generateVideoUploadPresignedUrl } from '@cio/core/utils/s3';
 import { MAX_FILE_SIZE } from '@api/constants/upload';
 import { assertAutomationActor } from '@api/services/v1/shared';
+import { prepareSuppliedTranscript, saveSuppliedTranscript } from '@api/services/v1/media/transcript';
 import { AppError, ErrorCodes } from '@api/utils/errors';
 
 const EXTENSION_BY_MIME_TYPE: Record<TPublicApiCreateAsset['mimeType'], string> = {
@@ -38,6 +39,8 @@ export async function createPublicApiAssetUploadService(
     );
   }
 
+  const suppliedTranscript = payload.transcript ? prepareSuppliedTranscript(payload.transcript) : null;
+
   const asset = await createHlsAssetPlaceholder({
     organizationId: orgId,
     createdByProfileId: actorId,
@@ -49,6 +52,10 @@ export async function createPublicApiAssetUploadService(
   const storageKey = `${asset.id}/source.${EXTENSION_BY_MIME_TYPE[payload.mimeType]}`;
   const uploadUrl = await presignOrDiscardPlaceholder(asset.id, orgId, storageKey, payload);
   const expiresAt = new Date(Date.now() + getStorageConfig().presignUploadExpiresSeconds * 1000).toISOString();
+
+  if (suppliedTranscript) {
+    await saveSuppliedTranscript(orgId, asset.id, suppliedTranscript);
+  }
 
   return { assetId: asset.id, uploadUrl, expiresAt };
 }

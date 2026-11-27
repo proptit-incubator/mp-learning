@@ -92,3 +92,26 @@ describe('ZPublicApiAssetUploadResponse', () => {
     expect(result.success).toBe(false);
   });
 });
+
+describe('ZPublicApiCreateAsset transcript', () => {
+  it('accepts a script or a VTT, with an optional language', () => {
+    expect(ZPublicApiCreateAsset.safeParse({ ...valid, transcript: { script: 'Xin chào.' } }).success).toBe(true);
+    expect(ZPublicApiCreateAsset.safeParse({ ...valid, transcript: { vtt: 'WEBVTT', language: 'en' } }).success).toBe(
+      true
+    );
+  });
+
+  it('requires exactly one of script or vtt', () => {
+    expect(ZPublicApiCreateAsset.safeParse({ ...valid, transcript: {} }).success).toBe(false);
+    expect(ZPublicApiCreateAsset.safeParse({ ...valid, transcript: { script: 'a', vtt: 'WEBVTT' } }).success).toBe(
+      false
+    );
+  });
+
+  it('rejects a blank script and a malformed language', () => {
+    expect(ZPublicApiCreateAsset.safeParse({ ...valid, transcript: { script: '   ' } }).success).toBe(false);
+    expect(
+      ZPublicApiCreateAsset.safeParse({ ...valid, transcript: { script: 'a', language: 'Vietnamese' } }).success
+    ).toBe(false);
+  });
+});

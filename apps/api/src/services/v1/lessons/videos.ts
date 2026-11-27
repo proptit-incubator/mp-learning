@@ -1,10 +1,15 @@
-import type { TPublicApiLessonVideo } from '@cio/utils/validation/public-api';
+import type { TPublicApiLessonVideo, TPublicApiVideoTranscript } from '@cio/utils/validation/public-api';
 
 import { getAssetById, markAssetUploadComplete, setAssetHlsStatus } from '@cio/db/queries/assets';
 import { enqueueHlsEncode, isRedisConfigured } from '@cio/jobs';
 import { deleteVideoObject, headVideoObject } from '@cio/core/utils/s3';
 import { startMediaJob } from '@cio/core/services/jobs/media-jobs';
 import { MAX_FILE_SIZE } from '@api/constants/upload';
+import {
+  prepareSuppliedTranscript,
+  queueScriptAlignment,
+  saveSuppliedTranscript
+} from '@api/services/v1/media/transcript';
 import { AppError, ErrorCodes } from '@api/utils/errors';
 
 /** Shape persisted on `lesson.videos`, which the internal readers already expect. */
@@ -38,13 +43,19 @@ export async function resolveLessonVideos(
       continue;
     }
 
-    resolved.push(await completeUploadedVideo(orgId, actorId, video.assetId));
+    resolved.push(await completeUploadedVideo(orgId, actorId, video.assetId, video.transcript));
   }
 
   return resolved;
 }
 
-async function completeUploadedVideo(orgId: string, actorId: string, assetId: string): Promise<ResolvedLessonVideo> {
+async function completeUploadedVideo(
+  orgId: string,
+  actorId: string,
+  assetId: string,
+  transcript: TPublicApiVideoTranscript | undefined
+): Promise<ResolvedLessonVideo> {
+  const suppliedTranscript = transcript ? prepareSuppliedTranscript(transcript) : null;
   const asset = await getAssetById(assetId, orgId);
   if (!asset) {
     throw new AppError('Asset not found', ErrorCodes.NOT_FOUND, 404);
@@ -54,8 +65,14 @@ async function completeUploadedVideo(orgId: string, actorId: string, assetId: st
     throw new AppError('Asset is not an uploaded video', ErrorCodes.VALIDATION_ERROR, 400);
   }
 
+  const scriptAwaitingAlignment = suppliedTranscript
+    ? await saveSuppliedTranscript(orgId, assetId, suppliedTranscript)
+    : false;
+
   // Already completed by an earlier attach; reuse it rather than re-queueing.
   if (asset.storageKey) {
+    await alignScriptIfAwaiting(orgId, actorId, assetId, scriptAwaitingAlignment);
+
     return { type: 'upload', link: '', key: asset.storageKey, assetId };
   }
 
@@ -77,12 +94,28 @@ async function completeUploadedVideo(orgId: string, actorId: string, assetId: st
       throw new AppError('Asset upload could not be completed', ErrorCodes.CONFLICT, 409);
     }
 
+    await alignScriptIfAwaiting(orgId, actorId, assetId, scriptAwaitingAlignment);
+
     return { type: 'upload', link: '', key: winner.storageKey, assetId };
   }
 
   await queuePostUploadWork(orgId, actorId, assetId, storageKey);
 
   return { type: 'upload', link: '', key: storageKey, assetId };
+}
+
+/** For an upload whose media pipeline was queued by an earlier attach. */
+async function alignScriptIfAwaiting(
+  orgId: string,
+  actorId: string,
+  assetId: string,
+  scriptAwaitingAlignment: boolean
+): Promise<void> {
+  if (!scriptAwaitingAlignment || !isRedisConfigured()) {
+    return;
+  }
+
+  await queueScriptAlignment(orgId, actorId, assetId);
 }
 
 /** Extensions `POST /assets` can mint, in the order it accepts them. */

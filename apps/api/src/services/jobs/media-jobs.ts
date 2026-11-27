@@ -8,8 +8,10 @@ import {
   listMediaJobsByIds,
   requestMediaJobCancel,
   updateMediaJob,
-  hasActiveMediaJobForAsset
+  hasActiveMediaJobForAsset,
+  getMediaTranscriptByAsset
 } from '@cio/db/queries';
+import { isFinalScriptTranscript } from '@cio/utils/functions';
 import { getAssetById } from '@cio/db/queries/assets';
 import {
   enqueueGenerateThumbnailOnly,
@@ -28,7 +30,10 @@ export interface StartTranscriptionOnlyMediaJobInput {
   triggeredByProfileId: string | null;
 }
 
-/** Uploads go to Whisper; YouTube embeds go to the caption provider. */
+/**
+ * Uploads go to Whisper; YouTube embeds go to the caption provider. Throws 409 when the
+ * upload's transcript was supplied from its script or a VTT, which a new run would replace.
+ */
 export async function startAssetTranscriptJob(input: StartTranscriptionOnlyMediaJobInput): Promise<TMediaJob> {
   const asset = await getAssetById(input.assetId);
   if (!asset || asset.organizationId !== input.organizationId) {
@@ -36,6 +41,8 @@ export async function startAssetTranscriptJob(input: StartTranscriptionOnlyMedia
   }
 
   if (asset.kind !== 'video' || asset.provider !== 'youtube') {
+    await assertTranscriptNotSupplied(input.assetId, input.organizationId);
+
     return startTranscriptionOnlyMediaJob(input);
   }
 
@@ -55,6 +62,17 @@ export async function startAssetTranscriptJob(input: StartTranscriptionOnlyMedia
     youtubeVideoId,
     canonicalUrl: asset.sourceUrl
   });
+}
+
+async function assertTranscriptNotSupplied(assetId: string, organizationId: string): Promise<void> {
+  const transcript = await getMediaTranscriptByAsset(assetId, organizationId);
+  if (transcript && isFinalScriptTranscript(transcript)) {
+    throw new AppError(
+      'This video uses a supplied script or VTT transcript; supply a new one to replace it',
+      ErrorCodes.CONFLICT,
+      409
+    );
+  }
 }
 
 /**

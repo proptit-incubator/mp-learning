@@ -1,12 +1,16 @@
 import type { ClassroomIoApiClient } from '../api-client';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { ZodRawShapeCompat } from '@modelcontextprotocol/sdk/server/zod-compat.js';
+import { ZPublicApiVideoTranscript } from '@cio/utils/validation/public-api';
 import * as z from 'zod';
 
 const ZLessonVideo = z.union([
   z.object({
     type: z.literal('upload'),
-    assetId: z.string().uuid().describe('An assetId returned by upload_video.')
+    assetId: z.string().uuid().describe('An assetId returned by upload_video.'),
+    transcript: ZPublicApiVideoTranscript.optional().describe(
+      'The known narration as { "script": "..." } or captions as { "vtt": "..." }; replaces the video transcript with those exact words, and sending the same one again changes nothing.'
+    )
   }),
   z.object({
     type: z.enum(['youtube', 'vimeo', 'generic']),
