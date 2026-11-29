@@ -1,0 +1,149 @@
+import {
+  OFFICE_STARTER_TEMPLATE,
+  findFreeOfficeCell,
+  findOfficeTemplate,
+  validateOfficeLayout,
+  type OfficeLayout,
+  type OfficePlaceableItem,
+  type OfficePlacement,
+  type OfficeRotation,
+  type OfficeTemplate,
+  type OfficeZoneKey
+} from '@cio/utils/functions/office-workspace';
+
+import type { OfficeIndicators, OfficeInventoryItem } from './types';
+
+export const OFFICE_HOTSPOTS = [
+  {
+    key: 'monitor',
+    href: '/lms/mylearning',
+    labelKey: 'office.hotspots.monitor',
+    hintKey: 'office.hotspots.monitor_hint'
+  },
+  {
+    key: 'headset',
+    href: '/lms/practice',
+    labelKey: 'office.hotspots.headset',
+    hintKey: 'office.hotspots.headset_hint'
+  },
+  { key: 'pinboard', href: '/lms', labelKey: 'office.hotspots.pinboard', hintKey: 'office.hotspots.pinboard_hint' },
+  {
+    key: 'bookshelf',
+    href: '/lms/explore',
+    labelKey: 'office.hotspots.bookshelf',
+    hintKey: 'office.hotspots.bookshelf_hint'
+  },
+  {
+    key: 'trophyShelf',
+    href: '/lms/certificates',
+    labelKey: 'office.hotspots.trophy_shelf',
+    hintKey: 'office.hotspots.trophy_shelf_hint'
+  },
+  { key: 'buddy', href: '/lms/skills', labelKey: 'office.hotspots.buddy', hintKey: 'office.hotspots.buddy_hint' },
+  { key: 'drawer', href: null, labelKey: 'office.hotspots.drawer', hintKey: 'office.hotspots.drawer_hint' }
+] as const;
+
+export type OfficeHotspot = (typeof OFFICE_HOTSPOTS)[number];
+export type OfficeHotspotId = OfficeHotspot['key'];
+
+export const OFFICE_RARITY_STYLES: Record<string, { labelKey: string; chipClass: string; tileClass: string }> = {
+  COMMON: {
+    labelKey: 'office.rarity.common',
+    chipClass: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200',
+    tileClass: 'from-slate-50 to-slate-100 dark:from-slate-800 dark:to-slate-900'
+  },
+  UNCOMMON: {
+    labelKey: 'office.rarity.uncommon',
+    chipClass: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200',
+    tileClass: 'from-emerald-50 to-teal-100 dark:from-emerald-950 dark:to-slate-900'
+  },
+  RARE: {
+    labelKey: 'office.rarity.rare',
+    chipClass: 'bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-200',
+    tileClass: 'from-sky-50 to-blue-100 dark:from-blue-950 dark:to-slate-900'
+  },
+  EPIC: {
+    labelKey: 'office.rarity.epic',
+    chipClass: 'bg-violet-100 text-violet-800 dark:bg-violet-950 dark:text-violet-200',
+    tileClass: 'from-violet-50 to-fuchsia-100 dark:from-violet-950 dark:to-slate-900'
+  },
+  LEGENDARY: {
+    labelKey: 'office.rarity.legendary',
+    chipClass: 'bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200',
+    tileClass: 'from-amber-50 to-orange-100 dark:from-amber-950 dark:to-slate-900'
+  },
+  ACHIEVEMENT: {
+    labelKey: 'office.rarity.achievement',
+    chipClass: 'bg-pink-100 text-pink-800 dark:bg-pink-950 dark:text-pink-200',
+    tileClass: 'from-pink-50 to-rose-100 dark:from-pink-950 dark:to-slate-900'
+  }
+};
+
+export function hotspotHasIndicator(key: OfficeHotspotId, indicators: OfficeIndicators | null): boolean {
+  if (!indicators) return false;
+  if (key === 'headset') return indicators.openPracticeAssignments > 0;
+  if (key === 'drawer') return indicators.newItems > 0 || indicators.unplacedItems > 0;
+
+  return false;
+}
+
+export function toPlaceable(item: OfficeInventoryItem): OfficePlaceableItem {
+  return { zone: item.zone as OfficeZoneKey, footprint: item.footprint, variants: item.variants };
+}
+
+export function placeableById(inventory: OfficeInventoryItem[]): Map<string, OfficePlaceableItem> {
+  return new Map(inventory.map((item) => [item.id, toPlaceable(item)]));
+}
+
+export function templateOf(layout: OfficeLayout): OfficeTemplate {
+  return findOfficeTemplate(layout.templateKey) ?? OFFICE_STARTER_TEMPLATE;
+}
+
+/** Whether `candidate` placements form a layout the server would accept for this inventory and slot limit. */
+export function isLayoutValid(
+  templateKey: string,
+  placements: OfficePlacement[],
+  inventory: OfficeInventoryItem[],
+  slotLimit: number
+): boolean {
+  const layout: OfficeLayout = { schemaVersion: 1, templateKey, placements };
+
+  return validateOfficeLayout(layout, placeableById(inventory), slotLimit).length === 0;
+}
+
+/** A placement for an unplaced item at the first free cell of its zone, or null when the zone has no room. */
+export function firstFreePlacement(
+  templateKey: string,
+  placements: OfficePlacement[],
+  inventory: OfficeInventoryItem[],
+  item: OfficeInventoryItem
+): OfficePlacement | null {
+  const layout: OfficeLayout = { schemaVersion: 1, templateKey, placements };
+  const cell = findFreeOfficeCell(layout, placeableById(inventory), toPlaceable(item));
+  if (!cell) return null;
+
+  return {
+    inventoryId: item.id,
+    zone: item.zone as OfficeZoneKey,
+    x: cell.x,
+    y: cell.y,
+    rotation: 0,
+    variant: item.variants[0] ?? null
+  };
+}
+
+export function nextRotation(rotation: OfficeRotation): OfficeRotation {
+  return ((rotation + 90) % 360) as OfficeRotation;
+}
+
+export function nextVariant(variants: string[], current: string | null): string | null {
+  if (!variants.length) return null;
+
+  const index = current ? variants.indexOf(current) : -1;
+
+  return variants[(index + 1) % variants.length];
+}
+
+export function itemNameKey(key: string): string {
+  return `office.items.${key.replaceAll('-', '_')}`;
+}

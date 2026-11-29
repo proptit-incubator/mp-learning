@@ -27,6 +27,7 @@ import type { AnswerData } from '@cio/question-types';
 import type { CourseProgressionMode } from '@cio/utils/functions/course-progression';
 import type { EmployeeRole } from '@cio/utils/validation/organization';
 import type { TPracticeFeedback, TPracticeTurn } from '@cio/utils/validation/practice';
+import type { OfficeLayout } from '@cio/utils/functions/office-workspace';
 import { LESSON_VERSION_KIND_VALUES } from '@cio/utils/constants/lesson-version';
 import type { LessonSlide } from '@cio/utils/functions/slide-embed';
 import {
@@ -2435,6 +2436,11 @@ export const organization = pgTable(
         locale?: (typeof locale.enumValues)[number];
         enforced?: boolean;
       };
+      office?: {
+        enabled?: boolean;
+        /** When MP Office was last switched on; learning before this instant earns nothing. */
+        enabledAt?: string | null;
+      };
       studentLimitNotified?: {
         half?: boolean;
         reached?: boolean;
@@ -4317,4 +4323,222 @@ export const practiceAssignment = pgTable(
       .where(sql`${table.completedAt} IS NULL`),
     index('practice_assignment_profile_idx').on(table.organizationId, table.profileId, table.completedAt)
   ]
+);
+
+export const officeEventOutbox = pgTable(
+  'office_event_outbox',
+  {
+    id: uuid().defaultRandom().primaryKey(),
+    organizationId: uuid('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    profileId: uuid('profile_id')
+      .notNull()
+      .references(() => profile.id, { onDelete: 'cascade' }),
+    eventType: varchar('event_type', { length: 64 }).notNull(),
+    schemaVersion: integer('schema_version').notNull().default(1),
+    sourceType: varchar('source_type', { length: 32 }).notNull(),
+    sourceId: text('source_id').notNull(),
+    /** One learning fact is recorded once, however many times its source row is written. */
+    dedupeKey: text('dedupe_key').notNull(),
+    payload: jsonb().$type<Record<string, unknown>>().notNull(),
+    occurredAt: timestamp('occurred_at', { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+    status: varchar({ length: 10 }).notNull().default('PENDING'),
+    attempts: integer().notNull().default(0),
+    lastError: text('last_error'),
+    result: jsonb().$type<Record<string, unknown>>(),
+    processedAt: timestamp('processed_at', { withTimezone: true, mode: 'string' }),
+    createdAt: timestamp('created_at', { withTimezone: true, mode: 'string' }).defaultNow().notNull()
+  },
+  (table) => [
+    unique('office_event_outbox_dedupe_key').on(table.dedupeKey),
+    index('office_event_outbox_status_idx').on(table.status, table.createdAt),
+    check('office_event_outbox_status_check', sql`${table.status} IN ('PENDING','PROCESSED','SKIPPED','FAILED')`)
+  ]
+);
+
+export const officeProfile = pgTable(
+  'office_profile',
+  {
+    id: uuid().defaultRandom().primaryKey(),
+    organizationId: uuid('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    profileId: uuid('profile_id')
+      .notNull()
+      .references(() => profile.id, { onDelete: 'cascade' }),
+    totalXp: integer('total_xp').notNull().default(0),
+    level: integer().notNull().default(1),
+    coinBalance: integer('coin_balance').notNull().default(0),
+    curveVersion: integer('curve_version').notNull().default(1),
+    /** The highest level whose level-up the person has already been shown. */
+    celebratedLevel: integer('celebrated_level').notNull().default(1),
+    viewMode: varchar('view_mode', { length: 10 }).notNull().default('office'),
+    createdAt: timestamp('created_at', { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'string' }).defaultNow().notNull()
+  },
+  (table) => [
+    unique('office_profile_org_profile_key').on(table.organizationId, table.profileId),
+    check('office_profile_xp_check', sql`${table.totalXp} >= 0`),
+    check('office_profile_level_check', sql`${table.level} >= 1`),
+    check('office_profile_coin_check', sql`${table.coinBalance} >= 0`),
+    check('office_profile_view_mode_check', sql`${table.viewMode} IN ('office','classic')`)
+  ]
+);
+
+export const officeXpEvent = pgTable(
+  'office_xp_event',
+  {
+    id: uuid().defaultRandom().primaryKey(),
+    organizationId: uuid('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    profileId: uuid('profile_id')
+      .notNull()
+      .references(() => profile.id, { onDelete: 'cascade' }),
+    rule: varchar({ length: 48 }).notNull(),
+    sourceType: varchar('source_type', { length: 32 }).notNull(),
+    sourceId: text('source_id').notNull(),
+    awardKey: text('award_key').notNull(),
+    xp: integer().notNull(),
+    ruleVersion: integer('rule_version').notNull(),
+    outboxEventId: uuid('outbox_event_id').references(() => officeEventOutbox.id, { onDelete: 'set null' }),
+    businessDay: date('business_day').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true, mode: 'string' }).defaultNow().notNull()
+  },
+  (table) => [
+    unique('office_xp_event_award_key').on(table.organizationId, table.profileId, table.awardKey),
+    index('office_xp_event_profile_created_idx').on(table.organizationId, table.profileId, table.createdAt),
+    index('office_xp_event_profile_day_idx').on(table.organizationId, table.profileId, table.businessDay, table.rule),
+    check('office_xp_event_xp_check', sql`${table.xp} > 0`)
+  ]
+);
+
+export const officeCoinTransaction = pgTable(
+  'office_coin_transaction',
+  {
+    id: uuid().defaultRandom().primaryKey(),
+    organizationId: uuid('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    profileId: uuid('profile_id')
+      .notNull()
+      .references(() => profile.id, { onDelete: 'cascade' }),
+    amount: integer().notNull(),
+    kind: varchar({ length: 16 }).notNull(),
+    idempotencyKey: text('idempotency_key').notNull(),
+    referenceType: varchar('reference_type', { length: 32 }).notNull(),
+    referenceId: text('reference_id').notNull(),
+    ruleVersion: integer('rule_version').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true, mode: 'string' }).defaultNow().notNull()
+  },
+  (table) => [
+    unique('office_coin_transaction_idempotency_key').on(table.organizationId, table.profileId, table.idempotencyKey),
+    index('office_coin_transaction_profile_created_idx').on(table.organizationId, table.profileId, table.createdAt),
+    check('office_coin_transaction_amount_check', sql`${table.amount} <> 0`),
+    check('office_coin_transaction_kind_check', sql`${table.kind} IN ('EARN','LEVEL_UP','PURCHASE','CORRECTION')`)
+  ]
+);
+
+export const officeItem = pgTable(
+  'office_item',
+  {
+    id: uuid().defaultRandom().primaryKey(),
+    organizationId: uuid('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    key: varchar({ length: 64 }).notNull(),
+    category: varchar({ length: 24 }).notNull(),
+    rarity: varchar({ length: 16 }).notNull(),
+    collection: varchar({ length: 48 }).notNull(),
+    priceCoin: integer('price_coin'),
+    levelRequired: integer('level_required').notNull().default(1),
+    grantedAtLevel: integer('granted_at_level'),
+    zone: varchar({ length: 10 }).notNull(),
+    footprintWidth: integer('footprint_width').notNull().default(1),
+    footprintDepth: integer('footprint_depth').notNull().default(1),
+    variants: jsonb()
+      .$type<string[]>()
+      .notNull()
+      .default(sql`'[]'::jsonb`),
+    assetKey: varchar('asset_key', { length: 64 }).notNull(),
+    assetLicense: varchar('asset_license', { length: 64 }).notNull(),
+    isPublished: boolean('is_published').notNull().default(true),
+    createdAt: timestamp('created_at', { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'string' }).defaultNow().notNull()
+  },
+  (table) => [
+    unique('office_item_org_key').on(table.organizationId, table.key),
+    check('office_item_price_check', sql`${table.priceCoin} IS NULL OR ${table.priceCoin} > 0`),
+    check('office_item_zone_check', sql`${table.zone} IN ('desk','wall','floor')`),
+    check('office_item_footprint_check', sql`${table.footprintWidth} >= 1 AND ${table.footprintDepth} >= 1`)
+  ]
+);
+
+export const officePurchase = pgTable(
+  'office_purchase',
+  {
+    id: uuid().defaultRandom().primaryKey(),
+    organizationId: uuid('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    profileId: uuid('profile_id')
+      .notNull()
+      .references(() => profile.id, { onDelete: 'cascade' }),
+    itemId: uuid('item_id')
+      .notNull()
+      .references(() => officeItem.id),
+    priceCoin: integer('price_coin').notNull(),
+    idempotencyKey: uuid('idempotency_key').notNull(),
+    coinTransactionId: uuid('coin_transaction_id')
+      .notNull()
+      .references(() => officeCoinTransaction.id),
+    createdAt: timestamp('created_at', { withTimezone: true, mode: 'string' }).defaultNow().notNull()
+  },
+  (table) => [
+    unique('office_purchase_idempotency_key').on(table.organizationId, table.profileId, table.idempotencyKey),
+    check('office_purchase_price_check', sql`${table.priceCoin} > 0`)
+  ]
+);
+
+export const officeInventory = pgTable(
+  'office_inventory',
+  {
+    id: uuid().defaultRandom().primaryKey(),
+    organizationId: uuid('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    profileId: uuid('profile_id')
+      .notNull()
+      .references(() => profile.id, { onDelete: 'cascade' }),
+    itemId: uuid('item_id')
+      .notNull()
+      .references(() => officeItem.id),
+    acquiredVia: varchar('acquired_via', { length: 16 }).notNull(),
+    purchaseId: uuid('purchase_id').references(() => officePurchase.id),
+    isNew: boolean('is_new').notNull().default(true),
+    acquiredAt: timestamp('acquired_at', { withTimezone: true, mode: 'string' }).defaultNow().notNull()
+  },
+  (table) => [
+    unique('office_inventory_owner_item_key').on(table.organizationId, table.profileId, table.itemId),
+    check('office_inventory_acquired_via_check', sql`${table.acquiredVia} IN ('PURCHASE','LEVEL_REWARD','GRANT')`)
+  ]
+);
+
+export const officeWorkspace = pgTable(
+  'office_workspace',
+  {
+    id: uuid().defaultRandom().primaryKey(),
+    organizationId: uuid('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    profileId: uuid('profile_id')
+      .notNull()
+      .references(() => profile.id, { onDelete: 'cascade' }),
+    layout: jsonb().$type<OfficeLayout>().notNull(),
+    revision: integer().notNull().default(0),
+    createdAt: timestamp('created_at', { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'string' }).defaultNow().notNull()
+  },
+  (table) => [unique('office_workspace_org_profile_key').on(table.organizationId, table.profileId)]
 );

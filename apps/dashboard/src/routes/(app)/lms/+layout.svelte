@@ -3,6 +3,7 @@
   import LmsHeader from '$features/ui/navigation/lms-header.svelte';
   import { LMSSidebar } from '$features/ui/sidebar/lms-sidebar';
   import { ScrollToTop } from '@cio/ui/custom/scroll-to-top';
+  import OfficeReturn from '$features/office/components/office-return.svelte';
   import { t } from '$lib/utils/functions/translations';
 
   interface Props {
@@ -22,5 +23,6 @@
       {@render children?.()}
     </div>
     <ScrollToTop label={$t('common.scroll_to_top')} />
+    <OfficeReturn />
   </Sidebar.Inset>
 </Sidebar.Provider>

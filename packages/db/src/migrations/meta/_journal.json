@@ -386,6 +386,13 @@
       "when": 1795538108291,
       "tag": "0057_skill_icon",
       "breakpoints": true
+    },
+    {
+      "idx": 58,
+      "version": "7",
+      "when": 1795946169528,
+      "tag": "0058_mp_office",
+      "breakpoints": true
     }
   ]
 }

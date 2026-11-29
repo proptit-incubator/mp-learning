@@ -511,9 +511,12 @@ export async function getLessonCompletion(lessonId: string, profileId: string): 
   }
 }
 
-export async function upsertLessonCompletion(data: TNewLessonCompletion): Promise<TLessonCompletion> {
+export async function upsertLessonCompletion(
+  data: TNewLessonCompletion,
+  dbClient: DbOrTxClient = db
+): Promise<TLessonCompletion> {
   try {
-    const [completion] = await db
+    const [completion] = await dbClient
       .insert(schema.lessonCompletion)
       .values(data)
       .onConflictDoUpdate({

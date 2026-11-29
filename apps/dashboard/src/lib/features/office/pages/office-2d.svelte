@@ -1,0 +1,152 @@
+<script lang="ts">
+  import BoxIcon from '@lucide/svelte/icons/box';
+  import PaintbrushIcon from '@lucide/svelte/icons/paintbrush';
+  import StoreIcon from '@lucide/svelte/icons/store';
+  import { Button } from '@cio/ui/base/button';
+  import { Skeleton } from '@cio/ui/base/skeleton';
+  import { Empty } from '@cio/ui/custom/empty';
+
+  import { goto } from '$app/navigation';
+  import { page } from '$app/state';
+  import { t } from '$lib/utils/functions/translations';
+  import { currentOrg } from '$lib/utils/store/org';
+  import { profile } from '$lib/utils/store/user';
+
+  import { officeApi } from '../api/office.svelte';
+  import OfficeClassic from '../components/office-classic.svelte';
+  import OfficeEditorPanel from '../components/office-editor-panel.svelte';
+  import OfficeHud from '../components/office-hud.svelte';
+  import OfficeLevelUp from '../components/office-level-up.svelte';
+  import OfficeShop from '../components/office-shop.svelte';
+  import { OfficeSession } from '../store/session.svelte';
+  import { templateOf, type OfficeHotspot } from '../utils/office-utils';
+  import { OFFICE_3D_PATH } from '../utils/view-mode';
+
+  const session = new OfficeSession();
+  const editor = session.editor;
+
+  const overview = $derived(session.overview);
+  const template = $derived(overview ? templateOf(overview.workspace.layout) : null);
+  const is3dUnavailable = $derived(page.url.searchParams.has('unavailable'));
+
+  $effect(() => {
+    session.load($currentOrg.id);
+  });
+
+  $effect(() => {
+    session.syncDraft();
+  });
+
+  function handleHotspot(hotspot: OfficeHotspot) {
+    if (hotspot.href) {
+      void goto(hotspot.href);
+
+      return;
+    }
+
+    session.openEditor();
+  }
+
+  async function enterOffice() {
+    await session.chooseViewMode('office');
+    void goto(OFFICE_3D_PATH);
+  }
+</script>
+
+{#if officeApi.loadState === 'loading'}
+  <div class="space-y-4 py-4" aria-busy="true">
+    <Skeleton class="h-16 w-80 rounded-2xl" />
+    <Skeleton class="h-96 w-full rounded-2xl" />
+  </div>
+{:else if officeApi.loadState === 'disabled'}
+  <div class="py-10">
+    <Empty title={$t('office.disabled.title')} description={$t('office.disabled.description')} icon={BoxIcon}>
+      <Button variant="outline" href="/lms">{$t('office.disabled.action')}</Button>
+    </Empty>
+  </div>
+{:else if officeApi.loadState === 'failed' || !overview || !template}
+  <div class="py-10">
+    <div class="ui:bg-danger-soft ui:text-danger-foreground mx-auto max-w-md rounded-2xl p-5 text-center" role="alert">
+      <p class="font-semibold">{$t('office.errors.load_title')}</p>
+      <p class="mt-1 text-sm">{$t('office.errors.load_description')}</p>
+      <Button class="mt-3" size="sm" variant="outline" onclick={() => officeApi.loadOverview()}>
+        {$t('office.common.retry')}
+      </Button>
+    </div>
+  </div>
+{:else}
+  <div class="space-y-4 py-4" data-testid="office-page" data-mode="classic">
+    <div class="flex flex-wrap items-start justify-between gap-3">
+      <OfficeHud profile={overview.profile} fullname={$profile.fullname ?? ''} />
+      <div class="flex flex-wrap items-center justify-end gap-2">
+        <Button size="sm" variant="outline" testId="office-open-shop" onclick={() => (session.isShopOpen = true)}>
+          <StoreIcon class="size-4" />
+          {$t('office.actions.shop')}
+        </Button>
+        {#if !editor.isActive}
+          <Button size="sm" variant="outline" testId="office-open-editor" onclick={() => session.openEditor()}>
+            <PaintbrushIcon class="size-4" />
+            {$t('office.actions.decorate')}
+            {#if overview.indicators.unplacedItems > 0}
+              <span class="rounded-full bg-[#d82676] px-1.5 text-[0.68rem] leading-4 font-bold text-white">
+                {overview.indicators.unplacedItems}
+              </span>
+            {/if}
+          </Button>
+        {/if}
+        <Button size="sm" disabled={is3dUnavailable} testId="office-enter-3d" onclick={enterOffice}>
+          <BoxIcon class="size-4" />
+          {$t('office.view.enter_office')}
+        </Button>
+      </div>
+    </div>
+
+    {#if is3dUnavailable}
+      <p class="ui:bg-info-soft ui:text-info-foreground rounded-xl px-3 py-2 text-sm" role="status">
+        {$t('office.view.unavailable')}
+      </p>
+    {/if}
+
+    <div class="grid gap-4 {editor.isActive ? 'xl:grid-cols-[minmax(0,1fr)_20rem]' : ''}">
+      <OfficeClassic
+        {template}
+        placements={session.placements}
+        inventory={overview.inventory}
+        indicators={overview.indicators}
+        isEditing={editor.isActive}
+        selectedId={editor.selectedId}
+        onSelect={(inventoryId) => (editor.selectedId = inventoryId)}
+        onHotspot={handleHotspot}
+      />
+      {#if editor.isActive}
+        <div class="xl:sticky xl:top-4 xl:max-h-[calc(100dvh-6rem)] xl:self-start">
+          <OfficeEditorPanel
+            {editor}
+            inventory={overview.inventory}
+            slotLimit={session.slotLimit}
+            isSaving={officeApi.isSavingLayout}
+            canDrag={false}
+            onSave={() => session.saveLayout()}
+            onCancel={() => session.closeEditor()}
+            onOpenShop={() => (session.isShopOpen = true)}
+          />
+        </div>
+      {/if}
+    </div>
+  </div>
+
+  <OfficeShop
+    open={session.isShopOpen}
+    coinBalance={overview.profile.coinBalance}
+    onOpenChange={(open) => (session.isShopOpen = open)}
+    onPurchased={() => {
+      session.isShopOpen = false;
+      session.openEditor();
+    }}
+  />
+  <OfficeLevelUp
+    level={overview.profile.uncelebratedLevel}
+    rankKey={overview.profile.rankKey}
+    onClose={() => officeApi.acknowledgeLevelUp()}
+  />
+{/if}

@@ -68,8 +68,11 @@
             >
           {:else if data.course.canSelfEnroll}
             <p class="ui:text-muted-foreground text-sm">{$t('training_library.self_enrollment_hint')}</p>
-            <Button class="w-full" loading={libraryApi.isEnrolling} onclick={() => libraryApi.enroll(data.course)}
-              >{$t('training_library.enroll')}</Button
+            <Button
+              class="w-full"
+              testId="library-enroll"
+              loading={libraryApi.isEnrolling}
+              onclick={() => libraryApi.enroll(data.course)}>{$t('training_library.enroll')}</Button
             >
           {:else}
             <p class="ui:text-muted-foreground text-sm">{$t('training_library.assigned_only_hint')}</p>

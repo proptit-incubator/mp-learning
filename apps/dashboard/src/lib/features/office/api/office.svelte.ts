@@ -1,0 +1,173 @@
+import type { OfficePlacement } from '@cio/utils/functions/office-workspace';
+import type { TOfficeViewMode } from '@cio/utils/validation/office';
+
+import { snackbar } from '$features/ui/snackbar/store';
+import { BaseApiWithErrors, classroomio } from '$lib/utils/services/api';
+
+import { rememberOfficeViewMode } from '../utils/view-mode';
+import type {
+  AcknowledgeOfficeLevelUpRequest,
+  GetOfficeOverviewRequest,
+  GetOfficeSettingsRequest,
+  GetOfficeShopRequest,
+  MarkOfficeInventorySeenRequest,
+  OfficeLoadState,
+  OfficeOverview,
+  OfficeSettings,
+  OfficeShopItem,
+  PurchaseOfficeItemRequest,
+  SaveOfficeWorkspaceRequest,
+  UpdateOfficePreferencesRequest,
+  UpdateOfficeSettingsRequest
+} from '../utils/types';
+
+const PURCHASE_ERROR_KEYS: Record<string, string> = {
+  OFFICE_INSUFFICIENT_COINS: 'office.shop.errors.insufficient_coins',
+  OFFICE_ITEM_LOCKED: 'office.shop.errors.locked',
+  OFFICE_ITEM_OWNED: 'office.shop.errors.owned'
+};
+
+function errorCode(error: unknown): string | null {
+  const isCoded = typeof error === 'object' && error !== null && 'code' in error;
+
+  return isCoded && typeof error.code === 'string' ? error.code : null;
+}
+
+class OfficeApi extends BaseApiWithErrors {
+  loadState = $state<OfficeLoadState>('loading');
+  overview = $state<OfficeOverview | null>(null);
+  shop = $state<OfficeShopItem[] | null>(null);
+  settings = $state<OfficeSettings | null>(null);
+  isSavingLayout = $state(false);
+  isSavingSettings = $state(false);
+  buyingItemKey = $state<string | null>(null);
+
+  async loadOverview() {
+    await this.execute<GetOfficeOverviewRequest>({
+      requestFn: () => classroomio.office.overview.$get(),
+      logContext: 'loading MP Office',
+      onSuccess: (response) => {
+        this.overview = response.data;
+        this.loadState = 'ready';
+        rememberOfficeViewMode(response.data.profile.viewMode);
+      },
+      onError: (error) => {
+        this.loadState = errorCode(error) === 'OFFICE_DISABLED' ? 'disabled' : 'failed';
+      }
+    });
+  }
+
+  async loadShop() {
+    await this.execute<GetOfficeShopRequest>({
+      requestFn: () => classroomio.office.shop.$get(),
+      logContext: 'loading MP Shop',
+      onSuccess: (response) => {
+        this.shop = response.data;
+      },
+      onError: () => snackbar.error('office.shop.errors.load_failed')
+    });
+  }
+
+  /** Buys an item. The same `idempotencyKey` may be sent again safely; resolves whether the item is now owned. */
+  async purchase(itemKey: string, idempotencyKey: string): Promise<boolean> {
+    this.buyingItemKey = itemKey;
+    const result = await this.execute<PurchaseOfficeItemRequest>({
+      requestFn: () => classroomio.office.shop.purchases.$post({ json: { itemKey, idempotencyKey } }),
+      logContext: 'buying office item',
+      onError: (error) => snackbar.error(PURCHASE_ERROR_KEYS[errorCode(error) ?? ''] ?? 'office.shop.errors.failed')
+    });
+    this.buyingItemKey = null;
+    if (!result) return false;
+
+    await Promise.all([this.loadOverview(), this.loadShop()]);
+    snackbar.success('office.shop.purchased');
+
+    return true;
+  }
+
+  /** Saves the layout against the revision last loaded. Resolves false when the server refused it. */
+  async saveLayout(templateKey: string, placements: OfficePlacement[]): Promise<boolean> {
+    if (!this.overview) return false;
+
+    this.isSavingLayout = true;
+    const revision = this.overview.workspace.revision;
+    const result = await this.execute<SaveOfficeWorkspaceRequest>({
+      requestFn: () => classroomio.office.workspace.$put({ json: { revision, templateKey, placements } }),
+      logContext: 'saving office layout',
+      onError: (error) =>
+        snackbar.error(
+          errorCode(error) === 'OFFICE_LAYOUT_CONFLICT'
+            ? 'office.editor.errors.conflict'
+            : 'office.editor.errors.failed'
+        )
+    });
+    this.isSavingLayout = false;
+    if (!result) {
+      await this.loadOverview();
+
+      return false;
+    }
+
+    await this.loadOverview();
+    snackbar.success('office.editor.saved');
+
+    return true;
+  }
+
+  async setViewMode(viewMode: TOfficeViewMode) {
+    if (!this.overview) return;
+
+    this.overview.profile.viewMode = viewMode;
+    await this.execute<UpdateOfficePreferencesRequest>({
+      requestFn: () => classroomio.office.preferences.$put({ json: { viewMode } }),
+      logContext: 'saving office view mode',
+      onError: () => snackbar.error('office.errors.preference_failed')
+    });
+  }
+
+  async acknowledgeLevelUp() {
+    if (this.overview) this.overview.profile.uncelebratedLevel = null;
+
+    await this.execute<AcknowledgeOfficeLevelUpRequest>({
+      requestFn: () => classroomio.office['level-up'].acknowledge.$post(),
+      logContext: 'acknowledging level-up'
+    });
+  }
+
+  async markInventorySeen() {
+    if (!this.overview?.indicators.newItems) return;
+
+    this.overview.indicators.newItems = 0;
+    await this.execute<MarkOfficeInventorySeenRequest>({
+      requestFn: () => classroomio.office.inventory.seen.$post(),
+      logContext: 'marking office inventory as seen'
+    });
+  }
+
+  async loadSettings() {
+    await this.execute<GetOfficeSettingsRequest>({
+      requestFn: () => classroomio.office.settings.$get(),
+      logContext: 'loading MP Office settings',
+      onSuccess: (response) => {
+        this.settings = response.data;
+      }
+    });
+  }
+
+  async updateSettings(enabled: boolean): Promise<boolean> {
+    this.isSavingSettings = true;
+    const result = await this.execute<UpdateOfficeSettingsRequest>({
+      requestFn: () => classroomio.office.settings.$put({ json: { enabled } }),
+      logContext: 'updating MP Office settings',
+      onSuccess: (response) => {
+        this.settings = response.data;
+      },
+      onError: () => snackbar.error('office.admin.save_failed')
+    });
+    this.isSavingSettings = false;
+
+    return Boolean(result);
+  }
+}
+
+export const officeApi = new OfficeApi();

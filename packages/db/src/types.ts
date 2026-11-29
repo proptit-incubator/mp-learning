@@ -287,3 +287,16 @@ export type TJobRoleSkill = typeof schema.jobRoleSkill.$inferSelect;
 export type TCourseSkill = typeof schema.courseSkill.$inferSelect;
 export type TSkillRating = typeof schema.skillRating.$inferSelect;
 export type TNewSkillRating = typeof schema.skillRating.$inferInsert;
+
+export type TOfficeEventOutbox = typeof schema.officeEventOutbox.$inferSelect;
+export type TNewOfficeEventOutbox = typeof schema.officeEventOutbox.$inferInsert;
+export type TOfficeProfile = typeof schema.officeProfile.$inferSelect;
+export type TOfficeXpEvent = typeof schema.officeXpEvent.$inferSelect;
+export type TNewOfficeXpEvent = typeof schema.officeXpEvent.$inferInsert;
+export type TOfficeCoinTransaction = typeof schema.officeCoinTransaction.$inferSelect;
+export type TNewOfficeCoinTransaction = typeof schema.officeCoinTransaction.$inferInsert;
+export type TOfficeItem = typeof schema.officeItem.$inferSelect;
+export type TNewOfficeItem = typeof schema.officeItem.$inferInsert;
+export type TOfficePurchase = typeof schema.officePurchase.$inferSelect;
+export type TOfficeInventory = typeof schema.officeInventory.$inferSelect;
+export type TOfficeWorkspace = typeof schema.officeWorkspace.$inferSelect;

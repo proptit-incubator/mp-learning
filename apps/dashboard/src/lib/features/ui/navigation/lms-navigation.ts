@@ -1,4 +1,5 @@
 import AwardIcon from '@lucide/svelte/icons/award';
+import BoxIcon from '@lucide/svelte/icons/box';
 import BookMarkedIcon from '@lucide/svelte/icons/book-marked';
 import ClipboardListIcon from '@lucide/svelte/icons/clipboard-list';
 import HouseIcon from '@lucide/svelte/icons/house';
@@ -51,6 +52,13 @@ export const baseNavConfig: NavItemConfig[] = [
     path: '',
     icon: HouseIcon,
     matchPattern: '^/lms/?$'
+  },
+  {
+    titleKey: 'lms_navigation.office',
+    path: '/office',
+    icon: BoxIcon,
+    matchPattern: '^/lms/office(/.*)?$',
+    show: (currentOrg) => currentOrg?.settings?.office?.enabled === true
   },
   {
     titleKey: 'lms_navigation.my_learning',

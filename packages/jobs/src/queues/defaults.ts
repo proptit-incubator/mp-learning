@@ -85,6 +85,12 @@ export const QUEUE_DEFAULTS: Record<QueueName, JobsOptions> = {
     backoff: { type: 'exponential', delay: 60_000 },
     removeOnComplete: { age: 86_400, count: 100 },
     removeOnFail: { age: 7 * 86_400 }
+  },
+  [QUEUE_NAMES.office]: {
+    attempts: 5,
+    backoff: { type: 'exponential', delay: 5_000 },
+    removeOnComplete: { age: 3_600, count: 1_000 },
+    removeOnFail: { age: 7 * 86_400 }
   }
 };
 

@@ -32,6 +32,7 @@ Use this file to keep a single prioritized view of all PRDs.
 | - | - | `prd/scroll-to-top` | draft |
 | - | - | `prd/slide-builder` | draft (prototyped; absorbs `prototypes/slide-embed-picker` as the `embed` mode of the Slide tab) |
 | - | - | `prd/gamification` | draft (prototyped; learner XP, streaks, badges, leaderboards, admin settings) |
+| - | - | `prd/mp-office` | in-progress (Phase 1 shipped behind an admin switch: 3D office at `/office`, 2D at `/lms/office`, EXP/Coin ledger, shop, desk layout) |
 | - | - | `prd/job-roles-and-hiring` | draft (learner side prototyped in `prototypes/skill-journey`; job role journey, trial shift, role certificate, employer jobs and applications) |
 
 ## DONE (Completed PRDs)

@@ -14,7 +14,8 @@ export const QUEUE_NAMES = {
   agentCourseGeneration: 'agent-course-generation',
   onboardingBootstrap: 'onboarding-bootstrap',
   audience: 'audience',
-  maintenance: 'maintenance'
+  maintenance: 'maintenance',
+  office: 'office'
 } as const;
 
 export type QueueName = (typeof QUEUE_NAMES)[keyof typeof QUEUE_NAMES];
@@ -71,5 +72,8 @@ export const JOB_NAMES = {
     webhookRetention: 'webhook-retention',
     webhookSweep: 'webhook-sweep',
     practiceRecordingRetention: 'practice-recording-retention'
+  },
+  office: {
+    processEvents: 'process-events'
   }
 } as const;

@@ -1,0 +1,24 @@
+import { classroomio, type InferResponseType } from '$lib/utils/services/api';
+
+export type GetOfficeSettingsRequest = typeof classroomio.office.settings.$get;
+export type UpdateOfficeSettingsRequest = typeof classroomio.office.settings.$put;
+export type GetOfficeOverviewRequest = typeof classroomio.office.overview.$get;
+export type GetOfficeShopRequest = typeof classroomio.office.shop.$get;
+export type PurchaseOfficeItemRequest = typeof classroomio.office.shop.purchases.$post;
+export type SaveOfficeWorkspaceRequest = typeof classroomio.office.workspace.$put;
+export type UpdateOfficePreferencesRequest = typeof classroomio.office.preferences.$put;
+export type AcknowledgeOfficeLevelUpRequest = (typeof classroomio.office)['level-up']['acknowledge']['$post'];
+export type MarkOfficeInventorySeenRequest = typeof classroomio.office.inventory.seen.$post;
+
+type SuccessData<TRequest> = Extract<InferResponseType<TRequest>, { success: true }>['data'];
+
+export type OfficeSettings = SuccessData<GetOfficeSettingsRequest>;
+export type OfficeOverview = SuccessData<GetOfficeOverviewRequest>;
+export type OfficeProfile = OfficeOverview['profile'];
+export type OfficeInventoryItem = OfficeOverview['inventory'][number];
+export type OfficeIndicators = OfficeOverview['indicators'];
+export type OfficeShopItem = SuccessData<GetOfficeShopRequest>[number];
+export type OfficePurchaseResult = SuccessData<PurchaseOfficeItemRequest>;
+
+export type OfficeLoadState = 'loading' | 'ready' | 'disabled' | 'failed';
+export type OfficePanel = 'shop' | 'inventory' | null;

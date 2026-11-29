@@ -1,6 +1,6 @@
 import { AppError, ErrorCodes } from '@cio/utils/errors';
 import { sanitizeHtml } from '../../utils/sanitize-html';
-import type { TLesson, TNewLessonComment, TNewLessonCompletion } from '@cio/db/types';
+import type { TLesson, TLessonCompletion, TNewLessonComment } from '@cio/db/types';
 import type { TLessonCreate, TLessonUpdate } from '@cio/utils/validation/lesson';
 import {
   createLessonComment,
@@ -36,6 +36,7 @@ import { claimItemOrder } from '../course/root-order';
 import { assertNoSubmittedWork } from '../course/content';
 import { emitCourseWebhookEvent } from '../webhook/emit';
 import { captureCourseEvent } from '../posthog';
+import { recordOfficeEventSafely, recordOfficeLessonCompleted, requestOfficeEventProcessing } from '../office/events';
 
 export type LessonWriteOptions = {
   actorProfileId?: string | null;
@@ -533,6 +534,31 @@ function captureLessonCompleted(
   });
 }
 
+/**
+ * Stores a lesson completion. Completing the lesson also records its MP Office learning event in the same
+ * transaction, so the event exists exactly when the completion does.
+ */
+async function storeLessonCompletion(
+  lesson: { id: string; courseId: string },
+  profileId: string,
+  isComplete: boolean
+): Promise<TLessonCompletion> {
+  const stored = await db.transaction(async (transaction) => {
+    const completion = await upsertLessonCompletion({ lessonId: lesson.id, profileId, isComplete }, transaction);
+    const isEventRecorded = isComplete
+      ? await recordOfficeEventSafely(transaction, (savepoint) =>
+          recordOfficeLessonCompleted({ lessonId: lesson.id, courseId: lesson.courseId, profileId }, savepoint)
+        )
+      : false;
+
+    return { completion, isEventRecorded };
+  });
+
+  if (stored.isEventRecorded) void requestOfficeEventProcessing();
+
+  return stored.completion;
+}
+
 export async function upsertLessonCompletionService(
   lessonId: string,
   profileId: string,
@@ -553,14 +579,8 @@ export async function upsertLessonCompletionService(
       );
     }
 
-    const completionData: TNewLessonCompletion = {
-      lessonId,
-      profileId,
-      isComplete
-    };
-
     const previous = isComplete ? await getLessonCompletion(lessonId, profileId) : null;
-    const completion = await upsertLessonCompletion(completionData);
+    const completion = await storeLessonCompletion(lesson, profileId, isComplete);
 
     await emitCourseWebhookEvent(lesson.courseId, 'lesson.completion.updated', { lessonId, profileId, isComplete });
 
@@ -780,11 +800,7 @@ export async function updateLessonWatchProgressService(
     const didJustComplete = (aggregate?.isComplete ?? false) && !wasLessonComplete;
 
     if (didJustComplete) {
-      await upsertLessonCompletion({
-        lessonId,
-        profileId,
-        isComplete: true
-      });
+      await storeLessonCompletion(lesson, profileId, true);
       await emitCourseWebhookEvent(lesson.courseId, 'lesson.completion.updated', {
         lessonId,
         profileId,

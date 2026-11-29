@@ -1,0 +1,46 @@
+import * as z from 'zod';
+
+import { OFFICE_ROTATIONS, OFFICE_ZONE_KEYS } from '../../functions/office-workspace';
+
+export const OFFICE_VIEW_MODES = ['office', 'classic'] as const;
+export type TOfficeViewMode = (typeof OFFICE_VIEW_MODES)[number];
+
+export const OFFICE_MAX_PLACEMENTS = 60;
+
+export const ZOfficeSettings = z.object({
+  enabled: z.boolean()
+});
+export type TOfficeSettings = z.infer<typeof ZOfficeSettings>;
+
+export const ZOfficePreferences = z.object({
+  viewMode: z.enum(OFFICE_VIEW_MODES)
+});
+export type TOfficePreferences = z.infer<typeof ZOfficePreferences>;
+
+export const ZOfficePurchase = z.object({
+  itemKey: z.string().trim().min(1).max(64),
+  idempotencyKey: z.uuid()
+});
+export type TOfficePurchase = z.infer<typeof ZOfficePurchase>;
+
+export const ZOfficePlacement = z.object({
+  inventoryId: z.uuid(),
+  zone: z.enum(OFFICE_ZONE_KEYS),
+  x: z.number().int().min(0).max(64),
+  y: z.number().int().min(0).max(64),
+  rotation: z.union(OFFICE_ROTATIONS.map((rotation) => z.literal(rotation))),
+  variant: z.string().trim().min(1).max(32).nullable()
+});
+export type TOfficePlacement = z.infer<typeof ZOfficePlacement>;
+
+export const ZOfficeLayoutUpdate = z.object({
+  revision: z.number().int().min(0),
+  templateKey: z.string().trim().min(1).max(64),
+  placements: z.array(ZOfficePlacement).max(OFFICE_MAX_PLACEMENTS)
+});
+export type TOfficeLayoutUpdate = z.infer<typeof ZOfficeLayoutUpdate>;
+
+export const ZOfficeHistoryQuery = z.object({
+  limit: z.coerce.number().int().min(1).max(100).default(30)
+});
+export type TOfficeHistoryQuery = z.infer<typeof ZOfficeHistoryQuery>;

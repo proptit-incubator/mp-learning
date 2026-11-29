@@ -3094,7 +3094,8 @@
     "settings": "Account",
     "group_learning": "Learning",
     "practice": "Call practice",
-    "skills": "Skills"
+    "skills": "Skills",
+    "office": "MP Office"
   },
   "my_learning": {
     "progress": "In progress",
@@ -5433,6 +5434,241 @@
       "review_hint": "Pick the level you heard for each skill. A reviewer level outranks the AI level in the skill profile.",
       "reviewed_note": "confirmed by reviewer",
       "better_line": "You could say:"
+    }
+  },
+  "office": {
+    "page_title": "MP Office",
+    "loading": "Opening your desk…",
+    "common": {
+      "cancel": "Cancel",
+      "close": "Close",
+      "retry": "Try again"
+    },
+    "actions": {
+      "shop": "Shop",
+      "decorate": "Decorate",
+      "view_options": "View options",
+      "quick_travel": "Quick travel",
+      "my_desk": "My desk",
+      "viewpoint": "Switch view",
+      "help": "Controls guide"
+    },
+    "hud": {
+      "level_short": "Level",
+      "level_label": "Office Level {level}",
+      "xp_progress": "{current} / {total} EXP",
+      "xp_max": "Top level · {total} EXP",
+      "coin": "Coin",
+      "coin_label": "Balance {amount} Coin"
+    },
+    "ranks": {
+      "rookie": "Rookie",
+      "agent": "Agent",
+      "agent_silver": "Silver Agent",
+      "agent_gold": "Gold Agent",
+      "senior": "Senior",
+      "master": "Master"
+    },
+    "hotspots": {
+      "has_update": "Has something new",
+      "monitor": "Monitor",
+      "monitor_hint": "Continue your courses",
+      "headset": "Headset",
+      "headset_hint": "Practise a call with an AI customer",
+      "pinboard": "Pinboard",
+      "pinboard_hint": "What to do today",
+      "bookshelf": "Bookshelf",
+      "bookshelf_hint": "Training library",
+      "trophy_shelf": "Trophy shelf",
+      "trophy_shelf_hint": "Your certificates",
+      "buddy": "MP Buddy",
+      "buddy_hint": "Skills and journey",
+      "drawer": "Drawer",
+      "drawer_hint": "Inventory and desk decoration"
+    },
+    "zones": {
+      "desk": "Desk",
+      "wall": "Wall",
+      "floor": "Floor"
+    },
+    "rarity": {
+      "common": "Common",
+      "uncommon": "Uncommon",
+      "rare": "Rare",
+      "epic": "Epic",
+      "legendary": "Legendary",
+      "achievement": "Achievement"
+    },
+    "view": {
+      "quality_label": "Graphics quality",
+      "quality": {
+        "low": "Low",
+        "medium": "Medium",
+        "high": "High"
+      },
+      "focus_mode": "Focus mode",
+      "unavailable": "This device cannot show the 3D scene. Everything in MP Office still works in the 2D view.",
+      "to_third_person": "Switch to third-person view",
+      "to_first_person": "Switch to first-person view",
+      "switch_to_classic": "2D LMS",
+      "enter_office": "Enter the 3D office",
+      "first_person": "1st person",
+      "third_person": "3rd person",
+      "back_to_office": "Back to the office"
+    },
+    "shop": {
+      "title": "MP Shop",
+      "description": "Spend the Coin you earn from learning to decorate your desk.",
+      "filter_label": "Filter items",
+      "filters": {
+        "all": "All",
+        "desk": "Desk",
+        "wall": "Wall",
+        "floor": "Floor",
+        "owned": "Owned"
+      },
+      "owned": "Owned",
+      "locked": "Unlocks at level {level}",
+      "reward_only": "Reward at level {level}",
+      "coin_short": "{amount} Coin short",
+      "empty_title": "No items here",
+      "empty_description": "Try another group.",
+      "confirm_title": "Buy this item?",
+      "confirm_description": "{name} costs {price} Coin. You will have {remaining} Coin left.",
+      "confirm_action": "Buy for {price} Coin",
+      "purchased": "Added to your inventory",
+      "errors": {
+        "load_failed": "Could not load the shop. Please try again.",
+        "failed": "Could not buy the item. Please try again.",
+        "insufficient_coins": "You do not have enough Coin for this item.",
+        "locked": "Your Office Level has not unlocked this item yet.",
+        "owned": "You already own this item."
+      }
+    },
+    "editor": {
+      "title": "Decorate desk",
+      "slots": "{used} / {total} slots",
+      "help_drag": "Pick an item to place it, then drag it in the scene to move it.",
+      "help_list": "Pick an item to place it. Select a placed item to rotate or store it.",
+      "undo": "Undo",
+      "redo": "Redo",
+      "clear": "Store all",
+      "rotate": "Rotate",
+      "recolor": "Recolour",
+      "store": "Store",
+      "place": "Place",
+      "placed": "On display",
+      "new": "New",
+      "save": "Save layout",
+      "saved": "Layout saved",
+      "empty_title": "Your inventory is empty",
+      "empty_description": "Complete a lesson to earn Coin and buy your first item.",
+      "errors": {
+        "failed": "Could not save the layout. Please try again.",
+        "conflict": "The layout was changed somewhere else. The latest version was loaded.",
+        "slots_full": "You have used every decoration slot of your current level.",
+        "zone_full": "This area has no free space left.",
+        "cannot_rotate": "There is not enough room to rotate this item."
+      }
+    },
+    "classic": {
+      "areas_title": "Areas",
+      "desk_title": "My desk",
+      "desk_description": "This layout is shared with the 3D office.",
+      "zone_count": "{count} items",
+      "reserved": "Reserved for a fixed object"
+    },
+    "level_up": {
+      "title": "You reached level {level}",
+      "description": "Current office rank: {rank}. Keep learning to unlock more items.",
+      "coin_reward": "+{amount} Coin",
+      "action": "Continue"
+    },
+    "disabled": {
+      "title": "MP Office is not turned on",
+      "description": "An admin has not turned MP Office on yet. You can keep learning in the regular view.",
+      "action": "Back to Overview"
+    },
+    "errors": {
+      "load_title": "Could not open MP Office",
+      "load_description": "Please try again in a few minutes.",
+      "preference_failed": "Could not save your view choice."
+    },
+    "admin": {
+      "title": "MP Office",
+      "description": "A virtual desk where employees earn EXP and Coin from real learning. Turning it off keeps every balance, inventory and layout.",
+      "toggle": "Turn on MP Office",
+      "enabled_since": "On since {date}. Learning before this moment is not counted.",
+      "save_failed": "Could not save the MP Office setting. Please try again."
+    },
+    "items": {
+      "pen_cup": "Pen cup",
+      "succulent": "Succulent pot",
+      "book_stack": "Book stack",
+      "photo_frame": "Desk photo frame",
+      "desk_lamp": "Desk lamp",
+      "mini_speaker": "Mini speaker",
+      "desk_globe": "Desk globe",
+      "robot_figure": "Robot figure",
+      "terrarium": "Terrarium",
+      "wall_clock": "Wall clock",
+      "poster": "Poster",
+      "framed_art": "Framed art",
+      "string_lights": "String lights",
+      "hanging_planter": "Hanging planter",
+      "rug": "Rug",
+      "floor_plant": "Large plant",
+      "floor_lamp": "Floor lamp",
+      "bean_bag": "Bean bag",
+      "welcome_pennant": "Welcome pennant",
+      "rank_nameplate": "Agent nameplate"
+    },
+    "stage": {
+      "canvas_label": "3D office. Use the Quick travel menu to open areas with the keyboard.",
+      "move_label": "Move",
+      "move": {
+        "forward": "Walk forward",
+        "left": "Step left",
+        "right": "Step right",
+        "back": "Step back"
+      }
+    },
+    "travel": {
+      "use_label": "Use something at my desk",
+      "go_label": "Go to",
+      "spots": {
+        "myDesk": "My desk",
+        "colleagues": "Shared workspace",
+        "lounge": "Lounge and pantry",
+        "meetingRoom": "Meeting room",
+        "brandWall": "Brand wall"
+      }
+    },
+    "dock": {
+      "label": "Office quick actions"
+    },
+    "map": {
+      "label": "Office map",
+      "go_to": "Go to {area}"
+    },
+    "guide": {
+      "title": "Welcome to your office",
+      "subtitle": "Walk around and use things as you would in a real office.",
+      "close": "Close the guide",
+      "start": "Start exploring",
+      "walk": "Walk",
+      "look": "Look around",
+      "click_floor": "Click the floor to walk there",
+      "use": "Use what you are looking at, or click its label",
+      "brisk": "Hold to walk faster",
+      "touch_walk": "Hold an arrow button to walk",
+      "touch_look": "Swipe the screen to look around",
+      "touch_use": "Tap the floor to walk there, tap a label to use it",
+      "key_drag": "Drag",
+      "key_click": "Click",
+      "key_arrows": "Arrows",
+      "key_swipe": "Swipe",
+      "key_tap": "Tap"
     }
   }
 }

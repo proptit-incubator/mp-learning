@@ -2,7 +2,7 @@ import type { TNewPracticeCall, TNewPracticeScenario, TPracticeCall, TPracticeSc
 import { and, asc, avg, count, desc, eq, inArray, isNotNull, isNull, lt } from 'drizzle-orm';
 
 import * as schema from '@db/schema';
-import { db } from '@db/drizzle';
+import { db, type DbOrTxClient } from '@db/drizzle';
 
 const learnerScenarioColumns = {
   id: schema.practiceScenario.id,
@@ -218,10 +218,15 @@ export async function listPracticeCallsByIds(
 
 export async function updatePracticeCall(
   callId: string,
-  data: Partial<TNewPracticeCall>
+  data: Partial<TNewPracticeCall>,
+  dbClient: DbOrTxClient = db
 ): Promise<TPracticeCall | null> {
   try {
-    const [call] = await db.update(schema.practiceCall).set(data).where(eq(schema.practiceCall.id, callId)).returning();
+    const [call] = await dbClient
+      .update(schema.practiceCall)
+      .set(data)
+      .where(eq(schema.practiceCall.id, callId))
+      .returning();
 
     return call ?? null;
   } catch (error) {

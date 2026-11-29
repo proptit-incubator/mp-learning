@@ -23,3 +23,6 @@ export * from './employee-access';
 export * from './skill-level';
 export * from './skill-readiness';
 export * from './practice-grade';
+export * from './office-level';
+export * from './office-workspace';
+export * from './office-rewards';

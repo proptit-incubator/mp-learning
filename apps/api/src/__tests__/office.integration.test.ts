@@ -1,0 +1,576 @@
+import { randomUUID } from 'node:crypto';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
+
+const testDatabaseUrl = process.env.EMPLOYEE_TEST_DATABASE_URL;
+const integration = testDatabaseUrl ? describe : describe.skip;
+const enqueueOfficeEventProcessing = vi.fn(async () => 'test-job');
+
+vi.mock('@cio/jobs', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@cio/jobs')>()),
+  enqueueOfficeEventProcessing
+}));
+
+integration('MP Office on an isolated PostgreSQL database', () => {
+  let database: typeof import('@cio/db/drizzle');
+  let officeQueries: typeof import('@cio/db/queries/office');
+  let lessonService: typeof import('@cio/core/services/lesson/lesson');
+  let events: typeof import('@cio/core/services/office/events');
+  let rewards: typeof import('@cio/core/services/office/rewards');
+  let settings: typeof import('@api/services/office/settings');
+  let overview: typeof import('@api/services/office/overview');
+  let shop: typeof import('@api/services/office/shop');
+  let workspace: typeof import('@api/services/office/workspace');
+  let rules: typeof import('@cio/utils/functions/office-rewards');
+
+  const organizationId = randomUUID();
+  const groupId = randomUUID();
+  const courseId = randomUUID();
+  const scenarioIds = { medium: randomUUID(), hard: randomUUID() };
+  let lessonOrder = 0;
+
+  async function addPerson(label: string): Promise<string> {
+    const id = randomUUID();
+    const email = `${label}-${id}@example.com`;
+    await database.db.insert(database.user).values({ id, email, name: label, emailVerified: true });
+    await database.db
+      .insert(database.profile)
+      .values({ id, fullname: label, username: id, email, isEmailVerified: true });
+    await database.db
+      .insert(database.organizationmember)
+      .values({ organizationId, profileId: id, email, roleId: 3, verified: true });
+
+    return id;
+  }
+
+  async function addLesson(): Promise<string> {
+    lessonOrder += 1;
+    const [lesson] = await database.db
+      .insert(database.lesson)
+      .values({ courseId, title: `Lesson ${lessonOrder}`, order: lessonOrder, slug: `lesson-${randomUUID()}` })
+      .returning({ id: database.lesson.id });
+
+    return lesson.id;
+  }
+
+  async function completeLessons(profileId: string, count: number): Promise<string[]> {
+    const lessonIds: string[] = [];
+    for (let index = 0; index < count; index += 1) {
+      const lessonId = await addLesson();
+      await lessonService.upsertLessonCompletionService(lessonId, profileId, true);
+      lessonIds.push(lessonId);
+    }
+
+    return lessonIds;
+  }
+
+  async function addGradedCall(
+    profileId: string,
+    difficulty: keyof typeof scenarioIds,
+    grade: { score: number | null; passed: boolean | null }
+  ): Promise<string> {
+    const [call] = await database.db
+      .insert(database.practiceCall)
+      .values({
+        organizationId,
+        scenarioId: scenarioIds[difficulty],
+        profileId,
+        status: 'ENDED',
+        score: grade.score,
+        passed: grade.passed,
+        endedAt: new Date().toISOString()
+      })
+      .returning({ id: database.practiceCall.id });
+
+    return call.id;
+  }
+
+  async function recordPracticeGrade(
+    profileId: string,
+    callId: string,
+    difficulty: 'MEDIUM' | 'HARD',
+    passed: boolean
+  ) {
+    return database.db.transaction((transaction) =>
+      events.recordOfficePracticeGraded(
+        {
+          organizationId,
+          profileId,
+          callId,
+          scenarioId: scenarioIds[difficulty === 'HARD' ? 'hard' : 'medium'],
+          difficulty,
+          passed
+        },
+        transaction
+      )
+    );
+  }
+
+  async function pendingEventIds(profileId: string): Promise<string[]> {
+    const rows = await database.db
+      .select({ id: database.officeEventOutbox.id })
+      .from(database.officeEventOutbox)
+      .where(
+        database.and(
+          database.eq(database.officeEventOutbox.profileId, profileId),
+          database.eq(database.officeEventOutbox.status, 'PENDING')
+        )
+      );
+
+    return rows.map((row) => row.id);
+  }
+
+  async function settlePending(profileId: string) {
+    const outcomes = [];
+    for (const eventId of await pendingEventIds(profileId)) {
+      outcomes.push(await rewards.processOfficeEvent(eventId));
+    }
+
+    return outcomes;
+  }
+
+  async function profileOf(profileId: string) {
+    return officeQueries.getOfficeProfile(organizationId, profileId);
+  }
+
+  async function expectLedgersMatchProfile(profileId: string) {
+    const profile = await profileOf(profileId);
+    const sums = await officeQueries.sumOfficeLedgers(organizationId, profileId);
+
+    expect(sums).toEqual({ totalXp: profile?.totalXp ?? 0, coinBalance: profile?.coinBalance ?? 0 });
+  }
+
+  beforeAll(async () => {
+    const pathname = new URL(testDatabaseUrl!).pathname;
+    if (!pathname.endsWith('_test')) throw new Error('MP Office integration tests require a database ending in _test');
+
+    process.env.DATABASE_URL = testDatabaseUrl;
+    process.env.PGBOUNCER_DATABASE_URL = '';
+    database = await import('@cio/db/drizzle');
+    officeQueries = await import('@cio/db/queries/office');
+    lessonService = await import('@cio/core/services/lesson/lesson');
+    events = await import('@cio/core/services/office/events');
+    rewards = await import('@cio/core/services/office/rewards');
+    settings = await import('@api/services/office/settings');
+    overview = await import('@api/services/office/overview');
+    shop = await import('@api/services/office/shop');
+    workspace = await import('@api/services/office/workspace');
+    rules = await import('@cio/utils/functions/office-rewards');
+
+    await database.db
+      .insert(database.role)
+      .values([
+        { id: 1, type: 'ADMIN' },
+        { id: 2, type: 'TUTOR' },
+        { id: 3, type: 'STUDENT' }
+      ])
+      .onConflictDoNothing();
+    await database.db.insert(database.organization).values({ id: organizationId, name: 'Office integration' });
+    await database.db.insert(database.group).values({ id: groupId, name: 'Office group', organizationId });
+    await database.db
+      .insert(database.course)
+      .values({ id: courseId, title: 'Office course', description: 'Integration', groupId });
+    await database.db.insert(database.practiceScenario).values([
+      {
+        id: scenarioIds.medium,
+        organizationId,
+        title: 'Medium scenario',
+        difficulty: 'MEDIUM',
+        customerName: 'An',
+        persona: 'Calm'
+      },
+      {
+        id: scenarioIds.hard,
+        organizationId,
+        title: 'Hard scenario',
+        difficulty: 'HARD',
+        customerName: 'Binh',
+        persona: 'Upset'
+      }
+    ]);
+  }, 30000);
+
+  it('is off by default and rewards nothing until an admin turns it on', async () => {
+    const learner = await addPerson('before-enable');
+
+    expect(await settings.getOfficeSettings(organizationId)).toEqual({ enabled: false, enabledAt: null });
+
+    const [lessonId] = await completeLessons(learner, 1);
+    const [completion] = await database.db
+      .select()
+      .from(database.lessonCompletion)
+      .where(database.eq(database.lessonCompletion.lessonId, lessonId));
+
+    expect(completion.isComplete).toBe(true);
+    expect(await pendingEventIds(learner)).toEqual([]);
+    await expect(overview.getOfficeOverview(organizationId, learner)).rejects.toMatchObject({
+      code: 'OFFICE_DISABLED'
+    });
+    await expect(
+      shop.purchaseOfficeItem(organizationId, learner, { itemKey: 'pen-cup', idempotencyKey: randomUUID() })
+    ).rejects.toMatchObject({ code: 'OFFICE_DISABLED' });
+  });
+
+  it('seeds the catalogue once when switched on', async () => {
+    const enabled = await settings.updateOfficeSettings(organizationId, { enabled: true });
+    const again = await settings.updateOfficeSettings(organizationId, { enabled: true });
+    const items = await officeQueries.listPublishedOfficeItems(organizationId);
+
+    expect(enabled.enabled).toBe(true);
+    expect(again.enabledAt).toBe(enabled.enabledAt);
+    expect(items.length).toBeGreaterThanOrEqual(12);
+    expect(new Set(items.map((item) => item.key)).size).toBe(items.length);
+  });
+
+  it('does not backfill a lesson first completed before the switch', async () => {
+    const learner = await addPerson('no-backfill');
+    const lessonId = await addLesson();
+    await database.db.insert(database.lessonCompletion).values({
+      lessonId,
+      profileId: learner,
+      isComplete: false,
+      createdAt: '2020-01-01T00:00:00.000Z'
+    });
+
+    await lessonService.upsertLessonCompletionService(lessonId, learner, true);
+    const outcomes = await settlePending(learner);
+
+    expect(outcomes).toEqual([{ status: 'SKIPPED', reason: 'BEFORE_ENABLED' }]);
+    expect(await profileOf(learner)).toBeNull();
+  });
+
+  it('pays one lesson exactly once through the outbox', async () => {
+    const learner = await addPerson('lesson');
+    const [lessonId] = await completeLessons(learner, 1);
+
+    expect(enqueueOfficeEventProcessing).toHaveBeenCalled();
+    expect(await pendingEventIds(learner)).toHaveLength(1);
+
+    const [outcome] = await settlePending(learner);
+
+    expect(outcome).toEqual({
+      status: 'PROCESSED',
+      result: { xp: 20, coin: 10, levelsReached: [], grantedItemKeys: [] }
+    });
+    expect(await profileOf(learner)).toMatchObject({ totalXp: 20, level: 1, coinBalance: 10 });
+
+    await lessonService.upsertLessonCompletionService(lessonId, learner, false);
+    await lessonService.upsertLessonCompletionService(lessonId, learner, true);
+
+    expect(await pendingEventIds(learner)).toEqual([]);
+    expect(await profileOf(learner)).toMatchObject({ totalXp: 20, coinBalance: 10 });
+    await expectLedgersMatchProfile(learner);
+  });
+
+  it('pays nothing extra when the same event is delivered again', async () => {
+    const learner = await addPerson('retry');
+    await completeLessons(learner, 1);
+    const [eventId] = await pendingEventIds(learner);
+
+    const [first, second] = await Promise.all([
+      rewards.processOfficeEvent(eventId),
+      rewards.processOfficeEvent(eventId)
+    ]);
+    const statuses = [first.status, second.status].sort();
+
+    expect(statuses).toEqual(['NOT_CLAIMED', 'PROCESSED']);
+
+    await database.db
+      .update(database.officeEventOutbox)
+      .set({ status: 'PENDING' })
+      .where(database.eq(database.officeEventOutbox.id, eventId));
+    const replay = await rewards.processOfficeEvent(eventId);
+
+    expect(replay).toEqual({
+      status: 'PROCESSED',
+      result: { xp: 0, coin: 0, levelsReached: [], grantedItemKeys: [] }
+    });
+    expect(await profileOf(learner)).toMatchObject({ totalXp: 20, coinBalance: 10 });
+    await expectLedgersMatchProfile(learner);
+  });
+
+  it('keeps a failed event pending for a retry, then parks it as FAILED', async () => {
+    const learner = await addPerson('failure');
+    await completeLessons(learner, 1);
+    const [eventId] = await pendingEventIds(learner);
+    const brokenRules = { ...rules.OFFICE_DEFAULT_REWARD_RULES, version: Number.NaN };
+
+    const failed = await rewards.processOfficeEvent(eventId, brokenRules);
+
+    expect(failed.status).toBe('FAILED');
+    expect(await pendingEventIds(learner)).toEqual([eventId]);
+    expect(await profileOf(learner)).toBeNull();
+
+    const recovered = await rewards.processOfficeEvent(eventId);
+
+    expect(recovered.status).toBe('PROCESSED');
+    expect(await profileOf(learner)).toMatchObject({ totalXp: 20, coinBalance: 10 });
+
+    const parked = await addPerson('parked');
+    await completeLessons(parked, 1);
+    const [parkedEventId] = await pendingEventIds(parked);
+    for (let attempt = 0; attempt < rewards.OFFICE_EVENT_MAX_ATTEMPTS; attempt += 1) {
+      await rewards.processOfficeEvent(parkedEventId, brokenRules);
+    }
+    const [parkedEvent] = await database.db
+      .select()
+      .from(database.officeEventOutbox)
+      .where(database.eq(database.officeEventOutbox.id, parkedEventId));
+
+    expect(parkedEvent).toMatchObject({ status: 'FAILED', attempts: rewards.OFFICE_EVENT_MAX_ATTEMPTS });
+  });
+
+  it('levels up once at the threshold with the level Coin and the level item', async () => {
+    const learner = await addPerson('level-up');
+    await completeLessons(learner, 5);
+    const outcomes = await settlePending(learner);
+    const last = outcomes.at(-1);
+    const state = await overview.getOfficeOverview(organizationId, learner);
+
+    expect(last).toEqual({
+      status: 'PROCESSED',
+      result: { xp: 20, coin: 110, levelsReached: [2], grantedItemKeys: ['welcome-pennant'] }
+    });
+    expect(state.profile).toMatchObject({
+      level: 2,
+      totalXp: 100,
+      xpIntoLevel: 0,
+      xpForNextLevel: 240,
+      coinBalance: 150,
+      rankKey: 'ROOKIE',
+      uncelebratedLevel: 2
+    });
+    expect(state.inventory.map((item) => item.key)).toEqual(['welcome-pennant']);
+    expect(state.indicators).toMatchObject({ newItems: 1, unplacedItems: 1 });
+
+    const acknowledged = await overview.acknowledgeOfficeLevelUp(organizationId, learner);
+
+    expect(acknowledged.uncelebratedLevel).toBeNull();
+    await expectLedgersMatchProfile(learner);
+  });
+
+  it('pays every level crossed by one large award without skipping or repeating', async () => {
+    const learner = await addPerson('multi-level');
+    await completeLessons(learner, 1);
+    const [eventId] = await pendingEventIds(learner);
+    const generousRules = {
+      ...rules.OFFICE_DEFAULT_REWARD_RULES,
+      xp: { ...rules.OFFICE_DEFAULT_REWARD_RULES.xp, LESSON_COMPLETED: 730 }
+    };
+
+    const outcome = await rewards.processOfficeEvent(eventId, generousRules);
+
+    expect(outcome).toEqual({
+      status: 'PROCESSED',
+      result: { xp: 730, coin: 365 + 100 + 150 + 200, levelsReached: [2, 3, 4], grantedItemKeys: ['welcome-pennant'] }
+    });
+    expect(await profileOf(learner)).toMatchObject({ totalXp: 730, level: 4, coinBalance: 815 });
+    await expectLedgersMatchProfile(learner);
+  });
+
+  it('pays no pass bonus before a practice call has a grade', async () => {
+    const learner = await addPerson('ungraded');
+    const callId = await addGradedCall(learner, 'hard', { score: null, passed: null });
+    await recordPracticeGrade(learner, callId, 'HARD', true);
+
+    expect(await settlePending(learner)).toEqual([{ status: 'SKIPPED', reason: 'SOURCE_NOT_GRADED' }]);
+    expect(await profileOf(learner)).toBeNull();
+  });
+
+  it('pays a graded call once and ignores a regrade of it', async () => {
+    const learner = await addPerson('practice');
+    const callId = await addGradedCall(learner, 'hard', { score: 55, passed: false });
+
+    expect(await recordPracticeGrade(learner, callId, 'HARD', false)).toBe(true);
+    expect(await settlePending(learner)).toEqual([
+      { status: 'PROCESSED', result: { xp: 40, coin: 20, levelsReached: [], grantedItemKeys: [] } }
+    ]);
+
+    await database.db
+      .update(database.practiceCall)
+      .set({ score: 95, passed: true })
+      .where(database.eq(database.practiceCall.id, callId));
+
+    expect(await recordPracticeGrade(learner, callId, 'HARD', true)).toBe(false);
+    expect(await pendingEventIds(learner)).toEqual([]);
+    expect(await profileOf(learner)).toMatchObject({ totalXp: 40, coinBalance: 20 });
+  });
+
+  it("refuses to reward a call that belongs to someone else's profile", async () => {
+    const owner = await addPerson('call-owner');
+    const intruder = await addPerson('call-intruder');
+    const callId = await addGradedCall(owner, 'medium', { score: 90, passed: true });
+    await recordPracticeGrade(intruder, callId, 'MEDIUM', true);
+
+    expect(await settlePending(intruder)).toEqual([{ status: 'SKIPPED', reason: 'SOURCE_MISMATCH' }]);
+    expect(await profileOf(intruder)).toBeNull();
+  });
+
+  it('stops paying practice calls past the daily cap', async () => {
+    const learner = await addPerson('daily-cap');
+    const cap = rules.OFFICE_DEFAULT_REWARD_RULES.practiceDailyCap;
+    const outcomes = [];
+
+    for (let index = 0; index < cap + 1; index += 1) {
+      const callId = await addGradedCall(learner, 'medium', { score: 80, passed: true });
+      await recordPracticeGrade(learner, callId, 'MEDIUM', true);
+      outcomes.push(...(await settlePending(learner)));
+    }
+
+    expect(outcomes.slice(0, cap).every((outcome) => outcome.status === 'PROCESSED')).toBe(true);
+    expect(outcomes[cap]).toEqual({ status: 'SKIPPED', reason: 'DAILY_CAP' });
+    expect((await profileOf(learner))?.totalXp).toBe(cap * 60);
+    await expectLedgersMatchProfile(learner);
+  });
+
+  it('buys an item in one transaction and replays the same request without charging twice', async () => {
+    const learner = await addPerson('buyer');
+    await completeLessons(learner, 5);
+    await settlePending(learner);
+    const idempotencyKey = randomUUID();
+
+    const first = await shop.purchaseOfficeItem(organizationId, learner, { itemKey: 'pen-cup', idempotencyKey });
+    const replay = await shop.purchaseOfficeItem(organizationId, learner, { itemKey: 'pen-cup', idempotencyKey });
+
+    expect(first).toMatchObject({ itemKey: 'pen-cup', priceCoin: 50, coinBalance: 100, isReplay: false });
+    expect(replay).toMatchObject({ purchaseId: first.purchaseId, coinBalance: 100, isReplay: true });
+    expect((await profileOf(learner))?.coinBalance).toBe(100);
+    await expect(
+      shop.purchaseOfficeItem(organizationId, learner, { itemKey: 'pen-cup', idempotencyKey: randomUUID() })
+    ).rejects.toMatchObject({ code: 'OFFICE_ITEM_OWNED' });
+    expect((await profileOf(learner))?.coinBalance).toBe(100);
+
+    const listing = await shop.listOfficeShop(organizationId, learner);
+
+    expect(listing.find((item) => item.key === 'pen-cup')?.state).toBe('OWNED');
+    expect(listing.find((item) => item.key === 'desk-lamp')).toMatchObject({ state: 'AVAILABLE', coinShort: 20 });
+    expect(listing.find((item) => item.key === 'terrarium')?.state).toBe('LOCKED');
+    expect(listing.find((item) => item.key === 'rank-nameplate')?.state).toBe('REWARD_ONLY');
+    await expectLedgersMatchProfile(learner);
+  });
+
+  it('never lets concurrent purchases overspend the balance', async () => {
+    const learner = await addPerson('racer');
+    await completeLessons(learner, 5);
+    await settlePending(learner);
+
+    const attempts = await Promise.allSettled(
+      ['desk-lamp', 'wall-clock', 'rug', 'poster'].map((itemKey) =>
+        shop.purchaseOfficeItem(organizationId, learner, { itemKey, idempotencyKey: randomUUID() })
+      )
+    );
+    const bought = attempts.filter((attempt) => attempt.status === 'fulfilled');
+    const refused = attempts.filter((attempt) => attempt.status === 'rejected');
+    const profile = await profileOf(learner);
+
+    expect(bought.length).toBeGreaterThanOrEqual(1);
+    expect(refused.length).toBeGreaterThanOrEqual(1);
+    expect(refused.every((attempt) => attempt.reason.code === 'OFFICE_INSUFFICIENT_COINS')).toBe(true);
+    expect(profile!.coinBalance).toBeGreaterThanOrEqual(0);
+    await expectLedgersMatchProfile(learner);
+  });
+
+  it('rolls the whole purchase back when it cannot complete', async () => {
+    const learner = await addPerson('refused');
+    await completeLessons(learner, 1);
+    await settlePending(learner);
+
+    await expect(
+      shop.purchaseOfficeItem(organizationId, learner, { itemKey: 'pen-cup', idempotencyKey: randomUUID() })
+    ).rejects.toMatchObject({ code: 'OFFICE_INSUFFICIENT_COINS' });
+    await expect(
+      shop.purchaseOfficeItem(organizationId, learner, { itemKey: 'terrarium', idempotencyKey: randomUUID() })
+    ).rejects.toMatchObject({ code: 'OFFICE_ITEM_LOCKED' });
+    await expect(
+      shop.purchaseOfficeItem(organizationId, learner, { itemKey: 'welcome-pennant', idempotencyKey: randomUUID() })
+    ).rejects.toMatchObject({ code: 'OFFICE_ITEM_NOT_FOR_SALE' });
+    await expect(
+      shop.purchaseOfficeItem(organizationId, learner, { itemKey: 'no-such-item', idempotencyKey: randomUUID() })
+    ).rejects.toMatchObject({ code: 'OFFICE_ITEM_NOT_FOUND' });
+
+    const state = await overview.getOfficeOverview(organizationId, learner);
+
+    expect(state.profile.coinBalance).toBe(10);
+    expect(state.inventory).toEqual([]);
+    await expectLedgersMatchProfile(learner);
+  });
+
+  it('saves a layout only for owned items, valid cells and the current revision', async () => {
+    const learner = await addPerson('decorator');
+    const neighbour = await addPerson('neighbour');
+    for (const person of [learner, neighbour]) {
+      await completeLessons(person, 5);
+      await settlePending(person);
+      await shop.purchaseOfficeItem(organizationId, person, { itemKey: 'pen-cup', idempotencyKey: randomUUID() });
+    }
+    const mine = (await overview.getOfficeOverview(organizationId, learner)).inventory;
+    const theirs = (await overview.getOfficeOverview(organizationId, neighbour)).inventory;
+    const penCup = mine.find((item) => item.key === 'pen-cup')!;
+    const placement = {
+      inventoryId: penCup.id,
+      zone: 'desk' as const,
+      x: 0,
+      y: 3,
+      rotation: 90 as const,
+      variant: 'teal'
+    };
+    const update = { revision: 0, templateKey: 'starter-desk', placements: [placement] };
+
+    await expect(
+      workspace.saveOfficeLayout(organizationId, learner, {
+        ...update,
+        placements: [{ ...placement, inventoryId: theirs.find((item) => item.key === 'pen-cup')!.id }]
+      })
+    ).rejects.toMatchObject({ code: 'OFFICE_LAYOUT_INVALID' });
+    await expect(
+      workspace.saveOfficeLayout(organizationId, learner, { ...update, placements: [{ ...placement, x: 4, y: 0 }] })
+    ).rejects.toMatchObject({ code: 'OFFICE_LAYOUT_INVALID' });
+
+    const saved = await workspace.saveOfficeLayout(organizationId, learner, update);
+
+    expect(saved.revision).toBe(1);
+    await expect(workspace.saveOfficeLayout(organizationId, learner, update)).rejects.toMatchObject({
+      code: 'OFFICE_LAYOUT_CONFLICT'
+    });
+
+    const reloaded = await overview.getOfficeOverview(organizationId, learner);
+
+    expect(reloaded.workspace).toEqual({
+      revision: 1,
+      layout: { schemaVersion: 1, templateKey: 'starter-desk', placements: [placement] }
+    });
+    expect(reloaded.indicators.unplacedItems).toBe(1);
+  });
+
+  it('remembers Classic mode without changing any balance', async () => {
+    const learner = await addPerson('classic');
+    await completeLessons(learner, 1);
+    await settlePending(learner);
+
+    const updated = await overview.updateOfficePreferences(organizationId, learner, { viewMode: 'classic' });
+
+    expect(updated).toMatchObject({ viewMode: 'classic', totalXp: 20, coinBalance: 10 });
+    expect((await overview.getOfficeOverview(organizationId, learner)).profile.viewMode).toBe('classic');
+  });
+
+  it('keeps balances and inventory when switched off, and stops new rewards', async () => {
+    const learner = await addPerson('switch-off');
+    await completeLessons(learner, 5);
+    await settlePending(learner);
+    await completeLessons(learner, 1);
+
+    await settings.updateOfficeSettings(organizationId, { enabled: false });
+
+    expect(await settlePending(learner)).toEqual([{ status: 'SKIPPED', reason: 'OFFICE_DISABLED' }]);
+
+    await completeLessons(learner, 1);
+
+    expect(await pendingEventIds(learner)).toEqual([]);
+    expect(await profileOf(learner)).toMatchObject({ totalXp: 100, level: 2, coinBalance: 150 });
+    expect(await officeQueries.listOfficeInventory(organizationId, learner)).toHaveLength(1);
+
+    const reenabled = await settings.updateOfficeSettings(organizationId, { enabled: true });
+
+    expect(reenabled.enabled).toBe(true);
+    expect((await overview.getOfficeOverview(organizationId, learner)).profile.coinBalance).toBe(150);
+  });
+});

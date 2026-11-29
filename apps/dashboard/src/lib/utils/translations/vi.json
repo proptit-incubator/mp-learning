@@ -3094,7 +3094,8 @@
     "settings": "Tài khoản",
     "group_learning": "Học tập",
     "practice": "Luyện gọi AI",
-    "skills": "Kỹ năng"
+    "skills": "Kỹ năng",
+    "office": "MP Office"
   },
   "my_learning": {
     "progress": "Đang học",
@@ -5433,6 +5434,241 @@
       "review_hint": "Chọn mức bạn nghe được cho từng kỹ năng. Mức của người chấm được ưu tiên hơn mức AI trong hồ sơ kỹ năng.",
       "reviewed_note": "người chấm xác nhận",
       "better_line": "Có thể nói:"
+    }
+  },
+  "office": {
+    "page_title": "MP Office",
+    "loading": "Đang mở bàn làm việc…",
+    "common": {
+      "cancel": "Hủy",
+      "close": "Đóng",
+      "retry": "Thử lại"
+    },
+    "actions": {
+      "shop": "Cửa hàng",
+      "decorate": "Trang trí",
+      "view_options": "Tùy chọn hiển thị",
+      "quick_travel": "Đi nhanh",
+      "my_desk": "Bàn của tôi",
+      "viewpoint": "Đổi góc nhìn",
+      "help": "Hướng dẫn điều khiển"
+    },
+    "hud": {
+      "level_short": "Cấp",
+      "level_label": "Cấp văn phòng {level}",
+      "xp_progress": "{current} / {total} EXP",
+      "xp_max": "Cấp cao nhất · {total} EXP",
+      "coin": "Coin",
+      "coin_label": "Số dư {amount} Coin"
+    },
+    "ranks": {
+      "rookie": "Tân binh",
+      "agent": "Agent",
+      "agent_silver": "Agent Bạc",
+      "agent_gold": "Agent Vàng",
+      "senior": "Senior",
+      "master": "Master"
+    },
+    "hotspots": {
+      "has_update": "Có nội dung mới",
+      "monitor": "Màn hình",
+      "monitor_hint": "Học tiếp khóa học của bạn",
+      "headset": "Tai nghe",
+      "headset_hint": "Luyện gọi cùng khách hàng AI",
+      "pinboard": "Bảng ghim",
+      "pinboard_hint": "Việc cần làm hôm nay",
+      "bookshelf": "Kệ sách",
+      "bookshelf_hint": "Thư viện đào tạo",
+      "trophy_shelf": "Kệ cúp",
+      "trophy_shelf_hint": "Chứng chỉ của bạn",
+      "buddy": "MP Buddy",
+      "buddy_hint": "Kỹ năng và lộ trình",
+      "drawer": "Ngăn kéo",
+      "drawer_hint": "Kho đồ và trang trí bàn"
+    },
+    "zones": {
+      "desk": "Mặt bàn",
+      "wall": "Tường",
+      "floor": "Sàn"
+    },
+    "rarity": {
+      "common": "Phổ thông",
+      "uncommon": "Đặc sắc",
+      "rare": "Hiếm",
+      "epic": "Cực hiếm",
+      "legendary": "Huyền thoại",
+      "achievement": "Thành tích"
+    },
+    "view": {
+      "quality_label": "Chất lượng đồ họa",
+      "quality": {
+        "low": "Thấp",
+        "medium": "Vừa",
+        "high": "Cao"
+      },
+      "focus_mode": "Chế độ tập trung",
+      "unavailable": "Thiết bị này không hiển thị được cảnh 3D. Bạn vẫn dùng đầy đủ MP Office ở giao diện 2D.",
+      "to_third_person": "Chuyển sang góc nhìn thứ ba",
+      "to_first_person": "Chuyển sang góc nhìn thứ nhất",
+      "switch_to_classic": "LMS 2D",
+      "enter_office": "Vào văn phòng 3D",
+      "first_person": "Góc nhìn 1",
+      "third_person": "Góc nhìn 3",
+      "back_to_office": "Quay lại văn phòng"
+    },
+    "shop": {
+      "title": "MP Shop",
+      "description": "Dùng Coin kiếm được từ việc học để trang trí bàn làm việc.",
+      "filter_label": "Lọc vật phẩm",
+      "filters": {
+        "all": "Tất cả",
+        "desk": "Mặt bàn",
+        "wall": "Tường",
+        "floor": "Sàn",
+        "owned": "Đã có"
+      },
+      "owned": "Đã có",
+      "locked": "Mở ở cấp {level}",
+      "reward_only": "Quà khi đạt cấp {level}",
+      "coin_short": "Thiếu {amount} Coin",
+      "empty_title": "Chưa có vật phẩm",
+      "empty_description": "Thử chọn nhóm khác.",
+      "confirm_title": "Mua vật phẩm này?",
+      "confirm_description": "{name} giá {price} Coin. Sau khi mua bạn còn {remaining} Coin.",
+      "confirm_action": "Mua với {price} Coin",
+      "purchased": "Đã thêm vào kho đồ",
+      "errors": {
+        "load_failed": "Không tải được cửa hàng. Vui lòng thử lại.",
+        "failed": "Không mua được vật phẩm. Vui lòng thử lại.",
+        "insufficient_coins": "Bạn chưa đủ Coin để mua vật phẩm này.",
+        "locked": "Cấp văn phòng của bạn chưa mở vật phẩm này.",
+        "owned": "Bạn đã có vật phẩm này."
+      }
+    },
+    "editor": {
+      "title": "Trang trí bàn",
+      "slots": "{used} / {total} ô",
+      "help_drag": "Chọn món trong kho để đặt lên bàn, rồi kéo trong cảnh để đổi vị trí.",
+      "help_list": "Chọn món trong kho để đặt lên bàn. Bấm vào món đã đặt để xoay hoặc cất đi.",
+      "undo": "Hoàn tác",
+      "redo": "Làm lại",
+      "clear": "Cất hết",
+      "rotate": "Xoay",
+      "recolor": "Đổi màu",
+      "store": "Cất vào kho",
+      "place": "Đặt lên",
+      "placed": "Đang bày",
+      "new": "Mới",
+      "save": "Lưu bố cục",
+      "saved": "Đã lưu bố cục",
+      "empty_title": "Kho đồ còn trống",
+      "empty_description": "Hoàn thành bài học để nhận Coin và mua món đầu tiên.",
+      "errors": {
+        "failed": "Không lưu được bố cục. Vui lòng thử lại.",
+        "conflict": "Bố cục đã được thay đổi ở nơi khác. Đã tải lại bản mới nhất.",
+        "slots_full": "Bạn đã dùng hết số ô trang trí của cấp hiện tại.",
+        "zone_full": "Khu vực này không còn chỗ trống.",
+        "cannot_rotate": "Không đủ chỗ để xoay món này."
+      }
+    },
+    "classic": {
+      "areas_title": "Khu vực",
+      "desk_title": "Bàn của tôi",
+      "desk_description": "Bố cục này dùng chung với văn phòng 3D.",
+      "zone_count": "{count} món",
+      "reserved": "Vị trí của vật dụng cố định"
+    },
+    "level_up": {
+      "title": "Bạn đã lên cấp {level}",
+      "description": "Hạng văn phòng hiện tại: {rank}. Tiếp tục học để mở thêm vật phẩm.",
+      "coin_reward": "+{amount} Coin",
+      "action": "Tiếp tục"
+    },
+    "disabled": {
+      "title": "MP Office chưa được bật",
+      "description": "Quản trị viên chưa bật MP Office. Bạn vẫn học bình thường ở giao diện hiện tại.",
+      "action": "Về trang Tổng quan"
+    },
+    "errors": {
+      "load_title": "Không mở được MP Office",
+      "load_description": "Vui lòng thử lại sau ít phút.",
+      "preference_failed": "Không lưu được lựa chọn hiển thị."
+    },
+    "admin": {
+      "title": "MP Office",
+      "description": "Bàn làm việc ảo nơi nhân viên nhận EXP và Coin từ việc học thật. Khi tắt, mọi số dư, kho đồ và bố cục vẫn được giữ.",
+      "toggle": "Bật MP Office",
+      "enabled_since": "Đang bật từ {date}. Hoạt động học trước thời điểm này không được tính.",
+      "save_failed": "Không lưu được thiết lập MP Office. Vui lòng thử lại."
+    },
+    "items": {
+      "pen_cup": "Ống cắm bút",
+      "succulent": "Chậu sen đá",
+      "book_stack": "Chồng sách",
+      "photo_frame": "Khung ảnh để bàn",
+      "desk_lamp": "Đèn bàn",
+      "mini_speaker": "Loa mini",
+      "desk_globe": "Quả địa cầu",
+      "robot_figure": "Mô hình robot",
+      "terrarium": "Vườn thủy tinh",
+      "wall_clock": "Đồng hồ treo tường",
+      "poster": "Áp phích",
+      "framed_art": "Tranh đóng khung",
+      "string_lights": "Dây đèn trang trí",
+      "hanging_planter": "Kệ cây treo tường",
+      "rug": "Thảm trải sàn",
+      "floor_plant": "Cây cảnh lớn",
+      "floor_lamp": "Đèn cây",
+      "bean_bag": "Ghế lười",
+      "welcome_pennant": "Cờ chào mừng",
+      "rank_nameplate": "Bảng tên Agent"
+    },
+    "stage": {
+      "canvas_label": "Văn phòng 3D. Dùng menu Đi nhanh để mở các khu vực bằng bàn phím.",
+      "move_label": "Di chuyển",
+      "move": {
+        "forward": "Đi tới",
+        "left": "Sang trái",
+        "right": "Sang phải",
+        "back": "Lùi lại"
+      }
+    },
+    "travel": {
+      "use_label": "Dùng vật dụng ở bàn của tôi",
+      "go_label": "Đi tới",
+      "spots": {
+        "myDesk": "Bàn của tôi",
+        "colleagues": "Khu làm việc chung",
+        "lounge": "Lounge và pantry",
+        "meetingRoom": "Phòng họp",
+        "brandWall": "Sảnh thương hiệu"
+      }
+    },
+    "dock": {
+      "label": "Thao tác nhanh trong văn phòng"
+    },
+    "map": {
+      "label": "Bản đồ văn phòng",
+      "go_to": "Đi tới {area}"
+    },
+    "guide": {
+      "title": "Chào mừng đến văn phòng của bạn",
+      "subtitle": "Đi lại và dùng mọi thứ như ở văn phòng thật.",
+      "close": "Đóng hướng dẫn",
+      "start": "Bắt đầu khám phá",
+      "walk": "Đi lại",
+      "look": "Nhìn xung quanh",
+      "click_floor": "Bấm xuống sàn để đi tới đó",
+      "use": "Dùng vật đang nhìn, hoặc bấm vào nhãn của vật",
+      "brisk": "Giữ để đi nhanh hơn",
+      "touch_walk": "Giữ nút mũi tên để đi",
+      "touch_look": "Vuốt màn hình để nhìn quanh",
+      "touch_use": "Chạm sàn để đi tới, chạm nhãn để dùng",
+      "key_drag": "Kéo chuột",
+      "key_click": "Bấm chuột",
+      "key_arrows": "Mũi tên",
+      "key_swipe": "Vuốt",
+      "key_tap": "Chạm"
     }
   }
 }

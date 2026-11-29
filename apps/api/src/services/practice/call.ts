@@ -12,8 +12,8 @@ import {
 } from '@cio/db/queries/practice';
 import { getEmployeeAccess, isInReportingLine } from '@cio/db/queries/organization';
 import { getSkillEmployeeByProfile } from '@cio/db/queries/skills';
-import { PRACTICE_PASS_LEVEL } from '@cio/utils/functions/practice-grade';
-import type { TPracticeCall, TPracticeScenario } from '@cio/db/types';
+import { PRACTICE_PASS_LEVEL, type PracticeDifficulty } from '@cio/utils/functions/practice-grade';
+import type { TNewPracticeCall, TPracticeCall, TPracticeScenario } from '@cio/db/types';
 import type { TPracticeCallReview, TPracticeFeedback } from '@cio/utils/validation/practice';
 import { ROLE } from '@cio/utils/constants';
 import { env } from '@cio/core/config/env';
@@ -21,6 +21,12 @@ import { env } from '@cio/core/config/env';
 import { AppError, ErrorCodes } from '@api/utils/errors';
 import type { VoiceCallModelId } from '@cio/utils/agent-models';
 import { enqueueCompressPracticeRecording } from '@cio/jobs';
+import { db } from '@cio/db/drizzle';
+import {
+  recordOfficeEventSafely,
+  recordOfficePracticeGraded,
+  requestOfficeEventProcessing
+} from '@cio/core/services/office/events';
 import { getPracticeAiSettings } from './ai-settings';
 import { evaluatePracticeCall, isPracticeModelConfigured } from './customer-agent';
 import {
@@ -242,6 +248,37 @@ async function saveRecording(call: TPracticeCall, durationSeconds: number): Prom
   return storePracticeRecording(call, wav);
 }
 
+/**
+ * Saves a call's grade fields. A call that now holds an AI score also records its MP Office learning event in the
+ * same transaction; only the first grade of a call ever records one.
+ */
+async function saveCallGrade(callId: string, data: Partial<TNewPracticeCall>, scenario: TPracticeScenario) {
+  const stored = await db.transaction(async (transaction) => {
+    const call = await updatePracticeCall(callId, data, transaction);
+    if (!call || call.score === null) return { call, isEventRecorded: false };
+
+    const isEventRecorded = await recordOfficeEventSafely(transaction, (savepoint) =>
+      recordOfficePracticeGraded(
+        {
+          organizationId: call.organizationId,
+          profileId: call.profileId,
+          callId: call.id,
+          scenarioId: scenario.id,
+          difficulty: scenario.difficulty as PracticeDifficulty,
+          passed: call.passed === true
+        },
+        savepoint
+      )
+    );
+
+    return { call, isEventRecorded };
+  });
+
+  if (stored.isEventRecorded) void requestOfficeEventProcessing();
+
+  return stored.call;
+}
+
 /** Hangs up the call, saves the final transcript and grades it. Ending an ended call returns it unchanged. */
 export async function endPracticeCall(callId: string, viewer: PracticeViewer) {
   const { call, scenario } = await loadCallWithScenario(callId);
@@ -263,16 +300,20 @@ export async function endPracticeCall(callId: string, viewer: PracticeViewer) {
   const score = feedback?.score ?? null;
   const recordingFields = recordingKey ? { recordingKey, recordingContentType: PRACTICE_RECORDING_CONTENT_TYPE } : {};
 
-  const updated = await updatePracticeCall(callId, {
-    status: 'ENDED',
-    transcript,
-    endedAt: endedAt.toISOString(),
-    durationSeconds,
-    score,
-    passed: feedback?.passed ?? null,
-    feedback,
-    ...recordingFields
-  });
+  const updated = await saveCallGrade(
+    callId,
+    {
+      status: 'ENDED',
+      transcript,
+      endedAt: endedAt.toISOString(),
+      durationSeconds,
+      score,
+      passed: feedback?.passed ?? null,
+      feedback,
+      ...recordingFields
+    },
+    scenario
+  );
 
   if (!updated) {
     throw new AppError('Practice call not found', ErrorCodes.PRACTICE_CALL_NOT_FOUND, 404);
@@ -328,11 +369,11 @@ export async function regradePracticeCall(callId: string, viewer: PracticeViewer
     throw new AppError('Practice call could not be graded', ErrorCodes.PRACTICE_GRADING_FAILED, 502);
   }
 
-  const updated = await updatePracticeCall(callId, {
-    score: feedback.score,
-    passed: feedback.passed ?? null,
-    feedback
-  });
+  const updated = await saveCallGrade(
+    callId,
+    { score: feedback.score, passed: feedback.passed ?? null, feedback },
+    scenario
+  );
   if (!updated) {
     throw new AppError('Practice call not found', ErrorCodes.PRACTICE_CALL_NOT_FOUND, 404);
   }

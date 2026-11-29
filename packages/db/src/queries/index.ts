@@ -22,3 +22,4 @@ export * from './report';
 export * from './webhook';
 export * from './practice';
 export * from './skills';
+export * from './office';
