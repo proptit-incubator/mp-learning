@@ -24,6 +24,7 @@
     OfficeScene,
     OfficeSceneItem,
     OfficeSceneView,
+    OfficeSeatOccupant,
     OfficeSpotKey,
     OfficeViewpoint
   } from '../scene/office-scene';
@@ -33,18 +34,22 @@
     type OfficeHotspot,
     type OfficeHotspotId
   } from '../utils/office-utils';
-  import type { OfficeIndicators, OfficeInventoryItem } from '../utils/types';
+  import type { OfficeColleague, OfficeIndicators, OfficeStageItem } from '../utils/types';
 
   interface Props {
     template: OfficeTemplate;
+    rankKey: string;
     placements: OfficePlacement[];
-    inventory: OfficeInventoryItem[];
+    inventory: OfficeStageItem[];
     indicators: OfficeIndicators | null;
+    /** The colleagues whose bays are on this floor, in seat order. */
+    seats: OfficeColleague[];
     quality: OfficeQuality;
     viewpoint: OfficeViewpoint;
     isEditing: boolean;
     isPaused: boolean;
     isFocusMode: boolean;
+    isMouseLook: boolean;
     selectedId: string | null;
     canPlace: (inventoryId: string, cell: { x: number; y: number }) => boolean;
     onMove: (inventoryId: string, cell: { x: number; y: number }) => void;
@@ -52,19 +57,23 @@
     onHotspot: (hotspot: OfficeHotspot) => void;
     onPose: (x: number, z: number, heading: number) => void;
     onAreaChange: (area: OfficeSpotKey) => void;
+    onSlowFrames: () => void;
     onUnavailable: () => void;
   }
 
   let {
     template,
+    rankKey,
     placements,
     inventory,
     indicators,
+    seats,
     quality,
     viewpoint,
     isEditing,
     isPaused,
     isFocusMode,
+    isMouseLook,
     selectedId,
     canPlace,
     onMove,
@@ -72,6 +81,7 @@
     onHotspot,
     onPose,
     onAreaChange,
+    onSlowFrames,
     onUnavailable
   }: Props = $props();
 
@@ -93,6 +103,8 @@
   const HOTSPOT_LABEL_RANGE = 4.6;
   const HOTSPOT_PIN_RANGE = 9;
   const PLACE_HIDE_RANGE = 3.5;
+  const SEAT_LABEL_RANGE = 9;
+  const SEAT_PIN_RANGE = 16;
   const HOTSPOT_EDGE_MARGIN = 64;
   const PLACE_EDGE_MARGIN = 100;
   const TOP_MARGIN = 92;
@@ -103,14 +115,20 @@
   let scene = $state<OfficeScene | null>(null);
   let aimed = $state<{ key: OfficeHotspotId; isInReach: boolean } | null>(null);
   let isFading = $state(false);
+  let visitedSeat = $state<number | null>(null);
+  let isLocked = $state(false);
+  let isLockBroken = $state(false);
+  let aimedSeat = $state<number | null>(null);
 
   const markerElements: Partial<Record<OfficeMarkerId, HTMLElement>> = {};
   const distanceElements: Partial<Record<OfficeMarkerId, HTMLElement>> = {};
   const isMotionReduced =
     typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const sceneItems = $derived(
-    new Map<string, OfficeSceneItem>(
-      inventory.map((item) => [
+  const sceneItems = $derived(toSceneItems(inventory));
+
+  function toSceneItems(items: OfficeStageItem[]): Map<string, OfficeSceneItem> {
+    return new Map(
+      items.map((item) => [
         item.id,
         {
           assetKey: item.assetKey,
@@ -119,22 +137,49 @@
           variants: item.variants
         }
       ])
+    );
+  }
+
+  const seatOccupants = $derived(
+    seats.map(
+      (colleague, seat): OfficeSeatOccupant => ({
+        seat,
+        rankKey: colleague.rankKey,
+        lookSeed: [...colleague.profileId].reduce((sum, character) => sum + character.charCodeAt(0), 0),
+        placements: colleague.layout.placements,
+        items: toSceneItems(colleague.items)
+      })
     )
   );
 
-  /** Takes the person to an area: instantly behind a short fade, so walls never fly through the camera. */
-  export function travel(spot: OfficeSpotKey) {
-    if (isMotionReduced || !scene) {
-      scene?.teleport(spot);
+  function initialOf(fullname: string): string {
+    return fullname.trim().split(/\s+/).at(-1)?.charAt(0).toUpperCase() ?? '?';
+  }
+
+  /** Moves the person instantly behind a short fade, so walls never fly through the camera. */
+  function jump(move: (target: OfficeScene) => void) {
+    if (!scene) return;
+    if (isMotionReduced) {
+      move(scene);
 
       return;
     }
 
     isFading = true;
     setTimeout(() => {
-      scene?.teleport(spot);
+      if (scene) move(scene);
       isFading = false;
     }, FADE_MS);
+  }
+
+  export function travel(spot: OfficeSpotKey) {
+    jump((target) => target.teleport(spot));
+  }
+
+  /** Takes the person to stand in front of the bay at a seat of this floor. */
+  export function visitSeat(seat: number) {
+    visitedSeat = seat;
+    jump((target) => target.teleportToBay(seat));
   }
 
   function handleView(view: OfficeSceneView) {
@@ -144,9 +189,10 @@
       if (!element) continue;
 
       const isPlace = marker.id.startsWith('place:');
+      const isSeat = marker.id.startsWith('seat:');
       const hideRange = marker.id === 'place:myDesk' ? HOTSPOT_PIN_RANGE : PLACE_HIDE_RANGE;
-      const isShown =
-        marker.isOnScreen && (isPlace ? marker.distance > hideRange : marker.distance <= HOTSPOT_PIN_RANGE);
+      const pinRange = isSeat ? SEAT_PIN_RANGE : HOTSPOT_PIN_RANGE;
+      const isShown = marker.isOnScreen && (isPlace ? marker.distance > hideRange : marker.distance <= pinRange);
       element.style.display = isShown ? '' : 'none';
       if (!isShown) continue;
 
@@ -155,7 +201,8 @@
       const y = Math.max(marker.y, TOP_MARGIN);
       element.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
       if (isPlace) distanceElements[marker.id]!.textContent = `${Math.round(marker.distance)} m`;
-      else element.dataset.range = marker.distance <= HOTSPOT_LABEL_RANGE ? 'near' : 'far';
+      else
+        element.dataset.range = marker.distance <= (isSeat ? SEAT_LABEL_RANGE : HOTSPOT_LABEL_RANGE) ? 'near' : 'far';
     }
 
     onPose(view.player.x, view.player.z, view.player.heading);
@@ -188,6 +235,7 @@
           canvas,
           container,
           template,
+          rankKey,
           quality,
           isMotionReduced,
           callbacks: {
@@ -198,6 +246,13 @@
             canPlace: (inventoryId, cell) => canPlace(inventoryId, cell),
             onView: handleView,
             onAreaChange: (area) => onAreaChange(area),
+            onSlowFrames: () => onSlowFrames(),
+            onLockChange: (next) => (isLocked = next),
+            onLockUnsupported: () => (isLockBroken = true),
+            onSeatAim: (seat) => (aimedSeat = seat),
+            onSeatUse: (seat) => {
+              if (seats[seat]) visitSeat(seat);
+            },
             onContextLost: () => onUnavailable()
           }
         });
@@ -219,6 +274,10 @@
   });
 
   $effect(() => {
+    scene?.setSeats(seatOccupants);
+  });
+
+  $effect(() => {
     scene?.setEditMode(isEditing);
   });
 
@@ -235,6 +294,10 @@
   });
 
   $effect(() => {
+    scene?.setMouseLook(isMouseLook);
+  });
+
+  $effect(() => {
     scene?.setQuality(quality, isMotionReduced || isFocusMode);
   });
 </script>
@@ -246,6 +309,7 @@
   data-ready={scene ? 'true' : 'false'}
   data-viewpoint={viewpoint}
   data-aimed={aimed?.isInReach ? aimed.key : ''}
+  data-visited-seat={visitedSeat ?? ''}
 >
   <canvas bind:this={canvas} class="block h-full w-full touch-none" aria-label={$t('office.stage.canvas_label')}
   ></canvas>
@@ -261,6 +325,28 @@
 
   {#if scene && !isEditing}
     <div class="office-markers" class:is-quiet={isFocusMode}>
+      {#each seats as colleague, seat (colleague.profileId)}
+        <div class="office-marker" style="display: none;" use:track={{ id: `seat:${seat}`, registry: markerElements }}>
+          <button
+            type="button"
+            class="office-marker-chip"
+            class:is-aimed={aimedSeat === seat}
+            data-testid="office-seat-{seat}"
+            data-profile={colleague.profileId}
+            onclick={() => visitSeat(seat)}
+          >
+            <span class="office-marker-pin is-person" aria-hidden="true">{initialOf(colleague.fullname)}</span>
+            <span class="office-marker-text">
+              <span class="office-marker-label">{colleague.fullname}</span>
+              <span class="office-marker-hint">
+                {$t('office.people.level', { level: colleague.level })} ·
+                {$t(`office.ranks.${colleague.rankKey.toLowerCase()}`)} · {$t('office.people.visit')}
+              </span>
+            </span>
+          </button>
+        </div>
+      {/each}
+
       {#each OFFICE_HOTSPOTS as hotspot (hotspot.key)}
         {@const Icon = HOTSPOT_ICONS[hotspot.key]}
         {@const isAimed = aimed?.key === hotspot.key}
@@ -309,7 +395,20 @@
     </div>
 
     {#if viewpoint === 'first'}
-      <span class="office-crosshair" class:is-active={aimed?.isInReach} aria-hidden="true"></span>
+      <span
+        class="office-crosshair"
+        class:is-active={aimed !== null || aimedSeat !== null}
+        class:is-locked={isLocked}
+        aria-hidden="true"
+      ></span>
+    {/if}
+
+    {#if isLockBroken && isMouseLook && !isFocusMode}
+      <p class="office-lock-hint" data-testid="office-lock-broken">{$t('office.stage.lock_unsupported')}</p>
+    {:else if isMouseLook && !isFocusMode}
+      <p class="office-lock-hint" data-locked={isLocked}>
+        {$t(isLocked ? 'office.stage.unlock_hint' : 'office.stage.lock_hint')}
+      </p>
     {/if}
 
     <div class="office-dpad" role="group" aria-label={$t('office.stage.move_label')}>
@@ -420,6 +519,12 @@
     background: linear-gradient(140deg, #1859f1, #22a8e6);
   }
 
+  .office-marker-pin.is-person {
+    background: linear-gradient(140deg, #f59e0b, #ef6c4d);
+    font-size: 0.8rem;
+    font-weight: 700;
+  }
+
   .office-marker-dot {
     position: absolute;
     top: -1px;
@@ -508,6 +613,32 @@
       background-color 160ms ease;
   }
 
+  .office-crosshair.is-locked {
+    height: 10px;
+    width: 10px;
+    border: 2px solid rgb(255 255 255 / 0.95);
+    background: transparent;
+  }
+
+  .office-lock-hint {
+    position: absolute;
+    top: 4.6rem;
+    left: 50%;
+    transform: translateX(-50%);
+    border-radius: 999px;
+    background: rgb(15 22 48 / 0.6);
+    padding: 0.3rem 0.8rem;
+    font-size: 0.72rem;
+    white-space: nowrap;
+    color: rgb(255 255 255 / 0.9);
+    pointer-events: none;
+    backdrop-filter: blur(6px);
+  }
+
+  .office-lock-hint[data-locked='true'] {
+    opacity: 0.7;
+  }
+
   .office-crosshair.is-active {
     background: #5fe0f5;
     transform: translate(-50%, -50%) scale(1.8);
@@ -556,6 +687,10 @@
   @media (pointer: coarse) {
     .office-dpad {
       display: grid;
+    }
+
+    .office-lock-hint {
+      display: none;
     }
   }
 

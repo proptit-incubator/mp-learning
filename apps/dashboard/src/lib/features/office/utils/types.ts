@@ -3,6 +3,7 @@ import { classroomio, type InferResponseType } from '$lib/utils/services/api';
 export type GetOfficeSettingsRequest = typeof classroomio.office.settings.$get;
 export type UpdateOfficeSettingsRequest = typeof classroomio.office.settings.$put;
 export type GetOfficeOverviewRequest = typeof classroomio.office.overview.$get;
+export type GetOfficeColleaguesRequest = typeof classroomio.office.colleagues.$get;
 export type GetOfficeShopRequest = typeof classroomio.office.shop.$get;
 export type PurchaseOfficeItemRequest = typeof classroomio.office.shop.purchases.$post;
 export type SaveOfficeWorkspaceRequest = typeof classroomio.office.workspace.$put;
@@ -17,6 +18,9 @@ export type OfficeOverview = SuccessData<GetOfficeOverviewRequest>;
 export type OfficeProfile = OfficeOverview['profile'];
 export type OfficeInventoryItem = OfficeOverview['inventory'][number];
 export type OfficeIndicators = OfficeOverview['indicators'];
+export type OfficeColleague = SuccessData<GetOfficeColleaguesRequest>[number];
+/** What the 3D stage needs to draw a placed item, whether it is the person's own or a colleague's. */
+export type OfficeStageItem = Pick<OfficeInventoryItem, 'id' | 'assetKey' | 'zone' | 'footprint' | 'variants'>;
 export type OfficeShopItem = SuccessData<GetOfficeShopRequest>[number];
 export type OfficePurchaseResult = SuccessData<PurchaseOfficeItemRequest>;
 

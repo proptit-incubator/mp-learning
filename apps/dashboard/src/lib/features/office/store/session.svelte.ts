@@ -25,7 +25,9 @@ export class OfficeSession {
     if (!organizationId || organizationId === this.loadedOrganizationId) return;
 
     this.loadedOrganizationId = organizationId;
-    void officeApi.loadOverview();
+    void officeApi.loadOverview().then(() => {
+      if (officeApi.loadState === 'ready') void officeApi.loadColleagues();
+    });
   }
 
   /** Keeps the draft in step with the server unless the person has unsaved edits. Call from an effect. */

@@ -26,11 +26,11 @@ function storedViewMode(): TOfficeViewMode | null {
 }
 
 /**
- * Whether opening the learner home should continue into the 3D office. True at most once per browser session, and
- * only for someone whose saved mode is the 3D office in an organization that has MP Office on.
+ * Whether opening the learner home should continue into the 3D office. True at most once per browser session, in
+ * an organization that has MP Office on, unless the person chose the classic LMS: the 3D office is the default.
  */
 export function shouldLandInOffice(isOfficeEnabled: boolean): boolean {
-  if (!isOfficeEnabled || storedViewMode() !== 'office') return false;
+  if (!isOfficeEnabled || storedViewMode() === 'classic') return false;
 
   try {
     if (sessionStorage.getItem(LANDING_SESSION_KEY)) return false;

@@ -12,11 +12,11 @@ export interface OfficeSpot {
   heading: number;
 }
 
-export const OFFICE_BOUNDS: FloorRect = { minX: -2.4, maxX: 15.6, minZ: -2, maxZ: 10 };
+export const OFFICE_BOUNDS: FloorRect = { minX: -2.4, maxX: 34.8, minZ: -2, maxZ: 10 };
 
 export const OFFICE_SPOTS = {
   myDesk: { x: 0.9, z: 1.5, heading: 0.42 },
-  colleagues: { x: 4.2, z: 4.5, heading: -1.25 },
+  colleagues: { x: 16.2, z: 4, heading: -Math.PI / 2 },
   lounge: { x: 2.4, z: 6, heading: Math.PI },
   meetingRoom: { x: 10.6, z: 1.5, heading: -1.2 },
   brandWall: { x: 7.4, z: 0.6, heading: 0 }
@@ -44,7 +44,7 @@ export const OFFICE_AREAS: Record<OfficeSpotKey, OfficeArea> = {
     sign: [2.2, 2.05, 8.6]
   },
   brandWall: { rects: [{ minX: 2.5, maxX: 11.6, minZ: -2, maxZ: 0.75 }], sign: [7.6, 2.55, -1.9] },
-  colleagues: { rects: [OFFICE_BOUNDS], sign: [6.2, 2.05, 4.4] }
+  colleagues: { rects: [OFFICE_BOUNDS], sign: [25.2, 2.6, 4] }
 };
 
 /** Areas from most to least specific; the open floor comes last because it covers everything else. */
@@ -59,16 +59,61 @@ export function officeAreaAt(x: number, z: number): OfficeSpotKey {
   return match ?? 'colleagues';
 }
 
+export interface OfficeBay {
+  /** Where the bay's own origin sits on the floor. */
+  x: number;
+  z: number;
+  /** Rotation about the vertical axis; 0 puts the desk against the wall at -Z, like the person's own bay. */
+  facing: number;
+}
+
+/**
+ * The colleagues' bays in seat order, the same order for everyone in the organization: pairs facing each other
+ * across the aisle, walking away from the meeting room.
+ */
+export const OFFICE_BAYS: OfficeBay[] = [18, 22.8, 27.6, 32.4].flatMap((x) => [
+  { x, z: 0, facing: 0 },
+  { x, z: 8, facing: Math.PI }
+]);
+
+/** A point given in a bay's own coordinates, as a point on the office floor. */
+export function bayPoint(bay: OfficeBay, x: number, z: number): { x: number; z: number } {
+  const cos = Math.cos(bay.facing);
+  const sin = Math.sin(bay.facing);
+
+  return { x: bay.x + x * cos + z * sin, z: bay.z - x * sin + z * cos };
+}
+
+/** A floor rectangle given in a bay's own coordinates, as a rectangle on the office floor. */
+export function bayRect(bay: OfficeBay, rect: FloorRect): FloorRect {
+  const first = bayPoint(bay, rect.minX, rect.minZ);
+  const second = bayPoint(bay, rect.maxX, rect.maxZ);
+
+  return {
+    minX: Math.min(first.x, second.x),
+    maxX: Math.max(first.x, second.x),
+    minZ: Math.min(first.z, second.z),
+    maxZ: Math.max(first.z, second.z)
+  };
+}
+
+/** Where a visitor stands to look at a bay's desk. */
+export function bayVisitSpot(bay: OfficeBay): OfficeSpot {
+  return { ...bayPoint(bay, 0.9, 1.5), heading: 0.42 + bay.facing };
+}
+
 /** Furniture footprints drawn on the floor plan, as centre x, centre z, width, depth. */
 export const OFFICE_PLAN_FURNITURE: [number, number, number, number][] = [
   [-0.2, -1.5, 2, 0.8],
-  [6.2, 2.3, 2.9, 1.5],
-  [6.2, 6.4, 2.9, 1.5],
-  [10.3, 6.4, 2.9, 1.5],
   [9.6, 2.3, 1.9, 0.75],
   [13.6, 0.1, 2.6, 1.05],
   [2.2, 9.35, 2.3, 0.9],
-  [6.6, 9.66, 3.2, 0.6]
+  [6.6, 9.66, 3.2, 0.6],
+  ...OFFICE_BAYS.map((bay): [number, number, number, number] => {
+    const desk = bayPoint(bay, -0.2, -1.5);
+
+    return [desk.x, desk.z, 2, 0.8];
+  })
 ];
 
 /** Partitions and glass walls drawn on the floor plan, as x1, z1, x2, z2. */
@@ -76,5 +121,12 @@ export const OFFICE_PLAN_WALLS: [number, number, number, number][] = [
   [2.52, -2, 2.52, 0.5],
   [11.6, -2, 11.6, 0.8],
   [11.6, 1.9, 11.6, 2.2],
-  [11.6, 2.2, 15.6, 2.2]
+  [11.6, 2.2, 15.6, 2.2],
+  [15.6, -2, 15.6, 2.2],
+  ...OFFICE_BAYS.map((bay): [number, number, number, number] => {
+    const from = bayPoint(bay, 2.4, -2);
+    const to = bayPoint(bay, 2.4, 0.5);
+
+    return [from.x, from.z, to.x, to.z];
+  })
 ];

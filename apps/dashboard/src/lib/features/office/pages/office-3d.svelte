@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import CircleQuestionMarkIcon from '@lucide/svelte/icons/circle-question-mark';
   import CompassIcon from '@lucide/svelte/icons/compass';
   import EyeIcon from '@lucide/svelte/icons/eye';
@@ -10,6 +10,7 @@
   import SlidersHorizontalIcon from '@lucide/svelte/icons/sliders-horizontal';
   import StoreIcon from '@lucide/svelte/icons/store';
   import UserIcon from '@lucide/svelte/icons/user';
+  import UsersIcon from '@lucide/svelte/icons/users';
   import * as DropdownMenu from '@cio/ui/base/dropdown-menu';
   import { Spinner } from '@cio/ui/base/spinner';
 
@@ -24,17 +25,20 @@
   import OfficeHud from '../components/office-hud.svelte';
   import OfficeLevelUp from '../components/office-level-up.svelte';
   import OfficeMinimap from '../components/office-minimap.svelte';
+  import OfficePeople from '../components/office-people.svelte';
   import OfficeShop from '../components/office-shop.svelte';
   import OfficeStage from '../components/office-stage.svelte';
-  import { OFFICE_SPOT_KEYS, type OfficeSpotKey } from '../scene/office-plan';
+  import { OFFICE_BAYS, OFFICE_SPOT_KEYS, type OfficeSpotKey } from '../scene/office-plan';
   import type { OfficeQuality, OfficeViewpoint } from '../scene/office-scene';
   import { OfficeSession } from '../store/session.svelte';
   import { OFFICE_HOTSPOTS, hotspotHasIndicator, templateOf, type OfficeHotspot } from '../utils/office-utils';
+  import type { OfficeColleague } from '../utils/types';
   import { OFFICE_2D_PATH, markOfficeLanded, setOfficeTrip } from '../utils/view-mode';
 
   const QUALITY_STORAGE_KEY = 'mp-office-quality';
   const VIEWPOINT_STORAGE_KEY = 'mp-office-viewpoint';
   const GUIDE_STORAGE_KEY = 'mp-office-guide-seen';
+  const MOUSE_LOOK_STORAGE_KEY = 'mp-office-mouse-look';
   const QUALITY_OPTIONS: OfficeQuality[] = ['low', 'medium', 'high'];
 
   const session = new OfficeSession();
@@ -43,15 +47,23 @@
   let stage = $state<OfficeStage | null>(null);
   let minimap = $state<OfficeMinimap | null>(null);
   let isFocusMode = $state(false);
+  let isMouseLook = $state(true);
   let isGuideOpen = $state(false);
   let isTravelOpen = $state(false);
   let quality = $state<OfficeQuality>('medium');
   let viewpoint = $state<OfficeViewpoint>('first');
   let area = $state<OfficeSpotKey | null>(null);
+  let isPeopleOpen = $state(false);
+  let floor = $state(0);
 
   const overview = $derived(session.overview);
   const template = $derived(overview ? templateOf(overview.workspace.layout) : null);
-  const isPaused = $derived(session.isShopOpen || overview?.profile.uncelebratedLevel != null);
+  const isPaused = $derived(
+    session.isShopOpen || isPeopleOpen || isTravelOpen || overview?.profile.uncelebratedLevel != null
+  );
+  const others = $derived(officeApi.colleagues.filter((colleague) => !colleague.isMe));
+  const floorCount = $derived(Math.max(1, Math.ceil(others.length / OFFICE_BAYS.length)));
+  const seats = $derived(others.slice(floor * OFFICE_BAYS.length, (floor + 1) * OFFICE_BAYS.length));
 
   function readStored<TValue extends string>(key: string, allowed: readonly TValue[]): TValue | null {
     try {
@@ -76,6 +88,7 @@
     quality = readStored(QUALITY_STORAGE_KEY, QUALITY_OPTIONS) ?? (isModestDevice ? 'low' : 'medium');
     viewpoint = readStored(VIEWPOINT_STORAGE_KEY, ['first', 'third'] as const) ?? 'first';
     isGuideOpen = readStored(GUIDE_STORAGE_KEY, ['1'] as const) === null;
+    isMouseLook = readStored(MOUSE_LOOK_STORAGE_KEY, ['on', 'off'] as const) !== 'off';
     markOfficeLanded();
     setOfficeTrip(false);
   });
@@ -102,6 +115,11 @@
     store(VIEWPOINT_STORAGE_KEY, viewpoint);
   }
 
+  function setMouseLook(next: boolean) {
+    isMouseLook = next;
+    store(MOUSE_LOOK_STORAGE_KEY, next ? 'on' : 'off');
+  }
+
   function closeGuide() {
     isGuideOpen = false;
     store(GUIDE_STORAGE_KEY, '1');
@@ -116,6 +134,23 @@
     }
 
     session.openEditor();
+  }
+
+  function floorOf(colleague: OfficeColleague): number | null {
+    const index = others.findIndex((other) => other.profileId === colleague.profileId);
+
+    return index < 0 ? null : Math.floor(index / OFFICE_BAYS.length);
+  }
+
+  /** Goes to a colleague's bay, switching to the floor it is on first. */
+  async function visit(colleague: OfficeColleague) {
+    const index = others.findIndex((other) => other.profileId === colleague.profileId);
+    if (index < 0) return;
+
+    isPeopleOpen = false;
+    floor = Math.floor(index / OFFICE_BAYS.length);
+    await tick();
+    stage?.visitSeat(index % OFFICE_BAYS.length);
   }
 
   async function switchToClassic() {
@@ -133,6 +168,7 @@
     KeyM: () => (isTravelOpen = !isTravelOpen),
     KeyB: () => (session.isShopOpen = true),
     KeyT: () => session.openEditor(),
+    KeyP: () => (isPeopleOpen = true),
     KeyV: toggleViewpoint
   };
 
@@ -173,14 +209,17 @@
     <OfficeStage
       bind:this={stage}
       {template}
+      rankKey={overview.profile.rankKey}
       placements={session.placements}
       inventory={overview.inventory}
+      {seats}
       indicators={overview.indicators}
       {quality}
       {viewpoint}
       isEditing={editor.isActive}
       {isPaused}
       {isFocusMode}
+      {isMouseLook}
       selectedId={editor.selectedId}
       canPlace={(inventoryId, cell) => editor.canMove(inventoryId, cell)}
       onMove={(inventoryId, cell) => editor.move(inventoryId, cell)}
@@ -188,6 +227,7 @@
       onHotspot={handleHotspot}
       onPose={(x, z, heading) => minimap?.setPose(x, z, heading)}
       onAreaChange={(next) => (area = next)}
+      onSlowFrames={() => (quality = 'low')}
       onUnavailable={handleUnavailable}
     />
 
@@ -234,6 +274,9 @@
               {/each}
             </DropdownMenu.RadioGroup>
             <DropdownMenu.Separator />
+            <DropdownMenu.CheckboxItem checked={isMouseLook} onCheckedChange={setMouseLook}>
+              {$t('office.view.mouse_look')}
+            </DropdownMenu.CheckboxItem>
             <DropdownMenu.CheckboxItem checked={isFocusMode} onCheckedChange={(checked) => (isFocusMode = checked)}>
               <FocusIcon class="size-4" />
               {$t('office.view.focus_mode')}
@@ -333,6 +376,17 @@
         <button
           type="button"
           class="office-dock-item"
+          data-testid="office-open-people"
+          onclick={() => (isPeopleOpen = true)}
+        >
+          <UsersIcon class="custom size-5" aria-hidden="true" />
+          <span>{$t('office.actions.people')}</span>
+          {@render dockKey('P')}
+        </button>
+
+        <button
+          type="button"
+          class="office-dock-item"
           aria-label={$t(viewpoint === 'first' ? 'office.view.to_third_person' : 'office.view.to_first_person')}
           aria-pressed={viewpoint === 'third'}
           data-testid="office-viewpoint"
@@ -374,6 +428,16 @@
       </div>
     {/if}
 
+    <OfficePeople
+      open={isPeopleOpen}
+      colleagues={officeApi.colleagues}
+      {floor}
+      {floorCount}
+      {floorOf}
+      onOpenChange={(open) => (isPeopleOpen = open)}
+      onFloorChange={(next) => (floor = next)}
+      onVisit={visit}
+    />
     <OfficeShop
       open={session.isShopOpen}
       coinBalance={overview.profile.coinBalance}
@@ -441,7 +505,7 @@
   .office-dock-item {
     position: relative;
     display: flex;
-    min-width: 4.4rem;
+    min-width: 4.2rem;
     flex-direction: column;
     align-items: center;
     gap: 0.25rem;
@@ -514,8 +578,9 @@
 
   @media (max-width: 26rem) {
     .office-dock-item {
-      min-width: 3.9rem;
-      padding-inline: 0.3rem;
+      min-width: 3.4rem;
+      padding-inline: 0.2rem;
+      font-size: 0.62rem;
     }
   }
 

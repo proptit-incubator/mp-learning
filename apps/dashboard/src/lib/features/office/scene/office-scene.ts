@@ -3,6 +3,7 @@ import {
   BufferGeometry,
   CircleGeometry,
   DirectionalLight,
+  Fog,
   Float32BufferAttribute,
   Group,
   HemisphereLight,
@@ -39,7 +40,9 @@ import {
   type OfficeZoneKey
 } from '@cio/utils/functions/office-workspace';
 
+import { bayStyleFor, type BayStyle } from './bay-style';
 import {
+  bayBackdrop,
   bookshelf,
   buddy,
   chair,
@@ -57,17 +60,23 @@ import {
 } from './furniture';
 import { DESK, ROOM, WALL, reservedSlotCentre, zonePointToCell, zoneRectCentre } from './geometry';
 import { buildOfficeItem } from './items';
-import { PALETTE, at, disposeKit } from './kit';
-import { buildOfficeFloor } from './office-floor';
+import { PALETTE, at, bake, clearBaked, disposeKit } from './kit';
+import { OFFICE_SUN, bayPartition, buildOfficeFloor } from './office-floor';
 import {
   OFFICE_AREAS,
+  OFFICE_BAYS,
   OFFICE_BOUNDS,
   OFFICE_SPOTS,
   OFFICE_SPOT_KEYS,
+  bayPoint,
+  bayRect,
+  bayVisitSpot,
   officeAreaAt,
   type FloorRect,
   type OfficeSpotKey
 } from './office-plan';
+import { colleagueLook, seatedPerson } from './people';
+import { OfficePost } from './post';
 import { EYE_HEIGHT, OfficePlayer, headingToward, type OfficePose, type OfficeViewpoint } from './player';
 
 export const OFFICE_HOTSPOT_KEYS = [
@@ -81,7 +90,17 @@ export const OFFICE_HOTSPOT_KEYS = [
 ] as const;
 export type OfficeHotspotKey = (typeof OFFICE_HOTSPOT_KEYS)[number];
 export type OfficeQuality = 'low' | 'medium' | 'high';
-export type OfficeMarkerId = OfficeHotspotKey | `place:${OfficeSpotKey}`;
+export type OfficeMarkerId = OfficeHotspotKey | `place:${OfficeSpotKey}` | `seat:${number}`;
+
+/** Who works in one of the colleagues' bays, with the layout they saved for it. */
+export interface OfficeSeatOccupant {
+  seat: number;
+  /** Any stable number for the person; it picks their appearance. */
+  lookSeed: number;
+  rankKey: string;
+  placements: OfficePlacement[];
+  items: Map<string, OfficeSceneItem>;
+}
 export type { OfficeSpotKey, OfficeViewpoint };
 
 export interface OfficeMarkerView {
@@ -113,6 +132,16 @@ export interface OfficeSceneCallbacks {
   /** Called after every drawn walking frame with fresh marker positions; the object is reused between calls. */
   onView(view: OfficeSceneView): void;
   onAreaChange(area: OfficeSpotKey): void;
+  /** The mouse was captured for game-style looking, or released again. */
+  onLockChange(isLocked: boolean): void;
+  /** The browser said it captured the mouse but the pointer still moves freely, so captured looking cannot work. */
+  onLockUnsupported(): void;
+  /** The colleague's bay the centre of the view points at while the mouse is captured, if any. */
+  onSeatAim(seat: number | null): void;
+  /** The person clicked while aiming at a colleague's bay. */
+  onSeatUse(seat: number): void;
+  /** Several frames in a row took too long at the current quality, as on a machine without a GPU. */
+  onSlowFrames(): void;
   onContextLost(): void;
 }
 
@@ -120,6 +149,8 @@ export interface OfficeSceneOptions {
   canvas: HTMLCanvasElement;
   container: HTMLElement;
   template: OfficeTemplate;
+  /** The signed-in person's rank, which decides how their own bay is furnished. */
+  rankKey: string;
   quality: OfficeQuality;
   isMotionReduced: boolean;
   callbacks: OfficeSceneCallbacks;
@@ -139,10 +170,28 @@ const EDIT_TARGET = new Vector3(0.9, 1.15, 0);
 const EDIT_OFFSET = new Vector3(0.55, 0.62, 0.56).normalize().multiplyScalar(22);
 const INTERACTION_REACH = 3.4;
 const WALK_CLICK_RANGE = 16;
-const APPROACH_Z = 0.05;
+const APPROACH_Z = 0.25;
 const APPROACH_MIN_X = -1.9;
 const APPROACH_MAX_X = 2;
 const HOVER_SCALE = 1.06;
+const SLOW_FRAME_MS = 90;
+const SLOW_FRAMES_BEFORE_FALLBACK = 5;
+const BAY_SIGN: [number, number, number] = [-0.2, 2.3, -1.4];
+const BAY_PARTITION: FloorRect = { minX: 2.42, maxX: 2.62, minZ: -2, maxZ: 0.55 };
+const SEAT_POSE: [[number, number, number], [number, number, number]] = [
+  [DESK.minX + DESK.width / 2, 0, DESK.minZ + DESK.depth + 0.64],
+  [0, 0, 0]
+];
+const MY_SEAT: OfficePose = { x: SEAT_POSE[0][0], z: SEAT_POSE[0][2], heading: 0 };
+const MOUSE_SPIKE_PX = 150;
+const MOUSE_REVERSAL_PX = 45;
+const LOCK_DRIFT_PX = 3;
+const EDGE_ZONE = 0.8;
+const EDGE_LOOK_PX_PER_SECOND = 520;
+const LOCK_SETTLE_EVENTS = 2;
+const SEAT_AIM_X_PX = 110;
+const SEAT_AIM_Y_PX = 80;
+const SEAT_AIM_RANGE = 16;
 const CLICK_SLOP_PX = 6;
 const IDLE_FRAME_MS = 1000 / 30;
 const QUALITY_PIXEL_RATIO: Record<OfficeQuality, number> = { low: 1, medium: 1.5, high: 2 };
@@ -152,7 +201,7 @@ const BAY_OBSTACLES: FloorRect[] = [
   { minX: -2.4, maxX: -1.6, minZ: -2, maxZ: -1.55 },
   { minX: 0.8, maxX: 1.25, minZ: -2, maxZ: -1.2 },
   { minX: 1.55, maxX: 2.05, minZ: -1.65, maxZ: -1.15 },
-  { minX: -0.45, maxX: 0.05, minZ: -0.95, maxZ: -0.45 }
+  { minX: -0.45, maxX: 0.05, minZ: -0.73, maxZ: -0.23 }
 ];
 
 function findTagged<TValue>(object: Object3D | null, tag: string): TValue | null {
@@ -204,11 +253,13 @@ export class OfficeScene {
   private readonly player: OfficePlayer;
   private readonly raycaster = new Raycaster();
   private readonly pointer = new Vector2();
-  private readonly sun = new DirectionalLight('#fff0d8', 2.6);
+  private readonly sun = new DirectionalLight('#ffd3a0', 2.9);
+  private readonly ambient = new HemisphereLight('#e6efff', '#ead9bf', 0.62);
   private readonly hotspots = new Map<OfficeHotspotKey, Group>();
   private readonly placedGroups = new Map<string, Group>();
   private readonly itemLayer = new Group();
   private readonly gridLayer = new Group();
+  private readonly bayOccupants: Group[] = [];
   private readonly footprintMarker: Mesh;
   private readonly floorTarget = new Group();
   private readonly floorPlane = new Plane(new Vector3(0, 1, 0), 0);
@@ -221,6 +272,18 @@ export class OfficeScene {
   private readonly ceiling: Group;
 
   private environment: Texture | null = null;
+  private post: OfficePost | null = null;
+  private slowFrames = 0;
+  private isLowQuality = false;
+  private isMouseLook = true;
+  private aimedSeat: number | null = null;
+  private lockSettle = 0;
+  private lastLockedMove = { x: 0, y: 0 };
+  private lockAnchor: { x: number; y: number } | null = null;
+  private isSoftLook = false;
+  private softLast: { x: number; y: number } | null = null;
+  private readonly edgePush = { x: 0, y: 0 };
+  private didDrawLastFrame = false;
   private items = new Map<string, OfficeSceneItem>();
   private placements: OfficePlacement[] = [];
   private hoveredHotspot: OfficeHotspotKey | null = null;
@@ -253,14 +316,20 @@ export class OfficeScene {
     });
     this.renderer.outputColorSpace = SRGBColorSpace;
     this.renderer.toneMapping = NeutralToneMapping;
-    this.renderer.toneMappingExposure = 1.05;
+    this.renderer.toneMappingExposure = 1;
+    this.scene.fog = new Fog('#f6e8d4', 20, 70);
     this.renderer.shadowMap.type = PCFSoftShadowMap;
-    this.renderer.setClearColor('#dcecf8');
+    this.renderer.shadowMap.autoUpdate = false;
+    this.renderer.setClearColor('#f6e8d4');
 
     const floor = buildOfficeFloor();
     this.ceiling = floor.ceiling;
-    this.player = new OfficePlayer(this.walkCamera, OFFICE_BOUNDS, [...floor.obstacles, ...BAY_OBSTACLES]);
-    this.player.teleport(OFFICE_SPOTS.myDesk);
+    this.player = new OfficePlayer(this.walkCamera, OFFICE_BOUNDS, [
+      ...floor.obstacles,
+      ...BAY_OBSTACLES,
+      ...OFFICE_BAYS.flatMap((bay) => [...BAY_OBSTACLES, BAY_PARTITION].map((rect) => bayRect(bay, rect)))
+    ]);
+    this.player.sit(MY_SEAT);
 
     this.controls = new OrbitControls(this.editCamera, options.canvas);
     this.controls.enabled = false;
@@ -284,8 +353,10 @@ export class OfficeScene {
     this.footprintMarker.renderOrder = 5;
 
     this.buildLights();
-    this.scene.add(floor.model, this.player.avatar);
+    bake(floor.model, (object) => object === floor.ceiling);
+    this.scene.add(floor.model, this.player.avatar, this.player.seatedAvatar);
     this.buildBay();
+    this.buildColleagueBays();
     this.buildGrids();
     this.buildMarkers();
     this.buildFloorTarget();
@@ -302,6 +373,7 @@ export class OfficeScene {
     window.addEventListener('keyup', this.handleKeyUp);
     window.addEventListener('blur', this.handleBlur);
     document.addEventListener('visibilitychange', this.handleVisibility);
+    document.addEventListener('pointerlockchange', this.handleLockChange);
 
     this.resizeObserver = new ResizeObserver(() => this.resize());
     this.resizeObserver.observe(options.container);
@@ -327,6 +399,45 @@ export class OfficeScene {
     }
 
     this.refreshSelectionMarker();
+    this.refreshShadows();
+  }
+
+  /** Puts each given colleague in their bay with the layout they saved; bays left out stay unoccupied. */
+  setSeats(occupants: OfficeSeatOccupant[]): void {
+    this.bayOccupants.forEach((layer, seat) => {
+      const occupant = occupants.find((candidate) => candidate.seat === seat);
+      const furniture = this.bayFurniture(bayStyleFor(occupant?.rankKey ?? 'ROOKIE'));
+      clearBaked(layer);
+      layer.add(...furniture.fixed, ...furniture.usable.map(([, model]) => model));
+      if (occupant) {
+        layer.add(at(seatedPerson(colleagueLook(occupant.lookSeed)), ...SEAT_POSE));
+        for (const placement of occupant.placements) {
+          const item = occupant.items.get(placement.inventoryId);
+          const model = item ? buildOfficeItem(item.assetKey, placement.variant) : null;
+          if (!item || !model) continue;
+
+          this.poseItem(model, placement, item);
+          layer.add(model);
+        }
+      }
+
+      layer.traverse((part) => {
+        part.castShadow = false;
+      });
+      bake(layer);
+    });
+
+    this.invalidate();
+  }
+
+  /** Stands the person in front of a colleague's bay. */
+  teleportToBay(seat: number): void {
+    const bay = OFFICE_BAYS[seat];
+    if (!bay) return;
+
+    this.pendingUse = null;
+    this.hideFloorTarget();
+    this.player.teleport(bayVisitSpot(bay));
     this.invalidate();
   }
 
@@ -336,12 +447,13 @@ export class OfficeScene {
     this.ceiling.visible = !isEditing;
     this.controls.enabled = isEditing;
     this.player.releaseAll();
-    this.player.avatar.visible = !isEditing && this.player.viewpoint === 'third';
+    this.player.setHidden(isEditing);
+    if (isEditing) this.unlock();
     this.pendingUse = null;
     this.hideFloorTarget();
     this.setHover(null, false);
     if (!isEditing) this.select(null);
-    this.invalidate();
+    this.refreshShadows();
   }
 
   select(inventoryId: string | null): void {
@@ -352,15 +464,141 @@ export class OfficeScene {
 
   setViewpoint(viewpoint: OfficeViewpoint): void {
     this.player.setViewpoint(viewpoint);
-    this.player.avatar.visible = !this.isEditing && viewpoint === 'third';
-    this.invalidate();
+    this.refreshShadows();
   }
 
   teleport(spot: OfficeSpotKey): void {
     this.pendingUse = null;
     this.hideFloorTarget();
-    this.player.teleport(OFFICE_SPOTS[spot]);
+    if (spot === 'myDesk') this.player.sit(MY_SEAT);
+    else this.player.teleport(OFFICE_SPOTS[spot]);
+    this.refreshShadows();
+  }
+
+  /** Lets the view follow the mouse without a button held; dragging still works either way. */
+  setMouseLook(isMouseLook: boolean): void {
+    this.isMouseLook = isMouseLook;
+    this.stopFollowingPointer();
+    if (!isMouseLook) this.unlock();
+  }
+
+  /**
+   * Looking for a browser that cannot hold the pointer: the view follows the visible pointer, and keeps turning
+   * while the pointer rests near an edge of the scene, so the person never runs out of room to turn.
+   */
+  private followPointer(event: PointerEvent): void {
+    if (this.softLast) this.player.look(event.clientX - this.softLast.x, event.clientY - this.softLast.y);
+    this.softLast = { x: event.clientX, y: event.clientY };
+    const push = (value: number) =>
+      Math.abs(value) > EDGE_ZONE ? (Math.sign(value) * (Math.abs(value) - EDGE_ZONE)) / (1 - EDGE_ZONE) : 0;
+    this.edgePush.x = push(this.pointer.x);
+    this.edgePush.y = push(-this.pointer.y);
+  }
+
+  private stopFollowingPointer(): void {
+    this.softLast = null;
+    this.edgePush.x = 0;
+    this.edgePush.y = 0;
+  }
+
+  private get isLocked(): boolean {
+    return document.pointerLockElement === this.options.canvas;
+  }
+
+  private lock(): void {
+    const canvas = this.options.canvas as HTMLCanvasElement & {
+      requestPointerLock(options?: { unadjustedMovement: boolean }): Promise<void> | void;
+    };
+    void Promise.resolve(canvas.requestPointerLock({ unadjustedMovement: true }))
+      .catch(() => canvas.requestPointerLock())
+      .catch(() => undefined);
+  }
+
+  private unlock(): void {
+    if (this.isLocked) document.exitPointerLock();
+  }
+
+  private readonly handleLockChange = (): void => {
+    const isLocked = this.isLocked;
+    this.player.isFreeLook = isLocked;
+    this.lockSettle = LOCK_SETTLE_EVENTS;
+    this.lockAnchor = null;
+    if (!isLocked) {
+      this.setAimedSeat(null);
+      if (!this.isFloorTargetPinned) this.hideFloorTarget();
+    }
+
+    this.options.callbacks.onLockChange(isLocked);
     this.invalidate();
+  };
+
+  private setAimedSeat(seat: number | null): void {
+    if (seat === this.aimedSeat) return;
+
+    this.aimedSeat = seat;
+    this.options.callbacks.onSeatAim(seat);
+  }
+
+  /**
+   * Turns the view by a captured mouse movement. Browsers sometimes report one huge movement right after the capture
+   * or when the hidden pointer reaches a screen edge and is re-centred, as a jump against the direction of travel;
+   * those would spin the view, so they are dropped. A truly captured pointer reports a fixed position; if the
+   * position drifts, the browser is not holding the pointer, and the capture is given up before it can run away.
+   */
+  private lookWithLockedMouse(event: PointerEvent): void {
+    this.lockAnchor ??= { x: event.clientX, y: event.clientY };
+    const drift = Math.max(Math.abs(event.clientX - this.lockAnchor.x), Math.abs(event.clientY - this.lockAnchor.y));
+    if (drift > LOCK_DRIFT_PX) {
+      this.isSoftLook = true;
+      this.unlock();
+      this.options.callbacks.onLockUnsupported();
+
+      return;
+    }
+
+    const deltaX = event.movementX;
+    const deltaY = event.movementY;
+    if (this.lockSettle > 0) {
+      this.lockSettle -= 1;
+
+      return;
+    }
+
+    const previous = this.lastLockedMove;
+    const isReversal = (delta: number, before: number) =>
+      Math.abs(delta) > MOUSE_REVERSAL_PX &&
+      Math.sign(delta) === -Math.sign(before) &&
+      Math.abs(delta) > Math.abs(before) * 3;
+    const isSpike = Math.abs(deltaX) > MOUSE_SPIKE_PX || Math.abs(deltaY) > MOUSE_SPIKE_PX;
+    if (isSpike || isReversal(deltaX, previous.x) || isReversal(deltaY, previous.y)) return;
+
+    this.lastLockedMove = { x: deltaX, y: deltaY };
+
+    this.player.look(deltaX, deltaY);
+    this.aimAtCentre();
+  }
+
+  /** Acts on whatever the centre of the view points at: a usable object, a colleague's bay, or a spot to walk to. */
+  private useCentre(): void {
+    this.aimAtCentre();
+    if (this.hoveredHotspot) {
+      this.useHotspot(this.hoveredHotspot);
+
+      return;
+    }
+
+    if (this.aimedSeat !== null) {
+      this.options.callbacks.onSeatUse(this.aimedSeat);
+
+      return;
+    }
+
+    const point = this.floorPointUnderPointer();
+    if (!point) return;
+
+    this.pendingUse = null;
+    this.player.walkTo(point.x, point.z);
+    this.showFloorTarget(point, true);
   }
 
   /** Walks the person up to a bay object and uses it once they stand in front of it. */
@@ -381,11 +619,15 @@ export class OfficeScene {
   /** Stops reacting to movement keys while a dialog or panel has the person's attention. */
   setPaused(isPaused: boolean): void {
     this.isPaused = isPaused;
-    if (isPaused) this.player.releaseAll();
+    if (!isPaused) return;
+
+    this.player.releaseAll();
+    this.unlock();
   }
 
   setQuality(quality: OfficeQuality, isMotionReduced: boolean): void {
     this.isIdleAnimated = !isMotionReduced && quality !== 'low';
+    this.slowFrames = 0;
     this.applyQuality(quality);
     this.resize();
   }
@@ -406,6 +648,8 @@ export class OfficeScene {
     window.removeEventListener('keyup', this.handleKeyUp);
     window.removeEventListener('blur', this.handleBlur);
     document.removeEventListener('visibilitychange', this.handleVisibility);
+    document.removeEventListener('pointerlockchange', this.handleLockChange);
+    this.unlock();
     this.gridLayer.traverse((part) => {
       if (part instanceof LineSegments) {
         part.geometry.dispose();
@@ -422,6 +666,7 @@ export class OfficeScene {
     });
     this.sun.shadow.map?.dispose();
     this.environment?.dispose();
+    this.post?.dispose();
     disposeKit();
     this.renderer.dispose();
   }
@@ -431,29 +676,30 @@ export class OfficeScene {
   }
 
   private buildLights(): void {
-    this.scene.add(new HemisphereLight('#ffffff', '#efe6d6', 1.45));
+    this.scene.add(this.ambient);
 
-    this.sun.position.set(-9, 10, 6.5);
-    this.sun.target.position.set(5, 0, 3.5);
-    this.sun.shadow.camera.left = -12;
-    this.sun.shadow.camera.right = 12;
-    this.sun.shadow.camera.top = 9;
-    this.sun.shadow.camera.bottom = -9;
+    this.sun.position.set(...OFFICE_SUN.from);
+    this.sun.target.position.set(...OFFICE_SUN.to);
+    this.sun.shadow.camera.left = -13;
+    this.sun.shadow.camera.right = 13;
+    this.sun.shadow.camera.top = 13;
+    this.sun.shadow.camera.bottom = -13;
     this.sun.shadow.camera.near = 1;
-    this.sun.shadow.camera.far = 36;
+    this.sun.shadow.camera.far = 60;
     this.sun.shadow.bias = -0.0006;
     this.sun.shadow.normalBias = 0.03;
-    this.sun.shadow.radius = 4;
+    this.sun.shadow.radius = 5;
     this.scene.add(this.sun, this.sun.target);
 
-    const fill = new DirectionalLight('#eef3ff', 0.8);
+    const fill = new DirectionalLight('#e4ecff', 0.35);
     fill.position.set(14, 6, 12);
-    const bounce = new DirectionalLight('#fff6e8', 0.9);
+    const bounce = new DirectionalLight('#ffe9cf', 0.4);
     bounce.position.set(4, 3, -12);
     this.scene.add(fill, bounce);
   }
 
-  private buildBay(): void {
+  /** The furniture every bay starts with, in the bay's own coordinates: fixed pieces and the usable objects. */
+  private bayFurniture(style: BayStyle): { fixed: Object3D[]; usable: [OfficeHotspotKey, Group][] } {
     const template = this.options.template;
     const deskSlot = (slot: string) => reservedSlotCentre(template, 'desk', slot);
     const floorSlot = (slot: string) => reservedSlotCentre(template, 'floor', slot);
@@ -469,28 +715,51 @@ export class OfficeScene {
     const buddySpot = floorSlot('buddy');
     const pinboardSpot = wallSlot('pinboard');
     const trophySpot = wallSlot('trophyShelf');
-    const seatX = DESK.minX + DESK.width / 2;
 
-    this.scene.add(
-      desk(),
-      at(workArea(), [workSpot.x, workSpot.y, workSpot.z]),
-      at(coffeeCup(), [coffeeSpot.x, coffeeSpot.y, coffeeSpot.z]),
-      at(deskCalendar(), [calendarSpot.x, calendarSpot.y, calendarSpot.z], [0, 0.35, 0]),
-      at(streakPlant(), [plantSpot.x, plantSpot.y, plantSpot.z]),
-      at(chairMat(), [seatX, 0, DESK.minZ + DESK.depth + 0.5]),
-      at(chair(), [seatX, 0, DESK.minZ + DESK.depth + 0.42], [0, 0.5, 0])
-    );
+    return {
+      fixed: [
+        bayBackdrop(style),
+        desk(style),
+        at(workArea(), [workSpot.x, workSpot.y, workSpot.z]),
+        at(coffeeCup(), [coffeeSpot.x, coffeeSpot.y, coffeeSpot.z]),
+        at(deskCalendar(), [calendarSpot.x, calendarSpot.y, calendarSpot.z], [0, 0.35, 0]),
+        at(streakPlant(), [plantSpot.x, plantSpot.y, plantSpot.z]),
+        at(chairMat(style), [SEAT_POSE[0][0], 0, SEAT_POSE[0][2] + 0.08]),
+        at(chair(style), ...SEAT_POSE)
+      ],
+      usable: [
+        ['monitor', at(monitor(style.monitorScale), [monitorSpot.x, monitorSpot.y, monitorSpot.z + 0.02])],
+        ['headset', at(headset(), [headsetSpot.x, headsetSpot.y, headsetSpot.z], [0, -0.5, 0])],
+        ['pinboard', at(pinboard(), [pinboardSpot.x, pinboardSpot.y, WALL.surfaceZ])],
+        ['trophyShelf', at(trophyShelf(), [trophySpot.x, trophySpot.y - 0.3, WALL.surfaceZ])],
+        ['bookshelf', at(bookshelf(), [shelfSpot.x, 0, ROOM.minZ + 0.18])],
+        ['drawer', at(drawerCabinet(), [drawerSpot.x + 0.02, 0, drawerSpot.z - 0.04])],
+        ['buddy', at(buddy(), [buddySpot.x, 0, buddySpot.z], [0, -0.55, 0])]
+      ]
+    };
+  }
 
-    this.addHotspot('monitor', at(monitor(), [monitorSpot.x, monitorSpot.y, monitorSpot.z + 0.02]));
-    this.addHotspot('headset', at(headset(), [headsetSpot.x, headsetSpot.y, headsetSpot.z], [0, -0.5, 0]));
-    this.addHotspot('pinboard', at(pinboard(), [pinboardSpot.x, pinboardSpot.y, WALL.surfaceZ]));
-    this.addHotspot('trophyShelf', at(trophyShelf(), [trophySpot.x, trophySpot.y - 0.3, WALL.surfaceZ]));
-    this.addHotspot('bookshelf', at(bookshelf(), [shelfSpot.x, 0, ROOM.minZ + 0.18]));
-    this.addHotspot('drawer', at(drawerCabinet(), [drawerSpot.x + 0.02, 0, drawerSpot.z - 0.04]));
+  private buildBay(): void {
+    const furniture = this.bayFurniture(bayStyleFor(this.options.rankKey));
+    this.scene.add(...furniture.fixed);
+    for (const [key, model] of furniture.usable) this.addHotspot(key, model);
+    this.buddyBody = this.hotspots.get('buddy')?.getObjectByName('buddy-body') ?? null;
+  }
 
-    const buddyModel = at(buddy(), [buddySpot.x, 0, buddySpot.z], [0, -0.55, 0]);
-    this.buddyBody = buddyModel.getObjectByName('buddy-body') ?? null;
-    this.addHotspot('buddy', buddyModel);
+  /** One bay per colleague seat; `setSeats` furnishes each for the rank of whoever works there. */
+  private buildColleagueBays(): void {
+    for (const bay of OFFICE_BAYS) {
+      const occupants = new Group();
+      const shell = at(new Group(), [bay.x, 0, bay.z], [0, bay.facing, 0]);
+      shell.add(bayPartition());
+      shell.traverse((part) => {
+        part.castShadow = false;
+      });
+      this.scene.add(shell);
+      bake(shell);
+      shell.add(occupants);
+      this.bayOccupants.push(occupants);
+    }
   }
 
   private addHotspot(key: OfficeHotspotKey, model: Group): void {
@@ -526,6 +795,11 @@ export class OfficeScene {
     for (const key of OFFICE_SPOT_KEYS) {
       this.markerAnchors.set(`place:${key}`, new Vector3(...OFFICE_AREAS[key].sign));
     }
+
+    OFFICE_BAYS.forEach((bay, index) => {
+      const sign = bayPoint(bay, BAY_SIGN[0], BAY_SIGN[2]);
+      this.markerAnchors.set(`seat:${index}`, new Vector3(sign.x, BAY_SIGN[1], sign.z));
+    });
 
     this.view.markers = [...this.markerAnchors.keys()].map((id) => ({
       id,
@@ -610,6 +884,23 @@ export class OfficeScene {
       marker.distance = Math.hypot(anchor.x - position.x, anchor.z - position.z);
     }
 
+    let aimed: number | null = null;
+    let nearest = SEAT_AIM_X_PX;
+    for (const marker of this.isLocked ? this.view.markers : []) {
+      const offsetX = Math.abs(marker.x - clientWidth / 2);
+      const isAimed =
+        marker.id.startsWith('seat:') &&
+        marker.isOnScreen &&
+        marker.distance <= SEAT_AIM_RANGE &&
+        offsetX < nearest &&
+        Math.abs(marker.y - clientHeight / 2) < SEAT_AIM_Y_PX;
+      if (!isAimed) continue;
+
+      nearest = offsetX;
+      aimed = Number(marker.id.slice('seat:'.length));
+    }
+
+    this.setAimedSeat(aimed);
     this.view.player.x = position.x;
     this.view.player.z = position.z;
     this.view.player.heading = this.player.heading;
@@ -640,7 +931,17 @@ export class OfficeScene {
     }
 
     this.scene.environment = quality === 'low' ? null : this.environment;
-    this.scene.environmentIntensity = 0.45;
+    this.scene.environmentIntensity = 0.5;
+    this.isLowQuality = quality === 'low';
+    this.ambient.intensity = this.isLowQuality ? 1.5 : 0.62;
+    this.sun.intensity = this.isLowQuality ? 1.6 : 2.9;
+    if (this.isLowQuality) {
+      this.post?.dispose();
+      this.post = null;
+    } else {
+      this.post ??= new OfficePost(this.renderer, this.scene, this.walkCamera);
+    }
+
     this.renderer.shadowMap.needsUpdate = true;
     this.invalidate();
   }
@@ -660,6 +961,7 @@ export class OfficeScene {
     this.walkCamera.fov = aspect < 1 ? 78 : 64;
     this.walkCamera.updateProjectionMatrix();
     this.renderer.setSize(clientWidth, clientHeight, false);
+    this.post?.setSize(clientWidth, clientHeight, this.renderer.getPixelRatio());
     this.invalidate();
   }
 
@@ -700,10 +1002,17 @@ export class OfficeScene {
     this.needsRender = true;
   };
 
+  /** Redraws the sun's shadow map once. The office is static, so it is not redrawn while the person only walks. */
+  private refreshShadows(): void {
+    this.renderer.shadowMap.needsUpdate = true;
+    this.invalidate();
+  }
+
   private readonly frame = (now: number): void => {
     if (this.isDisposed) return;
 
     this.frameHandle = requestAnimationFrame(this.frame);
+    this.watchFrameRate(now - (this.lastFrameAt || now));
     const deltaMs = Math.min(now - (this.lastFrameAt || now), 64);
     this.lastFrameAt = now;
 
@@ -719,13 +1028,33 @@ export class OfficeScene {
     if (!this.needsRender) return;
 
     this.needsRender = false;
-    this.renderer.render(this.scene, this.camera);
+    if (this.post && !this.isEditing) this.post.render();
+    else this.renderer.render(this.scene, this.camera);
+    this.didDrawLastFrame = true;
     if (!this.isEditing) this.emitView();
   };
 
+  /** Reports a run of slow frames once, so the page can step the quality down. */
+  private watchFrameRate(sinceLastFrameMs: number): void {
+    if (this.isLowQuality || !this.didDrawLastFrame) return;
+
+    this.didDrawLastFrame = false;
+    this.slowFrames = sinceLastFrameMs > SLOW_FRAME_MS ? this.slowFrames + 1 : 0;
+    if (this.slowFrames < SLOW_FRAMES_BEFORE_FALLBACK) return;
+
+    this.slowFrames = 0;
+    this.options.callbacks.onSlowFrames();
+  }
+
   private advanceWalk(deltaSeconds: number): void {
+    if ((this.edgePush.x || this.edgePush.y) && !this.isPaused) {
+      const step = EDGE_LOOK_PX_PER_SECOND * deltaSeconds;
+      this.player.look(this.edgePush.x * step, this.edgePush.y * step);
+    }
+
     if (this.player.update(deltaSeconds)) {
       this.needsRender = true;
+      if (this.player.viewpoint === 'third') this.renderer.shadowMap.needsUpdate = true;
       if (this.player.isMoving && !this.pendingUse) this.aimAtCentre();
     }
 
@@ -781,6 +1110,11 @@ export class OfficeScene {
     this.pointer.set(0, 0);
     const key = this.hotspotUnderPointer();
     this.setHover(key, key ? this.isInReach(key) : false);
+    if (!this.isLocked || this.isFloorTargetPinned) return;
+
+    const point = key || this.aimedSeat !== null ? null : this.floorPointUnderPointer();
+    if (point) this.showFloorTarget(point, false);
+    else this.hideFloorTarget();
   }
 
   private setHover(key: OfficeHotspotKey | null, isInReach: boolean): void {
@@ -817,6 +1151,12 @@ export class OfficeScene {
       return;
     }
 
+    if (this.isLocked) {
+      this.lookWithLockedMouse(event);
+
+      return;
+    }
+
     if (this.look) {
       const deltaX = event.clientX - this.look.x;
       const deltaY = event.clientY - this.look.y;
@@ -830,6 +1170,9 @@ export class OfficeScene {
       return;
     }
 
+    const isFollowing = this.isSoftLook && this.isMouseLook && event.pointerType === 'mouse' && !this.isPaused;
+    if (isFollowing) this.followPointer(event);
+
     const key = this.hotspotUnderPointer();
     this.setHover(key, key ? this.isInReach(key) : false);
     if (this.isFloorTargetPinned || event.pointerType !== 'mouse') return;
@@ -841,6 +1184,18 @@ export class OfficeScene {
 
   private readonly handlePointerDown = (event: PointerEvent): void => {
     this.setPointer(event);
+    if (!this.isEditing && this.isLocked) {
+      this.useCentre();
+
+      return;
+    }
+
+    if (!this.isEditing && this.isMouseLook && !this.isSoftLook && event.pointerType === 'mouse') {
+      this.lock();
+
+      return;
+    }
+
     if (!this.isEditing) {
       this.look = { x: event.clientX, y: event.clientY, travelled: 0 };
       this.options.canvas.setPointerCapture(event.pointerId);
@@ -890,6 +1245,7 @@ export class OfficeScene {
     drag.cell = cell;
     drag.hasMoved = true;
     this.poseItem(model, { ...placement, ...cell }, item);
+    this.renderer.shadowMap.needsUpdate = true;
     this.refreshSelectionMarker(cell, this.options.callbacks.canPlace(drag.inventoryId, cell));
     this.invalidate();
   }
@@ -938,7 +1294,8 @@ export class OfficeScene {
   };
 
   private readonly handlePointerLeave = (): void => {
-    if (this.drag || this.look) return;
+    this.stopFollowingPointer();
+    if (this.drag || this.look || this.isLocked) return;
 
     this.setHover(null, false);
     if (!this.isFloorTargetPinned) this.hideFloorTarget();

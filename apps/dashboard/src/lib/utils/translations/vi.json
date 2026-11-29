@@ -5451,7 +5451,8 @@
       "quick_travel": "Đi nhanh",
       "my_desk": "Bàn của tôi",
       "viewpoint": "Đổi góc nhìn",
-      "help": "Hướng dẫn điều khiển"
+      "help": "Hướng dẫn điều khiển",
+      "people": "Đồng nghiệp"
     },
     "hud": {
       "level_short": "Cấp",
@@ -5514,7 +5515,8 @@
       "enter_office": "Vào văn phòng 3D",
       "first_person": "Góc nhìn 1",
       "third_person": "Góc nhìn 3",
-      "back_to_office": "Quay lại văn phòng"
+      "back_to_office": "Quay lại văn phòng",
+      "mouse_look": "Khóa chuột kiểu game"
     },
     "shop": {
       "title": "MP Shop",
@@ -5631,14 +5633,17 @@
         "left": "Sang trái",
         "right": "Sang phải",
         "back": "Lùi lại"
-      }
+      },
+      "lock_hint": "Bấm vào cảnh để nhìn bằng chuột",
+      "unlock_hint": "Esc để hiện con trỏ",
+      "lock_unsupported": "Trình duyệt này không khóa được chuột: di chuột để nhìn, đưa sát mép để xoay tiếp"
     },
     "travel": {
       "use_label": "Dùng vật dụng ở bàn của tôi",
       "go_label": "Đi tới",
       "spots": {
         "myDesk": "Bàn của tôi",
-        "colleagues": "Khu làm việc chung",
+        "colleagues": "Dãy bàn đồng nghiệp",
         "lounge": "Lounge và pantry",
         "meetingRoom": "Phòng họp",
         "brandWall": "Sảnh thương hiệu"
@@ -5657,18 +5662,28 @@
       "close": "Đóng hướng dẫn",
       "start": "Bắt đầu khám phá",
       "walk": "Đi lại",
-      "look": "Nhìn xung quanh",
-      "click_floor": "Bấm xuống sàn để đi tới đó",
-      "use": "Dùng vật đang nhìn, hoặc bấm vào nhãn của vật",
+      "look": "Khóa chuột rồi di chuột để nhìn; Esc để thả",
+      "click_floor": "Ngắm tâm xuống sàn rồi bấm để đi tới đó",
+      "use": "Dùng vật ở tâm ngắm (hoặc bấm chuột)",
       "brisk": "Giữ để đi nhanh hơn",
       "touch_walk": "Giữ nút mũi tên để đi",
       "touch_look": "Vuốt màn hình để nhìn quanh",
       "touch_use": "Chạm sàn để đi tới, chạm nhãn để dùng",
-      "key_drag": "Kéo chuột",
+      "key_drag": "Bấm vào cảnh",
       "key_click": "Bấm chuột",
       "key_arrows": "Mũi tên",
       "key_swipe": "Vuốt",
       "key_tap": "Chạm"
+    },
+    "people": {
+      "title": "Đồng nghiệp trong văn phòng",
+      "description": "Bảng xếp hạng theo EXP. Ghé bàn bất kỳ ai để xem họ trang trí thế nào.",
+      "visit": "Ghé bàn",
+      "you": "Bạn",
+      "level": "Cấp {level}",
+      "items": "{count} vật trang trí",
+      "floor": "Tầng {floor}",
+      "floor_label": "Tầng đang hiển thị"
     }
   }
 }

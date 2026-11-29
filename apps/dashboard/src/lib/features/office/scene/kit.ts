@@ -14,6 +14,7 @@ import {
   type Object3D
 } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 export const PALETTE = {
   brandBlue: '#1859f1',
@@ -256,12 +257,71 @@ export function contactShadow(width: number, depth: number, height = 0.004): Mes
   return mesh;
 }
 
+const bakedGeometries = new Set<BufferGeometry>();
+
+/**
+ * Replaces the solid meshes of a group that will never move by one mesh per material, so a furnished bay costs a
+ * handful of draw calls instead of hundreds. See-through and unlit parts, and anything under an object for which
+ * `isKept` answers true, stay as they are.
+ */
+export function bake(root: Group, isKept: (object: Object3D) => boolean = () => false): void {
+  const batches = new Map<string, { material: Material; castShadow: boolean; parts: BufferGeometry[] }>();
+  const replaced: Mesh[] = [];
+  const collect = (object: Object3D) => {
+    if (isKept(object)) return;
+
+    const mesh = object as Mesh;
+    const material = mesh.material;
+    const isSolid = mesh.isMesh && material instanceof MeshStandardMaterial && !material.transparent;
+    if (isSolid && !mesh.children.length && mesh.geometry.getAttribute('uv')) {
+      const key = `${material.uuid}|${mesh.castShadow}`;
+      const batch = batches.get(key) ?? { material, castShadow: mesh.castShadow, parts: [] };
+      const part = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone();
+      batch.parts.push(part.applyMatrix4(mesh.matrixWorld));
+      batches.set(key, batch);
+      replaced.push(mesh);
+    }
+
+    object.children.forEach(collect);
+  };
+
+  root.updateMatrixWorld(true);
+  const toLocal = root.matrixWorld.clone().invert();
+  collect(root);
+  for (const batch of batches.values()) {
+    const merged = mergeGeometries(batch.parts);
+    batch.parts.forEach((part) => part.dispose());
+    if (!merged) continue;
+
+    merged.applyMatrix4(toLocal);
+    bakedGeometries.add(merged);
+    const mesh = new Mesh(merged, batch.material);
+    mesh.castShadow = batch.castShadow;
+    mesh.receiveShadow = true;
+    root.add(mesh);
+  }
+
+  replaced.forEach((mesh) => mesh.removeFromParent());
+}
+
+/** Empties a group and frees the merged geometry `bake` made for it. */
+export function clearBaked(root: Group): void {
+  for (const child of root.children) {
+    const geometry = (child as Mesh).geometry;
+    if (geometry && bakedGeometries.delete(geometry)) geometry.dispose();
+  }
+
+  root.clear();
+}
+
 /** Frees every cached material, geometry and texture. Call once when the last scene using the kit is destroyed. */
 export function disposeKit(): void {
   materials.forEach((material) => material.dispose());
   geometries.forEach((geometry) => geometry.dispose());
   paintedTextures.forEach((texture) => texture.dispose());
   looseMaterials.forEach((material) => material.dispose());
+  bakedGeometries.forEach((geometry) => geometry.dispose());
+  bakedGeometries.clear();
   looseMaterials.clear();
   sharedContactShadowMaterial = null;
   materials.clear();

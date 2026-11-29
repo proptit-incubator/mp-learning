@@ -1,6 +1,16 @@
-import { Mesh, PlaneGeometry, RepeatWrapping, type Group } from 'three';
+import {
+  AdditiveBlending,
+  BufferGeometry,
+  DoubleSide,
+  Float32BufferAttribute,
+  Mesh,
+  MeshBasicMaterial,
+  PlaneGeometry,
+  RepeatWrapping,
+  type Group
+} from 'three';
 
-import { chair, monitor } from './furniture';
+import { chair } from './furniture';
 import {
   PALETTE,
   at,
@@ -17,7 +27,6 @@ import {
   surface
 } from './kit';
 import { OFFICE_BOUNDS, type FloorRect } from './office-plan';
-import { colleagueLook, seatedPerson, standingPerson } from './people';
 
 export const OFFICE_CEILING_HEIGHT = 3;
 
@@ -61,7 +70,7 @@ function floorTexture() {
 }
 
 function floor(): Group {
-  const planks = new Mesh(new PlaneGeometry(WIDTH, DEPTH), paintedSurface(floorTexture(), 0.62));
+  const planks = new Mesh(new PlaneGeometry(WIDTH, DEPTH), paintedSurface(floorTexture(), 0.36));
   planks.rotation.x = -Math.PI / 2;
   planks.position.set(CENTRE_X, 0.002, CENTRE_Z);
   planks.receiveShadow = true;
@@ -78,43 +87,128 @@ function carpet(x: number, z: number, width: number, depth: number, color: strin
 }
 
 function skylineTexture() {
-  return painted('office-skyline', [1024, 512], (context, width, height) => {
+  return painted('office-skyline', [2048, 1024], (context, width, height) => {
     const sky = context.createLinearGradient(0, 0, 0, height);
-    sky.addColorStop(0, '#8ec5ee');
-    sky.addColorStop(0.55, '#d6ecfa');
-    sky.addColorStop(1, '#f6ead6');
+    sky.addColorStop(0, '#4f7fd0');
+    sky.addColorStop(0.42, '#9cc3ee');
+    sky.addColorStop(0.7, '#ffd9a6');
+    sky.addColorStop(0.86, '#ffb877');
+    sky.addColorStop(1, '#f59a6a');
     context.fillStyle = sky;
     context.fillRect(0, 0, width, height);
-    context.fillStyle = 'rgba(255, 255, 255, 0.85)';
+
+    const sunX = width * 0.62;
+    const sunY = height * 0.7;
+    const halo = context.createRadialGradient(sunX, sunY, 0, sunX, sunY, width * 0.42);
+    halo.addColorStop(0, 'rgba(255, 250, 225, 1)');
+    halo.addColorStop(0.08, 'rgba(255, 236, 190, 0.85)');
+    halo.addColorStop(0.35, 'rgba(255, 205, 140, 0.32)');
+    halo.addColorStop(1, 'rgba(255, 190, 120, 0)');
+    context.fillStyle = halo;
+    context.fillRect(0, 0, width, height);
+
+    context.fillStyle = 'rgba(255, 244, 226, 0.75)';
     [
-      [160, 110, 46],
-      [220, 124, 34],
-      [640, 90, 40],
-      [700, 104, 30],
-      [880, 150, 36]
-    ].forEach(([x, y, radius]) => {
+      [260, 250, 150, 26],
+      [420, 300, 220, 22],
+      [1180, 210, 260, 24],
+      [1500, 330, 200, 20],
+      [1760, 260, 170, 22]
+    ].forEach(([x, y, cloudWidth, cloudHeight]) => {
       context.beginPath();
-      context.arc(x, y, radius, 0, Math.PI * 2);
+      context.ellipse(x, y, cloudWidth, cloudHeight, 0, 0, Math.PI * 2);
       context.fill();
     });
-    for (let layer = 0; layer < 2; layer += 1) {
-      let cursor = 0;
-      let index = layer * 7;
+
+    const layers = [
+      { base: 300, spread: 190, wall: ['#b9c4dd', '#e7c8b4'], light: 'rgba(255, 236, 200, 0.28)', seed: 3 },
+      { base: 220, spread: 150, wall: ['#7f8fb4', '#c79f95'], light: 'rgba(255, 226, 170, 0.55)', seed: 11 },
+      { base: 130, spread: 120, wall: ['#46557c', '#8c6a72'], light: 'rgba(255, 214, 140, 0.85)', seed: 19 }
+    ];
+    for (const layer of layers) {
+      let cursor = -20;
+      let index = layer.seed;
       while (cursor < width) {
-        const towerWidth = 44 + ((index * 37) % 60);
-        const towerHeight = (layer ? 150 : 210) + ((index * 53) % 130);
-        context.fillStyle = layer ? '#7d95b6' : '#a9bcd4';
-        context.fillRect(cursor, height - towerHeight, towerWidth, towerHeight);
-        context.fillStyle = 'rgba(255, 255, 255, 0.28)';
-        for (let windowY = height - towerHeight + 12; windowY < height - 10; windowY += 18) {
-          context.fillRect(cursor + 8, windowY, towerWidth - 16, 6);
+        const towerWidth = 70 + ((index * 37) % 110);
+        const towerHeight = layer.base + ((index * 53) % layer.spread);
+        const top = height - towerHeight;
+        const wall = context.createLinearGradient(0, top, 0, height);
+        wall.addColorStop(0, layer.wall[0]);
+        wall.addColorStop(1, layer.wall[1]);
+        context.fillStyle = wall;
+        context.fillRect(cursor, top, towerWidth, towerHeight);
+        context.fillStyle = layer.light;
+        for (let windowY = top + 14; windowY < height - 12; windowY += 22) {
+          for (let windowX = cursor + 9; windowX < cursor + towerWidth - 12; windowX += 16) {
+            if ((windowX * 7 + windowY * 13 + index) % 5 < 3) context.fillRect(windowX, windowY, 8, 11);
+          }
         }
 
-        cursor += towerWidth + 10 + ((index * 11) % 26);
+        cursor += towerWidth + 6 + ((index * 11) % 34);
         index += 1;
       }
     }
   });
+}
+
+function shaftTexture() {
+  return painted('office-sun-shaft', [64, 256], (context, width, height) => {
+    const fade = context.createLinearGradient(0, 0, 0, height);
+    fade.addColorStop(0, 'rgba(255, 255, 255, 1)');
+    fade.addColorStop(0.5, 'rgba(255, 255, 255, 0.4)');
+    fade.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    context.fillStyle = fade;
+    context.fillRect(0, 0, width, height);
+    const sides = context.createLinearGradient(0, 0, width, 0);
+    sides.addColorStop(0, 'rgba(0, 0, 0, 1)');
+    sides.addColorStop(0.25, 'rgba(0, 0, 0, 0)');
+    sides.addColorStop(0.75, 'rgba(0, 0, 0, 0)');
+    sides.addColorStop(1, 'rgba(0, 0, 0, 1)');
+    context.globalCompositeOperation = 'destination-out';
+    context.fillStyle = sides;
+    context.fillRect(0, 0, width, height);
+  });
+}
+
+/** Where the low afternoon sun stands and what it points at; the light shafts follow the same direction. */
+export const OFFICE_SUN = { from: [-16, 6.6, 1.5], to: [5, 0, 4.6] } as const;
+
+/** Soft beams of light falling from each window pane to the floor, drawn as glowing sheets. */
+function sunShafts(): Group {
+  const material = new MeshBasicMaterial({
+    map: shaftTexture(),
+    color: '#ffd9a0',
+    transparent: true,
+    opacity: 0.2,
+    blending: AdditiveBlending,
+    depthWrite: false,
+    side: DoubleSide,
+    fog: false,
+    toneMapped: false
+  });
+  const top = OFFICE_CEILING_HEIGHT - 0.12;
+  const reach = top / (OFFICE_SUN.from[1] - OFFICE_SUN.to[1]);
+  const alongX = (OFFICE_SUN.to[0] - OFFICE_SUN.from[0]) * reach;
+  const alongZ = (OFFICE_SUN.to[2] - OFFICE_SUN.from[2]) * reach;
+  const sheets: Mesh[] = [];
+  for (let z = OFFICE_BOUNDS.minZ + 0.12; z < OFFICE_BOUNDS.maxZ - 1; z += 1.5) {
+    const geometry = new BufferGeometry();
+    const x = OFFICE_BOUNDS.minX;
+    geometry.setAttribute(
+      'position',
+      new Float32BufferAttribute(
+        [x, top, z, x, top, z + 1.26, x + alongX, 0.02, z + alongZ, x + alongX, 0.02, z + 1.26 + alongZ],
+        3
+      )
+    );
+    geometry.setAttribute('uv', new Float32BufferAttribute([0, 1, 1, 1, 0, 0, 1, 0], 2));
+    geometry.setIndex([0, 2, 1, 1, 2, 3]);
+    const sheet = new Mesh(geometry, material);
+    sheet.renderOrder = 7;
+    sheets.push(sheet);
+  }
+
+  return group(...sheets);
 }
 
 function glassFacade(): Group {
@@ -122,24 +216,25 @@ function glassFacade(): Group {
   const x = OFFICE_BOUNDS.minX - 0.03;
   const posts: Mesh[] = [];
   for (let z = OFFICE_BOUNDS.minZ; z <= OFFICE_BOUNDS.maxZ + 0.01; z += 1.5) {
-    posts.push(block([0.07, OFFICE_CEILING_HEIGHT, 0.07], frame, [x, OFFICE_CEILING_HEIGHT / 2, z], 0.01));
+    posts.push(block([0.09, OFFICE_CEILING_HEIGHT, 0.09], frame, [x, OFFICE_CEILING_HEIGHT / 2, z], 0.01));
   }
 
-  const glass = decal([DEPTH, OFFICE_CEILING_HEIGHT], flat('#cfeaf7', 0.16), [x, OFFICE_CEILING_HEIGHT / 2, CENTRE_Z]);
+  const glass = decal([DEPTH, OFFICE_CEILING_HEIGHT], flat('#dff1fb', 0.1), [x, OFFICE_CEILING_HEIGHT / 2, CENTRE_Z]);
   glass.rotation.y = Math.PI / 2;
   glass.renderOrder = 4;
-  const skyline = decal([34, 14], glowing(skylineTexture()), [x - 7, 3.2, CENTRE_Z]);
+  const view = glowing(skylineTexture());
+  view.fog = false;
+  const skyline = decal([44, 22], view, [x - 9, 4.4, CENTRE_Z]);
   skyline.rotation.y = Math.PI / 2;
 
-  return shadowless(
-    group(
-      ...posts,
-      block([0.07, 0.08, DEPTH], frame, [x, 0.04, CENTRE_Z], 0.01),
-      block([0.07, 0.1, DEPTH], frame, [x, OFFICE_CEILING_HEIGHT - 0.05, CENTRE_Z], 0.01),
-      block([0.07, 0.05, DEPTH], frame, [x, 1.05, CENTRE_Z], 0.01),
-      glass,
-      skyline
-    )
+  return group(
+    ...posts,
+    block([0.09, 0.08, DEPTH], frame, [x, 0.04, CENTRE_Z], 0.01),
+    block([0.09, 0.12, DEPTH], frame, [x, OFFICE_CEILING_HEIGHT - 0.06, CENTRE_Z], 0.01),
+    block([0.09, 0.06, DEPTH], frame, [x, 1.05, CENTRE_Z], 0.01),
+    glass,
+    skyline,
+    sunShafts()
   );
 }
 
@@ -216,12 +311,13 @@ function walls(): Group {
 function ceiling(): Group {
   const panel = new Mesh(
     new PlaneGeometry(WIDTH, DEPTH),
-    surface('#fbfaf7', { roughness: 1, emissive: '#ffffff', emissiveIntensity: 0.42 })
+    surface('#fbfaf7', { roughness: 1, emissive: '#ffffff', emissiveIntensity: 0.2 })
   );
   panel.rotation.x = Math.PI / 2;
   panel.position.set(CENTRE_X, OFFICE_CEILING_HEIGHT, CENTRE_Z);
   const lights: Mesh[] = [];
   const glow = flat('#fffaf0');
+  glow.color.multiplyScalar(3);
   for (let x = OFFICE_BOUNDS.minX + 1.6; x < OFFICE_BOUNDS.maxX; x += 3) {
     for (let z = OFFICE_BOUNDS.minZ + 1.4; z < OFFICE_BOUNDS.maxZ; z += 2.4) {
       const strip = decal([1.5, 0.22], glow, [x, OFFICE_CEILING_HEIGHT - 0.006, z]);
@@ -230,7 +326,15 @@ function ceiling(): Group {
     }
   }
 
-  const structure = group(panel, ...lights);
+  const beam = surface(PALETTE.oak, { roughness: 0.7 });
+  const beams: Mesh[] = [];
+  for (let x = OFFICE_BOUNDS.minX + 3.1; x < OFFICE_BOUNDS.maxX; x += 3) {
+    const baffle = block([0.09, 0.26, DEPTH - 0.1], beam, [x, OFFICE_CEILING_HEIGHT - 0.13, CENTRE_Z], 0.01);
+    baffle.castShadow = false;
+    beams.push(baffle);
+  }
+
+  const structure = group(panel, ...lights, ...beams);
   structure.name = 'office-ceiling';
 
   return structure;
@@ -256,44 +360,6 @@ function planter(height: number): Group {
     ball(0.2, leaf, [0, 0.55 + height, 0], [1, 1.3, 1]),
     ...fronds,
     contactShadow(0.8, 0.8)
-  );
-}
-
-function seat(index: number, isOccupied: boolean): Group {
-  const screen = at(monitor(), [0, 0.74, -0.86]);
-  screen.scale.setScalar(0.82);
-  const keyboard = block([0.4, 0.02, 0.13], surface('#e9e4da', { roughness: 0.6 }), [0, 0.75, -0.52], 0.008);
-  const occupant = isOccupied ? [seatedPerson(colleagueLook(index))] : [];
-  const mug = cylinder(
-    0.035,
-    0.03,
-    0.08,
-    surface([PALETTE.coral, PALETTE.teal, PALETTE.mustard][index % 3]),
-    [0.34, 0.78, -0.5]
-  );
-
-  return group(screen, keyboard, mug, chair(), ...occupant);
-}
-
-function workstationCluster(seed: number): Group {
-  const top = surface(PALETTE.white, { roughness: 0.55 });
-  const leg = surface(PALETTE.graphite, { roughness: 0.5, metalness: 0.2 });
-  const legs = [-1.3, 0, 1.3].flatMap((x) =>
-    [-0.62, 0.62].map((z) => block([0.05, 0.71, 0.05], leg, [x, 0.355, z], 0.01))
-  );
-  const seats = [
-    at(seat(seed, true), [-0.7, 0, 1.02]),
-    at(seat(seed + 1, seed % 2 === 0), [0.7, 0, 1.02]),
-    at(seat(seed + 2, true), [-0.7, 0, -1.02], [0, Math.PI, 0]),
-    at(seat(seed + 3, seed % 2 === 1), [0.7, 0, -1.02], [0, Math.PI, 0])
-  ];
-
-  return group(
-    block([2.9, 0.035, 0.74], top, [0, 0.725, 0.39], 0.012),
-    block([2.9, 0.035, 0.74], top, [0, 0.725, -0.39], 0.012),
-    block([2.8, 0.42, 0.03], surface('#8fa7c7', { roughness: 1 }), [0, 0.95, 0], 0.012),
-    ...legs,
-    ...seats
   );
 }
 
@@ -386,7 +452,7 @@ function armchair(color: string): Group {
 }
 
 function pendant(x: number, z: number): Group {
-  const shade = surface('#fff3d6', { emissive: '#ffd98a', emissiveIntensity: 0.7, roughness: 0.9 });
+  const shade = surface('#fff3d6', { emissive: '#ffd98a', emissiveIntensity: 2.4, roughness: 0.9 });
 
   return shadowless(
     group(
@@ -441,17 +507,69 @@ function collabTable(): Group {
     block([0.07, 1.02, 0.6], surface(PALETTE.graphite), [0.8, 0.51, 0], 0.015),
     stool(-0.5, 0.62),
     stool(0.5, 0.62),
-    at(standingPerson(colleagueLook(11)), [-0.35, 0, -0.62], [0, Math.PI, 0]),
-    at(standingPerson(colleagueLook(14)), [0.45, 0, -0.66], [0, Math.PI + 0.35, 0]),
     block([0.34, 0.02, 0.24], surface(PALETTE.steel, { metalness: 0.3, roughness: 0.4 }), [0.1, 1.075, -0.05], 0.006),
     contactShadow(2.4, 1.8)
   );
 }
 
-function bayPartition(): Group {
+/** The low screen on the +X side of a bay, in the bay's own coordinates. */
+export function bayPartition(): Group {
   return group(
     block([0.07, 1.25, 2.5], surface('#8fa7c7', { roughness: 1 }), [2.52, 0.625, -0.75], 0.02),
     block([0.1, 0.04, 2.56], surface(PALETTE.oak, { roughness: 0.6 }), [2.52, 1.27, -0.75], 0.012)
+  );
+}
+
+const AISLE_PLANTERS: [number, number, number][] = [
+  [20.4, 2.55, 1],
+  [25.2, 2.55, 1.2],
+  [30, 2.55, 0.9],
+  [20.4, 5.45, 1.1],
+  [25.2, 5.45, 0.9],
+  [30, 5.45, 1.2]
+];
+
+/** What makes the colleagues' wing a place of its own: pendants and plants along the aisle, a wooden end wall. */
+function colleagueWing(): Group {
+  const pendants = [18, 22.8, 27.6, 32.4].map((x) => pendant(x, 4));
+  const slat = surface(PALETTE.oak, { roughness: 0.7 });
+  const slats: Mesh[] = [];
+  for (let z = 1.6; z <= 6.4; z += 0.14) {
+    slats.push(
+      block(
+        [0.04, OFFICE_CEILING_HEIGHT - 0.2, 0.06],
+        slat,
+        [OFFICE_BOUNDS.maxX - 0.02, OFFICE_CEILING_HEIGHT / 2, z],
+        0.01
+      )
+    );
+  }
+
+  const sign = decal([2.7, 0.9], glowing(logoTexture()), [OFFICE_BOUNDS.maxX - 0.06, 1.85, 4]);
+  sign.rotation.y = -Math.PI / 2;
+
+  return group(
+    shadowless(group(...slats)),
+    sign,
+    ...pendants,
+    carpet(25.2, 4, 18.6, 2.4, '#c7d3e6'),
+    ...AISLE_PLANTERS.map(([x, z, height]) => shadowless(at(planter(height), [x, 0, z])))
+  );
+}
+
+/** A small meeting corner in the middle of the open floor, between the lounge and the colleagues' wing. */
+function centreCorner(): Group {
+  return group(
+    carpet(6.6, 5, 5.2, 3.4, '#d9dfe8'),
+    at(armchair('#3f5f8f'), [5.4, 0, 5], [0, -Math.PI / 2, 0]),
+    at(armchair(PALETTE.mustard), [7.8, 0, 5], [0, Math.PI / 2, 0]),
+    at(armchair(PALETTE.teal), [6.6, 0, 6.2], [0, 0, 0]),
+    cylinder(0.45, 0.45, 0.04, surface(PALETTE.oak, { roughness: 0.6 }), [6.6, 0.4, 5]),
+    cylinder(0.05, 0.28, 0.38, surface(PALETTE.graphite), [6.6, 0.19, 5]),
+    at(contactShadow(1.2, 1.2), [6.6, 0.016, 5]),
+    pendant(6.6, 5),
+    at(planter(1.3), [8.9, 0, 6.6]),
+    at(planter(1), [4.3, 0, 3.6])
   );
 }
 
@@ -467,11 +585,6 @@ export interface OfficeFloorBuild {
  * (so an overhead camera can hide it) and the floor rectangles a walking person cannot enter.
  */
 export function buildOfficeFloor(): OfficeFloorBuild {
-  const clusters: [number, number, number][] = [
-    [6.2, 2.3, 0],
-    [6.2, 6.4, 4],
-    [10.3, 6.4, 8]
-  ];
   const planters: [number, number, number][] = [
     [3.3, -1.55, 1.1],
     [8.9, -1.55, 0.9],
@@ -487,7 +600,16 @@ export function buildOfficeFloor(): OfficeFloorBuild {
     glassFacade(),
     roof,
     bayPartition(),
-    ...clusters.flatMap(([x, z, seed]) => [carpet(x, z, 3.6, 3.4, '#cfd8e6'), at(workstationCluster(seed), [x, 0, z])]),
+    colleagueWing(),
+    centreCorner(),
+    shadowless(
+      block(
+        [WALL_THICKNESS, OFFICE_CEILING_HEIGHT, 4.2],
+        surface('#f6f3ee', { roughness: 0.95 }),
+        [15.66, OFFICE_CEILING_HEIGHT / 2, 0.1],
+        0.01
+      )
+    ),
     meetingRoom(),
     lounge(),
     at(collabTable(), [9.6, 0, 2.3]),
@@ -495,8 +617,15 @@ export function buildOfficeFloor(): OfficeFloorBuild {
   );
 
   const obstacles: FloorRect[] = [
+    ...AISLE_PLANTERS.map(([x, z]) => rectAround(x, z, 0.26, 0.26)),
+    rectAround(5.4, 5, 0.45, 0.45),
+    rectAround(7.8, 5, 0.45, 0.45),
+    rectAround(6.6, 6.2, 0.45, 0.45),
+    rectAround(6.6, 5, 0.45, 0.45),
+    rectAround(8.9, 6.6, 0.26, 0.26),
+    rectAround(4.3, 3.6, 0.26, 0.26),
     rectAround(2.52, -0.75, 0.1, 1.3),
-    ...clusters.map(([x, z]) => rectAround(x, z, 1.55, 1.42)),
+    { minX: 15.55, maxX: 15.78, minZ: -2, maxZ: 2.2 },
     { minX: 11.5, maxX: 11.7, minZ: -2, maxZ: 0.8 },
     { minX: 11.5, maxX: 11.7, minZ: 1.9, maxZ: 2.3 },
     { minX: 11.6, maxX: 15.6, minZ: 2.1, maxZ: 2.3 },

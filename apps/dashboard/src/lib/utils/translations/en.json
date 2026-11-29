@@ -5451,7 +5451,8 @@
       "quick_travel": "Quick travel",
       "my_desk": "My desk",
       "viewpoint": "Switch view",
-      "help": "Controls guide"
+      "help": "Controls guide",
+      "people": "Colleagues"
     },
     "hud": {
       "level_short": "Level",
@@ -5514,7 +5515,8 @@
       "enter_office": "Enter the 3D office",
       "first_person": "1st person",
       "third_person": "3rd person",
-      "back_to_office": "Back to the office"
+      "back_to_office": "Back to the office",
+      "mouse_look": "Game-style mouse capture"
     },
     "shop": {
       "title": "MP Shop",
@@ -5631,14 +5633,17 @@
         "left": "Step left",
         "right": "Step right",
         "back": "Step back"
-      }
+      },
+      "lock_hint": "Click the scene to look with the mouse",
+      "unlock_hint": "Esc shows the pointer",
+      "lock_unsupported": "This browser cannot capture the mouse: move it to look, rest it at an edge to keep turning"
     },
     "travel": {
       "use_label": "Use something at my desk",
       "go_label": "Go to",
       "spots": {
         "myDesk": "My desk",
-        "colleagues": "Shared workspace",
+        "colleagues": "Colleagues' desks",
         "lounge": "Lounge and pantry",
         "meetingRoom": "Meeting room",
         "brandWall": "Brand wall"
@@ -5657,18 +5662,28 @@
       "close": "Close the guide",
       "start": "Start exploring",
       "walk": "Walk",
-      "look": "Look around",
-      "click_floor": "Click the floor to walk there",
-      "use": "Use what you are looking at, or click its label",
+      "look": "Capture the mouse, then move it to look; Esc releases",
+      "click_floor": "Aim the centre at the floor and click to walk there",
+      "use": "Use what the centre points at (or click)",
       "brisk": "Hold to walk faster",
       "touch_walk": "Hold an arrow button to walk",
       "touch_look": "Swipe the screen to look around",
       "touch_use": "Tap the floor to walk there, tap a label to use it",
-      "key_drag": "Drag",
+      "key_drag": "Click the scene",
       "key_click": "Click",
       "key_arrows": "Arrows",
       "key_swipe": "Swipe",
       "key_tap": "Tap"
+    },
+    "people": {
+      "title": "Colleagues in the office",
+      "description": "Ranked by EXP. Visit any desk to see how it is decorated.",
+      "visit": "Visit desk",
+      "you": "You",
+      "level": "Level {level}",
+      "items": "{count} decor items",
+      "floor": "Floor {floor}",
+      "floor_label": "Floor on display"
     }
   }
 }

@@ -26,6 +26,7 @@
     { key: 'M', labelKey: 'office.actions.quick_travel' },
     { key: 'B', labelKey: 'office.actions.shop' },
     { key: 'T', labelKey: 'office.actions.decorate' },
+    { key: 'P', labelKey: 'office.actions.people' },
     { key: 'V', labelKey: 'office.actions.viewpoint' }
   ];
 

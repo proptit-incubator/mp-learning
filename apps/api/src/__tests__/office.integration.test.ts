@@ -20,6 +20,7 @@ integration('MP Office on an isolated PostgreSQL database', () => {
   let overview: typeof import('@api/services/office/overview');
   let shop: typeof import('@api/services/office/shop');
   let workspace: typeof import('@api/services/office/workspace');
+  let colleagues: typeof import('@api/services/office/colleagues');
   let rules: typeof import('@cio/utils/functions/office-rewards');
 
   const organizationId = randomUUID();
@@ -154,6 +155,7 @@ integration('MP Office on an isolated PostgreSQL database', () => {
     overview = await import('@api/services/office/overview');
     shop = await import('@api/services/office/shop');
     workspace = await import('@api/services/office/workspace');
+    colleagues = await import('@api/services/office/colleagues');
     rules = await import('@cio/utils/functions/office-rewards');
 
     await database.db
@@ -539,6 +541,45 @@ integration('MP Office on an isolated PostgreSQL database', () => {
       layout: { schemaVersion: 1, templateKey: 'starter-desk', placements: [placement] }
     });
     expect(reloaded.indicators.unplacedItems).toBe(1);
+  });
+
+  it('seats everyone in the same order and shows each desk without private numbers', async () => {
+    const decorator = await addPerson('seat-decorator');
+    const newcomer = await addPerson('seat-newcomer');
+    await completeLessons(decorator, 5);
+    await settlePending(decorator);
+    await shop.purchaseOfficeItem(organizationId, decorator, { itemKey: 'pen-cup', idempotencyKey: randomUUID() });
+    const owned = (await overview.getOfficeOverview(organizationId, decorator)).inventory;
+    const penCup = owned.find((item) => item.key === 'pen-cup')!;
+    const placement = {
+      inventoryId: penCup.id,
+      zone: 'desk' as const,
+      x: 0,
+      y: 0,
+      rotation: 0 as const,
+      variant: null
+    };
+    await workspace.saveOfficeLayout(organizationId, decorator, {
+      revision: 0,
+      templateKey: 'starter-desk',
+      placements: [placement]
+    });
+
+    const seenByNewcomer = await colleagues.getOfficeColleagues(organizationId, newcomer);
+    const seenByDecorator = await colleagues.getOfficeColleagues(organizationId, decorator);
+    const desk = seenByNewcomer.find((person) => person.profileId === decorator)!;
+    const emptyDesk = seenByNewcomer.find((person) => person.profileId === newcomer)!;
+
+    expect(seenByNewcomer.map((person) => [person.profileId, person.seat])).toEqual(
+      seenByDecorator.map((person) => [person.profileId, person.seat])
+    );
+    expect(seenByNewcomer.map((person) => person.seat)).toEqual(seenByNewcomer.map((_, index) => index));
+    expect(desk).toMatchObject({ isMe: false, fullname: 'seat-decorator', level: 2, totalXp: 100, rankKey: 'ROOKIE' });
+    expect(desk.layout.placements).toEqual([placement]);
+    expect(desk.items).toEqual([expect.objectContaining({ id: penCup.id, key: 'pen-cup', zone: 'desk' })]);
+    expect(Object.keys(desk)).not.toEqual(expect.arrayContaining(['coinBalance', 'email']));
+    expect(emptyDesk).toMatchObject({ isMe: true, level: 1, totalXp: 0, items: [] });
+    expect(emptyDesk.layout.placements).toEqual([]);
   });
 
   it('remembers Classic mode without changing any balance', async () => {

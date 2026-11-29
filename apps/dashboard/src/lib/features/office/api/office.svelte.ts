@@ -7,10 +7,12 @@ import { BaseApiWithErrors, classroomio } from '$lib/utils/services/api';
 import { rememberOfficeViewMode } from '../utils/view-mode';
 import type {
   AcknowledgeOfficeLevelUpRequest,
+  GetOfficeColleaguesRequest,
   GetOfficeOverviewRequest,
   GetOfficeSettingsRequest,
   GetOfficeShopRequest,
   MarkOfficeInventorySeenRequest,
+  OfficeColleague,
   OfficeLoadState,
   OfficeOverview,
   OfficeSettings,
@@ -37,6 +39,7 @@ class OfficeApi extends BaseApiWithErrors {
   loadState = $state<OfficeLoadState>('loading');
   overview = $state<OfficeOverview | null>(null);
   shop = $state<OfficeShopItem[] | null>(null);
+  colleagues = $state<OfficeColleague[]>([]);
   settings = $state<OfficeSettings | null>(null);
   isSavingLayout = $state(false);
   isSavingSettings = $state(false);
@@ -53,6 +56,16 @@ class OfficeApi extends BaseApiWithErrors {
       },
       onError: (error) => {
         this.loadState = errorCode(error) === 'OFFICE_DISABLED' ? 'disabled' : 'failed';
+      }
+    });
+  }
+
+  async loadColleagues() {
+    await this.execute<GetOfficeColleaguesRequest>({
+      requestFn: () => classroomio.office.colleagues.$get(),
+      logContext: 'loading MP Office colleagues',
+      onSuccess: (response) => {
+        this.colleagues = response.data;
       }
     });
   }

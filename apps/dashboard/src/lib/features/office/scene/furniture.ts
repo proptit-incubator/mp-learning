@@ -1,6 +1,7 @@
 import type { Group } from 'three';
 
-import { DESK } from './geometry';
+import { BAY_STYLES, type BayStyle } from './bay-style';
+import { DESK, ROOM, WALL } from './geometry';
 import {
   PALETTE,
   at,
@@ -20,9 +21,39 @@ import {
 
 const LEG_INSET = 0.08;
 
-export function desk(): Group {
-  const top = surface(PALETTE.oak, { roughness: 0.7 });
-  const leg = surface(PALETTE.white, { roughness: 0.6 });
+function lit(color: string) {
+  return surface(color, { emissive: color, emissiveIntensity: 2.6, roughness: 0.6 });
+}
+
+export function desk(style: BayStyle = BAY_STYLES.AGENT): Group {
+  const top = surface(style.deskTop, { roughness: style.deskTopRoughness });
+  const leg = surface(style.deskLeg, { roughness: 0.5, metalness: style.deskTrim ? 0.4 : 0 });
+  const frontZ = DESK.minZ + DESK.depth;
+  const trim = style.deskTrim
+    ? [
+        block(
+          [DESK.width, 0.018, 0.018],
+          surface(style.deskTrim, { roughness: 0.3, metalness: 0.8 }),
+          [DESK.minX + DESK.width / 2, DESK.topY - 0.025, frontZ + 0.002],
+          0.006
+        )
+      ]
+    : [];
+  const underglow = style.glow
+    ? [
+        block(
+          [DESK.width - 0.3, 0.014, 0.014],
+          lit(style.glow),
+          [DESK.minX + DESK.width / 2, DESK.topY - 0.07, frontZ - 0.05],
+          0.005
+        ),
+        at(
+          decal([DESK.width, 0.9], flat(style.glow, 0.16), [DESK.minX + DESK.width / 2, 0.02, frontZ - 0.2]),
+          [DESK.minX + DESK.width / 2, 0.02, frontZ - 0.2],
+          [-Math.PI / 2, 0, 0]
+        )
+      ]
+    : [];
   const centreX = DESK.minX + DESK.width / 2;
   const centreZ = DESK.minZ + DESK.depth / 2;
   const legHeight = DESK.topY - 0.05;
@@ -39,8 +70,36 @@ export function desk(): Group {
     block([DESK.width, 0.05, DESK.depth], top, [centreX, DESK.topY - 0.025, centreZ], 0.02),
     block([DESK.width - 0.24, 0.08, 0.03], leg, [centreX, DESK.topY - 0.1, DESK.minZ + 0.06], 0.01),
     ...legs,
+    ...trim,
+    ...underglow,
     at(contactShadow(DESK.width + 0.3, DESK.depth + 0.4), [centreX, 0.004, centreZ])
   );
+}
+
+/** What a rank adds around the desk: the wall colour behind it, light along the top of the wall, and a rug. */
+export function bayBackdrop(style: BayStyle): Group {
+  const wall = block([4.62, 2.62, 0.01], surface(style.wall, { roughness: 1 }), [0, 1.41, ROOM.minZ - 0.004], 0.004);
+  const parts = [wall];
+  if (style.glow) parts.push(block([4.4, 0.03, 0.02], lit(style.glow), [0, WALL.topY + 0.1, ROOM.minZ + 0.012], 0.008));
+  if (style.wallFrame) {
+    const frame = surface(style.wallFrame, { roughness: 0.35, metalness: style.glow ? 0.7 : 0 });
+    parts.push(
+      block([0.04, 2.5, 0.012], frame, [-2.26, 1.4, ROOM.minZ + 0.004], 0.004),
+      block([0.04, 2.5, 0.012], frame, [2.26, 1.4, ROOM.minZ + 0.004], 0.004)
+    );
+  }
+
+  if (style.rug) {
+    parts.push(
+      block([3.4, 0.012, 2.3], surface(style.rug, { roughness: 1 }), [DESK.minX + DESK.width / 2, 0.006, -0.85], 0.005)
+    );
+  }
+
+  parts.forEach((part) => {
+    part.castShadow = false;
+  });
+
+  return group(...parts);
 }
 
 function screenTexture() {
@@ -81,14 +140,16 @@ function screenTexture() {
   });
 }
 
-export function monitor(): Group {
+/** A monitor; `widthScale` above 1 makes the wider screen of a higher rank. */
+export function monitor(widthScale = 1): Group {
   const shell = surface(PALETTE.charcoal, { roughness: 0.5 });
   const stand = surface(PALETTE.steel, { roughness: 0.4, metalness: 0.3 });
+  const lift = widthScale > 1 ? 0.05 : 0;
 
   return group(
-    block([0.82, 0.5, 0.04], shell, [0, 0.42, 0], 0.02),
-    decal([0.77, 0.45], glowing(screenTexture()), [0, 0.42, 0.0215]),
-    block([0.06, 0.2, 0.04], stand, [0, 0.11, -0.03], 0.01),
+    block([0.82 * widthScale, 0.5, 0.04], shell, [0, 0.42 + lift, 0], 0.02),
+    decal([0.82 * widthScale - 0.05, 0.45], glowing(screenTexture()), [0, 0.42 + lift, 0.0215]),
+    block([0.06, 0.2 + lift, 0.04], stand, [0, 0.11 + lift / 2, -0.03], 0.01),
     block([0.3, 0.02, 0.18], stand, [0, 0.01, 0], 0.01),
     contactShadow(0.5, 0.3)
   );
@@ -408,9 +469,16 @@ export function buddy(): Group {
   return group(body, halo, contactShadow(0.5, 0.5));
 }
 
-export function chair(): Group {
-  const fabric = surface(PALETTE.brandBlue, { roughness: 0.95 });
-  const frame = surface(PALETTE.graphite, { roughness: 0.5 });
+export function chair(style: BayStyle = BAY_STYLES.AGENT): Group {
+  const fabric = surface(style.chairFabric, { roughness: style.hasArmrests ? 0.55 : 0.95 });
+  const frame = surface(style.chairFrame, { roughness: 0.4, metalness: style.hasHeadrest ? 0.5 : 0 });
+  const headrest = style.hasHeadrest ? [block([0.3, 0.16, 0.08], fabric, [0, 1.27, 0.25], 0.04)] : [];
+  const armrests = style.hasArmrests
+    ? [-0.29, 0.29].flatMap((x) => [
+        block([0.05, 0.03, 0.3], fabric, [x, 0.72, 0.03], 0.012),
+        block([0.03, 0.2, 0.03], frame, [x, 0.61, 0.1], 0.01)
+      ])
+    : [];
   const casters = [0, 1, 2, 3, 4].map((index) => {
     const angle = (index / 5) * Math.PI * 2;
     const arm = at(
@@ -428,15 +496,17 @@ export function chair(): Group {
     block([0.48, 0.56, 0.08], fabric, [0, 0.88, 0.24], 0.04),
     block([0.06, 0.22, 0.04], frame, [0, 0.6, 0.27], 0.012),
     cylinder(0.028, 0.028, 0.36, frame, [0, 0.27, 0]),
+    ...headrest,
+    ...armrests,
     ...casters,
     contactShadow(0.8, 0.8)
   );
 }
 
-export function chairMat(): Group {
-  const mat = cylinder(0.72, 0.72, 0.012, surface(PALETTE.sand, { roughness: 1 }), [0, 0.006, 0], 48);
+export function chairMat(style: BayStyle = BAY_STYLES.AGENT): Group {
+  const mat = cylinder(0.72, 0.72, 0.016, surface(style.matOuter, { roughness: 1 }), [0, 0.008, 0], 48);
   mat.castShadow = false;
-  const rim = cylinder(0.6, 0.6, 0.014, surface('#d8c39c', { roughness: 1 }), [0, 0.006, 0], 48);
+  const rim = cylinder(0.6, 0.6, 0.018, surface(style.matInner, { roughness: 1 }), [0, 0.009, 0], 48);
   rim.castShadow = false;
 
   return group(mat, rim);

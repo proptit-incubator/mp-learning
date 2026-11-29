@@ -4,3 +4,4 @@ export * from './game';
 export * from './shop';
 export * from './workspace';
 export * from './sources';
+export * from './colleagues';

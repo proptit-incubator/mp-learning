@@ -11,6 +11,7 @@ import {
 import { authMiddleware } from '@api/middlewares/auth';
 import { orgAdminMiddleware } from '@api/middlewares/org-admin';
 import { orgMemberMiddleware } from '@api/middlewares/org-member';
+import { getOfficeColleagues } from '@api/services/office/colleagues';
 import {
   acknowledgeOfficeLevelUp,
   getOfficeHistory,
@@ -24,7 +25,10 @@ import { saveOfficeLayout } from '@api/services/office/workspace';
 import { handleError } from '@api/utils/errors';
 import { Hono } from '@api/utils/hono';
 
-/** MP Office: every learner route acts on the signed-in person only; nothing here takes a profile id from the client. */
+/**
+ * MP Office: every learner route acts on the signed-in person only and none takes a profile id from the client.
+ * The one route that returns other people, `/colleagues`, is read-only and limited to the caller's organization.
+ */
 export const officeRouter = new Hono()
   .get('/settings', authMiddleware, orgAdminMiddleware, async (c) => {
     try {
@@ -55,6 +59,17 @@ export const officeRouter = new Hono()
       return c.json({ success: true as const, data });
     } catch (error) {
       return handleError(c, error, 'Failed to load MP Office');
+    }
+  })
+  .get('/colleagues', authMiddleware, orgMemberMiddleware, async (c) => {
+    try {
+      const orgId = c.req.header('cio-org-id')!;
+      const user = c.get('user')!;
+      const data = await getOfficeColleagues(orgId, user.id);
+
+      return c.json({ success: true as const, data });
+    } catch (error) {
+      return handleError(c, error, 'Failed to load colleagues');
     }
   })
   .get('/history', authMiddleware, orgMemberMiddleware, zValidator('query', ZOfficeHistoryQuery), async (c) => {

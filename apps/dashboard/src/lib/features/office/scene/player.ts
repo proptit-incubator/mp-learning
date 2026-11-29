@@ -1,7 +1,7 @@
 import { Vector3, type Group, type Object3D, type PerspectiveCamera } from 'three';
 
 import type { FloorRect, OfficeSpot } from './office-plan';
-import { PLAYER_LOOK, standingPerson } from './people';
+import { PLAYER_LOOK, seatedPerson, standingPerson } from './people';
 
 export type OfficeViewpoint = 'first' | 'third';
 
@@ -10,6 +10,12 @@ export interface OfficePose extends OfficeSpot {
 }
 
 export const EYE_HEIGHT = 1.62;
+
+const SEATED_EYE_HEIGHT = 1.2;
+const SEATED_PITCH = -0.14;
+const STAND_UP_STEP = 0.75;
+const EYE_EASE = 9;
+const MAX_LOOK_STEP = 60;
 
 const BODY_RADIUS = 0.3;
 const WALK_SPEED = 2.6;
@@ -57,10 +63,14 @@ export function headingToward(fromX: number, fromZ: number, toX: number, toZ: nu
  */
 export class OfficePlayer {
   readonly avatar: Group;
+  /** The same person sitting down, shown instead of `avatar` while they are in their chair. */
+  readonly seatedAvatar: Group;
   readonly position = new Vector3();
   heading = 0;
   pitch = REST_PITCH;
   viewpoint: OfficeViewpoint = 'first';
+  /** True while the mouse steers the view, so a walk to a clicked point must not turn the person by itself. */
+  isFreeLook = false;
 
   private readonly pressed = new Set<string>();
   private readonly limbs: Object3D[];
@@ -68,6 +78,9 @@ export class OfficePlayer {
   private route: { x: number; z: number } | null = null;
   private glide: Glide | null = null;
   private stride = 0;
+  private eyeHeight = EYE_HEIGHT;
+  private isSeated = false;
+  private isHidden = false;
   private isDirty = true;
 
   constructor(
@@ -77,6 +90,8 @@ export class OfficePlayer {
   ) {
     this.avatar = standingPerson(PLAYER_LOOK);
     this.avatar.visible = false;
+    this.seatedAvatar = seatedPerson(PLAYER_LOOK);
+    this.seatedAvatar.visible = false;
     this.limbs = ['leg-left', 'leg-right', 'arm-left', 'arm-right'].map((name) => this.avatar.getObjectByName(name)!);
     this.camera.rotation.order = 'YXZ';
   }
@@ -140,18 +155,55 @@ export class OfficePlayer {
   }
 
   look(deltaX: number, deltaY: number): void {
-    this.heading -= deltaX * LOOK_SENSITIVITY;
-    this.pitch = Math.min(Math.max(this.pitch - deltaY * LOOK_SENSITIVITY, -PITCH_LIMIT), PITCH_LIMIT);
+    const stepX = Math.min(Math.max(deltaX, -MAX_LOOK_STEP), MAX_LOOK_STEP);
+    const stepY = Math.min(Math.max(deltaY, -MAX_LOOK_STEP), MAX_LOOK_STEP);
+    this.heading -= stepX * LOOK_SENSITIVITY;
+    this.pitch = Math.min(Math.max(this.pitch - stepY * LOOK_SENSITIVITY, -PITCH_LIMIT), PITCH_LIMIT);
     this.isDirty = true;
   }
 
   setViewpoint(viewpoint: OfficeViewpoint): void {
     this.viewpoint = viewpoint;
-    this.avatar.visible = viewpoint === 'third';
+    this.showAvatars();
+    this.isDirty = true;
+  }
+
+  /** Hides the person's body altogether, as while an overhead camera frames the desk. */
+  setHidden(isHidden: boolean): void {
+    this.isHidden = isHidden;
+    this.showAvatars();
+  }
+
+  /** Sits the person in a chair at `pose`, looking where it faces. They stand up as soon as they move. */
+  sit(pose: OfficePose): void {
+    this.teleport({ ...pose, pitch: pose.pitch ?? SEATED_PITCH });
+    this.isSeated = true;
+    this.seatedAvatar.position.set(pose.x, 0, pose.z);
+    this.seatedAvatar.rotation.y = pose.heading;
+    this.showAvatars();
+  }
+
+  private showAvatars(): void {
+    const isBodyShown = !this.isHidden && this.viewpoint === 'third';
+    this.avatar.visible = isBodyShown && !this.isSeated;
+    this.seatedAvatar.visible = isBodyShown && this.isSeated;
+  }
+
+  /** Gets the person out of the chair, one step back from the desk. */
+  private standUp(): void {
+    if (!this.isSeated) return;
+
+    const seatHeading = this.seatedAvatar.rotation.y;
+    this.isSeated = false;
+    this.position.x += Math.sin(seatHeading) * STAND_UP_STEP;
+    this.position.z += Math.cos(seatHeading) * STAND_UP_STEP;
+    this.showAvatars();
     this.isDirty = true;
   }
 
   teleport(pose: OfficePose): void {
+    this.isSeated = false;
+    this.showAvatars();
     this.route = null;
     this.glide = null;
     this.position.set(pose.x, 0, pose.z);
@@ -162,12 +214,14 @@ export class OfficePlayer {
 
   /** Walks to a floor point, around nothing: the walk ends early if furniture is in the way. */
   walkTo(x: number, z: number): void {
+    this.standUp();
     this.glide = null;
     this.route = { x, z };
   }
 
   /** Moves smoothly to a pose over `duration` seconds, ignoring furniture on the way. */
   glideTo(pose: OfficePose, duration: number): void {
+    this.standUp();
     this.route = null;
     this.glide = {
       from: { x: this.position.x, z: this.position.z, heading: this.heading, pitch: this.pitch },
@@ -185,6 +239,12 @@ export class OfficePlayer {
     } else {
       if (this.route && this.hasManualInput) this.route = null;
       isWalking = this.route ? this.advanceRoute(deltaSeconds) : this.advanceManual(deltaSeconds);
+    }
+
+    const eyeTarget = this.isSeated ? SEATED_EYE_HEIGHT : EYE_HEIGHT;
+    if (Math.abs(this.eyeHeight - eyeTarget) > 0.002) {
+      this.eyeHeight += (eyeTarget - this.eyeHeight) * Math.min(deltaSeconds * EYE_EASE, 1);
+      this.isDirty = true;
     }
 
     if (!this.isDirty) return false;
@@ -237,8 +297,8 @@ export class OfficePlayer {
     );
     const turn = shortestTurn(this.heading, headingToward(this.position.x, this.position.z, route.x, route.z));
     const maxTurn = ROUTE_TURN_SPEED * deltaSeconds;
-    if (remaining > 0.6) this.heading += Math.min(Math.max(turn, -maxTurn), maxTurn);
-    this.pitch += (REST_PITCH - this.pitch) * Math.min(deltaSeconds * 3, 1);
+    if (remaining > 0.6 && !this.isFreeLook) this.heading += Math.min(Math.max(turn, -maxTurn), maxTurn);
+    if (!this.isFreeLook) this.pitch += (REST_PITCH - this.pitch) * Math.min(deltaSeconds * 3, 1);
     this.stride += moved * 3.2;
     this.isDirty = true;
     if (moved < distance * 0.2) this.route = null;
@@ -263,6 +323,8 @@ export class OfficePlayer {
 
     const length = Math.hypot(strafe, forward);
     if (length <= 0.01) return false;
+
+    this.standUp();
 
     const isBrisk = BRISK_KEYS.some((code) => this.pressed.has(code));
     const distance = (isBrisk ? BRISK_SPEED : WALK_SPEED) * deltaSeconds * Math.min(length, 1);
@@ -290,7 +352,7 @@ export class OfficePlayer {
   private poseCamera(isWalking: boolean): void {
     const bob = isWalking && this.viewpoint === 'first' ? Math.abs(Math.sin(this.stride)) * 0.022 : 0;
     if (this.viewpoint === 'first') {
-      this.camera.position.set(this.position.x, EYE_HEIGHT + bob, this.position.z);
+      this.camera.position.set(this.position.x, this.eyeHeight + bob, this.position.z);
       this.camera.rotation.set(this.pitch, this.heading, 0);
 
       return;
@@ -298,11 +360,21 @@ export class OfficePlayer {
 
     const behind = this.forward.multiplyScalar(-FOLLOW_DISTANCE);
     const margin = 0.25;
-    this.camera.position.set(
-      Math.min(Math.max(this.position.x + behind.x, this.bounds.minX + margin), this.bounds.maxX - margin),
-      FOLLOW_HEIGHT - this.pitch * 0.9,
-      Math.min(Math.max(this.position.z + behind.z, this.bounds.minZ + margin), this.bounds.maxZ - margin)
+    const room = (offset: number, from: number, low: number, high: number) =>
+      offset > 0 ? (high - margin - from) / offset : offset < 0 ? (low + margin - from) / offset : 1;
+    const reach = Math.max(
+      0.15,
+      Math.min(
+        1,
+        room(behind.x, this.position.x, this.bounds.minX, this.bounds.maxX),
+        room(behind.z, this.position.z, this.bounds.minZ, this.bounds.maxZ)
+      )
     );
-    this.camera.lookAt(this.position.x, 1.35, this.position.z);
+    this.camera.position.set(
+      this.position.x + behind.x * reach,
+      FOLLOW_HEIGHT - (EYE_HEIGHT - this.eyeHeight) - this.pitch * 0.9,
+      this.position.z + behind.z * reach
+    );
+    this.camera.lookAt(this.position.x, 1.35 - (EYE_HEIGHT - this.eyeHeight), this.position.z);
   }
 }

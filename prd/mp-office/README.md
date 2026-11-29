@@ -28,7 +28,7 @@ Những quyết định dưới đây do agent tự chọn trong lúc triển kh
 | Three.js thuần, không dùng Threlte | Toàn bộ mô hình dựng bằng code; một lớp điều khiển cảnh (`OfficeScene`) đơn giản hơn lớp khai báo và bớt một dependency. Three nằm trong chunk riêng, chỉ tải ở `/office`. |
 | Mô hình procedural, không dùng asset ngoài | Không có rủi ro giấy phép, không tải gì từ bên thứ ba, dung lượng rất nhỏ. Đổi lại độ chi tiết thấp hơn GLB do họa sĩ dựng. `office_item.asset_key` và `asset_license` đã sẵn để thay bằng GLB sau. |
 | Kéo để nhìn thay vì khóa con trỏ | Không chiếm chuột của nhân viên đang mở CRM/softphone, dùng được trên trackpad và cảm ứng. |
-| Đồng nghiệp là nhân vật nền ẩn danh | Chưa có lớp quyền riêng tư (Phase 4), nên không hiển thị người thật hay trạng thái online của ai. |
+| Đồng nghiệp là nhân viên thật của tổ chức | Mọi người ở chung một văn phòng và thấy cùng một sơ đồ chỗ ngồi, để xem và ganh đua cách trang trí bàn. Chỉ lộ tên, cấp, hạng và vật trang trí; không có trạng thái online. |
 | Catalog lưu trong DB, seed từ code | Giá và điều kiện luôn đọc ở server; admin sửa được về sau mà không bị seed ghi đè. |
 | Luật thưởng nằm trong code (version 1) | Mỗi dòng sổ cái ghi `rule_version`. Màn hình admin chỉnh luật để Phase 2. |
 | Hotspot chỉ gắn cho chỗ đã có trang thật | Màn hình, tai nghe, bảng ghim, kệ sách, kệ cúp, MP Buddy, ngăn kéo. Lịch, cốc cà phê, chậu cây hiện là vật trang trí cố định. |
@@ -124,11 +124,12 @@ Cấu hình: `organization.settings.office = { enabled, enabledAt }`, chỉ ghi 
 - `/office` đã được thêm vào danh sách route được phục vụ (`middlewares/internal-learning.ts`).
 - Số dư, giá, cấp, quyền sở hữu đều đọc ở server.
 - Sự kiện thưởng không chứa transcript hay ghi âm.
-- Không có dữ liệu của người khác trong văn phòng 3D.
+- `GET /office/colleagues` là route duy nhất trả dữ liệu của người khác: chỉ đọc, chỉ trong tổ chức của người gọi, và chỉ gồm tên, ảnh đại diện, cấp, tổng EXP, hạng, bố cục bàn và các vật đã đặt. Không trả số dư Coin, lịch sử, email hay kết quả học tập.
+- Hiện chưa có công tắc để một nhân viên ẩn bàn của mình; đây là quyết định sản phẩm (mọi người thấy như nhau).
 
 ## Văn phòng 3D
 
-- `scene/office-floor.ts`: sàn mở 18×12 m, vách kính nhìn ra thành phố, tường thương hiệu, ba cụm bàn đồng nghiệp, phòng họp kính, lounge và pantry, bàn đứng.
+- `scene/office-floor.ts`: sàn mở 37×12 m, vách kính nhìn ra thành phố, tường thương hiệu, phòng họp kính, lounge và pantry, bàn đứng, lối đi giữa hai dãy khoang bàn của đồng nghiệp.
 - `scene/furniture.ts`, `scene/items.ts`: vật dụng ở bàn cá nhân và 20 vật phẩm catalog.
 - `scene/office-plan.ts`: dữ liệu mặt bằng không phụ thuộc Three.js (ranh giới, điểm đến, các khu, hình vẽ cho bản đồ nhỏ).
 - `scene/player.ts`: đi bộ (W A S D, mũi tên, phím điều hướng trên màn hình cảm ứng), kéo để nhìn, đi tới điểm bấm trên sàn, lướt tới một tư thế, va chạm, camera thứ nhất/thứ ba.
@@ -137,7 +138,43 @@ Cấu hình: `organization.settings.office = { enabled, enabledAt }`, chỉ ghi 
 - Không có WebGL 2 hoặc mất context: tự chuyển sang `/lms/office?unavailable=1`.
 - Chất lượng: Thấp / Vừa / Cao; `prefers-reduced-motion` và Chế độ tập trung tắt chuyển động nền.
 
+### Văn phòng chung và bàn thật của đồng nghiệp
+
+- **Một văn phòng cho cả công ty**: sau phòng họp là một dãy khoang bàn chạy dọc hai bên lối đi. Mỗi khoang là bàn thật của một nhân viên, cùng kích thước và cùng lưới với khoang của chính người xem, và hiển thị đúng bố cục người đó đã lưu: vật trên bàn, trên tường và dưới sàn, đúng ô, đúng hướng xoay, đúng màu.
+- **Chỗ ngồi**: thành viên đang hoạt động của tổ chức được xếp theo thứ tự gia nhập (`organizationmember.id`), nên ai cũng thấy cùng một người ở cùng một khoang. Mỗi tầng có 8 khoang; người xem có khoang riêng ở đầu văn phòng nên không chiếm khoang trên tầng. Tối đa 120 người mỗi lần tải.
+- **Bảng tên**: mỗi khoang có bảng tên nổi (tên, cấp, hạng). Bấm bảng tên hoặc nút **Ghé bàn** trong danh sách là đi tới đứng trước khoang của người đó; cũng có thể tự đi bộ tới.
+- **Đồng nghiệp (P)**: bảng xếp hạng theo EXP với cấp, hạng, số vật trang trí và tầng; chọn tầng đang hiển thị ở đầu bảng. Ghé bàn một người ở tầng khác sẽ tự chuyển tầng.
+- Vật dùng được (màn hình, tai nghe…) chỉ hoạt động ở khoang của chính mình; khoang của người khác chỉ để xem.
+- Mã: `queries/office/colleagues.ts`, `services/office/colleagues.ts`, `components/office-people.svelte`, `scene/office-plan.ts` (`OFFICE_BAYS`), `OfficeScene.setSeats`.
+
+### Bàn theo hạng
+
+Nội thất của mỗi khoang do hạng của chủ bàn quyết định (`scene/bay-style.ts`), nên hạng cao trông khác hẳn chứ không chỉ nhiều đồ trang trí hơn:
+
+| Hạng | Bàn | Ghế | Màn hình | Tường và sàn |
+| --- | --- | --- | --- | --- |
+| Tân binh | Mặt trắng, chân xám | Vải xám | Thường | Tường trắng ngà |
+| Agent | Gỗ sồi, chân trắng | Vải xanh | Thường | Tường xanh nhạt |
+| Agent Bạc | Gỗ sồi, chân và viền thép | Xanh ngọc, có tựa đầu | Rộng hơn | Tường xám xanh, thảm |
+| Agent Vàng | Gỗ óc chó, viền vàng, đèn hắt | Xanh navy, có tựa đầu | Rộng hơn | Tường be, thảm, dải đèn trên tường |
+| Senior | Óc chó tối, viền vàng, đèn hắt xanh | Da tối, tay vịn | Rộng nhất | Tường navy khung gỗ, thảm, dải đèn |
+| Master | Mặt đen, chân và viền vàng, đèn hắt vàng | Đen khung vàng, tay vịn | Rộng nhất | Tường xanh đen khung vàng, thảm, dải đèn |
+
+Khoang của chính người dùng cũng theo hạng của họ; lên hạng mới thì nội thất đổi ở lần vào kế tiếp.
+
+### Hình ảnh
+
+- Mặt trời chiều thấp chiếu xiên qua vách kính phía tây, khung kính đổ bóng dài trên sàn; ngoài kính là thành phố lúc hoàng hôn; mỗi ô kính có một vệt nắng mờ.
+- Hậu kỳ (`scene/post.ts`) ở mức Vừa và Cao: đổ bóng tiếp xúc ở góc và dưới đồ vật (GTAO), quầng sáng nhẹ quanh đèn và vùng nắng (bloom), tone mapping. Kính, vệt nắng và bóng vẽ sẵn được loại khỏi bước đổ bóng.
+- Hình học tĩnh của sàn và của từng khoang bàn được gộp theo vật liệu (`bake` trong `scene/kit.ts`) để giảm số lệnh vẽ.
+- Dãy bàn đồng nghiệp có tường màu riêng cho từng khoang, đèn thả và cây dọc lối đi, tường gỗ với logo ở cuối dãy; trần có dầm gỗ; giữa sàn có một góc ngồi nhỏ.
+- Bóng đổ của mặt trời chỉ vẽ lại khi cảnh thay đổi (đổi bố cục, đổi chế độ, nhân vật góc nhìn thứ ba di chuyển), không vẽ lại mỗi khung hình khi chỉ đi bộ.
+- **Tự hạ chất lượng**: khi năm khung hình liên tiếp chậm hơn 90 ms, cảnh tự chuyển xuống mức Thấp cho lần vào đó. Đo trên Chromium dựng hình bằng CPU: mức Vừa khoảng 830 ms mỗi khung, sau khi tự hạ còn khoảng 100 ms.
+
 ### Giao diện góc nhìn thứ nhất
+
+- **Vào là ngồi ở bàn**: `/office` là chế độ mặc định khi tổ chức bật MP Office (trừ khi người dùng đã chọn LMS 2D). Người dùng bắt đầu ở tư thế ngồi trên ghế của mình, nhìn vào màn hình; bấm phím di chuyển, bấm xuống sàn hoặc dùng một vật là đứng dậy. **Bàn của tôi (H)** đưa về ghế.
+- **Điều khiển kiểu game**: bấm vào cảnh để khóa con trỏ, di chuột để nhìn, tâm màn hình là điểm ngắm. Bấm chuột để dùng vật đang ngắm, ghé bàn đồng nghiệp đang ngắm, hoặc đi tới điểm sàn đang ngắm. **Esc** thả con trỏ để dùng menu; mở bảng nào cũng tự thả. Tắt được trong Tùy chọn hiển thị (khi đó kéo chuột để nhìn và bấm trực tiếp vào vật). Màn hình cảm ứng vẫn kéo để nhìn.
 
 Ở `/office` cảnh 3D chính là giao diện, nên mọi thứ trên màn hình phải trả lời ba câu hỏi: tôi đang ở đâu, tôi dùng được gì, tôi đi bằng cách nào.
 
@@ -149,6 +186,10 @@ Cấu hình: `organization.settings.office = { enabled, enabledAt }`, chỉ ghi 
 - **Hướng dẫn điều khiển** (`components/office-guide.svelte`): hiện một lần ở lần vào đầu tiên, mở lại bằng nút **?** hoặc phím `?`; nội dung khác nhau cho chuột/bàn phím và màn hình cảm ứng.
 - **HUD kính tối**: cấp, EXP, Coin ở góc trên trái; hướng dẫn, tùy chọn hiển thị và nút về LMS 2D ở góc trên phải. Nền tối trong mờ để đọc được trên mọi góc nhìn của cảnh sáng.
 - **Đường về**: khi một vật ở bàn mở trang học 2D, trang đó hiện nút **Quay lại văn phòng** (`components/office-return.svelte`) cho tới khi người dùng chủ động chuyển sang LMS 2D.
+
+## Dữ liệu giả cho môi trường dev
+
+`pnpm --filter @cio/db db:seed:office-demo <organizationId>` cấp cho mọi thành viên chưa có vật phẩm MP Office một cấp độ, một bộ vật phẩm và một bố cục bàn hợp lệ, theo sáu kiểu người: bàn trống, mới bắt đầu, bừa bộn (đặt ngẫu nhiên, xoay lung tung), bình thường, chăm chút và sưu tầm. Kết quả cố định theo `profileId` nên chạy lại cho ra cùng một văn phòng. Vật phẩm ghi là `GRANT` và **không** có dòng sổ cái EXP/Coin tương ứng, nên chỉ dùng cho dev và demo, không chạy trên dữ liệu thật.
 
 ## Kiểm thử
 
@@ -163,8 +204,8 @@ Unit test gồm mô phỏng economy 7/30/90 ngày cho ba kiểu người học. 
 Kết quả lần chạy ngày 29/11/2026 trên máy dev (Windows, Node 26, Postgres 16):
 
 - Unit: 45/45 đạt.
-- Tích hợp: 18/18 đạt.
-- E2E: 7/7 đạt (vòng lặp học → thưởng → lên cấp → mua → trang trí → tải lại; đi bộ góc nhìn thứ nhất và thứ ba, nhãn vật, bản đồ nhỏ và phím tắt; hướng dẫn điều khiển chỉ hiện một lần; bấm nhãn vật mở trang học thật rồi quay lại văn phòng; chuyển 3D ↔ 2D; laptop 1280×720 và mobile 390×844).
+- Tích hợp: 19/19 đạt.
+- E2E: 8/8 đạt (đồng nghiệp ở đúng khoang bàn của họ, ghé bàn từ bảng tên và từ bảng xếp hạng; vòng lặp học → thưởng → lên cấp → mua → trang trí → tải lại; đi bộ góc nhìn thứ nhất và thứ ba, nhãn vật, bản đồ nhỏ và phím tắt; hướng dẫn điều khiển chỉ hiện một lần; bấm nhãn vật mở trang học thật rồi quay lại văn phòng; chuyển 3D ↔ 2D; laptop 1280×720 và mobile 390×844).
 - Build: `@cio/api`, `@cio/jobs-worker`, `@cio/dashboard` đều build được. Three.js nằm trong một chunk riêng khoảng 540 KB chưa nén, chỉ tải khi mở `/office` hoặc khi cần ảnh vật phẩm.
 - `pnpm --filter @cio/utils test`: 474/475; ca còn lại là snapshot `ZPublicApiCourseStructureResponse` (`videoWatchThreshold`) đã lệch từ trước, không liên quan MP Office.
 
@@ -175,6 +216,10 @@ Kết quả lần chạy ngày 29/11/2026 trên máy dev (Windows, Node 26, Post
 - Chưa có màn hình admin cho luật thưởng, catalog, sự kiện `FAILED`, phân tích economy.
 - Ảnh vật phẩm ở shop và trang 2D được render bằng WebGL; khi không có WebGL sẽ hiện icon theo vùng.
 - Camera góc nhìn thứ ba chưa tránh vật cản.
+- Danh sách đồng nghiệp tải một lần tối đa 120 người kèm bố cục, chưa phân trang phía server và chưa tự cập nhật khi người khác đổi bàn.
+- Mỗi tầng chỉ có 8 khoang; tổ chức đông người phải chuyển tầng bằng bảng Đồng nghiệp, chưa có thang hay cửa giữa các tầng.
+- Hình ảnh đã có ánh sáng và hậu kỳ nhưng mô hình vẫn là low-poly dựng bằng code; ảnh trong thư mục `screenshots/` chụp từ trình duyệt kiểm thử dựng bằng CPU nên ở mức Thấp, không có bóng đổ và hậu kỳ.
+- Giao diện 2D (`/lms/office`) chưa có danh sách đồng nghiệp.
 - Đi theo cú bấm trên sàn đi thẳng, chưa tìm đường vòng qua vật cản; nhãn nổi chưa bị che khi vật nằm sau vách.
 - Trang học mở từ vật ở bàn vẫn là giao diện LMS 2D kèm nút quay lại, chưa hiển thị ngay trong văn phòng.
 - E2E chạy trên dữ liệu seed, chưa tự dựng dữ liệu như `learning-journey.spec.ts`.

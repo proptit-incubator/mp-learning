@@ -176,6 +176,28 @@ test.describe('MP Office learning loop', () => {
     await expect(stage).toHaveAttribute('data-viewpoint', 'first');
   });
 
+  test('colleagues work in their own bays and anyone can walk up to a desk', async ({ page }) => {
+    await signIn(page);
+    await openOffice3d(page);
+    const stage = page.getByTestId('office-stage');
+    await quickTravel(page, 'office-go-colleagues');
+    const nameplate = page.getByTestId('office-seat-2');
+    await expect(nameplate).toBeVisible();
+    await capture(page, '13-colleague-bays');
+    const colleagueId = await nameplate.getAttribute('data-profile');
+
+    await nameplate.click();
+    await expect(stage).toHaveAttribute('data-visited-seat', '2');
+    await capture(page, '14-colleague-desk');
+
+    await page.getByTestId('office-open-people').click();
+    await expect(page.getByTestId('office-people')).toBeVisible();
+    await capture(page, '15-people-ranking');
+    await page.getByTestId(`office-visit-${colleagueId}`).click();
+    await expect(page.getByTestId('office-people')).toBeHidden();
+    await expect(stage).toHaveAttribute('data-visited-seat', '2');
+  });
+
   test('the first visit explains the controls once', async ({ page }) => {
     await signIn(page);
     await page.goto('/office');
