@@ -9,7 +9,9 @@ export const OFFICE_REWARD_RULE_KEYS = [
   'LESSON_COMPLETED',
   'PRACTICE_COMPLETED',
   'PRACTICE_PASSED',
-  'PRACTICE_HARD_PASSED'
+  'PRACTICE_HARD_PASSED',
+  'MISSION_COMPLETED',
+  'DAILY_PLAN_COMPLETED'
 ] as const;
 export type OfficeRewardRuleKey = (typeof OFFICE_REWARD_RULE_KEYS)[number];
 
@@ -29,7 +31,9 @@ export const OFFICE_DEFAULT_REWARD_RULES: OfficeRewardRules = {
     LESSON_COMPLETED: 20,
     PRACTICE_COMPLETED: 40,
     PRACTICE_PASSED: 20,
-    PRACTICE_HARD_PASSED: 40
+    PRACTICE_HARD_PASSED: 40,
+    MISSION_COMPLETED: 15,
+    DAILY_PLAN_COMPLETED: 30
   },
   coinRate: 0.5,
   practiceDailyCap: 3,
@@ -54,7 +58,7 @@ export type OfficeLearningEvent =
 
 export interface OfficeRewardAward {
   rule: OfficeRewardRuleKey;
-  sourceType: 'lesson' | 'practice_call';
+  sourceType: 'lesson' | 'practice_call' | 'mission' | 'daily_plan';
   sourceId: string;
   xp: number;
   coin: number;
@@ -93,6 +97,16 @@ export function officeAwardsForEvent(event: OfficeLearningEvent, rules: OfficeRe
   }
 
   return awards;
+}
+
+/** The bonus for finishing one mission of the day's plan, on top of what the learning itself earned. */
+export function officeMissionAward(missionId: string, rules: OfficeRewardRules): OfficeRewardAward {
+  return award('MISSION_COMPLETED', 'mission', missionId, rules);
+}
+
+/** The bonus for finishing every mission of one business day's plan. */
+export function officeDailyPlanAward(businessDay: string, rules: OfficeRewardRules): OfficeRewardAward {
+  return award('DAILY_PLAN_COMPLETED', 'daily_plan', businessDay, rules);
 }
 
 /** The stable key that makes one award of one rule for one source unrepeatable for a person. */

@@ -4,6 +4,10 @@ const learner = {
   email: process.env.E2E_OFFICE_EMAIL ?? 'student@test.com',
   password: process.env.E2E_OFFICE_PASSWORD ?? '123456'
 };
+const peer = {
+  email: process.env.E2E_OFFICE_PEER_EMAIL ?? 'admin@test.com',
+  password: process.env.E2E_OFFICE_PEER_PASSWORD ?? '123456'
+};
 const lessonPaths = (process.env.E2E_OFFICE_LESSON_PATHS ?? '').split(',').filter(Boolean);
 const screenshotDirectory = process.env.E2E_OFFICE_SCREENSHOTS;
 const LESSON_XP = 20;
@@ -17,12 +21,12 @@ async function capture(page: Page, name: string) {
   await page.screenshot({ path: `${screenshotDirectory}/${name}.png` });
 }
 
-async function signIn(page: Page) {
+async function signIn(page: Page, account = learner) {
   await page.goto('/login', { waitUntil: 'networkidle' });
-  await page.getByTestId('auth-login-email').fill(learner.email);
-  await page.getByTestId('auth-login-password').fill(learner.password);
+  await page.getByTestId('auth-login-email').fill(account.email);
+  await page.getByTestId('auth-login-password').fill(account.password);
   await page.getByTestId('auth-login-submit').click();
-  await page.waitForURL(/\/(lms|office)/);
+  await page.waitForURL(/\/(lms|office|dash)/);
 }
 
 async function openOffice3d(page: Page) {
@@ -181,13 +185,13 @@ test.describe('MP Office learning loop', () => {
     await openOffice3d(page);
     const stage = page.getByTestId('office-stage');
     await quickTravel(page, 'office-go-colleagues');
-    const nameplate = page.getByTestId('office-seat-2');
+    const nameplate = page.getByTestId('office-seat-3');
     await expect(nameplate).toBeVisible();
     await capture(page, '13-colleague-bays');
     const colleagueId = await nameplate.getAttribute('data-profile');
 
     await nameplate.click();
-    await expect(stage).toHaveAttribute('data-visited-seat', '2');
+    await expect(stage).toHaveAttribute('data-visited-seat', '3');
     await capture(page, '14-colleague-desk');
 
     await page.getByTestId('office-open-people').click();
@@ -195,7 +199,61 @@ test.describe('MP Office learning loop', () => {
     await capture(page, '15-people-ranking');
     await page.getByTestId(`office-visit-${colleagueId}`).click();
     await expect(page.getByTestId('office-people')).toBeHidden();
-    await expect(stage).toHaveAttribute('data-visited-seat', '2');
+    await expect(stage).toHaveAttribute('data-visited-seat', '3');
+  });
+
+  test('two colleagues share the office: they see each other, chat and play caro', async ({ browser }) => {
+    test.setTimeout(240_000);
+    const firstContext = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    const secondContext = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    const first = await firstContext.newPage();
+    const second = await secondContext.newPage();
+    await signIn(first);
+    await signIn(second, peer);
+    await openOffice3d(first);
+    await openOffice3d(second);
+
+    await expect(first.getByTestId('office-chat-open')).toContainText('2');
+    await expect(second.getByTestId('office-chat-open')).toContainText('2');
+
+    await first.getByTestId('office-chat-open').click();
+    await first.getByTestId('office-chat-input').fill('Chào cả nhà');
+    await first.getByTestId('office-chat-send').click();
+    await expect(second.getByTestId('office-chat-line').filter({ hasText: 'Chào cả nhà' })).toBeVisible();
+    await first.getByTestId('office-chat-input').press('Escape');
+
+    await quickTravel(second, 'office-go-brandWall');
+    await quickTravel(first, 'office-go-gameCorner');
+    await expect(first.locator('[data-testid^="office-peer-"]')).toBeVisible();
+    await capture(first, '18-colleague-in-the-office');
+
+    for (const page of [first, second]) {
+      await quickTravel(page, 'office-go-gameCorner');
+      await page.getByTestId('office-game-caro-1').click();
+      await expect(page.getByTestId('office-caro')).toBeVisible();
+    }
+
+    await first.getByTestId('office-caro-sit').click();
+    await expect(second.getByTestId('office-caro')).toHaveAttribute('data-status', 'waiting');
+    await second.getByTestId('office-caro-sit').click();
+    await expect(first.getByTestId('office-caro')).toHaveAttribute('data-status', 'playing');
+    await capture(first, '16-caro-playing');
+
+    for (const column of [0, 1, 2, 3]) {
+      await first.getByTestId(`office-caro-cell-${column}`).click();
+      await expect(second.getByTestId(`office-caro-cell-${column}`)).toHaveAttribute('data-mark', '0');
+      await second.getByTestId(`office-caro-cell-${column + 24}`).click();
+      await expect(first.getByTestId(`office-caro-cell-${column + 24}`)).toHaveAttribute('data-mark', '1');
+    }
+
+    await first.getByTestId('office-caro-cell-4').click();
+    await expect(first.getByTestId('office-caro')).toHaveAttribute('data-status', 'finished');
+    await expect(second.getByTestId('office-caro')).toHaveAttribute('data-status', 'finished');
+    await capture(second, '17-caro-finished');
+
+    await secondContext.close();
+    await expect(first.getByTestId('office-chat-open')).toContainText('1');
+    await firstContext.close();
   });
 
   test('the first visit explains the controls once', async ({ page }) => {

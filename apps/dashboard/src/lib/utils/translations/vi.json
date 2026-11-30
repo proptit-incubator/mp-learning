@@ -5452,7 +5452,8 @@
       "my_desk": "Bàn của tôi",
       "viewpoint": "Đổi góc nhìn",
       "help": "Hướng dẫn điều khiển",
-      "people": "Đồng nghiệp"
+      "people": "Đồng nghiệp",
+      "chat": "Trò chuyện"
     },
     "hud": {
       "level_short": "Cấp",
@@ -5623,7 +5624,30 @@
       "floor_lamp": "Đèn cây",
       "bean_bag": "Ghế lười",
       "welcome_pennant": "Cờ chào mừng",
-      "rank_nameplate": "Bảng tên Agent"
+      "rank_nameplate": "Bảng tên Agent",
+      "newtons_cradle": "Con lắc Newton",
+      "floating_shelf": "Kệ treo tường cây xanh",
+      "lava_lamp": "Đèn dung nham",
+      "cat_bed": "Ổ mèo ngủ",
+      "bonsai": "Chậu bonsai",
+      "world_map": "Bản đồ thế giới",
+      "monstera": "Cây trầu bà lá xẻ",
+      "mechanical_keyboard": "Bàn phím cơ RGB",
+      "hex_lights": "Đèn LED lục giác",
+      "mini_aquarium": "Bể cá mini",
+      "mini_fridge": "Tủ lạnh mini",
+      "espresso_machine": "Máy pha espresso",
+      "neon_sign": "Đèn neon Level Up",
+      "guitar_stand": "Đàn guitar điện",
+      "crystal_award": "Cúp pha lê",
+      "wall_dashboard": "Màn hình dashboard treo tường",
+      "telescope": "Kính thiên văn",
+      "arcade_cabinet": "Máy game thùng",
+      "gold_globe": "Quả địa cầu vàng",
+      "katana_display": "Giá trưng bày kiếm katana",
+      "zen_fountain": "Đài phun nước thiền",
+      "rising_star_plaque": "Bảng vinh danh Ngôi sao đang lên",
+      "champion_trophy": "Cúp vàng Nhà vô địch"
     },
     "stage": {
       "canvas_label": "Văn phòng 3D. Dùng menu Đi nhanh để mở các khu vực bằng bàn phím.",
@@ -5646,7 +5670,8 @@
         "colleagues": "Dãy bàn đồng nghiệp",
         "lounge": "Lounge và pantry",
         "meetingRoom": "Phòng họp",
-        "brandWall": "Sảnh thương hiệu"
+        "brandWall": "Sảnh thương hiệu",
+        "gameCorner": "Góc giải trí"
       }
     },
     "dock": {
@@ -5683,7 +5708,46 @@
       "level": "Cấp {level}",
       "items": "{count} vật trang trí",
       "floor": "Tầng {floor}",
-      "floor_label": "Tầng đang hiển thị"
+      "floor_label": "Tầng đang hiển thị",
+      "online": "Đang online",
+      "offline": "Không online"
+    },
+    "chat": {
+      "label": "Trò chuyện trong văn phòng",
+      "placeholder": "Nhắn cho mọi người trong văn phòng…",
+      "send": "Gửi",
+      "open": "Trò chuyện · {count} người đang online",
+      "connecting": "Đang kết nối văn phòng…",
+      "emotes": {
+        "wave": "Vẫy tay",
+        "clap": "Vỗ tay",
+        "laugh": "Cười",
+        "heart": "Thả tim",
+        "thumbs": "Thích"
+      }
+    },
+    "games": {
+      "caro": "Cờ caro",
+      "caro_rule": "Ai xếp được {count} quân liền nhau trước thì thắng.",
+      "waiting_for_opponent": "Đang chờ đối thủ ngồi vào bàn…",
+      "empty_table": "Bàn đang trống. Ngồi vào để rủ người khác chơi.",
+      "your_turn": "Đến lượt bạn",
+      "their_turn": "Đến lượt {name}",
+      "draw": "Hòa",
+      "won_by_forfeit": "{name} thắng vì đối thủ rời bàn",
+      "you_won": "Bạn thắng!",
+      "won": "{name} thắng",
+      "free_seat": "Ghế trống",
+      "board": "Bàn cờ",
+      "cell": "Hàng {row}, cột {column}",
+      "sit": "Ngồi vào bàn",
+      "rematch": "Chơi lại",
+      "forfeit": "Bỏ cuộc",
+      "leave": "Rời bàn",
+      "close": "Đóng bàn cờ",
+      "table_free": "Bàn trống · Bấm để chơi",
+      "table_waiting": "{name} đang chờ đối thủ",
+      "table_playing": "{first} đấu với {second}"
     }
   }
 }

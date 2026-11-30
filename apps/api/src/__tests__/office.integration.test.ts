@@ -21,12 +21,14 @@ integration('MP Office on an isolated PostgreSQL database', () => {
   let shop: typeof import('@api/services/office/shop');
   let workspace: typeof import('@api/services/office/workspace');
   let colleagues: typeof import('@api/services/office/colleagues');
+  let today: typeof import('@api/services/office/today');
   let rules: typeof import('@cio/utils/functions/office-rewards');
 
   const organizationId = randomUUID();
   const groupId = randomUUID();
   const courseId = randomUUID();
   const scenarioIds = { medium: randomUUID(), hard: randomUUID() };
+  const noMissions = { missionsCompleted: 0, isDailyPlanCompleted: false };
   let lessonOrder = 0;
 
   async function addPerson(label: string): Promise<string> {
@@ -156,6 +158,7 @@ integration('MP Office on an isolated PostgreSQL database', () => {
     shop = await import('@api/services/office/shop');
     workspace = await import('@api/services/office/workspace');
     colleagues = await import('@api/services/office/colleagues');
+    today = await import('@api/services/office/today');
     rules = await import('@cio/utils/functions/office-rewards');
 
     await database.db
@@ -251,7 +254,14 @@ integration('MP Office on an isolated PostgreSQL database', () => {
 
     expect(outcome).toEqual({
       status: 'PROCESSED',
-      result: { xp: 20, coin: 10, levelsReached: [], grantedItemKeys: [] }
+      result: {
+        xp: 20,
+        coin: 10,
+        levelsReached: [],
+        grantedItemKeys: [],
+        missionsCompleted: 0,
+        isDailyPlanCompleted: false
+      }
     });
     expect(await profileOf(learner)).toMatchObject({ totalXp: 20, level: 1, coinBalance: 10 });
 
@@ -284,7 +294,7 @@ integration('MP Office on an isolated PostgreSQL database', () => {
 
     expect(replay).toEqual({
       status: 'PROCESSED',
-      result: { xp: 0, coin: 0, levelsReached: [], grantedItemKeys: [] }
+      result: { xp: 0, coin: 0, levelsReached: [], grantedItemKeys: [], ...noMissions }
     });
     expect(await profileOf(learner)).toMatchObject({ totalXp: 20, coinBalance: 10 });
     await expectLedgersMatchProfile(learner);
@@ -330,7 +340,7 @@ integration('MP Office on an isolated PostgreSQL database', () => {
 
     expect(last).toEqual({
       status: 'PROCESSED',
-      result: { xp: 20, coin: 110, levelsReached: [2], grantedItemKeys: ['welcome-pennant'] }
+      result: { xp: 20, coin: 110, levelsReached: [2], grantedItemKeys: ['welcome-pennant'], ...noMissions }
     });
     expect(state.profile).toMatchObject({
       level: 2,
@@ -363,7 +373,13 @@ integration('MP Office on an isolated PostgreSQL database', () => {
 
     expect(outcome).toEqual({
       status: 'PROCESSED',
-      result: { xp: 730, coin: 365 + 100 + 150 + 200, levelsReached: [2, 3, 4], grantedItemKeys: ['welcome-pennant'] }
+      result: {
+        xp: 730,
+        coin: 365 + 100 + 150 + 200,
+        levelsReached: [2, 3, 4],
+        grantedItemKeys: ['welcome-pennant'],
+        ...noMissions
+      }
     });
     expect(await profileOf(learner)).toMatchObject({ totalXp: 730, level: 4, coinBalance: 815 });
     await expectLedgersMatchProfile(learner);
@@ -384,7 +400,7 @@ integration('MP Office on an isolated PostgreSQL database', () => {
 
     expect(await recordPracticeGrade(learner, callId, 'HARD', false)).toBe(true);
     expect(await settlePending(learner)).toEqual([
-      { status: 'PROCESSED', result: { xp: 40, coin: 20, levelsReached: [], grantedItemKeys: [] } }
+      { status: 'PROCESSED', result: { xp: 40, coin: 20, levelsReached: [], grantedItemKeys: [], ...noMissions } }
     ]);
 
     await database.db
@@ -591,6 +607,62 @@ integration('MP Office on an isolated PostgreSQL database', () => {
 
     expect(updated).toMatchObject({ viewMode: 'classic', totalXp: 20, coinBalance: 10 });
     expect((await overview.getOfficeOverview(organizationId, learner)).profile.viewMode).toBe('classic');
+  });
+
+  it('plans the day once, completes a mission from real practice and pays its bonus once', async () => {
+    const learner = await addPerson('missions');
+    const first = await today.getOfficeToday(organizationId, learner);
+    const again = await today.getOfficeToday(organizationId, learner);
+
+    expect(first.missions).toMatchObject([{ kind: 'FREE_PRACTICE', targetType: 'practice_any', isDone: false }]);
+    expect(again.missions.map((mission) => mission.id)).toEqual(first.missions.map((mission) => mission.id));
+    expect(first).toMatchObject({ cue: 'START', streak: { current: 0, hasLearnedToday: false } });
+
+    const callId = await addGradedCall(learner, 'medium', { score: 80, passed: true });
+    await recordPracticeGrade(learner, callId, 'MEDIUM', true);
+    const [outcome] = await settlePending(learner);
+
+    expect(outcome).toMatchObject({
+      status: 'PROCESSED',
+      result: { xp: 60 + 15 + 30, missionsCompleted: 1, isDailyPlanCompleted: true }
+    });
+
+    const secondCallId = await addGradedCall(learner, 'medium', { score: 80, passed: true });
+    await recordPracticeGrade(learner, secondCallId, 'MEDIUM', true);
+    const [repeat] = await settlePending(learner);
+    const after = await today.getOfficeToday(organizationId, learner);
+
+    expect(repeat).toMatchObject({ result: { xp: 60, missionsCompleted: 0, isDailyPlanCompleted: false } });
+    expect(after).toMatchObject({
+      cue: 'PLAN_DONE',
+      streak: { current: 1, hasLearnedToday: true, plantStage: 1 },
+      missions: [{ isDone: true }],
+      planReward: { isEarned: true }
+    });
+    await expectLedgersMatchProfile(learner);
+  });
+
+  it('completes a lesson mission only with its own lesson and leaves the plan open', async () => {
+    const learner = await addPerson('lesson-mission');
+    const targetLessonId = await addLesson();
+    const businessDay = rules.officeBusinessDay(new Date());
+    const mission = { organizationId, profileId: learner, businessDay, kind: 'CONTINUE_COURSE', estimatedMinutes: 10 };
+    await officeQueries.insertOfficeDailyMissions([
+      { ...mission, slot: 0, targetType: 'lesson', targetId: targetLessonId, courseId, title: 'Target' },
+      { ...mission, slot: 1, targetType: 'lesson', targetId: randomUUID(), courseId, title: 'Other' }
+    ]);
+
+    await completeLessons(learner, 1);
+    const [unrelated] = await settlePending(learner);
+    await lessonService.upsertLessonCompletionService(targetLessonId, learner, true);
+    const [matching] = await settlePending(learner);
+    const after = await today.getOfficeToday(organizationId, learner);
+
+    expect(unrelated).toMatchObject({ result: { xp: 20, missionsCompleted: 0 } });
+    expect(matching).toMatchObject({ result: { xp: 35, missionsCompleted: 1, isDailyPlanCompleted: false } });
+    expect(after.missions.map((item) => item.isDone)).toEqual([true, false]);
+    expect(after.cue).toBe('KEEP_GOING');
+    await expectLedgersMatchProfile(learner);
   });
 
   it('keeps balances and inventory when switched off, and stops new rewards', async () => {

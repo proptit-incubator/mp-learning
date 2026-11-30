@@ -129,7 +129,7 @@ Cấu hình: `organization.settings.office = { enabled, enabledAt }`, chỉ ghi 
 
 ## Văn phòng 3D
 
-- `scene/office-floor.ts`: sàn mở 37×12 m, vách kính nhìn ra thành phố, tường thương hiệu, phòng họp kính, lounge và pantry, bàn đứng, lối đi giữa hai dãy khoang bàn của đồng nghiệp.
+- `scene/office-floor.ts`: mặt bằng 61×16 m theo kiểu văn phòng hạng A. Từ vách kính phía tây đi vào là sảnh đón dưới trần gỗ hạ thấp, quầy lễ tân trước tường thương hiệu có mảng tường cây, phòng họp kính, rồi lounge, pantry và góc giải trí ở phía nam. Tiếp theo là sàn làm việc lắp kính cả hai mặt dài: các khoang bàn xếp lưng tựa lưng vào một vách giữa, nên bàn nào cũng mở ra lối đi cạnh cửa kính nhìn xuống thành phố; giữa hai khối bàn có một khoảng nghỉ với bàn đứng. Kích thước và vị trí nằm ở `scene/office-plan.ts`.
 - `scene/furniture.ts`, `scene/items.ts`: vật dụng ở bàn cá nhân và 20 vật phẩm catalog.
 - `scene/office-plan.ts`: dữ liệu mặt bằng không phụ thuộc Three.js (ranh giới, điểm đến, các khu, hình vẽ cho bản đồ nhỏ).
 - `scene/player.ts`: đi bộ (W A S D, mũi tên, phím điều hướng trên màn hình cảm ứng), kéo để nhìn, đi tới điểm bấm trên sàn, lướt tới một tư thế, va chạm, camera thứ nhất/thứ ba.
@@ -141,11 +141,37 @@ Cấu hình: `organization.settings.office = { enabled, enabledAt }`, chỉ ghi 
 ### Văn phòng chung và bàn thật của đồng nghiệp
 
 - **Một văn phòng cho cả công ty**: sau phòng họp là một dãy khoang bàn chạy dọc hai bên lối đi. Mỗi khoang là bàn thật của một nhân viên, cùng kích thước và cùng lưới với khoang của chính người xem, và hiển thị đúng bố cục người đó đã lưu: vật trên bàn, trên tường và dưới sàn, đúng ô, đúng hướng xoay, đúng màu.
-- **Chỗ ngồi**: thành viên đang hoạt động của tổ chức được xếp theo thứ tự gia nhập (`organizationmember.id`), nên ai cũng thấy cùng một người ở cùng một khoang. Mỗi tầng có 8 khoang; người xem có khoang riêng ở đầu văn phòng nên không chiếm khoang trên tầng. Tối đa 120 người mỗi lần tải.
+- **Chỗ ngồi**: thành viên đang hoạt động của tổ chức được xếp theo thứ tự gia nhập (`organizationmember.id`), nên ai cũng thấy cùng một người ở cùng một khoang. Mỗi tầng có 16 khoang; người xem có khoang riêng ở đầu văn phòng nên không chiếm khoang trên tầng. Tối đa 120 người mỗi lần tải.
 - **Bảng tên**: mỗi khoang có bảng tên nổi (tên, cấp, hạng). Bấm bảng tên hoặc nút **Ghé bàn** trong danh sách là đi tới đứng trước khoang của người đó; cũng có thể tự đi bộ tới.
 - **Đồng nghiệp (P)**: bảng xếp hạng theo EXP với cấp, hạng, số vật trang trí và tầng; chọn tầng đang hiển thị ở đầu bảng. Ghé bàn một người ở tầng khác sẽ tự chuyển tầng.
 - Vật dùng được (màn hình, tai nghe…) chỉ hoạt động ở khoang của chính mình; khoang của người khác chỉ để xem.
 - Mã: `queries/office/colleagues.ts`, `services/office/colleagues.ts`, `components/office-people.svelte`, `scene/office-plan.ts` (`OFFICE_BAYS`), `OfficeScene.setSeats`.
+
+### Văn phòng nhiều người chơi
+
+Văn phòng là một không gian chung theo thời gian thực: ai đang mở `/office` thì hiện diện trong đó với tư cách chính mình.
+
+- **Kết nối**: WebSocket `GET /office/live?organizationId=…` (`routes/office`, `services/office/live.ts`, `live-hub.ts`). Xác thực bằng phiên đăng nhập, kiểm tra origin, tư cách thành viên đang hoạt động và công tắc MP Office. Mỗi người chỉ có một kết nối; kết nối mới thay kết nối cũ.
+- **Hiện diện**: mỗi client gửi vị trí tối đa 10 lần mỗi giây; server gom lại và phát theo nhịp 100 ms, chỉ những ai vừa di chuyển. Người đang ngồi ở bàn mình hiện trên ghế trong khoang của họ; người đang đi lại là một nhân vật có bảng tên, chuyển động được nội suy cho mượt. Khoang của người không online thì ghế trống.
+- **Một văn phòng duy nhất**: không ai có phòng riêng. Bàn của người dùng là một khoang trong dãy bàn chung, đúng vị trí ghế của họ theo thứ tự gia nhập; mọi client dùng cùng một hệ tọa độ nên đứng cạnh bàn ai thì cả hai bên đều thấy đúng như vậy. Mỗi tầng có 16 khoang; người ở tầng khác không hiện trên tầng đang xem, và các vật dùng được cùng chế độ trang trí chỉ hoạt động ở tầng có bàn của mình (bấm **Bàn của tôi** hoặc **Trang trí** sẽ tự về tầng đó). Đầu văn phòng, cạnh vách kính, là sảnh đón nơi người mới vào xuất hiện trước khi ngồi vào bàn.
+- **Trò chuyện**: khung chat chung của văn phòng (phím Enter), bong bóng thoại trên đầu người nói trong 6 giây, và năm biểu cảm nhanh. Giới hạn 200 ký tự, tối thiểu 0,7 giây giữa hai tin và 20 tin mỗi phút cho mỗi người. Tin nhắn không được lưu ở đâu cả.
+- **Góc giải trí**: hai bàn cờ caro 12×12, năm quân liền nhau thì thắng. Luật nằm ở `@cio/utils/functions/office-live` và server là bên quyết định: client chỉ gửi ô muốn đi. Rời bàn hoặc mất kết nối giữa ván là thua; người đứng ngoài xem được ván đang chơi. Thắng thua không cộng EXP hay Coin, để phần thưởng vẫn chỉ đến từ việc học.
+- **Giới hạn**: trạng thái nằm trong bộ nhớ của một tiến trình API. Chạy nhiều tiến trình API thì người ở tiến trình khác nhau sẽ không thấy nhau; cần Redis pub/sub trước khi scale ngang. Chưa có chat riêng, chặn người dùng hay báo cáo tin nhắn.
+
+### Đồ trang trí
+
+Catalog có 43 vật phẩm (`packages/utils/src/constants/office-catalog.ts`), mỗi món một mô hình dựng bằng code trong `scene/items.ts`. Món càng đẹp càng cần cấp cao và nhiều Coin:
+
+| Độ hiếm | Cấp mở khóa | Giá (Coin) | Ví dụ |
+| --- | --- | --- | --- |
+| Thường | 1–3 | 50–150 | Ống bút, chậu sen đá, đèn bàn |
+| Khá hiếm | 2–8 | 200–500 | Quả địa cầu, đèn lava, kệ treo |
+| Hiếm | 6–14 | 600–1.500 | Bonsai, bàn phím cơ, đèn LED lục giác, bể cá mini |
+| Sử thi | 12–22 | 1.500–3.000 | Máy pha cà phê, biển neon, đàn guitar, kính thiên văn |
+| Huyền thoại | 20–30 | 3.000–5.000 | Máy game thùng, quả cầu vàng, giá kiếm katana, đài phun nước |
+| Thành tựu | Tặng khi lên cấp 2, 6, 12, 24 | Không bán | Cờ chào mừng, bảng tên, bảng Ngôi sao, cúp Vô địch |
+
+Tổ chức đã bật MP Office từ trước sẽ tự nhận các món mới khi có người mở cửa hàng.
 
 ### Bàn theo hạng
 
@@ -169,6 +195,9 @@ Khoang của chính người dùng cũng theo hạng của họ; lên hạng m�
 - Hình học tĩnh của sàn và của từng khoang bàn được gộp theo vật liệu (`bake` trong `scene/kit.ts`) để giảm số lệnh vẽ.
 - Dãy bàn đồng nghiệp có tường màu riêng cho từng khoang, đèn thả và cây dọc lối đi, tường gỗ với logo ở cuối dãy; trần có dầm gỗ; giữa sàn có một góc ngồi nhỏ.
 - Bóng đổ của mặt trời chỉ vẽ lại khi cảnh thay đổi (đổi bố cục, đổi chế độ, nhân vật góc nhìn thứ ba di chuyển), không vẽ lại mỗi khung hình khi chỉ đi bộ.
+- **Chế độ nhẹ cho máy không có GPU** (`setKitDetail('lite')` trong `scene/kit.ts`): bật ngay từ khung hình đầu khi trình duyệt dựng WebGL bằng CPU, hoặc khi lần vào trước trên thiết bị này từng chậm. Khi đó hộp không bo cạnh, đường cong thô hơn, vật liệu Lambert thay cho PBR, bỏ bóng vẽ sẵn và hai đèn phụ, dựng ở 75% độ phân giải, đồ đạc của khoang cách xa hơn 16 m và nhân vật xa hơn 24 m bị ẩn.
+- **Tô điểm ảnh rẻ nhất có thể ở chế độ nhẹ**: ánh sáng của mọi vật đứng yên được tính sẵn một lần vào từng đỉnh (`shadeVertices` trong `scene/kit.ts`) rồi vẽ bằng vật liệu không tính sáng, nên các bề mặt khác màu gộp chung một lệnh vẽ; sàn gỗ không tính sáng; ảnh bề mặt dùng kiểu lọc rẻ; không sương mù; giao diện bỏ hiệu ứng kính mờ và lớp phủ tối viền. Phần sàn chung được gộp theo dải 6 m dọc văn phòng, dải nào ngoài khung nhìn hoặc xa hơn 27 m thì không vẽ.
+- **Số đo** (Chromium dựng hình bằng CPU, 1366×768, mức Thấp, 16 khoang mỗi tầng, một người online): ngồi tại bàn nhìn vào màn hình 57 khung hình/giây, xoay nhìn quanh tại bàn 58–59, lối đi cạnh kính, lễ tân, lounge và góc giải trí 59–60. Trước các tối ưu này cùng phép đo cho 10–12 khung hình/giây (bố cục cũ) và 30 tại bàn (bố cục mới). Mỗi khung hình tại bàn còn khoảng 39 lệnh vẽ thay vì 85. Chưa đo với hàng chục người cùng đi lại trên một tầng.
 - **Tự hạ chất lượng**: khi năm khung hình liên tiếp chậm hơn 90 ms, cảnh tự chuyển xuống mức Thấp cho lần vào đó. Đo trên Chromium dựng hình bằng CPU: mức Vừa khoảng 830 ms mỗi khung, sau khi tự hạ còn khoảng 100 ms.
 
 ### Giao diện góc nhìn thứ nhất
@@ -217,7 +246,7 @@ Kết quả lần chạy ngày 29/11/2026 trên máy dev (Windows, Node 26, Post
 - Ảnh vật phẩm ở shop và trang 2D được render bằng WebGL; khi không có WebGL sẽ hiện icon theo vùng.
 - Camera góc nhìn thứ ba chưa tránh vật cản.
 - Danh sách đồng nghiệp tải một lần tối đa 120 người kèm bố cục, chưa phân trang phía server và chưa tự cập nhật khi người khác đổi bàn.
-- Mỗi tầng chỉ có 8 khoang; tổ chức đông người phải chuyển tầng bằng bảng Đồng nghiệp, chưa có thang hay cửa giữa các tầng.
+- Mỗi tầng có 16 khoang; tổ chức đông người phải chuyển tầng bằng bảng Đồng nghiệp, chưa có thang hay cửa giữa các tầng.
 - Hình ảnh đã có ánh sáng và hậu kỳ nhưng mô hình vẫn là low-poly dựng bằng code; ảnh trong thư mục `screenshots/` chụp từ trình duyệt kiểm thử dựng bằng CPU nên ở mức Thấp, không có bóng đổ và hậu kỳ.
 - Giao diện 2D (`/lms/office`) chưa có danh sách đồng nghiệp.
 - Đi theo cú bấm trên sàn đi thẳng, chưa tìm đường vòng qua vật cản; nhãn nổi chưa bị che khi vật nằm sau vách.

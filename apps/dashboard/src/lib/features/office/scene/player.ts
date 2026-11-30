@@ -104,6 +104,11 @@ export class OfficePlayer {
     return this.hasManualInput || this.route !== null || this.glide !== null;
   }
 
+  /** Whether the person is sitting in their chair. */
+  get seated(): boolean {
+    return this.isSeated;
+  }
+
   /** The floor point the person is walking to after a click, if any. */
   get destination(): { x: number; z: number } | null {
     return this.route;

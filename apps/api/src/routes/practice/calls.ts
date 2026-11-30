@@ -1,4 +1,3 @@
-import type { Context, Next } from 'hono';
 import {
   ZPracticeCallCreate,
   ZPracticeCallParam,
@@ -24,22 +23,11 @@ import { AppError, ErrorCodes, handleError } from '@api/utils/errors';
 import { authMiddleware } from '@api/middlewares/auth';
 import { orgMemberMiddleware } from '@api/middlewares/org-member';
 import { orgTeamMemberMiddleware } from '@api/middlewares/org-team-member';
-import { resolveTrustedBrowserOriginForCors } from '@api/utils/origins';
+import { trustedSocketOriginMiddleware } from '@api/middlewares/trusted-socket-origin';
 import { upgradeWebSocket } from '@api/utils/websocket';
 import { zValidator } from '@hono/zod-validator';
 
 const STREAM_REFUSED_CLOSE_CODE = 4000;
-
-/** Browsers send cookies with cross-site WebSocket handshakes, so the origin is checked here instead of by CORS. */
-async function trustedSocketOriginMiddleware(c: Context, next: Next) {
-  const origin = c.req.header('origin');
-
-  if (origin && !resolveTrustedBrowserOriginForCors(origin)) {
-    return c.json({ success: false, error: 'Origin not allowed', code: ErrorCodes.UNAUTHORIZED }, 403);
-  }
-
-  await next();
-}
 
 function toRefusalCode(error: unknown): string {
   return error instanceof AppError ? error.code : ErrorCodes.INTERNAL_ERROR;

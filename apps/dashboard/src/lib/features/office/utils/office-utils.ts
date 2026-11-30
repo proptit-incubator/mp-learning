@@ -1,3 +1,4 @@
+import type { OfficeLiveEmote } from '@cio/utils/functions/office-live';
 import {
   OFFICE_STARTER_TEMPLATE,
   findFreeOfficeCell,
@@ -42,6 +43,19 @@ export const OFFICE_HOTSPOTS = [
   { key: 'buddy', href: '/lms/skills', labelKey: 'office.hotspots.buddy', hintKey: 'office.hotspots.buddy_hint' },
   { key: 'drawer', href: null, labelKey: 'office.hotspots.drawer', hintKey: 'office.hotspots.drawer_hint' }
 ] as const;
+
+export const OFFICE_EMOTE_GLYPHS: Record<OfficeLiveEmote, string> = {
+  wave: '👋',
+  clap: '👏',
+  laugh: '😄',
+  heart: '❤️',
+  thumbs: '👍'
+};
+
+/** A stable number for a person, used to pick how their figure looks. */
+export function lookSeedOf(profileId: string): number {
+  return [...profileId].reduce((sum, character) => sum + character.charCodeAt(0), 0);
+}
 
 export type OfficeHotspot = (typeof OFFICE_HOTSPOTS)[number];
 export type OfficeHotspotId = OfficeHotspot['key'];

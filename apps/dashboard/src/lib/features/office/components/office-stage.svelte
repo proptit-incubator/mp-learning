@@ -6,6 +6,7 @@
   import ArrowUpIcon from '@lucide/svelte/icons/arrow-up';
   import AwardIcon from '@lucide/svelte/icons/award';
   import BotIcon from '@lucide/svelte/icons/bot';
+  import Gamepad2Icon from '@lucide/svelte/icons/gamepad-2';
   import ClipboardListIcon from '@lucide/svelte/icons/clipboard-list';
   import HeadsetIcon from '@lucide/svelte/icons/headset';
   import LibraryIcon from '@lucide/svelte/icons/library';
@@ -13,6 +14,7 @@
   import MonitorPlayIcon from '@lucide/svelte/icons/monitor-play';
   import PackageOpenIcon from '@lucide/svelte/icons/package-open';
   import { Spinner } from '@cio/ui/base/spinner';
+  import { OFFICE_GAME_TABLES, type OfficeGameState, type OfficeGameTable } from '@cio/utils/functions/office-live';
   import type { OfficePlacement, OfficeTemplate, OfficeZoneKey } from '@cio/utils/functions/office-workspace';
 
   import { t } from '$lib/utils/functions/translations';
@@ -20,6 +22,7 @@
   import { OFFICE_SPOT_KEYS } from '../scene/office-plan';
   import type {
     OfficeMarkerId,
+    OfficePeer,
     OfficeQuality,
     OfficeScene,
     OfficeSceneItem,
@@ -31,6 +34,7 @@
   import {
     OFFICE_HOTSPOTS,
     hotspotHasIndicator,
+    lookSeedOf,
     type OfficeHotspot,
     type OfficeHotspotId
   } from '../utils/office-utils';
@@ -42,9 +46,18 @@
     placements: OfficePlacement[];
     inventory: OfficeStageItem[];
     indicators: OfficeIndicators | null;
-    /** The colleagues whose bays are on this floor, in seat order. */
+    /** The bay of this floor that is the signed-in person's own, or null when theirs is on another floor. */
+    homeSeat: number | null;
+    /** The people whose bays are on this floor, in seat order; the signed-in person can be one of them. */
     seats: OfficeColleague[];
+    /** Everyone else in the office right now who is visible on this floor, with what they last said. */
+    peers: (OfficePeer & { name: string; says: string | null })[];
+    onlineIds: ReadonlySet<string>;
+    games: Record<string, OfficeGameState>;
+    nameOf: (playerId: string) => string;
     quality: OfficeQuality;
+    /** True when an earlier visit on this device ran slowly, so the cheap office is built from the start. */
+    wasSlowBefore: boolean;
     viewpoint: OfficeViewpoint;
     isEditing: boolean;
     isPaused: boolean;
@@ -55,9 +68,11 @@
     onMove: (inventoryId: string, cell: { x: number; y: number }) => void;
     onSelect: (inventoryId: string | null) => void;
     onHotspot: (hotspot: OfficeHotspot) => void;
-    onPose: (x: number, z: number, heading: number) => void;
+    onGame: (table: OfficeGameTable) => void;
+    onPose: (x: number, z: number, heading: number, isSeated: boolean) => void;
     onAreaChange: (area: OfficeSpotKey) => void;
     onSlowFrames: () => void;
+    onLite: () => void;
     onUnavailable: () => void;
   }
 
@@ -67,8 +82,14 @@
     placements,
     inventory,
     indicators,
+    homeSeat,
     seats,
+    peers,
+    onlineIds,
+    games,
+    nameOf,
     quality,
+    wasSlowBefore,
     viewpoint,
     isEditing,
     isPaused,
@@ -79,9 +100,11 @@
     onMove,
     onSelect,
     onHotspot,
+    onGame,
     onPose,
     onAreaChange,
     onSlowFrames,
+    onLite,
     onUnavailable
   }: Props = $props();
 
@@ -105,6 +128,8 @@
   const PLACE_HIDE_RANGE = 3.5;
   const SEAT_LABEL_RANGE = 9;
   const SEAT_PIN_RANGE = 16;
+  const PEER_RANGE = 22;
+  const PEER_NAME_RANGE = 12;
   const HOTSPOT_EDGE_MARGIN = 64;
   const PLACE_EDGE_MARGIN = 100;
   const TOP_MARGIN = 92;
@@ -117,11 +142,13 @@
   let isFading = $state(false);
   let visitedSeat = $state<number | null>(null);
   let isLocked = $state(false);
+  let isLite = $state(false);
   let isLockBroken = $state(false);
-  let aimedSeat = $state<number | null>(null);
+  let aimedMarker = $state<OfficeMarkerId | null>(null);
 
   const markerElements: Partial<Record<OfficeMarkerId, HTMLElement>> = {};
   const distanceElements: Partial<Record<OfficeMarkerId, HTMLElement>> = {};
+  const peerElements: Record<string, HTMLElement> = {};
   const isMotionReduced =
     typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const sceneItems = $derived(toSceneItems(inventory));
@@ -145,7 +172,7 @@
       (colleague, seat): OfficeSeatOccupant => ({
         seat,
         rankKey: colleague.rankKey,
-        lookSeed: [...colleague.profileId].reduce((sum, character) => sum + character.charCodeAt(0), 0),
+        lookSeed: lookSeedOf(colleague.profileId),
         placements: colleague.layout.placements,
         items: toSceneItems(colleague.items)
       })
@@ -205,7 +232,50 @@
         element.dataset.range = marker.distance <= (isSeat ? SEAT_LABEL_RANGE : HOTSPOT_LABEL_RANGE) ? 'near' : 'far';
     }
 
-    onPose(view.player.x, view.player.z, view.player.heading);
+    for (const peer of view.peers) {
+      const element = peerElements[peer.id];
+      if (!element) continue;
+
+      const isShown = peer.isOnScreen && peer.distance <= PEER_RANGE;
+      element.style.display = isShown ? '' : 'none';
+      if (!isShown) continue;
+
+      element.style.transform = `translate3d(${peer.x.toFixed(1)}px, ${Math.max(peer.y, TOP_MARGIN).toFixed(1)}px, 0)`;
+      element.dataset.range = peer.distance <= PEER_NAME_RANGE ? 'near' : 'far';
+    }
+
+    onPose(view.player.x, view.player.z, view.player.heading, view.player.isSeated);
+  }
+
+  function trackPeer(element: HTMLElement, id: string) {
+    peerElements[id] = element;
+
+    return {
+      destroy() {
+        delete peerElements[id];
+      }
+    };
+  }
+
+  function useMarker(id: OfficeMarkerId) {
+    if (id.startsWith('seat:')) {
+      const seat = Number(id.slice('seat:'.length));
+      if (seats[seat]) visitSeat(seat);
+    }
+
+    const table = OFFICE_GAME_TABLES.find((candidate) => id === `game:${candidate}`);
+    if (table) onGame(table);
+  }
+
+  function gameHint(game: OfficeGameState | undefined): string {
+    const [first, second] = game?.players ?? [null, null];
+    if (game?.status === 'playing' && first && second) {
+      return $t('office.games.table_playing', { first: nameOf(first), second: nameOf(second) });
+    }
+
+    const waiting = game?.status === 'waiting' ? (first ?? second) : null;
+
+    return waiting ? $t('office.games.table_waiting', { name: nameOf(waiting) }) : $t('office.games.table_free');
   }
 
   function track(element: HTMLElement, entry: { id: OfficeMarkerId; registry: typeof markerElements }) {
@@ -222,46 +292,49 @@
     let created: OfficeScene | null = null;
     let isCancelled = false;
 
-    void import('../scene/office-scene').then(({ OfficeScene: SceneClass, isOfficeSceneSupported }) => {
-      if (isCancelled || !canvas || !container) return;
-      if (!isOfficeSceneSupported()) {
-        onUnavailable();
+    void import('../scene/office-scene').then(
+      ({ OfficeScene: SceneClass, isOfficeSceneSupported, isSoftwareRendered }) => {
+        if (isCancelled || !canvas || !container) return;
+        if (!isOfficeSceneSupported()) {
+          onUnavailable();
 
-        return;
-      }
+          return;
+        }
 
-      try {
-        created = new SceneClass({
-          canvas,
-          container,
-          template,
-          rankKey,
-          quality,
-          isMotionReduced,
-          callbacks: {
-            onHotspotActivate: (key) => onHotspot(OFFICE_HOTSPOTS.find((hotspot) => hotspot.key === key)!),
-            onHotspotHover: (key, isInReach) => (aimed = key ? { key, isInReach } : null),
-            onItemSelect: (inventoryId) => onSelect(inventoryId),
-            onItemMove: (inventoryId, cell) => onMove(inventoryId, cell),
-            canPlace: (inventoryId, cell) => canPlace(inventoryId, cell),
-            onView: handleView,
-            onAreaChange: (area) => onAreaChange(area),
-            onSlowFrames: () => onSlowFrames(),
-            onLockChange: (next) => (isLocked = next),
-            onLockUnsupported: () => (isLockBroken = true),
-            onSeatAim: (seat) => (aimedSeat = seat),
-            onSeatUse: (seat) => {
-              if (seats[seat]) visitSeat(seat);
-            },
-            onContextLost: () => onUnavailable()
-          }
-        });
-        scene = created;
-      } catch (error) {
-        console.error('MP Office scene could not start:', error);
-        onUnavailable();
+        try {
+          isLite = wasSlowBefore || isSoftwareRendered();
+          if (isLite) onLite();
+          created = new SceneClass({
+            canvas,
+            container,
+            template,
+            rankKey,
+            quality,
+            isLite,
+            isMotionReduced,
+            callbacks: {
+              onHotspotActivate: (key) => onHotspot(OFFICE_HOTSPOTS.find((hotspot) => hotspot.key === key)!),
+              onHotspotHover: (key, isInReach) => (aimed = key ? { key, isInReach } : null),
+              onItemSelect: (inventoryId) => onSelect(inventoryId),
+              onItemMove: (inventoryId, cell) => onMove(inventoryId, cell),
+              canPlace: (inventoryId, cell) => canPlace(inventoryId, cell),
+              onView: handleView,
+              onAreaChange: (area) => onAreaChange(area),
+              onSlowFrames: () => onSlowFrames(),
+              onLockChange: (next) => (isLocked = next),
+              onLockUnsupported: () => (isLockBroken = true),
+              onMarkerAim: (id) => (aimedMarker = id),
+              onMarkerUse: useMarker,
+              onContextLost: () => onUnavailable()
+            }
+          });
+          scene = created;
+        } catch (error) {
+          console.error('MP Office scene could not start:', error);
+          onUnavailable();
+        }
       }
-    });
+    );
 
     return () => {
       isCancelled = true;
@@ -274,7 +347,15 @@
   });
 
   $effect(() => {
+    scene?.setHome(homeSeat);
+  });
+
+  $effect(() => {
     scene?.setSeats(seatOccupants);
+  });
+
+  $effect(() => {
+    scene?.setPeers(peers);
   });
 
   $effect(() => {
@@ -310,6 +391,7 @@
   data-viewpoint={viewpoint}
   data-aimed={aimed?.isInReach ? aimed.key : ''}
   data-visited-seat={visitedSeat ?? ''}
+  data-lite={isLite}
 >
   <canvas bind:this={canvas} class="block h-full w-full touch-none" aria-label={$t('office.stage.canvas_label')}
   ></canvas>
@@ -321,7 +403,9 @@
     </div>
   {/if}
 
-  <div class="office-vignette" aria-hidden="true"></div>
+  {#if !isLite}
+    <div class="office-vignette" aria-hidden="true"></div>
+  {/if}
 
   {#if scene && !isEditing}
     <div class="office-markers" class:is-quiet={isFocusMode}>
@@ -330,20 +414,58 @@
           <button
             type="button"
             class="office-marker-chip"
-            class:is-aimed={aimedSeat === seat}
+            class:is-aimed={aimedMarker === `seat:${seat}`}
+            data-online={onlineIds.has(colleague.profileId)}
             data-testid="office-seat-{seat}"
             data-profile={colleague.profileId}
             onclick={() => visitSeat(seat)}
           >
-            <span class="office-marker-pin is-person" aria-hidden="true">{initialOf(colleague.fullname)}</span>
+            <span class="office-marker-pin is-person" aria-hidden="true">
+              {initialOf(colleague.fullname)}
+              {#if onlineIds.has(colleague.profileId)}
+                <span class="office-marker-dot is-online"></span>
+              {/if}
+            </span>
             <span class="office-marker-text">
-              <span class="office-marker-label">{colleague.fullname}</span>
+              <span class="office-marker-label">
+                {colleague.fullname}{colleague.isMe ? ` (${$t('office.people.you')})` : ''}
+              </span>
               <span class="office-marker-hint">
                 {$t('office.people.level', { level: colleague.level })} ·
                 {$t(`office.ranks.${colleague.rankKey.toLowerCase()}`)} · {$t('office.people.visit')}
               </span>
             </span>
           </button>
+        </div>
+      {/each}
+
+      {#each OFFICE_GAME_TABLES as table (table)}
+        <div class="office-marker" style="display: none;" use:track={{ id: `game:${table}`, registry: markerElements }}>
+          <button
+            type="button"
+            class="office-marker-chip"
+            class:is-aimed={aimedMarker === `game:${table}`}
+            data-testid="office-game-{table}"
+            data-status={games[table]?.status ?? 'waiting'}
+            onclick={() => onGame(table)}
+          >
+            <span class="office-marker-pin is-game"><Gamepad2Icon class="custom size-4" aria-hidden="true" /></span>
+            <span class="office-marker-text">
+              <span class="office-marker-label">{$t('office.games.caro')}</span>
+              <span class="office-marker-hint">{gameHint(games[table])}</span>
+            </span>
+          </button>
+        </div>
+      {/each}
+
+      {#each peers as peer (peer.id)}
+        <div class="office-marker" style="display: none;" use:trackPeer={peer.id}>
+          <div class="office-peer" data-testid="office-peer-{peer.id}" data-seated={peer.seat !== null}>
+            {#if peer.says}
+              <p class="office-peer-bubble" data-testid="office-peer-bubble">{peer.says}</p>
+            {/if}
+            <p class="office-peer-name"><span class="office-peer-dot" aria-hidden="true"></span>{peer.name}</p>
+          </div>
         </div>
       {/each}
 
@@ -397,7 +519,7 @@
     {#if viewpoint === 'first'}
       <span
         class="office-crosshair"
-        class:is-active={aimed !== null || aimedSeat !== null}
+        class:is-active={aimed !== null || aimedMarker !== null}
         class:is-locked={isLocked}
         aria-hidden="true"
       ></span>
@@ -523,6 +645,68 @@
     background: linear-gradient(140deg, #f59e0b, #ef6c4d);
     font-size: 0.8rem;
     font-weight: 700;
+  }
+
+  .office-marker-pin.is-game {
+    background: linear-gradient(140deg, #d82676, #ff8a4c);
+  }
+
+  .office-marker-dot.is-online {
+    background: #34d399;
+  }
+
+  .office-peer {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    display: flex;
+    width: max-content;
+    max-width: 14rem;
+    transform: translateX(-50%);
+    flex-direction: column;
+    align-items: center;
+    gap: 0.2rem;
+    pointer-events: none;
+  }
+
+  .office-peer-name {
+    display: flex;
+    align-items: center;
+    gap: 0.3rem;
+    border-radius: 999px;
+    background: rgb(15 22 48 / 0.7);
+    padding: 0.1rem 0.5rem;
+    font-size: 0.72rem;
+    font-weight: 600;
+    white-space: nowrap;
+    color: #fff;
+  }
+
+  .office-peer-dot {
+    height: 0.4rem;
+    width: 0.4rem;
+    border-radius: 999px;
+    background: #34d399;
+  }
+
+  .office-peer-bubble {
+    border-radius: 0.8rem;
+    background: #fff;
+    padding: 0.3rem 0.6rem;
+    font-size: 0.78rem;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+    color: #161e38;
+    box-shadow: 0 6px 18px rgb(10 16 40 / 0.28);
+  }
+
+  :global(.office-marker[data-range='far']) .office-peer-name {
+    padding: 0.15rem;
+    font-size: 0;
+  }
+
+  :global(.office-marker[data-range='far']) .office-peer[data-seated='true'] .office-peer-name {
+    display: none;
   }
 
   .office-marker-dot {

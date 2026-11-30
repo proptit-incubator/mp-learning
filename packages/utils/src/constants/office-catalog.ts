@@ -2,7 +2,14 @@ import type { OfficeFootprint, OfficeZoneKey } from '../functions/office-workspa
 
 export const OFFICE_ITEM_CATEGORIES = ['DESK_DECOR', 'ELECTRONICS', 'WALL_DECOR', 'FLOOR_DECOR'] as const;
 export const OFFICE_ITEM_RARITIES = ['COMMON', 'UNCOMMON', 'RARE', 'EPIC', 'LEGENDARY', 'ACHIEVEMENT'] as const;
-export const OFFICE_ITEM_COLLECTIONS = ['mp-signature', 'cozy-office', 'botanical'] as const;
+export const OFFICE_ITEM_COLLECTIONS = [
+  'mp-signature',
+  'cozy-office',
+  'botanical',
+  'gamer-den',
+  'executive',
+  'zen'
+] as const;
 
 export type OfficeItemCategory = (typeof OFFICE_ITEM_CATEGORIES)[number];
 export type OfficeItemRarity = (typeof OFFICE_ITEM_RARITIES)[number];
@@ -269,6 +276,282 @@ export const OFFICE_CATALOG_SEED: readonly OfficeCatalogSeedItem[] = [
     zone: 'desk',
     footprint: { width: 2, depth: 1 },
     variants: ['brand']
+  },
+  {
+    key: 'newtons-cradle',
+    category: 'DESK_DECOR',
+    rarity: 'UNCOMMON',
+    collection: 'executive',
+    priceCoin: 360,
+    levelRequired: 4,
+    grantedAtLevel: null,
+    zone: 'desk',
+    footprint: SINGLE_CELL,
+    variants: ['steel', 'gold']
+  },
+  {
+    key: 'floating-shelf',
+    category: 'WALL_DECOR',
+    rarity: 'UNCOMMON',
+    collection: 'botanical',
+    priceCoin: 440,
+    levelRequired: 6,
+    grantedAtLevel: null,
+    zone: 'wall',
+    footprint: { width: 2, depth: 1 },
+    variants: ['oak', 'white', 'walnut']
+  },
+  {
+    key: 'lava-lamp',
+    category: 'DESK_DECOR',
+    rarity: 'UNCOMMON',
+    collection: 'gamer-den',
+    priceCoin: 480,
+    levelRequired: 8,
+    grantedAtLevel: null,
+    zone: 'desk',
+    footprint: SINGLE_CELL,
+    variants: ['violet', 'teal', 'coral']
+  },
+  {
+    key: 'cat-bed',
+    category: 'FLOOR_DECOR',
+    rarity: 'RARE',
+    collection: 'cozy-office',
+    priceCoin: 850,
+    levelRequired: 7,
+    grantedAtLevel: null,
+    zone: 'floor',
+    footprint: { width: 2, depth: 2 },
+    variants: ['sand', 'teal', 'rose']
+  },
+  {
+    key: 'bonsai',
+    category: 'DESK_DECOR',
+    rarity: 'RARE',
+    collection: 'zen',
+    priceCoin: 900,
+    levelRequired: 8,
+    grantedAtLevel: null,
+    zone: 'desk',
+    footprint: SINGLE_CELL,
+    variants: ['terracotta', 'white', 'black']
+  },
+  {
+    key: 'world-map',
+    category: 'WALL_DECOR',
+    rarity: 'RARE',
+    collection: 'executive',
+    priceCoin: 1000,
+    levelRequired: 9,
+    grantedAtLevel: null,
+    zone: 'wall',
+    footprint: { width: 3, depth: 2 },
+    variants: ['ocean', 'vintage', 'black']
+  },
+  {
+    key: 'monstera',
+    category: 'FLOOR_DECOR',
+    rarity: 'RARE',
+    collection: 'botanical',
+    priceCoin: 1050,
+    levelRequired: 10,
+    grantedAtLevel: null,
+    zone: 'floor',
+    footprint: { width: 2, depth: 2 },
+    variants: ['terracotta', 'white', 'black']
+  },
+  {
+    key: 'mechanical-keyboard',
+    category: 'ELECTRONICS',
+    rarity: 'RARE',
+    collection: 'gamer-den',
+    priceCoin: 1200,
+    levelRequired: 11,
+    grantedAtLevel: null,
+    zone: 'desk',
+    footprint: { width: 2, depth: 1 },
+    variants: ['rainbow', 'brand', 'rose']
+  },
+  {
+    key: 'hex-lights',
+    category: 'WALL_DECOR',
+    rarity: 'RARE',
+    collection: 'gamer-den',
+    priceCoin: 1350,
+    levelRequired: 12,
+    grantedAtLevel: null,
+    zone: 'wall',
+    footprint: { width: 2, depth: 2 },
+    variants: ['brand', 'sunset', 'aurora']
+  },
+  {
+    key: 'mini-aquarium',
+    category: 'DESK_DECOR',
+    rarity: 'RARE',
+    collection: 'zen',
+    priceCoin: 1500,
+    levelRequired: 14,
+    grantedAtLevel: null,
+    zone: 'desk',
+    footprint: { width: 2, depth: 1 },
+    variants: ['coral', 'brand']
+  },
+  {
+    key: 'mini-fridge',
+    category: 'FLOOR_DECOR',
+    rarity: 'EPIC',
+    collection: 'cozy-office',
+    priceCoin: 1600,
+    levelRequired: 12,
+    grantedAtLevel: null,
+    zone: 'floor',
+    footprint: SINGLE_CELL,
+    variants: ['white', 'coral', 'teal']
+  },
+  {
+    key: 'espresso-machine',
+    category: 'ELECTRONICS',
+    rarity: 'EPIC',
+    collection: 'executive',
+    priceCoin: 1800,
+    levelRequired: 14,
+    grantedAtLevel: null,
+    zone: 'desk',
+    footprint: { width: 2, depth: 2 },
+    variants: ['steel', 'black', 'coral']
+  },
+  {
+    key: 'neon-sign',
+    category: 'WALL_DECOR',
+    rarity: 'EPIC',
+    collection: 'gamer-den',
+    priceCoin: 1900,
+    levelRequired: 15,
+    grantedAtLevel: null,
+    zone: 'wall',
+    footprint: { width: 2, depth: 1 },
+    variants: ['brand', 'rose', 'sunny']
+  },
+  {
+    key: 'guitar-stand',
+    category: 'FLOOR_DECOR',
+    rarity: 'EPIC',
+    collection: 'gamer-den',
+    priceCoin: 2100,
+    levelRequired: 16,
+    grantedAtLevel: null,
+    zone: 'floor',
+    footprint: SINGLE_CELL,
+    variants: ['coral', 'brand', 'black']
+  },
+  {
+    key: 'crystal-award',
+    category: 'DESK_DECOR',
+    rarity: 'EPIC',
+    collection: 'executive',
+    priceCoin: 2400,
+    levelRequired: 18,
+    grantedAtLevel: null,
+    zone: 'desk',
+    footprint: SINGLE_CELL,
+    variants: ['ocean', 'rose', 'violet']
+  },
+  {
+    key: 'wall-dashboard',
+    category: 'ELECTRONICS',
+    rarity: 'EPIC',
+    collection: 'mp-signature',
+    priceCoin: 2600,
+    levelRequired: 19,
+    grantedAtLevel: null,
+    zone: 'wall',
+    footprint: { width: 3, depth: 2 },
+    variants: ['brand', 'white']
+  },
+  {
+    key: 'telescope',
+    category: 'FLOOR_DECOR',
+    rarity: 'EPIC',
+    collection: 'executive',
+    priceCoin: 2900,
+    levelRequired: 21,
+    grantedAtLevel: null,
+    zone: 'floor',
+    footprint: { width: 2, depth: 2 },
+    variants: ['white', 'black', 'brand']
+  },
+  {
+    key: 'arcade-cabinet',
+    category: 'ELECTRONICS',
+    rarity: 'LEGENDARY',
+    collection: 'gamer-den',
+    priceCoin: 3500,
+    levelRequired: 22,
+    grantedAtLevel: null,
+    zone: 'floor',
+    footprint: { width: 2, depth: 2 },
+    variants: ['brand', 'crimson', 'violet']
+  },
+  {
+    key: 'gold-globe',
+    category: 'DESK_DECOR',
+    rarity: 'LEGENDARY',
+    collection: 'executive',
+    priceCoin: 3900,
+    levelRequired: 24,
+    grantedAtLevel: null,
+    zone: 'desk',
+    footprint: { width: 2, depth: 2 },
+    variants: ['gold', 'platinum']
+  },
+  {
+    key: 'katana-display',
+    category: 'WALL_DECOR',
+    rarity: 'LEGENDARY',
+    collection: 'zen',
+    priceCoin: 4300,
+    levelRequired: 26,
+    grantedAtLevel: null,
+    zone: 'wall',
+    footprint: { width: 3, depth: 1 },
+    variants: ['black', 'crimson']
+  },
+  {
+    key: 'zen-fountain',
+    category: 'FLOOR_DECOR',
+    rarity: 'LEGENDARY',
+    collection: 'zen',
+    priceCoin: 4900,
+    levelRequired: 29,
+    grantedAtLevel: null,
+    zone: 'floor',
+    footprint: { width: 2, depth: 2 },
+    variants: ['graphite', 'sand']
+  },
+  {
+    key: 'rising-star-plaque',
+    category: 'WALL_DECOR',
+    rarity: 'ACHIEVEMENT',
+    collection: 'mp-signature',
+    priceCoin: null,
+    levelRequired: 1,
+    grantedAtLevel: 12,
+    zone: 'wall',
+    footprint: SINGLE_CELL,
+    variants: ['brand']
+  },
+  {
+    key: 'champion-trophy',
+    category: 'DESK_DECOR',
+    rarity: 'ACHIEVEMENT',
+    collection: 'mp-signature',
+    priceCoin: null,
+    levelRequired: 1,
+    grantedAtLevel: 24,
+    zone: 'desk',
+    footprint: SINGLE_CELL,
+    variants: ['gold']
   }
 ];
 

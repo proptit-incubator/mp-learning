@@ -5452,7 +5452,8 @@
       "my_desk": "My desk",
       "viewpoint": "Switch view",
       "help": "Controls guide",
-      "people": "Colleagues"
+      "people": "Colleagues",
+      "chat": "Chat"
     },
     "hud": {
       "level_short": "Level",
@@ -5623,7 +5624,30 @@
       "floor_lamp": "Floor lamp",
       "bean_bag": "Bean bag",
       "welcome_pennant": "Welcome pennant",
-      "rank_nameplate": "Agent nameplate"
+      "rank_nameplate": "Agent nameplate",
+      "newtons_cradle": "Newton's cradle",
+      "floating_shelf": "Floating plant shelf",
+      "lava_lamp": "Lava lamp",
+      "cat_bed": "Sleeping cat bed",
+      "bonsai": "Bonsai tree",
+      "world_map": "World map panel",
+      "monstera": "Large monstera",
+      "mechanical_keyboard": "RGB mechanical keyboard",
+      "hex_lights": "Hexagon LED lights",
+      "mini_aquarium": "Mini aquarium",
+      "mini_fridge": "Mini fridge",
+      "espresso_machine": "Espresso machine",
+      "neon_sign": "Level Up neon sign",
+      "guitar_stand": "Electric guitar",
+      "crystal_award": "Crystal award",
+      "wall_dashboard": "Wall dashboard screen",
+      "telescope": "Telescope",
+      "arcade_cabinet": "Arcade cabinet",
+      "gold_globe": "Golden globe",
+      "katana_display": "Katana display",
+      "zen_fountain": "Zen fountain",
+      "rising_star_plaque": "Rising Star plaque",
+      "champion_trophy": "Champion's gold trophy"
     },
     "stage": {
       "canvas_label": "3D office. Use the Quick travel menu to open areas with the keyboard.",
@@ -5646,7 +5670,8 @@
         "colleagues": "Colleagues' desks",
         "lounge": "Lounge and pantry",
         "meetingRoom": "Meeting room",
-        "brandWall": "Brand wall"
+        "brandWall": "Brand wall",
+        "gameCorner": "Game corner"
       }
     },
     "dock": {
@@ -5683,7 +5708,46 @@
       "level": "Level {level}",
       "items": "{count} decor items",
       "floor": "Floor {floor}",
-      "floor_label": "Floor on display"
+      "floor_label": "Floor on display",
+      "online": "Online",
+      "offline": "Not online"
+    },
+    "chat": {
+      "label": "Office chat",
+      "placeholder": "Message everyone in the office…",
+      "send": "Send",
+      "open": "Chat · {count} online",
+      "connecting": "Connecting to the office…",
+      "emotes": {
+        "wave": "Wave",
+        "clap": "Clap",
+        "laugh": "Laugh",
+        "heart": "Heart",
+        "thumbs": "Thumbs up"
+      }
+    },
+    "games": {
+      "caro": "Caro",
+      "caro_rule": "First to line up {count} in a row wins.",
+      "waiting_for_opponent": "Waiting for an opponent to sit down…",
+      "empty_table": "The table is free. Sit down to invite someone to play.",
+      "your_turn": "Your turn",
+      "their_turn": "{name}'s turn",
+      "draw": "Draw",
+      "won_by_forfeit": "{name} wins: the opponent left the table",
+      "you_won": "You win!",
+      "won": "{name} wins",
+      "free_seat": "Free seat",
+      "board": "Board",
+      "cell": "Row {row}, column {column}",
+      "sit": "Sit down",
+      "rematch": "Play again",
+      "forfeit": "Give up",
+      "leave": "Leave the table",
+      "close": "Close the board",
+      "table_free": "Free table · Click to play",
+      "table_waiting": "{name} is waiting for an opponent",
+      "table_playing": "{first} vs {second}"
     }
   }
 }

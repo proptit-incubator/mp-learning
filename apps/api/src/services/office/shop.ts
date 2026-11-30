@@ -1,3 +1,5 @@
+import { ensureOfficeCatalog } from '@cio/core/services/office/catalog';
+import { OFFICE_CATALOG_SEED } from '@cio/utils/constants/office-catalog';
 import { db } from '@cio/db/drizzle';
 import {
   getOfficeProfile,
@@ -29,14 +31,28 @@ function shopItemState(item: TOfficeItem, isOwned: boolean, level: number): Offi
 }
 
 /** The published catalogue as one person sees it: what they own, what they can buy and what is still locked. */
+/**
+ * Gives an organization the built-in items added to the catalogue since MP Office was switched on for it. Returns
+ * the refreshed list, or null when nothing was missing.
+ */
+async function addNewBuiltInItems(organizationId: string, listed: { key: string }[]) {
+  const listedKeys = new Set(listed.map((item) => item.key));
+  if (OFFICE_CATALOG_SEED.every((seed) => listedKeys.has(seed.key))) return null;
+
+  await ensureOfficeCatalog(organizationId);
+
+  return listPublishedOfficeItems(organizationId);
+}
+
 export async function listOfficeShop(organizationId: string, profileId: string) {
   await assertOfficeEnabled(organizationId);
 
-  const [items, inventory, profile] = await Promise.all([
+  const [listed, inventory, profile] = await Promise.all([
     listPublishedOfficeItems(organizationId),
     listOfficeInventory(organizationId, profileId),
     getOfficeProfile(organizationId, profileId)
   ]);
+  const items = (await addNewBuiltInItems(organizationId, listed)) ?? listed;
   const ownedItemIds = new Set(inventory.map((row) => row.itemId));
   const level = profile?.level ?? 1;
   const coinBalance = profile?.coinBalance ?? 0;

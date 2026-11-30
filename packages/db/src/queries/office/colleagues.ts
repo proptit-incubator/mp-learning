@@ -40,6 +40,28 @@ export async function listOfficeColleagues(organizationId: string, limit: number
     .limit(limit);
 }
 
+/** The display name of an active member of the organization, or null when the person is not one. */
+export async function getOfficeMemberName(
+  organizationId: string,
+  profileId: string,
+  dbClient: DbOrTxClient = db
+): Promise<string | null> {
+  const [row] = await dbClient
+    .select({ fullname: schema.profile.fullname })
+    .from(schema.organizationmember)
+    .innerJoin(schema.profile, eq(schema.profile.id, schema.organizationmember.profileId))
+    .where(
+      and(
+        eq(schema.organizationmember.organizationId, organizationId),
+        eq(schema.organizationmember.profileId, profileId),
+        eq(schema.organizationmember.status, 'ACTIVE')
+      )
+    )
+    .limit(1);
+
+  return row?.fullname ?? null;
+}
+
 /** The items owned by several people at once, with what a scene needs to draw each of them. */
 export async function listOfficeInventoryOfProfiles(
   organizationId: string,

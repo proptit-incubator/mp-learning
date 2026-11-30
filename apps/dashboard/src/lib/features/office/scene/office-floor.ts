@@ -22,11 +22,13 @@ import {
   flat,
   glowing,
   group,
+  isLiteKit,
+  LITE_LIGHTING,
   painted,
   paintedSurface,
   surface
 } from './kit';
-import { OFFICE_BOUNDS, type FloorRect } from './office-plan';
+import { OFFICE_BAY_COLUMNS, OFFICE_BOUNDS, OFFICE_GAME_SPOTS, OFFICE_WING, type FloorRect } from './office-plan';
 
 export const OFFICE_CEILING_HEIGHT = 3;
 
@@ -86,8 +88,8 @@ function carpet(x: number, z: number, width: number, depth: number, color: strin
   return tile;
 }
 
-function skylineTexture() {
-  return painted('office-skyline', [2048, 1024], (context, width, height) => {
+function skylineTexture(key = 'office-skyline', hasSun = true) {
+  return painted(key, [2048, 1024], (context, width, height) => {
     const sky = context.createLinearGradient(0, 0, 0, height);
     sky.addColorStop(0, '#4f7fd0');
     sky.addColorStop(0.42, '#9cc3ee');
@@ -97,7 +99,7 @@ function skylineTexture() {
     context.fillStyle = sky;
     context.fillRect(0, 0, width, height);
 
-    const sunX = width * 0.62;
+    const sunX = hasSun ? width * 0.62 : -width;
     const sunY = height * 0.7;
     const halo = context.createRadialGradient(sunX, sunY, 0, sunX, sunY, width * 0.42);
     halo.addColorStop(0, 'rgba(255, 250, 225, 1)');
@@ -171,7 +173,7 @@ function shaftTexture() {
 }
 
 /** Where the low afternoon sun stands and what it points at; the light shafts follow the same direction. */
-export const OFFICE_SUN = { from: [-16, 6.6, 1.5], to: [5, 0, 4.6] } as const;
+export const OFFICE_SUN = { from: LITE_LIGHTING.sunFrom, to: LITE_LIGHTING.sunTo };
 
 /** Soft beams of light falling from each window pane to the floor, drawn as glowing sheets. */
 function sunShafts(): Group {
@@ -222,6 +224,7 @@ function glassFacade(): Group {
   const glass = decal([DEPTH, OFFICE_CEILING_HEIGHT], flat('#dff1fb', 0.1), [x, OFFICE_CEILING_HEIGHT / 2, CENTRE_Z]);
   glass.rotation.y = Math.PI / 2;
   glass.renderOrder = 4;
+  glass.visible = !isLiteKit();
   const view = glowing(skylineTexture());
   view.fog = false;
   const skyline = decal([44, 22], view, [x - 9, 4.4, CENTRE_Z]);
@@ -234,7 +237,46 @@ function glassFacade(): Group {
     block([0.09, 0.06, DEPTH], frame, [x, 1.05, CENTRE_Z], 0.01),
     glass,
     skyline,
-    sunShafts()
+    ...(isLiteKit() ? [] : [sunShafts()])
+  );
+}
+
+/**
+ * A glazed wall along one long side of the office with the city beyond it. `outward` is +1 when the outside lies
+ * toward +Z and -1 when it lies toward -Z.
+ */
+function sideFacade(z: number, fromX: number, toX: number, outward: 1 | -1): Group {
+  const frame = surface(PALETTE.graphite, { roughness: 0.5, metalness: 0.3 });
+  const length = toX - fromX;
+  const centre = (fromX + toX) / 2;
+  const line = z + outward * 0.03;
+  const turn = outward > 0 ? Math.PI : 0;
+  const posts: Mesh[] = [];
+  for (let x = fromX; x <= toX + 0.01; x += 1.6) {
+    posts.push(block([0.09, OFFICE_CEILING_HEIGHT, 0.09], frame, [x, OFFICE_CEILING_HEIGHT / 2, line], 0.01));
+  }
+
+  const glass = decal([length, OFFICE_CEILING_HEIGHT], flat('#dff1fb', 0.1), [centre, OFFICE_CEILING_HEIGHT / 2, line]);
+  glass.rotation.y = turn;
+  glass.renderOrder = 4;
+  glass.visible = !isLiteKit();
+  const city = skylineTexture(`office-skyline-side-${outward}`, false);
+  city.wrapS = RepeatWrapping;
+  city.repeat.set(Math.max(1, Math.round((length + 30) / 44)), 1);
+  const view = glowing(city);
+  view.fog = false;
+  const skyline = decal([length + 30, 22], view, [centre, 4.4, z + outward * 9]);
+  skyline.rotation.y = turn;
+
+  return shadowless(
+    group(
+      ...posts,
+      block([length, 0.08, 0.09], frame, [centre, 0.04, line], 0.01),
+      block([length, 0.12, 0.09], frame, [centre, OFFICE_CEILING_HEIGHT - 0.06, line], 0.01),
+      block([length, 0.06, 0.09], frame, [centre, 1.05, line], 0.01),
+      glass,
+      skyline
+    )
   );
 }
 
@@ -259,37 +301,62 @@ function logoTexture() {
   });
 }
 
+const FRONT_END_X = OFFICE_WING.startX;
+const FRONT_LENGTH = FRONT_END_X - OFFICE_BOUNDS.minX;
+const FRONT_CENTRE_X = (OFFICE_BOUNDS.minX + FRONT_END_X) / 2;
+
+function warmLight(color = '#ffcf7a') {
+  return surface(color, { emissive: color, emissiveIntensity: 2.6, roughness: 0.6 });
+}
+
+/** A planted wall panel: the living wall beside the reception. */
+function greenWall(x: number, width: number): Group {
+  const z = OFFICE_BOUNDS.minZ;
+  const leaves = [PALETTE.leaf, PALETTE.leafDark, '#7cbf7f'].map((color) => surface(color, { roughness: 0.95 }));
+  const tufts: Mesh[] = [];
+  for (let row = 0; row < 5; row += 1) {
+    for (let column = 0; column < 6; column += 1) {
+      const offset = row % 2 ? 0.16 : 0;
+      tufts.push(
+        ball(
+          0.2,
+          leaves[(row * 2 + column) % leaves.length],
+          [x - width / 2 + 0.2 + offset + (column * (width - 0.4)) / 5.6, 0.55 + row * 0.42, z + 0.12],
+          [1, 0.9, 0.45]
+        )
+      );
+    }
+  }
+
+  return shadowless(
+    group(
+      block([width, 2.3, 0.08], surface('#2c4a34', { roughness: 1 }), [x, 1.45, z + 0.04], 0.02),
+      block([width + 0.12, 0.06, 0.14], surface(PALETTE.oak, { roughness: 0.6 }), [x, 2.63, z + 0.06], 0.02),
+      ...tufts
+    )
+  );
+}
+
+/** The solid feature wall behind the reception, the end wall of the work floor and their trims. */
 function walls(): Group {
   const paint = surface('#f6f3ee', { roughness: 0.95 });
   const slat = surface(PALETTE.oak, { roughness: 0.7 });
+  const trim = surface(PALETTE.graphite);
   const height = OFFICE_CEILING_HEIGHT;
+  const north = OFFICE_BOUNDS.minZ;
   const slats: Mesh[] = [];
-  for (let x = 2.75; x <= 5.3; x += 0.13) {
-    slats.push(block([0.06, height - 0.2, 0.04], slat, [x, height / 2, OFFICE_BOUNDS.minZ + 0.02], 0.01));
+  for (let x = 2.75; x <= 5.05; x += 0.13) {
+    slats.push(block([0.06, height - 0.2, 0.04], slat, [x, height / 2, north + 0.02], 0.01));
   }
 
-  const logo = decal([2.7, 0.9], glowing(logoTexture()), [7.6, 1.85, OFFICE_BOUNDS.minZ + 0.012]);
-  const acoustic = [0, 1, 2, 3].map((index) =>
-    block(
-      [1.1, 1.5, 0.05],
-      surface([PALETTE.brandNavy, '#5d7fb8', '#a9c4e8', PALETTE.brandCyan][index], { roughness: 1 }),
-      [10.4 + index * 1.2, 1.6, OFFICE_BOUNDS.maxZ - 0.03],
-      0.02
-    )
-  );
+  const logo = decal([2.9, 0.97], glowing(logoTexture()), [7.6, 1.95, north + 0.07]);
 
   return shadowless(
     group(
       block(
-        [WIDTH + WALL_THICKNESS, height, WALL_THICKNESS],
+        [FRONT_LENGTH + WALL_THICKNESS, height, WALL_THICKNESS],
         paint,
-        [CENTRE_X, height / 2, OFFICE_BOUNDS.minZ - WALL_THICKNESS / 2],
-        0.01
-      ),
-      block(
-        [WIDTH + WALL_THICKNESS, height, WALL_THICKNESS],
-        paint,
-        [CENTRE_X, height / 2, OFFICE_BOUNDS.maxZ + WALL_THICKNESS / 2],
+        [FRONT_CENTRE_X, height / 2, north - WALL_THICKNESS / 2],
         0.01
       ),
       block(
@@ -298,13 +365,38 @@ function walls(): Group {
         [OFFICE_BOUNDS.maxX + WALL_THICKNESS / 2, height / 2, CENTRE_Z],
         0.01
       ),
-      block([WIDTH, 0.1, 0.03], surface(PALETTE.graphite), [CENTRE_X, 0.05, OFFICE_BOUNDS.minZ + 0.015], 0.008),
-      block([WIDTH, 0.1, 0.03], surface(PALETTE.graphite), [CENTRE_X, 0.05, OFFICE_BOUNDS.maxZ - 0.015], 0.008),
-      block([0.03, 0.1, DEPTH], surface(PALETTE.graphite), [OFFICE_BOUNDS.maxX - 0.015, 0.05, CENTRE_Z], 0.008),
+      block([FRONT_LENGTH, 0.1, 0.03], trim, [FRONT_CENTRE_X, 0.05, north + 0.015], 0.008),
+      block([0.03, 0.1, DEPTH], trim, [OFFICE_BOUNDS.maxX - 0.015, 0.05, CENTRE_Z], 0.008),
+      block([4.4, 2.5, 0.04], surface(PALETTE.brandNavy, { roughness: 0.9 }), [7.6, 1.5, north + 0.03], 0.01),
+      block([4.2, 0.03, 0.03], warmLight(), [7.6, 2.8, north + 0.06], 0.01),
       ...slats,
-      logo,
-      ...acoustic
+      logo
     )
+  );
+}
+
+/** The reception counter in front of the brand wall. */
+function reception(): Group {
+  const z = OFFICE_BOUNDS.minZ + 1.5;
+  const front = surface(PALETTE.walnut, { roughness: 0.45 });
+  const top = surface(PALETTE.white, { roughness: 0.3 });
+  const screen = at(block([0.5, 0.32, 0.03], surface(PALETTE.charcoal, { roughness: 0.4 }), [0, 0, 0], 0.01), [
+    8.4,
+    1.3,
+    z - 0.05
+  ]);
+
+  return group(
+    block([3.2, 1.05, 0.7], front, [7.6, 0.525, z], 0.04),
+    block([3.34, 0.05, 0.82], top, [7.6, 1.075, z], 0.02),
+    block([3, 0.025, 0.025], warmLight(), [7.6, 0.1, z + 0.36], 0.01),
+    screen,
+    block([0.06, 0.16, 0.03], surface(PALETTE.steel, { metalness: 0.4, roughness: 0.4 }), [8.4, 1.17, z - 0.05], 0.01),
+    cylinder(0.11, 0.08, 0.2, surface(PALETTE.white, { roughness: 0.5 }), [6.6, 1.2, z]),
+    ball(0.16, surface(PALETTE.leaf, { roughness: 0.9 }), [6.6, 1.42, z], [1, 1.1, 1]),
+    at(planter(1.2), [5.45, 0, z - 0.95]),
+    at(planter(1.2), [9.75, 0, z - 0.95]),
+    at(contactShadow(3.8, 1.3), [7.6, 0.004, z])
   );
 }
 
@@ -334,7 +426,25 @@ function ceiling(): Group {
     beams.push(baffle);
   }
 
-  const structure = group(panel, ...lights, ...beams);
+  const raft = shadowless(
+    group(
+      block(
+        [5.4, 0.1, 4.6],
+        surface(PALETTE.walnut, { roughness: 0.6 }),
+        [0.3, OFFICE_CEILING_HEIGHT - 0.32, -1.8],
+        0.03
+      ),
+      block([5, 0.03, 0.05], warmLight(), [0.3, OFFICE_CEILING_HEIGHT - 0.39, -4.02], 0.01),
+      block([5, 0.03, 0.05], warmLight(), [0.3, OFFICE_CEILING_HEIGHT - 0.39, 0.42], 0.01),
+      block(
+        [4.2, 0.08, 1.6],
+        surface(PALETTE.walnut, { roughness: 0.6 }),
+        [7.6, OFFICE_CEILING_HEIGHT - 0.3, -2.7],
+        0.03
+      )
+    )
+  );
+  const structure = group(panel, ...lights, ...beams, raft);
   structure.name = 'office-ceiling';
 
   return structure;
@@ -343,8 +453,9 @@ function ceiling(): Group {
 function planter(height: number): Group {
   const leaf = surface(PALETTE.leaf, { roughness: 0.9 });
   const leafDark = surface(PALETTE.leafDark, { roughness: 0.9 });
-  const fronds = [0, 1, 2, 3, 4, 5, 6, 7].map((index) => {
-    const angle = (index / 8) * Math.PI * 2;
+  const frondCount = isLiteKit() ? 4 : 8;
+  const fronds = Array.from({ length: frondCount }, (_, index) => index).map((index) => {
+    const angle = (index / frondCount) * Math.PI * 2;
     const lift = height * (0.55 + (index % 3) * 0.16);
 
     return at(
@@ -520,21 +631,42 @@ export function bayPartition(): Group {
   );
 }
 
-const AISLE_PLANTERS: [number, number, number][] = [
-  [20.4, 2.55, 1],
-  [25.2, 2.55, 1.2],
-  [30, 2.55, 0.9],
-  [20.4, 5.45, 1.1],
-  [25.2, 5.45, 0.9],
-  [30, 5.45, 1.2]
-];
+const WINDOW_PLANTERS: [number, number, number][] = OFFICE_BAY_COLUMNS.flatMap(
+  (x, index): [number, number, number][] =>
+    index % 2
+      ? []
+      : [
+          [x + OFFICE_WING.bayWidth / 2 - 0.3, OFFICE_BOUNDS.minZ + 0.45, 1 + (index % 3) * 0.1],
+          [x + OFFICE_WING.bayWidth / 2 - 0.3, OFFICE_BOUNDS.maxZ - 0.45, 0.9 + ((index + 1) % 3) * 0.1]
+        ]
+);
 
-/** What makes the colleagues' wing a place of its own: pendants and plants along the aisle, a wooden end wall. */
-function colleagueWing(): Group {
-  const pendants = [18, 22.8, 27.6, 32.4].map((x) => pendant(x, 4));
+/**
+ * The work floor: the spine walls the bays stand against, a carpet runner and plants along each window aisle, a
+ * break-out hub between the blocks, and the wooden end wall.
+ */
+function workFloor(): Group {
+  const paint = surface('#f1eee8', { roughness: 0.95 });
+  const cap = surface(PALETTE.oak, { roughness: 0.6 });
+  const wingLength = OFFICE_WING.endX - OFFICE_WING.startX;
+  const wingCentre = OFFICE_WING.startX + wingLength / 2;
+  const spines = OFFICE_WING.spines.flatMap(([from, to]) => [
+    block([to - from, 2.76, 0.012], paint, [(from + to) / 2, 1.38, OFFICE_WING.spineZ], 0.004),
+    block([to - from + 0.06, 0.05, 0.22], cap, [(from + to) / 2, 2.785, OFFICE_WING.spineZ], 0.012),
+    block([0.14, 2.8, 0.34], cap, [from, 1.4, OFFICE_WING.spineZ], 0.02),
+    block([0.14, 2.8, 0.34], cap, [to, 1.4, OFFICE_WING.spineZ], 0.02)
+  ]);
+  const hubs = OFFICE_WING.hubs.flatMap((x) => [
+    carpet(x, OFFICE_WING.spineZ, 4, 8.6, '#2f3d61'),
+    at(collabTable(), [x, 0, OFFICE_WING.spineZ], [0, Math.PI / 2, 0]),
+    pendant(x, OFFICE_WING.spineZ - 1.6),
+    pendant(x, OFFICE_WING.spineZ + 1.6),
+    shadowless(at(planter(1.3), [x - 1.6, 0, OFFICE_WING.spineZ - 3.4])),
+    shadowless(at(planter(1.3), [x + 1.6, 0, OFFICE_WING.spineZ + 3.4]))
+  ]);
   const slat = surface(PALETTE.oak, { roughness: 0.7 });
   const slats: Mesh[] = [];
-  for (let z = 1.6; z <= 6.4; z += 0.14) {
+  for (let z = OFFICE_WING.spineZ - 2.4; z <= OFFICE_WING.spineZ + 2.4; z += 0.14) {
     slats.push(
       block(
         [0.04, OFFICE_CEILING_HEIGHT - 0.2, 0.06],
@@ -545,31 +677,105 @@ function colleagueWing(): Group {
     );
   }
 
-  const sign = decal([2.7, 0.9], glowing(logoTexture()), [OFFICE_BOUNDS.maxX - 0.06, 1.85, 4]);
+  const sign = decal([2.7, 0.9], glowing(logoTexture()), [OFFICE_BOUNDS.maxX - 0.06, 1.85, OFFICE_WING.spineZ]);
   sign.rotation.y = -Math.PI / 2;
 
   return group(
-    shadowless(group(...slats)),
+    shadowless(group(...spines, ...slats)),
     sign,
-    ...pendants,
-    carpet(25.2, 4, 18.6, 2.4, '#c7d3e6'),
-    ...AISLE_PLANTERS.map(([x, z, height]) => shadowless(at(planter(height), [x, 0, z])))
+    ...hubs,
+    carpet(wingCentre, OFFICE_WING.northAisleZ, wingLength - 0.6, 2.2, '#c7d3e6'),
+    carpet(wingCentre, OFFICE_WING.southAisleZ, wingLength - 0.6, 2.2, '#c7d3e6'),
+    ...WINDOW_PLANTERS.map(([x, z, height]) => shadowless(at(planter(height), [x, 0, z])))
   );
 }
 
-/** A small meeting corner in the middle of the open floor, between the lounge and the colleagues' wing. */
-function centreCorner(): Group {
+function caroBoardTexture() {
+  return painted('caro-board', [256, 256], (context, width, height) => {
+    context.fillStyle = '#f4ead6';
+    context.fillRect(0, 0, width, height);
+    context.strokeStyle = '#8a6243';
+    context.lineWidth = 2;
+    for (let line = 0; line <= 12; line += 1) {
+      const offset = 8 + (line * (width - 16)) / 12;
+      context.beginPath();
+      context.moveTo(offset, 8);
+      context.lineTo(offset, height - 8);
+      context.moveTo(8, offset);
+      context.lineTo(width - 8, offset);
+      context.stroke();
+    }
+  });
+}
+
+function gameTable(): Group {
+  const stool = (z: number, color: string) =>
+    group(
+      cylinder(0.2, 0.2, 0.06, surface(color, { roughness: 0.95 }), [0, 0.47, z]),
+      cylinder(0.025, 0.025, 0.44, surface(PALETTE.graphite), [0, 0.22, z]),
+      cylinder(0.18, 0.2, 0.03, surface(PALETTE.graphite), [0, 0.015, z])
+    );
+  const board = new Mesh(new PlaneGeometry(0.7, 0.7), paintedSurface(caroBoardTexture(), 0.7));
+  board.rotation.x = -Math.PI / 2;
+  board.position.set(0, 0.772, 0);
+
   return group(
-    carpet(6.6, 5, 5.2, 3.4, '#d9dfe8'),
-    at(armchair('#3f5f8f'), [5.4, 0, 5], [0, -Math.PI / 2, 0]),
-    at(armchair(PALETTE.mustard), [7.8, 0, 5], [0, Math.PI / 2, 0]),
-    at(armchair(PALETTE.teal), [6.6, 0, 6.2], [0, 0, 0]),
-    cylinder(0.45, 0.45, 0.04, surface(PALETTE.oak, { roughness: 0.6 }), [6.6, 0.4, 5]),
-    cylinder(0.05, 0.28, 0.38, surface(PALETTE.graphite), [6.6, 0.19, 5]),
-    at(contactShadow(1.2, 1.2), [6.6, 0.016, 5]),
-    pendant(6.6, 5),
-    at(planter(1.3), [8.9, 0, 6.6]),
-    at(planter(1), [4.3, 0, 3.6])
+    block([0.9, 0.05, 0.9], surface(PALETTE.walnut, { roughness: 0.5 }), [0, 0.745, 0], 0.03),
+    cylinder(0.06, 0.06, 0.7, surface(PALETTE.graphite), [0, 0.36, 0]),
+    cylinder(0.3, 0.34, 0.03, surface(PALETTE.graphite), [0, 0.015, 0]),
+    board,
+    stool(0.78, PALETTE.brandBlue),
+    stool(-0.78, PALETTE.coral),
+    contactShadow(1.5, 2.2)
+  );
+}
+
+function gameSignTexture() {
+  return painted('game-sign', [512, 96], (context, width, height) => {
+    context.fillStyle = PALETTE.brandNavy;
+    context.fillRect(0, 0, width, height);
+    context.fillStyle = '#ffffff';
+    context.font = 'bold 62px sans-serif';
+    context.textAlign = 'center';
+    context.textBaseline = 'middle';
+    context.fillText('MP  PLAY', width / 2, height / 2 + 4);
+  });
+}
+
+/** The game corner in the middle of the open floor: two tables where colleagues play against each other. */
+function gameCorner(): Group {
+  const tables = Object.values(OFFICE_GAME_SPOTS).flatMap(({ x, z }) => [at(gameTable(), [x, 0, z]), pendant(x, z)]);
+  const neon = surface('#ff4f9a', { emissive: '#ff4f9a', emissiveIntensity: 2.8, roughness: 0.5 });
+  const stand = block([2.6, 0.9, 0.06], surface(PALETTE.brandNavy, { roughness: 0.9 }), [6.75, 1.25, 3.3], 0.03);
+  stand.castShadow = false;
+
+  return group(
+    carpet(6.75, 5.2, 5.2, 4.2, '#2f3d61'),
+    ...tables,
+    stand,
+    block([2.2, 0.035, 0.03], neon, [6.75, 1.52, 3.34], 0.012),
+    block([2.2, 0.035, 0.03], neon, [6.75, 0.98, 3.34], 0.012),
+    decal([2.1, 0.4], glowing(gameSignTexture()), [6.75, 1.25, 3.335]),
+    block([0.06, 1.7, 0.06], surface(PALETTE.graphite), [5.5, 0.85, 3.3], 0.02),
+    block([0.06, 1.7, 0.06], surface(PALETTE.graphite), [8, 0.85, 3.3], 0.02),
+    at(planter(1.3), [9, 0, 6.9]),
+    at(planter(1), [4.6, 0, 6.9])
+  );
+}
+
+/** The welcome corner by the windows at the head of the office, where everyone arrives. */
+function lobby(): Group {
+  return group(
+    carpet(0, 0, 4.2, 3.6, '#d9dfe8'),
+    at(sofa('#3f5f8f'), [0, 0, -1.45], [0, Math.PI, 0]),
+    at(armchair(PALETTE.teal), [-1.55, 0, 0.5], [0, -Math.PI / 2, 0]),
+    at(armchair(PALETTE.mustard), [1.55, 0, 0.5], [0, Math.PI / 2, 0]),
+    cylinder(0.5, 0.5, 0.04, surface(PALETTE.oak, { roughness: 0.6 }), [0, 0.4, 0.3]),
+    cylinder(0.05, 0.3, 0.38, surface(PALETTE.graphite), [0, 0.19, 0.3]),
+    at(contactShadow(1.3, 1.3), [0, 0.016, 0.3]),
+    pendant(0, 0.3),
+    at(planter(1.2), [-1.95, 0, 1.95]),
+    at(planter(1), [2.05, 0, -1.6])
   );
 }
 
@@ -579,18 +785,24 @@ export interface OfficeFloorBuild {
   obstacles: FloorRect[];
 }
 
+function shifted(rects: FloorRect[], offsetZ: number): FloorRect[] {
+  return rects.map((rect) => ({ ...rect, minZ: rect.minZ + offsetZ, maxZ: rect.maxZ + offsetZ }));
+}
+
 /**
- * The shared open-plan office around the personal bay: shell, glass façade with a city view, colleague
- * workstations, a glass meeting room, a lounge with a pantry and a stand-up table. Returns the model, its ceiling
- * (so an overhead camera can hide it) and the floor rectangles a walking person cannot enter.
+ * The whole office floor. Arriving from the west windows, a person passes the lobby and the reception under the
+ * brand wall, with the glass meeting room beyond and the lounge, pantry and game corner on the sunny side; the work
+ * floor follows, glazed on both long sides. Returns the model, its ceiling (so an overhead camera can hide it) and
+ * the floor rectangles a walking person cannot enter.
  */
 export function buildOfficeFloor(): OfficeFloorBuild {
+  const northShift = OFFICE_BOUNDS.minZ + 2;
+  const southShift = OFFICE_BOUNDS.maxZ - 10;
   const planters: [number, number, number][] = [
-    [3.3, -1.55, 1.1],
-    [8.9, -1.55, 0.9],
-    [-1.85, 9.45, 1.2],
-    [15.05, 9.45, 1],
-    [15.05, 3, 0.9]
+    [-1.85, OFFICE_BOUNDS.maxZ - 0.55, 1.2],
+    [15.05, OFFICE_BOUNDS.maxZ - 0.55, 1],
+    [14.9, OFFICE_WING.spineZ, 1.1],
+    [10.6, 7.2, 1.2]
   ];
   const roof = ceiling();
 
@@ -598,43 +810,80 @@ export function buildOfficeFloor(): OfficeFloorBuild {
     floor(),
     walls(),
     glassFacade(),
+    sideFacade(OFFICE_BOUNDS.minZ, FRONT_END_X, OFFICE_BOUNDS.maxX, -1),
+    sideFacade(OFFICE_BOUNDS.maxZ, OFFICE_BOUNDS.minX, OFFICE_BOUNDS.maxX, 1),
     roof,
-    bayPartition(),
-    colleagueWing(),
-    centreCorner(),
-    shadowless(
-      block(
-        [WALL_THICKNESS, OFFICE_CEILING_HEIGHT, 4.2],
-        surface('#f6f3ee', { roughness: 0.95 }),
-        [15.66, OFFICE_CEILING_HEIGHT / 2, 0.1],
-        0.01
-      )
+    carpet(3.9, northShift - 0.2, 12.2, 3.9, '#e4e1da'),
+    at(lobby(), [0, 0, northShift]),
+    reception(),
+    greenWall(10.25, 2.1),
+    workFloor(),
+    gameCorner(),
+    at(
+      group(
+        shadowless(
+          block(
+            [WALL_THICKNESS, OFFICE_CEILING_HEIGHT, 4.2],
+            surface('#f6f3ee', { roughness: 0.95 }),
+            [15.66, OFFICE_CEILING_HEIGHT / 2, 0.1],
+            0.01
+          )
+        ),
+        meetingRoom()
+      ),
+      [0, 0, northShift]
     ),
-    meetingRoom(),
-    lounge(),
+    at(lounge(), [0, 0, southShift]),
     at(collabTable(), [9.6, 0, 2.3]),
     ...planters.map(([x, z, height]) => at(planter(height), [x, 0, z]))
   );
 
   const obstacles: FloorRect[] = [
-    ...AISLE_PLANTERS.map(([x, z]) => rectAround(x, z, 0.26, 0.26)),
-    rectAround(5.4, 5, 0.45, 0.45),
-    rectAround(7.8, 5, 0.45, 0.45),
-    rectAround(6.6, 6.2, 0.45, 0.45),
-    rectAround(6.6, 5, 0.45, 0.45),
-    rectAround(8.9, 6.6, 0.26, 0.26),
-    rectAround(4.3, 3.6, 0.26, 0.26),
-    rectAround(2.52, -0.75, 0.1, 1.3),
-    { minX: 15.55, maxX: 15.78, minZ: -2, maxZ: 2.2 },
-    { minX: 11.5, maxX: 11.7, minZ: -2, maxZ: 0.8 },
-    { minX: 11.5, maxX: 11.7, minZ: 1.9, maxZ: 2.3 },
-    { minX: 11.6, maxX: 15.6, minZ: 2.1, maxZ: 2.3 },
-    rectAround(13.6, 0.1, 1.45, 1.2),
-    rectAround(2.2, 9.35, 1.25, 0.55),
-    rectAround(0.25, 8, 0.45, 0.45),
-    rectAround(4.15, 8, 0.45, 0.45),
-    rectAround(2.2, 8, 0.5, 0.5),
-    rectAround(6.6, 9.66, 1.7, 0.4),
+    ...shifted(
+      [
+        rectAround(0, -1.45, 1.25, 0.55),
+        rectAround(-1.55, 0.5, 0.45, 0.45),
+        rectAround(1.55, 0.5, 0.45, 0.45),
+        rectAround(0, 0.3, 0.5, 0.5),
+        rectAround(-1.95, 1.95, 0.26, 0.26),
+        rectAround(2.05, -1.6, 0.26, 0.26),
+        { minX: 15.55, maxX: 15.78, minZ: -2, maxZ: 2.2 },
+        { minX: 11.5, maxX: 11.7, minZ: -2, maxZ: 0.8 },
+        { minX: 11.5, maxX: 11.7, minZ: 1.9, maxZ: 2.3 },
+        { minX: 11.6, maxX: 15.6, minZ: 2.1, maxZ: 2.3 },
+        rectAround(13.6, 0.1, 1.45, 1.2)
+      ],
+      northShift
+    ),
+    ...shifted(
+      [
+        rectAround(2.2, 9.35, 1.25, 0.55),
+        rectAround(0.25, 8, 0.45, 0.45),
+        rectAround(4.15, 8, 0.45, 0.45),
+        rectAround(2.2, 8, 0.5, 0.5),
+        rectAround(6.6, 9.66, 1.7, 0.4)
+      ],
+      southShift
+    ),
+    rectAround(7.6, OFFICE_BOUNDS.minZ + 1.5, 1.75, 0.5),
+    rectAround(5.45, OFFICE_BOUNDS.minZ + 0.55, 0.26, 0.26),
+    rectAround(9.75, OFFICE_BOUNDS.minZ + 0.55, 0.26, 0.26),
+    ...WINDOW_PLANTERS.map(([x, z]) => rectAround(x, z, 0.26, 0.26)),
+    ...OFFICE_WING.spines.map(([from, to]) => ({
+      minX: from - 0.1,
+      maxX: to + 0.1,
+      minZ: OFFICE_WING.spineZ - 0.12,
+      maxZ: OFFICE_WING.spineZ + 0.12
+    })),
+    ...OFFICE_WING.hubs.flatMap((x) => [
+      rectAround(x, OFFICE_WING.spineZ, 0.85, 1),
+      rectAround(x - 1.6, OFFICE_WING.spineZ - 3.4, 0.26, 0.26),
+      rectAround(x + 1.6, OFFICE_WING.spineZ + 3.4, 0.26, 0.26)
+    ]),
+    ...Object.values(OFFICE_GAME_SPOTS).map(({ x, z }) => rectAround(x, z, 0.5, 0.95)),
+    rectAround(6.75, 3.3, 1.35, 0.1),
+    rectAround(9, 6.9, 0.26, 0.26),
+    rectAround(4.6, 6.9, 0.26, 0.26),
     rectAround(9.6, 2.3, 1, 0.85),
     ...planters.map(([x, z]) => rectAround(x, z, 0.26, 0.26))
   ];

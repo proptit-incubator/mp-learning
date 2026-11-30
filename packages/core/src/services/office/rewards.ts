@@ -1,6 +1,7 @@
 import { db, type DbOrTxClient } from '@cio/db/drizzle';
 import {
   claimPendingOfficeEvent,
+  completeOfficeDailyMission,
   countOfficeAwardedSourcesOnDay,
   getOfficeLessonSource,
   getOfficePracticeCallSource,
@@ -8,6 +9,7 @@ import {
   insertOfficeCoinTransaction,
   insertOfficeInventory,
   insertOfficeXpEvent,
+  listOfficeDailyMissions,
   listOfficeItemsGrantedAtLevels,
   listPendingOfficeEventIds,
   lockOfficeProfile,
@@ -17,11 +19,14 @@ import {
 } from '@cio/db/queries/office';
 import type { TOfficeEventOutbox, TOfficeProfile } from '@cio/db/types';
 import { officeLevelForXp, officeLevelUpCoinReward, officeLevelsReached } from '@cio/utils/functions/office-level';
+import { officeMissionMatches } from '@cio/utils/functions/office-journey';
 import {
   OFFICE_DEFAULT_REWARD_RULES,
   officeAwardKey,
   officeAwardsForEvent,
   officeBusinessDay,
+  officeDailyPlanAward,
+  officeMissionAward,
   type OfficeLearningEvent,
   type OfficeRewardAward,
   type OfficeRewardRules
@@ -43,6 +48,8 @@ export interface OfficeRewardResult {
   coin: number;
   levelsReached: number[];
   grantedItemKeys: string[];
+  missionsCompleted: number;
+  isDailyPlanCompleted: boolean;
 }
 
 export type OfficeEventOutcome =
@@ -191,6 +198,41 @@ async function payAwards(
   return { xp, coin };
 }
 
+/**
+ * Marks the missions of the event's business day that this learning completes, and returns the bonuses they earn:
+ * one per mission, plus one more when that closes the whole plan.
+ */
+async function completeMissions(
+  event: TOfficeEventOutbox,
+  learningEvent: OfficeLearningEvent,
+  rules: OfficeRewardRules,
+  transaction: DbOrTxClient
+): Promise<{ awards: OfficeRewardAward[]; missionsCompleted: number; isDailyPlanCompleted: boolean }> {
+  const businessDay = officeBusinessDay(event.occurredAt);
+  const missions = await listOfficeDailyMissions(event.organizationId, event.profileId, businessDay, transaction);
+  const done =
+    learningEvent.type === 'learning.lesson.completed'
+      ? ({ type: 'lesson', lessonId: learningEvent.payload.lessonId } as const)
+      : ({ type: 'practice', scenarioId: learningEvent.payload.scenarioId } as const);
+  const awards: OfficeRewardAward[] = [];
+  let openLeft = 0;
+
+  for (const mission of missions) {
+    if (mission.status !== 'OPEN') continue;
+
+    const completed = officeMissionMatches(mission, done)
+      ? await completeOfficeDailyMission(mission.id, event.occurredAt, transaction)
+      : null;
+    if (completed) awards.push(officeMissionAward(mission.id, rules));
+    else openLeft += 1;
+  }
+
+  const isDailyPlanCompleted = awards.length > 0 && openLeft === 0;
+  if (isDailyPlanCompleted) awards.push(officeDailyPlanAward(businessDay, rules));
+
+  return { awards, missionsCompleted: awards.length - (isDailyPlanCompleted ? 1 : 0), isDailyPlanCompleted };
+}
+
 async function payLevelUps(
   profile: TOfficeProfile,
   levels: number[],
@@ -251,11 +293,24 @@ async function settle(
   if (skipReason) return { status: 'SKIPPED', reason: skipReason };
 
   const profile = await lockOfficeProfile(event.organizationId, event.profileId, transaction);
-  const paid = await payAwards(event, officeAwardsForEvent(learningEvent, rules), rules, transaction);
-  if (paid.xp === 0) {
-    return { status: 'PROCESSED', result: { xp: 0, coin: 0, levelsReached: [], grantedItemKeys: [] } };
+  const learned = await payAwards(event, officeAwardsForEvent(learningEvent, rules), rules, transaction);
+  if (learned.xp === 0) {
+    return {
+      status: 'PROCESSED',
+      result: {
+        xp: 0,
+        coin: 0,
+        levelsReached: [],
+        grantedItemKeys: [],
+        missionsCompleted: 0,
+        isDailyPlanCompleted: false
+      }
+    };
   }
 
+  const missions = await completeMissions(event, learningEvent, rules, transaction);
+  const bonus = await payAwards(event, missions.awards, rules, transaction);
+  const paid = { xp: learned.xp + bonus.xp, coin: learned.coin + bonus.coin };
   const totalXp = profile.totalXp + paid.xp;
   const levelsReached = officeLevelsReached(profile.totalXp, totalXp);
   const levelUps = await payLevelUps(profile, levelsReached, rules, transaction);
@@ -266,7 +321,14 @@ async function settle(
 
   return {
     status: 'PROCESSED',
-    result: { xp: paid.xp, coin, levelsReached, grantedItemKeys: levelUps.grantedItemKeys }
+    result: {
+      xp: paid.xp,
+      coin,
+      levelsReached,
+      grantedItemKeys: levelUps.grantedItemKeys,
+      missionsCompleted: missions.missionsCompleted,
+      isDailyPlanCompleted: missions.isDailyPlanCompleted
+    }
   };
 }
 

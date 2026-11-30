@@ -14,10 +14,12 @@
 
   interface Props {
     area: OfficeSpotKey | null;
+    /** Where the signed-in person's own desk is on the floor on display, if it is on this floor. */
+    homeDesk: { x: number; z: number } | null;
     onTravel: (spot: OfficeSpotKey) => void;
   }
 
-  let { area, onTravel }: Props = $props();
+  let { area, homeDesk, onTravel }: Props = $props();
 
   const WIDTH = OFFICE_BOUNDS.maxX - OFFICE_BOUNDS.minX;
   const DEPTH = OFFICE_BOUNDS.maxZ - OFFICE_BOUNDS.minZ;
@@ -68,7 +70,7 @@
           {width}
           height={depth}
           rx="0.12"
-          fill="rgb(255 255 255 / {index === 0 ? 0.75 : 0.3})"
+          fill="rgb(255 255 255 / {homeDesk && Math.hypot(x - homeDesk.x, z - homeDesk.z) < 0.1 ? 0.85 : 0.3})"
         />
       {/each}
       {#each OFFICE_PLAN_WALLS as [x1, z1, x2, z2], index (index)}
@@ -111,7 +113,7 @@
 
 <style>
   .office-minimap {
-    width: 13.5rem;
+    width: 19rem;
     border-radius: 1.1rem;
     border: 1px solid rgb(255 255 255 / 0.12);
     background: rgb(15 22 48 / 0.72);

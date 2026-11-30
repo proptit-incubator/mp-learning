@@ -1,0 +1,180 @@
+import { annotateCourseContentWithProgression } from '@cio/core/services/course/progression';
+import { getCourseContentItems } from '@cio/db/queries/course/content';
+import {
+  getCourseById,
+  getCourseProgress,
+  getEnrolledCourses,
+  type TStudentCourse
+} from '@cio/db/queries/course/course';
+import { insertOfficeDailyMissions, listOfficeDailyMissions, listOfficeLearningDays } from '@cio/db/queries/office';
+import { ContentType } from '@cio/utils/constants';
+import { flattenNavigableItems } from '@cio/utils/functions/course-progression';
+import {
+  OFFICE_STREAK_HISTORY_DAYS,
+  officeBuddyCue,
+  officeStreak,
+  planOfficeMissions,
+  type OfficeMissionCandidate
+} from '@cio/utils/functions/office-journey';
+import { OFFICE_DEFAULT_REWARD_RULES, officeBusinessDay, officeCoinForXp } from '@cio/utils/functions/office-rewards';
+
+import { getPracticeHome } from '@api/services/practice/home';
+
+import { assertOfficeEnabled } from './settings';
+
+const LESSON_COURSE_LIMIT = 3;
+const LESSON_MINUTES = 10;
+const PRACTICE_MINUTES = 8;
+const DAY_MS = 86_400_000;
+
+function byUrgency(left: TStudentCourse, right: TStudentCourse): number {
+  const dueOf = (course: TStudentCourse) =>
+    course.enrollment?.dueDate ? Date.parse(course.enrollment.dueDate) : Number.MAX_SAFE_INTEGER;
+  const assignedOf = (course: TStudentCourse) => (course.enrollment?.kind === 'ASSIGNED' ? 0 : 1);
+
+  return assignedOf(left) - assignedOf(right) || dueOf(left) - dueOf(right);
+}
+
+/** The first lesson of a course the learner has not completed and is allowed to open, or null. */
+async function nextLessonOf(courseId: string, profileId: string): Promise<{ id: string; title: string } | null> {
+  const [courseRow, progress, contentRows] = await Promise.all([
+    getCourseById(courseId),
+    getCourseProgress(courseId, profileId),
+    getCourseContentItems(courseId, profileId)
+  ]);
+  const course = courseRow[0];
+  if (!course) return null;
+
+  const annotated = await annotateCourseContentWithProgression({
+    courseId,
+    profileId,
+    roleId: progress.roleId,
+    progressionMode: course.metadata?.progressionMode ?? 'free',
+    contentRows,
+    isContentGroupingEnabled: true
+  });
+  const next = flattenNavigableItems(annotated).find(
+    (item) => item.type === ContentType.Lesson && !item.isComplete && item.accessible !== false
+  );
+
+  return next ? { id: next.id, title: next.title } : null;
+}
+
+async function lessonCandidates(organizationId: string, profileId: string): Promise<OfficeMissionCandidate[]> {
+  const courses = await getEnrolledCourses({ orgId: organizationId, profileId });
+  const unfinished = courses
+    .filter((course) => course.progressRate < course.lessonCount)
+    .sort(byUrgency)
+    .slice(0, LESSON_COURSE_LIMIT);
+  const lessons = await Promise.all(unfinished.map((course) => nextLessonOf(course.id, profileId)));
+
+  return lessons.flatMap((lesson, index) =>
+    lesson
+      ? [
+          {
+            kind: 'CONTINUE_COURSE' as const,
+            targetType: 'lesson' as const,
+            targetId: lesson.id,
+            courseId: unfinished[index].id,
+            title: lesson.title,
+            skillName: null,
+            estimatedMinutes: LESSON_MINUTES
+          }
+        ]
+      : []
+  );
+}
+
+/** Everything real the person could usefully do today: assigned practice, practice for skill gaps, next lessons. */
+async function missionCandidates(organizationId: string, profileId: string): Promise<OfficeMissionCandidate[]> {
+  const [practice, lessons] = await Promise.all([
+    getPracticeHome(organizationId, profileId),
+    lessonCandidates(organizationId, profileId)
+  ]);
+  const scenarioTitle = new Map(practice.scenarios.map((scenario) => [scenario.id, scenario.title]));
+  const practiceMission = (kind: OfficeMissionCandidate['kind'], scenarioId: string, skillName: string | null) => ({
+    kind,
+    targetType: 'practice_scenario' as const,
+    targetId: scenarioId,
+    courseId: null,
+    title: scenarioTitle.get(scenarioId) ?? '',
+    skillName,
+    estimatedMinutes: PRACTICE_MINUTES
+  });
+  const assigned = practice.assignments.map((assignment) =>
+    practiceMission('ASSIGNED_PRACTICE', assignment.scenarioId, null)
+  );
+  const forSkills = practice.recommendations.map((pick) =>
+    practiceMission('SKILL_PRACTICE', pick.scenarioId, pick.skillName)
+  );
+  const free: OfficeMissionCandidate[] = practice.scenarios.length
+    ? [
+        {
+          kind: 'FREE_PRACTICE',
+          targetType: 'practice_any',
+          targetId: null,
+          courseId: null,
+          title: '',
+          skillName: null,
+          estimatedMinutes: PRACTICE_MINUTES
+        }
+      ]
+    : [];
+
+  return [...assigned, ...forSkills, ...lessons, ...free];
+}
+
+async function ensureDailyMissions(organizationId: string, profileId: string, businessDay: string) {
+  const stored = await listOfficeDailyMissions(organizationId, profileId, businessDay);
+  if (stored.length) return stored;
+
+  const plan = planOfficeMissions(await missionCandidates(organizationId, profileId));
+  if (!plan.length) return [];
+
+  await insertOfficeDailyMissions(
+    plan.map((mission, slot) => ({ ...mission, organizationId, profileId, businessDay, slot }))
+  );
+
+  return listOfficeDailyMissions(organizationId, profileId, businessDay);
+}
+
+function rewardOf(xp: number) {
+  return { xp, coin: officeCoinForXp(xp, OFFICE_DEFAULT_REWARD_RULES.coinRate) };
+}
+
+/**
+ * The person's day in MP Office: today's missions, fixed once the day's plan is first asked for, the learning
+ * streak, and the cue for what MP Buddy says first.
+ */
+export async function getOfficeToday(organizationId: string, profileId: string) {
+  await assertOfficeEnabled(organizationId);
+
+  const now = new Date();
+  const businessDay = officeBusinessDay(now);
+  const sinceDay = officeBusinessDay(new Date(now.getTime() - OFFICE_STREAK_HISTORY_DAYS * DAY_MS));
+  const [missions, learningDays] = await Promise.all([
+    ensureDailyMissions(organizationId, profileId, businessDay),
+    listOfficeLearningDays(organizationId, profileId, sinceDay)
+  ]);
+  const streak = officeStreak(learningDays, businessDay);
+  const isPlanDone = missions.length > 0 && missions.every((mission) => mission.status === 'DONE');
+
+  return {
+    businessDay,
+    cue: officeBuddyCue(missions, streak),
+    streak,
+    missions: missions.map((mission) => ({
+      id: mission.id,
+      kind: mission.kind,
+      targetType: mission.targetType,
+      targetId: mission.targetId,
+      courseId: mission.courseId,
+      title: mission.title,
+      skillName: mission.skillName,
+      estimatedMinutes: mission.estimatedMinutes,
+      isDone: mission.status === 'DONE'
+    })),
+    missionReward: rewardOf(OFFICE_DEFAULT_REWARD_RULES.xp.MISSION_COMPLETED),
+    planReward: { ...rewardOf(OFFICE_DEFAULT_REWARD_RULES.xp.DAILY_PLAN_COMPLETED), isEarned: isPlanDone }
+  };
+}

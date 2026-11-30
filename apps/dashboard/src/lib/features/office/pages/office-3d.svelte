@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, tick } from 'svelte';
+  import { onDestroy, onMount, tick, untrack } from 'svelte';
   import CircleQuestionMarkIcon from '@lucide/svelte/icons/circle-question-mark';
   import CompassIcon from '@lucide/svelte/icons/compass';
   import EyeIcon from '@lucide/svelte/icons/eye';
@@ -19,7 +19,12 @@
   import { currentOrg } from '$lib/utils/store/org';
   import { profile } from '$lib/utils/store/user';
 
+  import type { OfficeGameTable, OfficeLivePosition } from '@cio/utils/functions/office-live';
+
   import { officeApi } from '../api/office.svelte';
+  import { OfficeLive } from '../api/office-live.svelte';
+  import OfficeCaro from '../components/office-caro.svelte';
+  import OfficeChat from '../components/office-chat.svelte';
   import OfficeEditorPanel from '../components/office-editor-panel.svelte';
   import OfficeGuide from '../components/office-guide.svelte';
   import OfficeHud from '../components/office-hud.svelte';
@@ -28,10 +33,24 @@
   import OfficePeople from '../components/office-people.svelte';
   import OfficeShop from '../components/office-shop.svelte';
   import OfficeStage from '../components/office-stage.svelte';
-  import { OFFICE_BAYS, OFFICE_SPOT_KEYS, type OfficeSpotKey } from '../scene/office-plan';
+  import {
+    OFFICE_BAYS,
+    OFFICE_BAYS_PER_FLOOR,
+    OFFICE_SPOT_KEYS,
+    bayPoint,
+    isInBay,
+    type OfficeSpotKey
+  } from '../scene/office-plan';
   import type { OfficeQuality, OfficeViewpoint } from '../scene/office-scene';
   import { OfficeSession } from '../store/session.svelte';
-  import { OFFICE_HOTSPOTS, hotspotHasIndicator, templateOf, type OfficeHotspot } from '../utils/office-utils';
+  import {
+    OFFICE_EMOTE_GLYPHS,
+    OFFICE_HOTSPOTS,
+    hotspotHasIndicator,
+    lookSeedOf,
+    templateOf,
+    type OfficeHotspot
+  } from '../utils/office-utils';
   import type { OfficeColleague } from '../utils/types';
   import { OFFICE_2D_PATH, markOfficeLanded, setOfficeTrip } from '../utils/view-mode';
 
@@ -39,15 +58,21 @@
   const VIEWPOINT_STORAGE_KEY = 'mp-office-viewpoint';
   const GUIDE_STORAGE_KEY = 'mp-office-guide-seen';
   const MOUSE_LOOK_STORAGE_KEY = 'mp-office-mouse-look';
+  const SLOW_DEVICE_STORAGE_KEY = 'mp-office-slow-device';
   const QUALITY_OPTIONS: OfficeQuality[] = ['low', 'medium', 'high'];
+  const BUBBLE_MS = 6000;
 
   const session = new OfficeSession();
+  const live = new OfficeLive();
   const editor = session.editor;
 
   let stage = $state<OfficeStage | null>(null);
   let minimap = $state<OfficeMinimap | null>(null);
   let isFocusMode = $state(false);
   let isMouseLook = $state(true);
+  let wasSlowBefore = $state(false);
+  let isLite = $state(false);
+  let hasReadDevice = $state(false);
   let isGuideOpen = $state(false);
   let isTravelOpen = $state(false);
   let quality = $state<OfficeQuality>('medium');
@@ -55,15 +80,66 @@
   let area = $state<OfficeSpotKey | null>(null);
   let isPeopleOpen = $state(false);
   let floor = $state(0);
+  let hasChosenFloor = false;
+  let isChatOpen = $state(false);
+  let openTable = $state<OfficeGameTable | null>(null);
+  let now = $state(Date.now());
+  let lastPosition: OfficeLivePosition | null = null;
 
   const overview = $derived(session.overview);
   const template = $derived(overview ? templateOf(overview.workspace.layout) : null);
   const isPaused = $derived(
-    session.isShopOpen || isPeopleOpen || isTravelOpen || overview?.profile.uncelebratedLevel != null
+    session.isShopOpen ||
+      isPeopleOpen ||
+      isTravelOpen ||
+      isChatOpen ||
+      openTable !== null ||
+      overview?.profile.uncelebratedLevel != null
   );
-  const others = $derived(officeApi.colleagues.filter((colleague) => !colleague.isMe));
-  const floorCount = $derived(Math.max(1, Math.ceil(others.length / OFFICE_BAYS.length)));
-  const seats = $derived(others.slice(floor * OFFICE_BAYS.length, (floor + 1) * OFFICE_BAYS.length));
+  const colleagues = $derived(officeApi.colleagues);
+  const me = $derived(colleagues.find((colleague) => colleague.isMe) ?? null);
+  const homeFloor = $derived(me ? Math.floor(me.seat / OFFICE_BAYS_PER_FLOOR) : 0);
+  const homeSeat = $derived(me && homeFloor === floor ? me.seat % OFFICE_BAYS_PER_FLOOR : null);
+  const homeDesk = $derived(homeSeat === null ? null : bayPoint(OFFICE_BAYS[homeSeat], -0.2, -1.5));
+  const floorCount = $derived(Math.max(1, Math.ceil(colleagues.length / OFFICE_BAYS_PER_FLOOR)));
+  const seats = $derived(colleagues.slice(floor * OFFICE_BAYS_PER_FLOOR, (floor + 1) * OFFICE_BAYS_PER_FLOOR));
+  const seatOf = $derived(new Map(colleagues.map((colleague) => [colleague.profileId, colleague.seat])));
+  const onlineIds = $derived(new Set(Object.keys(live.players)));
+  const bubbles = $derived(
+    new Map(
+      live.chat
+        .filter((line) => now - line.at < BUBBLE_MS)
+        .map((line) => [line.playerId, line.emote ? OFFICE_EMOTE_GLYPHS[line.emote] : (line.text ?? '')])
+    )
+  );
+  const peers = $derived.by(() => {
+    void live.positionsVersion;
+
+    return Object.values(live.players).flatMap((player) => {
+      if (player.id === live.selfId) return [];
+
+      const position = live.positions.get(player.id) ?? player;
+      const about = {
+        id: player.id,
+        lookSeed: lookSeedOf(player.id),
+        name: player.name,
+        says: bubbles.get(player.id) ?? null
+      };
+      if (position.floor !== floor) return [];
+
+      const seat = seatOf.get(player.id);
+      const bayIndex = seat === undefined ? -1 : seat % OFFICE_BAYS_PER_FLOOR;
+      const isAtOwnDesk =
+        position.isSeated &&
+        seat !== undefined &&
+        Math.floor(seat / OFFICE_BAYS_PER_FLOOR) === floor &&
+        isInBay(OFFICE_BAYS[bayIndex], position.x, position.z);
+
+      return [
+        { ...about, x: position.x, z: position.z, heading: position.heading, seat: isAtOwnDesk ? bayIndex : null }
+      ];
+    });
+  });
 
   function readStored<TValue extends string>(key: string, allowed: readonly TValue[]): TValue | null {
     try {
@@ -89,6 +165,8 @@
     viewpoint = readStored(VIEWPOINT_STORAGE_KEY, ['first', 'third'] as const) ?? 'first';
     isGuideOpen = readStored(GUIDE_STORAGE_KEY, ['1'] as const) === null;
     isMouseLook = readStored(MOUSE_LOOK_STORAGE_KEY, ['on', 'off'] as const) !== 'off';
+    wasSlowBefore = readStored(SLOW_DEVICE_STORAGE_KEY, ['1'] as const) !== null;
+    hasReadDevice = true;
     markOfficeLanded();
     setOfficeTrip(false);
   });
@@ -100,6 +178,43 @@
   $effect(() => {
     session.syncDraft();
   });
+
+  $effect(() => {
+    const organizationId = $currentOrg.id;
+    if (officeApi.loadState === 'ready') untrack(() => live.connect(organizationId));
+  });
+
+  $effect(() => {
+    if (!me || hasChosenFloor) return;
+
+    hasChosenFloor = true;
+    floor = homeFloor;
+  });
+
+  $effect(() => {
+    if (live.status === 'online' && lastPosition) live.sendPosition(lastPosition);
+  });
+
+  $effect(() => {
+    const timer = setInterval(() => (now = Date.now()), 1000);
+
+    return () => clearInterval(timer);
+  });
+
+  onDestroy(() => live.disconnect());
+
+  /** Tells the others where this person stands, in the coordinates everyone shares. */
+  function reportPose(x: number, z: number, heading: number, isSeated: boolean) {
+    minimap?.setPose(x, z, heading);
+    lastPosition = { floor, x, z, heading, isSeated };
+    live.sendPosition(lastPosition);
+  }
+
+  function nameOf(playerId: string): string {
+    return (
+      live.players[playerId]?.name ?? colleagues.find((colleague) => colleague.profileId === playerId)?.fullname ?? ''
+    );
+  }
 
   $effect(() => {
     if (officeApi.loadState === 'disabled' || officeApi.loadState === 'failed') void goto(OFFICE_2D_PATH);
@@ -136,21 +251,36 @@
     session.openEditor();
   }
 
-  function floorOf(colleague: OfficeColleague): number | null {
-    const index = others.findIndex((other) => other.profileId === colleague.profileId);
+  /** Goes to an area; "my desk" first brings back the floor the person's own bay is on. */
+  async function travel(spot: OfficeSpotKey) {
+    if (spot === 'myDesk' && floor !== homeFloor) {
+      floor = homeFloor;
+      await tick();
+    }
 
-    return index < 0 ? null : Math.floor(index / OFFICE_BAYS.length);
+    stage?.travel(spot);
+  }
+
+  /** Opens the desk editor, which only works on the floor the person's own bay is on. */
+  async function decorate() {
+    if (floor !== homeFloor) {
+      floor = homeFloor;
+      await tick();
+    }
+
+    session.openEditor();
+  }
+
+  function floorOf(colleague: OfficeColleague): number | null {
+    return Math.floor(colleague.seat / OFFICE_BAYS_PER_FLOOR);
   }
 
   /** Goes to a colleague's bay, switching to the floor it is on first. */
   async function visit(colleague: OfficeColleague) {
-    const index = others.findIndex((other) => other.profileId === colleague.profileId);
-    if (index < 0) return;
-
     isPeopleOpen = false;
-    floor = Math.floor(index / OFFICE_BAYS.length);
+    floor = Math.floor(colleague.seat / OFFICE_BAYS_PER_FLOOR);
     await tick();
-    stage?.visitSeat(index % OFFICE_BAYS.length);
+    stage?.visitSeat(colleague.seat % OFFICE_BAYS_PER_FLOOR);
   }
 
   async function switchToClassic() {
@@ -164,10 +294,10 @@
   }
 
   const SHORTCUTS: Record<string, () => void> = {
-    KeyH: () => stage?.travel('myDesk'),
+    KeyH: () => void travel('myDesk'),
     KeyM: () => (isTravelOpen = !isTravelOpen),
     KeyB: () => (session.isShopOpen = true),
-    KeyT: () => session.openEditor(),
+    KeyT: () => void decorate(),
     KeyP: () => (isPeopleOpen = true),
     KeyV: toggleViewpoint
   };
@@ -178,6 +308,13 @@
       target instanceof HTMLElement &&
       (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName));
     if (isTyping || isPaused || editor.isActive || event.ctrlKey || event.metaKey || event.altKey) return;
+
+    if (event.key === 'Enter' && !(target instanceof HTMLElement && ['BUTTON', 'A'].includes(target.tagName))) {
+      event.preventDefault();
+      isChatOpen = true;
+
+      return;
+    }
 
     if (event.key === '?') {
       isGuideOpen = !isGuideOpen;
@@ -199,8 +336,13 @@
   <kbd class="office-dock-key" aria-hidden="true">{key}</kbd>
 {/snippet}
 
-<div class="fixed inset-0 overflow-hidden bg-[#dcecf8]" data-testid="office-page" data-mode="office">
-  {#if !overview || !template}
+<div
+  class="fixed inset-0 overflow-hidden bg-[#dcecf8]"
+  class:office-lite={isLite}
+  data-testid="office-page"
+  data-mode="office"
+>
+  {#if !overview || !template || !hasReadDevice}
     <div class="flex h-full items-center justify-center" role="status" aria-busy="true">
       <Spinner class="size-6" />
       <span class="sr-only">{$t('office.loading')}</span>
@@ -212,9 +354,16 @@
       rankKey={overview.profile.rankKey}
       placements={session.placements}
       inventory={overview.inventory}
+      {homeSeat}
       {seats}
+      {peers}
+      {onlineIds}
+      games={live.games}
+      {nameOf}
       indicators={overview.indicators}
       {quality}
+      {wasSlowBefore}
+      onLite={() => (isLite = true)}
       {viewpoint}
       isEditing={editor.isActive}
       {isPaused}
@@ -225,9 +374,13 @@
       onMove={(inventoryId, cell) => editor.move(inventoryId, cell)}
       onSelect={(inventoryId) => (editor.selectedId = inventoryId)}
       onHotspot={handleHotspot}
-      onPose={(x, z, heading) => minimap?.setPose(x, z, heading)}
+      onGame={(table) => (openTable = table)}
+      onPose={reportPose}
       onAreaChange={(next) => (area = next)}
-      onSlowFrames={() => (quality = 'low')}
+      onSlowFrames={() => {
+        quality = 'low';
+        store(SLOW_DEVICE_STORAGE_KEY, '1');
+      }}
       onUnavailable={handleUnavailable}
     />
 
@@ -292,23 +445,52 @@
     </header>
 
     {#if !editor.isActive}
-      <div class="pointer-events-none absolute bottom-4 left-4 hidden md:block {isFocusMode ? 'opacity-50' : ''}">
+      <div
+        class="pointer-events-none absolute bottom-24 left-3 flex flex-col items-start gap-2 md:bottom-4 md:left-4 {isFocusMode
+          ? 'opacity-50'
+          : ''}"
+      >
         <div class="pointer-events-auto">
-          <OfficeMinimap bind:this={minimap} {area} onTravel={(spot) => stage?.travel(spot)} />
+          <OfficeChat
+            lines={live.chat}
+            status={live.status}
+            selfId={live.selfId}
+            onlineCount={live.onlineCount}
+            isOpen={isChatOpen}
+            onOpenChange={(next) => (isChatOpen = next)}
+            onSend={(text) => live.sendChat(text)}
+            onEmote={(emote) => live.sendEmote(emote)}
+          />
+        </div>
+        <div class="pointer-events-auto hidden md:block">
+          <OfficeMinimap bind:this={minimap} {area} {homeDesk} onTravel={travel} />
         </div>
       </div>
+
+      {#if openTable && live.games[openTable]}
+        {@const table = openTable}
+        <div class="pointer-events-none absolute inset-0 flex items-center justify-center p-4 pb-24">
+          <div class="pointer-events-auto">
+            <OfficeCaro
+              game={live.games[table]}
+              selfId={live.selfId}
+              {nameOf}
+              onSit={() => live.sitAt(table)}
+              onLeave={() => live.leaveTable(table)}
+              onRematch={() => live.rematch(table)}
+              onPlay={(cell) => live.play(table, cell)}
+              onClose={() => (openTable = null)}
+            />
+          </div>
+        </div>
+      {/if}
 
       <nav
         class="office-glass absolute bottom-3 left-1/2 flex -translate-x-1/2 items-stretch gap-0.5 rounded-[1.4rem] p-1.5 sm:bottom-4"
         aria-label={$t('office.dock.label')}
         data-testid="office-dock"
       >
-        <button
-          type="button"
-          class="office-dock-item"
-          data-testid="office-go-home"
-          onclick={() => stage?.travel('myDesk')}
-        >
+        <button type="button" class="office-dock-item" data-testid="office-go-home" onclick={() => travel('myDesk')}>
           <HouseIcon class="custom size-5" aria-hidden="true" />
           <span>{$t('office.actions.my_desk')}</span>
           {@render dockKey('H')}
@@ -340,7 +522,7 @@
             <DropdownMenu.Separator />
             <DropdownMenu.Label>{$t('office.travel.go_label')}</DropdownMenu.Label>
             {#each OFFICE_SPOT_KEYS as spot (spot)}
-              <DropdownMenu.Item data-testid="office-go-{spot}" onclick={() => stage?.travel(spot)}>
+              <DropdownMenu.Item data-testid="office-go-{spot}" onclick={() => travel(spot)}>
                 {$t(`office.travel.spots.${spot}`)}
               </DropdownMenu.Item>
             {/each}
@@ -358,12 +540,7 @@
           {@render dockKey('B')}
         </button>
 
-        <button
-          type="button"
-          class="office-dock-item"
-          data-testid="office-open-editor"
-          onclick={() => session.openEditor()}
-        >
+        <button type="button" class="office-dock-item" data-testid="office-open-editor" onclick={decorate}>
           <PaintbrushIcon class="custom size-5" aria-hidden="true" />
           <span>{$t('office.actions.decorate')}</span>
           {#if overview.indicators.unplacedItems > 0}
@@ -430,10 +607,11 @@
 
     <OfficePeople
       open={isPeopleOpen}
-      colleagues={officeApi.colleagues}
+      {colleagues}
       {floor}
       {floorCount}
       {floorOf}
+      {onlineIds}
       onOpenChange={(open) => (isPeopleOpen = open)}
       onFloorChange={(next) => (floor = next)}
       onVisit={visit}
@@ -444,7 +622,7 @@
       onOpenChange={(open) => (session.isShopOpen = open)}
       onPurchased={() => {
         session.isShopOpen = false;
-        session.openEditor();
+        void decorate();
       }}
     />
     <OfficeLevelUp
@@ -456,6 +634,10 @@
 </div>
 
 <style>
+  .office-lite :global(*) {
+    backdrop-filter: none !important;
+  }
+
   .office-glass {
     border: 1px solid rgb(255 255 255 / 0.12);
     background: rgb(15 22 48 / 0.72);

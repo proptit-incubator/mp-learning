@@ -26,3 +26,5 @@ export * from './practice-grade';
 export * from './office-level';
 export * from './office-workspace';
 export * from './office-rewards';
+export * from './office-live';
+export * from './office-journey';

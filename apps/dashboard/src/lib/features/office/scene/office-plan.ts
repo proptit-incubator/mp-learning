@@ -1,3 +1,5 @@
+import type { OfficeGameTable } from '@cio/utils/functions/office-live';
+
 export interface FloorRect {
   minX: number;
   maxX: number;
@@ -12,14 +14,56 @@ export interface OfficeSpot {
   heading: number;
 }
 
-export const OFFICE_BOUNDS: FloorRect = { minX: -2.4, maxX: 34.8, minZ: -2, maxZ: 10 };
+const BAY_WIDTH = 4.8;
+const COLUMNS_PER_BLOCK = 4;
+const BLOCK_COUNT = 2;
+const HUB_WIDTH = 4.8;
+const WING_START_X = 15.6;
+const SPINE_Z = 4;
+const BAY_OFFSET_FROM_SPINE = 2;
+const BAY_FRONT_REACH = 2.6;
+const BLOCK_LENGTH = COLUMNS_PER_BLOCK * BAY_WIDTH;
+const BLOCK_STARTS = Array.from(
+  { length: BLOCK_COUNT },
+  (_, block) => WING_START_X + block * (BLOCK_LENGTH + HUB_WIDTH)
+);
+
+/** The centre line of each pair of back-to-back bays along the work floor, nearest the lobby first. */
+export const OFFICE_BAY_COLUMNS = BLOCK_STARTS.flatMap((start) =>
+  Array.from({ length: COLUMNS_PER_BLOCK }, (_, column) => start + BAY_WIDTH * (column + 0.5))
+);
+
+export const OFFICE_BOUNDS: FloorRect = {
+  minX: -2.4,
+  maxX: BLOCK_STARTS[BLOCK_COUNT - 1] + BLOCK_LENGTH,
+  minZ: -4,
+  maxZ: 12
+};
+
+/**
+ * The work floor: blocks of bays standing back to back against a central spine wall, so every bay opens onto a
+ * window aisle, with a break-out hub in each gap between two blocks.
+ */
+export const OFFICE_WING = {
+  startX: WING_START_X,
+  endX: OFFICE_BOUNDS.maxX,
+  bayWidth: BAY_WIDTH,
+  spineZ: SPINE_Z,
+  /** Where each stretch of the spine wall starts and ends along X. */
+  spines: BLOCK_STARTS.map((start): [number, number] => [start, start + BLOCK_LENGTH]),
+  /** The centre of each break-out hub along X. */
+  hubs: BLOCK_STARTS.slice(1).map((start) => start - HUB_WIDTH / 2),
+  northAisleZ: (OFFICE_BOUNDS.minZ + SPINE_Z - BAY_OFFSET_FROM_SPINE - BAY_FRONT_REACH) / 2,
+  southAisleZ: (OFFICE_BOUNDS.maxZ + SPINE_Z + BAY_OFFSET_FROM_SPINE + BAY_FRONT_REACH) / 2
+};
 
 export const OFFICE_SPOTS = {
-  myDesk: { x: 0.9, z: 1.5, heading: 0.42 },
-  colleagues: { x: 16.2, z: 4, heading: -Math.PI / 2 },
-  lounge: { x: 2.4, z: 6, heading: Math.PI },
-  meetingRoom: { x: 10.6, z: 1.5, heading: -1.2 },
-  brandWall: { x: 7.4, z: 0.6, heading: 0 }
+  myDesk: { x: 0.6, z: -0.4, heading: 0.3 },
+  colleagues: { x: WING_START_X + 1, z: OFFICE_WING.northAisleZ, heading: -Math.PI / 2 },
+  lounge: { x: 2.4, z: 8, heading: Math.PI },
+  meetingRoom: { x: 10.6, z: -0.5, heading: -1.2 },
+  brandWall: { x: 7.4, z: -0.9, heading: 0 },
+  gameCorner: { x: 6.75, z: 7.1, heading: 0 }
 } as const satisfies Record<string, OfficeSpot>;
 
 export type OfficeSpotKey = keyof typeof OFFICE_SPOTS;
@@ -34,17 +78,27 @@ interface OfficeArea {
 }
 
 export const OFFICE_AREAS: Record<OfficeSpotKey, OfficeArea> = {
-  meetingRoom: { rects: [{ minX: 11.6, maxX: 15.6, minZ: -2, maxZ: 2.2 }], sign: [13.6, 2.25, 0.1] },
-  myDesk: { rects: [{ minX: -2.4, maxX: 2.5, minZ: -2, maxZ: 2.6 }], sign: [-0.2, 2.3, -1.4] },
+  meetingRoom: { rects: [{ minX: 11.6, maxX: 15.6, minZ: -4, maxZ: 0.2 }], sign: [13.6, 2.25, -1.9] },
+  myDesk: { rects: [], sign: [0, 2.3, 0] },
   lounge: {
     rects: [
-      { minX: -2.4, maxX: 4.6, minZ: 5.5, maxZ: 10 },
-      { minX: 4.6, maxX: 8.6, minZ: 8.3, maxZ: 10 }
+      { minX: -2.4, maxX: 4.6, minZ: 7.5, maxZ: 12 },
+      { minX: 4.6, maxX: 8.6, minZ: 10.3, maxZ: 12 }
     ],
-    sign: [2.2, 2.05, 8.6]
+    sign: [2.2, 2.05, 10.6]
   },
-  brandWall: { rects: [{ minX: 2.5, maxX: 11.6, minZ: -2, maxZ: 0.75 }], sign: [7.6, 2.55, -1.9] },
-  colleagues: { rects: [OFFICE_BOUNDS], sign: [25.2, 2.6, 4] }
+  brandWall: {
+    rects: [
+      { minX: 2.5, maxX: 11.6, minZ: -4, maxZ: -0.2 },
+      { minX: -2.4, maxX: 2.5, minZ: -4, maxZ: 0.6 }
+    ],
+    sign: [7.6, 2.6, -3.9]
+  },
+  gameCorner: { rects: [{ minX: 4.4, maxX: 9.3, minZ: 3.2, maxZ: 7.6 }], sign: [6.75, 2.3, 4.9] },
+  colleagues: {
+    rects: [OFFICE_BOUNDS],
+    sign: [WING_START_X + BLOCK_LENGTH / 2, 2.6, OFFICE_WING.northAisleZ]
+  }
 };
 
 /** Areas from most to least specific; the open floor comes last because it covers everything else. */
@@ -63,18 +117,26 @@ export interface OfficeBay {
   /** Where the bay's own origin sits on the floor. */
   x: number;
   z: number;
-  /** Rotation about the vertical axis; 0 puts the desk against the wall at -Z, like the person's own bay. */
+  /** Rotation about the vertical axis; 0 puts the desk against a wall at -Z of the bay. */
   facing: number;
 }
 
 /**
- * The colleagues' bays in seat order, the same order for everyone in the organization: pairs facing each other
- * across the aisle, walking away from the meeting room.
+ * The bays in seat order, the same order for everyone in the organization: the two bays of a column stand back to
+ * back against the spine, one opening onto the south aisle and one onto the north aisle.
  */
-export const OFFICE_BAYS: OfficeBay[] = [18, 22.8, 27.6, 32.4].flatMap((x) => [
-  { x, z: 0, facing: 0 },
-  { x, z: 8, facing: Math.PI }
+export const OFFICE_BAYS: OfficeBay[] = OFFICE_BAY_COLUMNS.flatMap((x) => [
+  { x, z: SPINE_Z + BAY_OFFSET_FROM_SPINE, facing: 0 },
+  { x, z: SPINE_Z - BAY_OFFSET_FROM_SPINE, facing: Math.PI }
 ]);
+
+export const OFFICE_BAYS_PER_FLOOR = OFFICE_BAYS.length;
+
+/** Where each game table stands in the game corner. */
+export const OFFICE_GAME_SPOTS: Record<OfficeGameTable, { x: number; z: number }> = {
+  'caro-1': { x: 5.6, z: 4.9 },
+  'caro-2': { x: 7.9, z: 4.9 }
+};
 
 /** A point given in a bay's own coordinates, as a point on the office floor. */
 export function bayPoint(bay: OfficeBay, x: number, z: number): { x: number; z: number } {
@@ -97,6 +159,16 @@ export function bayRect(bay: OfficeBay, rect: FloorRect): FloorRect {
   };
 }
 
+/** The floor a bay takes up, in the bay's own coordinates. */
+export const OFFICE_BAY_RECT: FloorRect = { minX: -2.4, maxX: 2.4, minZ: -2, maxZ: BAY_FRONT_REACH };
+
+/** Whether a floor point lies in the given bay. */
+export function isInBay(bay: OfficeBay, x: number, z: number): boolean {
+  const rect = bayRect(bay, OFFICE_BAY_RECT);
+
+  return x >= rect.minX && x <= rect.maxX && z >= rect.minZ && z <= rect.maxZ;
+}
+
 /** Where a visitor stands to look at a bay's desk. */
 export function bayVisitSpot(bay: OfficeBay): OfficeSpot {
   return { ...bayPoint(bay, 0.9, 1.5), heading: 0.42 + bay.facing };
@@ -104,11 +176,14 @@ export function bayVisitSpot(bay: OfficeBay): OfficeSpot {
 
 /** Furniture footprints drawn on the floor plan, as centre x, centre z, width, depth. */
 export const OFFICE_PLAN_FURNITURE: [number, number, number, number][] = [
-  [-0.2, -1.5, 2, 0.8],
+  [0, -3.45, 2.3, 0.9],
+  [7.6, -2.5, 3.2, 0.7],
   [9.6, 2.3, 1.9, 0.75],
-  [13.6, 0.1, 2.6, 1.05],
-  [2.2, 9.35, 2.3, 0.9],
-  [6.6, 9.66, 3.2, 0.6],
+  [13.6, -1.9, 2.6, 1.05],
+  [2.2, 11.35, 2.3, 0.9],
+  [6.6, 11.66, 3.2, 0.6],
+  ...Object.values(OFFICE_GAME_SPOTS).map(({ x, z }): [number, number, number, number] => [x, z, 0.9, 0.9]),
+  ...OFFICE_WING.hubs.map((x): [number, number, number, number] => [x, SPINE_Z, 0.75, 1.9]),
   ...OFFICE_BAYS.map((bay): [number, number, number, number] => {
     const desk = bayPoint(bay, -0.2, -1.5);
 
@@ -116,13 +191,13 @@ export const OFFICE_PLAN_FURNITURE: [number, number, number, number][] = [
   })
 ];
 
-/** Partitions and glass walls drawn on the floor plan, as x1, z1, x2, z2. */
+/** Walls, partitions and glass drawn on the floor plan, as x1, z1, x2, z2. */
 export const OFFICE_PLAN_WALLS: [number, number, number, number][] = [
-  [2.52, -2, 2.52, 0.5],
-  [11.6, -2, 11.6, 0.8],
-  [11.6, 1.9, 11.6, 2.2],
-  [11.6, 2.2, 15.6, 2.2],
-  [15.6, -2, 15.6, 2.2],
+  [11.6, -4, 11.6, -1.2],
+  [11.6, -0.1, 11.6, 0.2],
+  [11.6, 0.2, 15.6, 0.2],
+  [15.6, -4, 15.6, 0.2],
+  ...OFFICE_WING.spines.map(([from, to]): [number, number, number, number] => [from, SPINE_Z, to, SPINE_Z]),
   ...OFFICE_BAYS.map((bay): [number, number, number, number] => {
     const from = bayPoint(bay, 2.4, -2);
     const to = bayPoint(bay, 2.4, 0.5);

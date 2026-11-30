@@ -4542,3 +4542,40 @@ export const officeWorkspace = pgTable(
   },
   (table) => [unique('office_workspace_org_profile_key').on(table.organizationId, table.profileId)]
 );
+
+export const officeDailyMission = pgTable(
+  'office_daily_mission',
+  {
+    id: uuid().defaultRandom().primaryKey(),
+    organizationId: uuid('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    profileId: uuid('profile_id')
+      .notNull()
+      .references(() => profile.id, { onDelete: 'cascade' }),
+    businessDay: date('business_day').notNull(),
+    slot: integer().notNull(),
+    kind: varchar({ length: 24 }).notNull(),
+    targetType: varchar('target_type', { length: 24 }).notNull(),
+    targetId: text('target_id'),
+    courseId: text('course_id'),
+    title: text().notNull(),
+    skillName: text('skill_name'),
+    estimatedMinutes: integer('estimated_minutes').notNull().default(5),
+    status: varchar({ length: 8 }).notNull().default('OPEN'),
+    completedAt: timestamp('completed_at', { withTimezone: true, mode: 'string' }),
+    createdAt: timestamp('created_at', { withTimezone: true, mode: 'string' }).defaultNow().notNull()
+  },
+  (table) => [
+    unique('office_daily_mission_slot_key').on(table.organizationId, table.profileId, table.businessDay, table.slot),
+    check('office_daily_mission_status_check', sql`${table.status} IN ('OPEN','DONE')`),
+    check(
+      'office_daily_mission_kind_check',
+      sql`${table.kind} IN ('ASSIGNED_PRACTICE','CONTINUE_COURSE','SKILL_PRACTICE','FREE_PRACTICE')`
+    ),
+    check(
+      'office_daily_mission_target_check',
+      sql`${table.targetType} IN ('lesson','practice_scenario','practice_any')`
+    )
+  ]
+);

@@ -1,0 +1,21 @@
+CREATE TABLE office_daily_mission (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  organization_id uuid NOT NULL REFERENCES organization(id) ON DELETE CASCADE,
+  profile_id uuid NOT NULL REFERENCES profile(id) ON DELETE CASCADE,
+  business_day date NOT NULL,
+  slot integer NOT NULL,
+  kind varchar(24) NOT NULL,
+  target_type varchar(24) NOT NULL,
+  target_id text,
+  course_id text,
+  title text NOT NULL,
+  skill_name text,
+  estimated_minutes integer NOT NULL DEFAULT 5,
+  status varchar(8) NOT NULL DEFAULT 'OPEN',
+  completed_at timestamptz,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT office_daily_mission_slot_key UNIQUE (organization_id, profile_id, business_day, slot),
+  CONSTRAINT office_daily_mission_status_check CHECK (status IN ('OPEN','DONE')),
+  CONSTRAINT office_daily_mission_kind_check CHECK (kind IN ('ASSIGNED_PRACTICE','CONTINUE_COURSE','SKILL_PRACTICE','FREE_PRACTICE')),
+  CONSTRAINT office_daily_mission_target_check CHECK (target_type IN ('lesson','practice_scenario','practice_any'))
+);

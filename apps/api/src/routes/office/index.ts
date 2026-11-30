@@ -3,6 +3,7 @@ import { zValidator } from '@hono/zod-validator';
 import {
   ZOfficeHistoryQuery,
   ZOfficeLayoutUpdate,
+  ZOfficeLiveQuery,
   ZOfficePreferences,
   ZOfficePurchase,
   ZOfficeSettings
@@ -11,7 +12,10 @@ import {
 import { authMiddleware } from '@api/middlewares/auth';
 import { orgAdminMiddleware } from '@api/middlewares/org-admin';
 import { orgMemberMiddleware } from '@api/middlewares/org-member';
+import { trustedSocketOriginMiddleware } from '@api/middlewares/trusted-socket-origin';
 import { getOfficeColleagues } from '@api/services/office/colleagues';
+import { resolveOfficeLiveIdentity } from '@api/services/office/live';
+import { joinOfficeLive, type OfficeLiveSession } from '@api/services/office/live-hub';
 import {
   acknowledgeOfficeLevelUp,
   getOfficeHistory,
@@ -21,13 +25,19 @@ import {
 } from '@api/services/office/overview';
 import { getOfficeSettings, updateOfficeSettings } from '@api/services/office/settings';
 import { listOfficeShop, purchaseOfficeItem } from '@api/services/office/shop';
+import { getOfficeToday } from '@api/services/office/today';
 import { saveOfficeLayout } from '@api/services/office/workspace';
-import { handleError } from '@api/utils/errors';
+import { AppError, ErrorCodes, handleError } from '@api/utils/errors';
 import { Hono } from '@api/utils/hono';
+import { upgradeWebSocket } from '@api/utils/websocket';
+
+const LIVE_REFUSED_CLOSE_CODE = 4000;
 
 /**
  * MP Office: every learner route acts on the signed-in person only and none takes a profile id from the client.
- * The one route that returns other people, `/colleagues`, is read-only and limited to the caller's organization.
+ * Two routes involve other people, both limited to the caller's organization: `/colleagues` is read-only, and
+ * `/live` is the WebSocket of the shared office, which checks membership itself because a browser cannot send the
+ * organization header on a WebSocket handshake.
  */
 export const officeRouter = new Hono()
   .get('/settings', authMiddleware, orgAdminMiddleware, async (c) => {
@@ -61,6 +71,17 @@ export const officeRouter = new Hono()
       return handleError(c, error, 'Failed to load MP Office');
     }
   })
+  .get('/today', authMiddleware, orgMemberMiddleware, async (c) => {
+    try {
+      const orgId = c.req.header('cio-org-id')!;
+      const user = c.get('user')!;
+      const data = await getOfficeToday(orgId, user.id);
+
+      return c.json({ success: true as const, data });
+    } catch (error) {
+      return handleError(c, error, 'Failed to load today in MP Office');
+    }
+  })
   .get('/colleagues', authMiddleware, orgMemberMiddleware, async (c) => {
     try {
       const orgId = c.req.header('cio-org-id')!;
@@ -72,6 +93,39 @@ export const officeRouter = new Hono()
       return handleError(c, error, 'Failed to load colleagues');
     }
   })
+  .get(
+    '/live',
+    authMiddleware,
+    trustedSocketOriginMiddleware,
+    zValidator('query', ZOfficeLiveQuery),
+    upgradeWebSocket(async (c) => {
+      const user = c.get('user')!;
+      const organizationId = c.req.query('organizationId')!;
+
+      try {
+        const identity = await resolveOfficeLiveIdentity(organizationId, user.id);
+        let session: OfficeLiveSession | null = null;
+
+        return {
+          onOpen: (_event, socket) => {
+            session = joinOfficeLive(organizationId, identity, socket);
+          },
+          onMessage: (event) => {
+            if (typeof event.data === 'string') session?.handle(event.data);
+          },
+          onClose: () => session?.close(),
+          onError: () => session?.close()
+        };
+      } catch (error) {
+        const refusalCode = error instanceof AppError ? error.code : ErrorCodes.INTERNAL_ERROR;
+        if (!(error instanceof AppError)) console.error('office live refused:', error);
+
+        return {
+          onOpen: (_event, socket) => socket.close(LIVE_REFUSED_CLOSE_CODE, refusalCode)
+        };
+      }
+    })
+  )
   .get('/history', authMiddleware, orgMemberMiddleware, zValidator('query', ZOfficeHistoryQuery), async (c) => {
     try {
       const orgId = c.req.header('cio-org-id')!;

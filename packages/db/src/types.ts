@@ -300,3 +300,5 @@ export type TNewOfficeItem = typeof schema.officeItem.$inferInsert;
 export type TOfficePurchase = typeof schema.officePurchase.$inferSelect;
 export type TOfficeInventory = typeof schema.officeInventory.$inferSelect;
 export type TOfficeWorkspace = typeof schema.officeWorkspace.$inferSelect;
+export type TOfficeDailyMission = typeof schema.officeDailyMission.$inferSelect;
+export type TNewOfficeDailyMission = typeof schema.officeDailyMission.$inferInsert;

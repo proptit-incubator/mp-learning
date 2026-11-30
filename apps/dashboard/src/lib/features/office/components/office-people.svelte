@@ -13,12 +13,14 @@
     floorCount: number;
     /** The floor a colleague's seat is on, or null for the signed-in person, who has their own bay. */
     floorOf: (colleague: OfficeColleague) => number | null;
+    onlineIds: ReadonlySet<string>;
     onOpenChange: (open: boolean) => void;
     onFloorChange: (floor: number) => void;
     onVisit: (colleague: OfficeColleague) => void;
   }
 
-  let { open, colleagues, floor, floorCount, floorOf, onOpenChange, onFloorChange, onVisit }: Props = $props();
+  let { open, colleagues, floor, floorCount, floorOf, onlineIds, onOpenChange, onFloorChange, onVisit }: Props =
+    $props();
 
   const ranking = $derived([...colleagues].sort((a, b) => b.totalXp - a.totalXp || a.seat - b.seat));
 
@@ -68,6 +70,12 @@
           </span>
           <div class="min-w-0 flex-1">
             <p class="ui:text-foreground flex items-center gap-1.5 truncate text-sm font-semibold">
+              <span
+                class="size-2 flex-none rounded-full {onlineIds.has(colleague.profileId)
+                  ? 'bg-emerald-500'
+                  : 'bg-slate-300'}"
+                title={$t(onlineIds.has(colleague.profileId) ? 'office.people.online' : 'office.people.offline')}
+              ></span>
               <span class="truncate">{colleague.fullname}</span>
               {#if colleague.isMe}
                 <span class="rounded-full bg-[var(--brand-blue)] px-1.5 text-[0.65rem] leading-4 font-bold text-white">
