@@ -389,6 +389,7 @@ export class OfficeScene {
 
     setKitDetail(options.isLite ? 'lite' : 'full');
     const floor = buildOfficeFloor();
+    void floor.brandReady.then(this.invalidate);
     this.ceiling = floor.ceiling;
     this.player = new OfficePlayer(this.walkCamera, OFFICE_BOUNDS, [
       ...floor.obstacles,

@@ -270,8 +270,8 @@ export function paintedSurface(texture: CanvasTexture, roughness = 0.85): KitSur
   );
 }
 
-export function glowing(texture: CanvasTexture): MeshBasicMaterial {
-  return tracked(new MeshBasicMaterial({ map: texture, toneMapped: false }));
+export function glowing(texture: CanvasTexture, { transparent = false } = {}): MeshBasicMaterial {
+  return tracked(new MeshBasicMaterial({ map: texture, toneMapped: false, transparent }));
 }
 
 const contactShadowTexture = () =>

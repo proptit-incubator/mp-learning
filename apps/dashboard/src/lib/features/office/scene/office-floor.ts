@@ -280,25 +280,33 @@ function sideFacade(z: number, fromX: number, toX: number, outward: 1 | -1): Gro
   );
 }
 
+const BRAND_LOGO_URL = '/brand/mp-transformation-light.png';
+const BRAND_LOGO_SIZE: [number, number] = [2048, 432];
+const BRAND_LOGO_ASPECT = BRAND_LOGO_SIZE[0] / BRAND_LOGO_SIZE[1];
+
+/** The light MP Transformation logo and slogan. It starts transparent; `drawBrandLogo` fills it once it loads. */
 function logoTexture() {
-  return painted('office-logo', [768, 256], (context, width, height) => {
-    const backdrop = context.createLinearGradient(0, 0, width, 0);
-    backdrop.addColorStop(0, PALETTE.brandBlue);
-    backdrop.addColorStop(1, PALETTE.brandCyan);
-    context.fillStyle = backdrop;
-    context.beginPath();
-    context.roundRect(0, 0, width, height, 36);
-    context.fill();
-    context.fillStyle = '#ffffff';
-    context.textBaseline = 'middle';
-    context.font = 'bold 132px sans-serif';
-    context.fillText('MP', 54, height / 2 + 6);
-    context.font = '600 54px sans-serif';
-    context.fillText('Transformation', 290, height / 2 - 22);
-    context.font = '400 34px sans-serif';
-    context.fillStyle = 'rgba(255, 255, 255, 0.85)';
-    context.fillText('Learning Office', 292, height / 2 + 42);
-  });
+  return painted('office-logo', BRAND_LOGO_SIZE, () => undefined);
+}
+
+/** Draws the logo artwork into its texture. Resolves when the texture is ready to show, or left blank on failure. */
+function drawBrandLogo(): Promise<void> {
+  const texture = logoTexture();
+  const canvas = texture.image as HTMLCanvasElement;
+  const artwork = new Image();
+  artwork.src = BRAND_LOGO_URL;
+
+  return artwork
+    .decode()
+    .then(() => {
+      canvas.getContext('2d')!.drawImage(artwork, 0, 0, canvas.width, canvas.height);
+      texture.needsUpdate = true;
+    })
+    .catch((error) => console.error('drawBrandLogo error:', error));
+}
+
+function brandLogo(width: number, position: [number, number, number]): Mesh {
+  return decal([width, width / BRAND_LOGO_ASPECT], glowing(logoTexture(), { transparent: true }), position);
 }
 
 const FRONT_END_X = OFFICE_WING.startX;
@@ -313,15 +321,17 @@ function warmLight(color = '#ffcf7a') {
 function greenWall(x: number, width: number): Group {
   const z = OFFICE_BOUNDS.minZ;
   const leaves = [PALETTE.leaf, PALETTE.leafDark, '#7cbf7f'].map((color) => surface(color, { roughness: 0.95 }));
+  const columns = Math.max(2, Math.round(width / 0.35));
+  const spacing = (width - 0.4) / (columns - 0.4);
   const tufts: Mesh[] = [];
   for (let row = 0; row < 5; row += 1) {
-    for (let column = 0; column < 6; column += 1) {
+    for (let column = 0; column < columns; column += 1) {
       const offset = row % 2 ? 0.16 : 0;
       tufts.push(
         ball(
           0.2,
           leaves[(row * 2 + column) % leaves.length],
-          [x - width / 2 + 0.2 + offset + (column * (width - 0.4)) / 5.6, 0.55 + row * 0.42, z + 0.12],
+          [x - width / 2 + 0.2 + offset + column * spacing, 0.55 + row * 0.42, z + 0.12],
           [1, 0.9, 0.45]
         )
       );
@@ -349,7 +359,7 @@ function walls(): Group {
     slats.push(block([0.06, height - 0.2, 0.04], slat, [x, height / 2, north + 0.02], 0.01));
   }
 
-  const logo = decal([2.9, 0.97], glowing(logoTexture()), [7.6, 1.95, north + 0.07]);
+  const logo = brandLogo(3.6, [7.6, 1.95, north + 0.07]);
 
   return shadowless(
     group(
@@ -666,7 +676,7 @@ function workFloor(): Group {
   ]);
   const slat = surface(PALETTE.oak, { roughness: 0.7 });
   const slats: Mesh[] = [];
-  for (let z = OFFICE_WING.spineZ - 2.4; z <= OFFICE_WING.spineZ + 2.4; z += 0.14) {
+  for (let z = OFFICE_WING.spineZ - 1.4; z <= OFFICE_WING.spineZ + 1.4; z += 0.14) {
     slats.push(
       block(
         [0.04, OFFICE_CEILING_HEIGHT - 0.2, 0.06],
@@ -677,12 +687,20 @@ function workFloor(): Group {
     );
   }
 
-  const sign = decal([2.7, 0.9], glowing(logoTexture()), [OFFICE_BOUNDS.maxX - 0.06, 1.85, OFFICE_WING.spineZ]);
-  sign.rotation.y = -Math.PI / 2;
+  // One sign centred on each half of the end wall: the spine wall meets the end wall in the middle, so a single sign
+  // there would be cut in half. They hang above the bay screens and clear of the bookshelves against the spine.
+  const plaque = surface(PALETTE.brandNavy, { roughness: 0.9 });
+  const halfCentres = [(OFFICE_BOUNDS.minZ + OFFICE_WING.spineZ) / 2, (OFFICE_WING.spineZ + OFFICE_BOUNDS.maxZ) / 2];
+  const signs = halfCentres.flatMap((z) => {
+    const sign = brandLogo(2.5, [OFFICE_BOUNDS.maxX - 0.045, 1.85, z]);
+    sign.rotation.y = -Math.PI / 2;
+
+    return [shadowless(block([0.03, 0.82, 2.9], plaque, [OFFICE_BOUNDS.maxX - 0.025, 1.85, z], 0.01)), sign];
+  });
 
   return group(
     shadowless(group(...spines, ...slats)),
-    sign,
+    ...signs,
     ...hubs,
     carpet(wingCentre, OFFICE_WING.northAisleZ, wingLength - 0.6, 2.2, '#c7d3e6'),
     carpet(wingCentre, OFFICE_WING.southAisleZ, wingLength - 0.6, 2.2, '#c7d3e6'),
@@ -783,6 +801,8 @@ export interface OfficeFloorBuild {
   model: Group;
   ceiling: Group;
   obstacles: FloorRect[];
+  /** Settles once the brand logo artwork is drawn, so the scene can render it. */
+  brandReady: Promise<void>;
 }
 
 function shifted(rects: FloorRect[], offsetZ: number): FloorRect[] {
@@ -816,7 +836,7 @@ export function buildOfficeFloor(): OfficeFloorBuild {
     carpet(3.9, northShift - 0.2, 12.2, 3.9, '#e4e1da'),
     at(lobby(), [0, 0, northShift]),
     reception(),
-    greenWall(10.25, 2.1),
+    greenWall(10.6, 1.5),
     workFloor(),
     gameCorner(),
     at(
@@ -888,5 +908,7 @@ export function buildOfficeFloor(): OfficeFloorBuild {
     ...planters.map(([x, z]) => rectAround(x, z, 0.26, 0.26))
   ];
 
-  return { model, ceiling: roof, obstacles };
+  const brandReady = drawBrandLogo();
+
+  return { model, ceiling: roof, obstacles, brandReady };
 }
