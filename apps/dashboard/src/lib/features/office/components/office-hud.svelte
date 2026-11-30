@@ -1,5 +1,6 @@
 <script lang="ts">
   import CoinsIcon from '@lucide/svelte/icons/coins';
+  import FlameIcon from '@lucide/svelte/icons/flame';
   import { t } from '$lib/utils/functions/translations';
 
   import type { OfficeProfile } from '../utils/types';
@@ -9,9 +10,12 @@
     fullname: string;
     /** `glass` is the dark translucent look that stays readable on top of the 3D office. */
     tone?: 'card' | 'glass';
+    /** The learning streak in days; the chip is hidden until it is known. */
+    streakDays?: number | null;
+    onStreak?: () => void;
   }
 
-  let { profile, fullname, tone = 'card' }: Props = $props();
+  let { profile, fullname, tone = 'card', streakDays = null, onStreak }: Props = $props();
 
   const progressPercent = $derived(
     profile.xpForNextLevel ? Math.min(100, Math.round((profile.xpIntoLevel / profile.xpForNextLevel) * 100)) : 100
@@ -79,6 +83,19 @@
       <p class="office-hud-muted text-[0.7rem]">{$t('office.hud.coin')}</p>
     </div>
   </section>
+
+  {#if streakDays !== null}
+    <button
+      type="button"
+      class="office-hud-card flex flex-none items-center gap-1.5 px-3.5"
+      aria-label={$t('office.today.streak.current', { days: streakDays })}
+      data-testid="office-hud-streak"
+      onclick={() => onStreak?.()}
+    >
+      <FlameIcon class="custom size-4.5 text-orange-400" aria-hidden="true" />
+      <span class="office-hud-strong text-base font-bold tabular-nums">{streakDays}</span>
+    </button>
+  {/if}
 </div>
 
 <style>

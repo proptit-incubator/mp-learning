@@ -5453,7 +5453,8 @@
       "viewpoint": "Đổi góc nhìn",
       "help": "Hướng dẫn điều khiển",
       "people": "Đồng nghiệp",
-      "chat": "Trò chuyện"
+      "chat": "Trò chuyện",
+      "today": "Hôm nay"
     },
     "hud": {
       "level_short": "Cấp",
@@ -5484,7 +5485,7 @@
       "trophy_shelf": "Kệ cúp",
       "trophy_shelf_hint": "Chứng chỉ của bạn",
       "buddy": "MP Buddy",
-      "buddy_hint": "Kỹ năng và lộ trình",
+      "buddy_hint": "Nhiệm vụ hôm nay và chuỗi ngày học",
       "drawer": "Ngăn kéo",
       "drawer_hint": "Kho đồ và trang trí bàn"
     },
@@ -5748,6 +5749,39 @@
       "table_free": "Bàn trống · Bấm để chơi",
       "table_waiting": "{name} đang chờ đối thủ",
       "table_playing": "{first} đấu với {second}"
+    },
+    "today": {
+      "title": "Hôm nay cùng MP Buddy",
+      "description": "Những việc đáng làm nhất hôm nay, chọn từ chính lộ trình của bạn.",
+      "missions_title": "Nhiệm vụ hôm nay",
+      "start": "Bắt đầu",
+      "minutes": "{minutes} phút",
+      "reward": "+{xp} EXP · +{coin} Coin",
+      "plan_bonus": "Hoàn thành tất cả để nhận thêm +{xp} EXP · +{coin} Coin.",
+      "plan_earned": "Bạn đã hoàn thành kế hoạch hôm nay và nhận thêm +{xp} EXP · +{coin} Coin.",
+      "empty": "Hôm nay chưa có việc nào cần làm. Bạn có thể dạo quanh văn phòng hoặc khám phá thư viện.",
+      "kinds": {
+        "free_practice_title": "Một cuộc gọi luyện tập bất kỳ"
+      },
+      "reasons": {
+        "assigned_practice": "Quản lý đã giao bài luyện này cho bạn",
+        "skill_practice": "Giúp bạn nâng kỹ năng {skill}",
+        "continue_course": "Bài tiếp theo trong khóa học của bạn",
+        "free_practice": "Giữ phản xạ với một cuộc gọi ngắn"
+      },
+      "cues": {
+        "plan_done": "Tuyệt vời, bạn đã xong hết việc hôm nay. Hẹn gặp lại ngày mai nhé!",
+        "assigned_waiting": "Bạn có bài luyện được giao đang chờ. Mình làm bài đó trước nhé?",
+        "streak_at_risk": "Bạn đang có chuỗi {days} ngày. Chỉ cần một việc nhỏ hôm nay để giữ chuỗi.",
+        "keep_going": "Đang rất tốt! Còn một chút nữa là xong kế hoạch hôm nay.",
+        "start": "Chào bạn! Mình đã chọn sẵn vài việc vừa sức cho hôm nay.",
+        "free_day": "Hôm nay bạn không có việc gì tồn đọng. Thong thả nhé!"
+      },
+      "streak": {
+        "label": "Chuỗi ngày học",
+        "current": "Chuỗi {days} ngày học",
+        "detail": "Tuần này {week} ngày · Kỷ lục {longest} ngày · Nghỉ cuối tuần không mất chuỗi"
+      }
     }
   }
 }

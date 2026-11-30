@@ -12,7 +12,7 @@ import {
   type OfficeZoneKey
 } from '@cio/utils/functions/office-workspace';
 
-import type { OfficeIndicators, OfficeInventoryItem } from './types';
+import type { OfficeIndicators, OfficeInventoryItem, OfficeMission } from './types';
 
 export const OFFICE_HOTSPOTS = [
   {
@@ -40,7 +40,7 @@ export const OFFICE_HOTSPOTS = [
     labelKey: 'office.hotspots.trophy_shelf',
     hintKey: 'office.hotspots.trophy_shelf_hint'
   },
-  { key: 'buddy', href: '/lms/skills', labelKey: 'office.hotspots.buddy', hintKey: 'office.hotspots.buddy_hint' },
+  { key: 'buddy', href: null, labelKey: 'office.hotspots.buddy', hintKey: 'office.hotspots.buddy_hint' },
   { key: 'drawer', href: null, labelKey: 'office.hotspots.drawer', hintKey: 'office.hotspots.drawer_hint' }
 ] as const;
 
@@ -55,6 +55,17 @@ export const OFFICE_EMOTE_GLYPHS: Record<OfficeLiveEmote, string> = {
 /** A stable number for a person, used to pick how their figure looks. */
 export function lookSeedOf(profileId: string): number {
   return [...profileId].reduce((sum, character) => sum + character.charCodeAt(0), 0);
+}
+
+/** Where a mission is done in the learning product. */
+export function missionHref(mission: Pick<OfficeMission, 'targetType' | 'targetId' | 'courseId'>): string {
+  if (mission.targetType === 'lesson' && mission.courseId && mission.targetId) {
+    return `/courses/${mission.courseId}/lessons/${mission.targetId}`;
+  }
+
+  return mission.targetType === 'practice_scenario' && mission.targetId
+    ? `/lms/practice/${mission.targetId}`
+    : '/lms/practice';
 }
 
 export type OfficeHotspot = (typeof OFFICE_HOTSPOTS)[number];

@@ -11,6 +11,7 @@
   import StoreIcon from '@lucide/svelte/icons/store';
   import UserIcon from '@lucide/svelte/icons/user';
   import UsersIcon from '@lucide/svelte/icons/users';
+  import TargetIcon from '@lucide/svelte/icons/target';
   import * as DropdownMenu from '@cio/ui/base/dropdown-menu';
   import { Spinner } from '@cio/ui/base/spinner';
 
@@ -28,6 +29,7 @@
   import OfficeEditorPanel from '../components/office-editor-panel.svelte';
   import OfficeGuide from '../components/office-guide.svelte';
   import OfficeHud from '../components/office-hud.svelte';
+  import OfficeToday from '../components/office-today.svelte';
   import OfficeLevelUp from '../components/office-level-up.svelte';
   import OfficeMinimap from '../components/office-minimap.svelte';
   import OfficePeople from '../components/office-people.svelte';
@@ -79,6 +81,7 @@
   let viewpoint = $state<OfficeViewpoint>('first');
   let area = $state<OfficeSpotKey | null>(null);
   let isPeopleOpen = $state(false);
+  let isTodayOpen = $state(false);
   let floor = $state(0);
   let hasChosenFloor = false;
   let isChatOpen = $state(false);
@@ -91,12 +94,15 @@
   const isPaused = $derived(
     session.isShopOpen ||
       isPeopleOpen ||
+      isTodayOpen ||
       isTravelOpen ||
       isChatOpen ||
       openTable !== null ||
       overview?.profile.uncelebratedLevel != null
   );
   const colleagues = $derived(officeApi.colleagues);
+  const today = $derived(officeApi.today);
+  const openMissions = $derived(today?.missions.filter((mission) => !mission.isDone).length ?? 0);
   const me = $derived(colleagues.find((colleague) => colleague.isMe) ?? null);
   const homeFloor = $derived(me ? Math.floor(me.seat / OFFICE_BAYS_PER_FLOOR) : 0);
   const homeSeat = $derived(me && homeFloor === floor ? me.seat % OFFICE_BAYS_PER_FLOOR : null);
@@ -248,7 +254,8 @@
       return;
     }
 
-    session.openEditor();
+    if (hotspot.key === 'buddy') isTodayOpen = true;
+    else session.openEditor();
   }
 
   /** Goes to an area; "my desk" first brings back the floor the person's own bay is on. */
@@ -299,6 +306,7 @@
     KeyB: () => (session.isShopOpen = true),
     KeyT: () => void decorate(),
     KeyP: () => (isPeopleOpen = true),
+    KeyJ: () => (isTodayOpen = true),
     KeyV: toggleViewpoint
   };
 
@@ -388,7 +396,13 @@
       class="pointer-events-none absolute inset-x-0 top-0 flex flex-wrap items-start justify-between gap-2 p-3 sm:p-4"
     >
       <div class="pointer-events-auto transition-opacity {isFocusMode ? 'opacity-50' : ''}">
-        <OfficeHud profile={overview.profile} fullname={$profile.fullname ?? ''} tone="glass" />
+        <OfficeHud
+          profile={overview.profile}
+          fullname={$profile.fullname ?? ''}
+          tone="glass"
+          streakDays={today?.streak.current ?? null}
+          onStreak={() => (isTodayOpen = true)}
+        />
       </div>
 
       <div class="office-glass pointer-events-auto ml-auto flex items-center gap-1 rounded-full p-1">
@@ -494,6 +508,21 @@
           <HouseIcon class="custom size-5" aria-hidden="true" />
           <span>{$t('office.actions.my_desk')}</span>
           {@render dockKey('H')}
+        </button>
+
+        <button
+          type="button"
+          class="office-dock-item"
+          data-testid="office-open-today"
+          onclick={() => (isTodayOpen = true)}
+        >
+          <TargetIcon class="custom size-5" aria-hidden="true" />
+          <span>{$t('office.actions.today')}</span>
+          {#if openMissions > 0}
+            <span class="office-dock-badge">{openMissions}</span>
+          {:else}
+            {@render dockKey('J')}
+          {/if}
         </button>
 
         <DropdownMenu.Root bind:open={isTravelOpen}>
@@ -605,6 +634,12 @@
       </div>
     {/if}
 
+    <OfficeToday
+      open={isTodayOpen}
+      {today}
+      onOpenChange={(open) => (isTodayOpen = open)}
+      onStart={() => setOfficeTrip(true)}
+    />
     <OfficePeople
       open={isPeopleOpen}
       {colleagues}

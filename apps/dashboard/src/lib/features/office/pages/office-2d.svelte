@@ -2,6 +2,7 @@
   import BoxIcon from '@lucide/svelte/icons/box';
   import PaintbrushIcon from '@lucide/svelte/icons/paintbrush';
   import StoreIcon from '@lucide/svelte/icons/store';
+  import TargetIcon from '@lucide/svelte/icons/target';
   import { Button } from '@cio/ui/base/button';
   import { Skeleton } from '@cio/ui/base/skeleton';
   import { Empty } from '@cio/ui/custom/empty';
@@ -18,6 +19,7 @@
   import OfficeHud from '../components/office-hud.svelte';
   import OfficeLevelUp from '../components/office-level-up.svelte';
   import OfficeShop from '../components/office-shop.svelte';
+  import OfficeToday from '../components/office-today.svelte';
   import { OfficeSession } from '../store/session.svelte';
   import { templateOf, type OfficeHotspot } from '../utils/office-utils';
   import { OFFICE_3D_PATH } from '../utils/view-mode';
@@ -25,7 +27,10 @@
   const session = new OfficeSession();
   const editor = session.editor;
 
+  let isTodayOpen = $state(false);
+
   const overview = $derived(session.overview);
+  const today = $derived(officeApi.today);
   const template = $derived(overview ? templateOf(overview.workspace.layout) : null);
   const is3dUnavailable = $derived(page.url.searchParams.has('unavailable'));
 
@@ -44,7 +49,8 @@
       return;
     }
 
-    session.openEditor();
+    if (hotspot.key === 'buddy') isTodayOpen = true;
+    else session.openEditor();
   }
 
   async function enterOffice() {
@@ -77,8 +83,17 @@
 {:else}
   <div class="space-y-4 py-4" data-testid="office-page" data-mode="classic">
     <div class="flex flex-wrap items-start justify-between gap-3">
-      <OfficeHud profile={overview.profile} fullname={$profile.fullname ?? ''} />
+      <OfficeHud
+        profile={overview.profile}
+        fullname={$profile.fullname ?? ''}
+        streakDays={today?.streak.current ?? null}
+        onStreak={() => (isTodayOpen = true)}
+      />
       <div class="flex flex-wrap items-center justify-end gap-2">
+        <Button size="sm" variant="outline" testId="office-open-today" onclick={() => (isTodayOpen = true)}>
+          <TargetIcon class="size-4" />
+          {$t('office.actions.today')}
+        </Button>
         <Button size="sm" variant="outline" testId="office-open-shop" onclick={() => (session.isShopOpen = true)}>
           <StoreIcon class="size-4" />
           {$t('office.actions.shop')}
@@ -135,6 +150,7 @@
     </div>
   </div>
 
+  <OfficeToday open={isTodayOpen} {today} onOpenChange={(open) => (isTodayOpen = open)} onStart={() => {}} />
   <OfficeShop
     open={session.isShopOpen}
     coinBalance={overview.profile.coinBalance}

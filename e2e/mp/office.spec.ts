@@ -284,6 +284,28 @@ test.describe('MP Office learning loop', () => {
     await page.waitForURL(/\/lms\/mylearning/);
   });
 
+  test('MP Buddy shows the missions of the day and streak, and a mission opens real learning', async ({ page }) => {
+    await signIn(page);
+    await openOffice3d(page);
+    await expect(page.getByTestId('office-hud-streak')).toBeVisible();
+    await page.getByTestId('office-open-today').click();
+    await expect(page.getByTestId('office-today-cue')).toBeVisible();
+    await expect(page.getByTestId('office-streak')).toBeVisible();
+    await expect(page.getByTestId('office-mission').first()).toBeVisible();
+    await capture(page, '19-today-missions');
+
+    const openMission = page.locator('[data-testid="office-mission"][data-done="false"]').first();
+    if (await openMission.isVisible()) {
+      await openMission.getByRole('link').click();
+      await page.waitForURL(/\/(courses|lms\/practice)/);
+      await expect(page.getByTestId('office-return')).toBeVisible();
+    }
+
+    await openOffice2d(page);
+    await page.getByTestId('office-open-today').click();
+    await expect(page.getByTestId('office-mission').first()).toBeVisible();
+  });
+
   test('the 2D LMS shows the same level, balance and layout, and both modes switch into each other', async ({
     page
   }) => {

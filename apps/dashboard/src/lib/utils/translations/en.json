@@ -5453,7 +5453,8 @@
       "viewpoint": "Switch view",
       "help": "Controls guide",
       "people": "Colleagues",
-      "chat": "Chat"
+      "chat": "Chat",
+      "today": "Today"
     },
     "hud": {
       "level_short": "Level",
@@ -5484,7 +5485,7 @@
       "trophy_shelf": "Trophy shelf",
       "trophy_shelf_hint": "Your certificates",
       "buddy": "MP Buddy",
-      "buddy_hint": "Skills and journey",
+      "buddy_hint": "Today's missions and your streak",
       "drawer": "Drawer",
       "drawer_hint": "Inventory and desk decoration"
     },
@@ -5748,6 +5749,39 @@
       "table_free": "Free table · Click to play",
       "table_waiting": "{name} is waiting for an opponent",
       "table_playing": "{first} vs {second}"
+    },
+    "today": {
+      "title": "Today with MP Buddy",
+      "description": "The most useful things to do today, picked from your own learning path.",
+      "missions_title": "Today's missions",
+      "start": "Start",
+      "minutes": "{minutes} min",
+      "reward": "+{xp} EXP · +{coin} Coin",
+      "plan_bonus": "Finish all of them for an extra +{xp} EXP · +{coin} Coin.",
+      "plan_earned": "You finished today's plan and earned an extra +{xp} EXP · +{coin} Coin.",
+      "empty": "Nothing is waiting for you today. Walk around the office or browse the library.",
+      "kinds": {
+        "free_practice_title": "Any practice call"
+      },
+      "reasons": {
+        "assigned_practice": "Your manager assigned this practice to you",
+        "skill_practice": "Helps you grow your {skill} skill",
+        "continue_course": "The next lesson in your course",
+        "free_practice": "Keep your reflexes with one short call"
+      },
+      "cues": {
+        "plan_done": "Great work, everything for today is done. See you tomorrow!",
+        "assigned_waiting": "You have assigned practice waiting. Shall we do that first?",
+        "streak_at_risk": "You are on a {days}-day streak. One small thing today keeps it going.",
+        "keep_going": "Going well! Just a little more to finish today's plan.",
+        "start": "Hi! I picked a few things that fit you today.",
+        "free_day": "Nothing is overdue today. Take it easy!"
+      },
+      "streak": {
+        "label": "Learning streak",
+        "current": "{days}-day learning streak",
+        "detail": "{week} days this week · Best {longest} days · Weekends off do not break it"
+      }
     }
   }
 }

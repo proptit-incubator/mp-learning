@@ -11,11 +11,13 @@ import type {
   GetOfficeOverviewRequest,
   GetOfficeSettingsRequest,
   GetOfficeShopRequest,
+  GetOfficeTodayRequest,
   MarkOfficeInventorySeenRequest,
   OfficeColleague,
   OfficeLoadState,
   OfficeOverview,
   OfficeSettings,
+  OfficeToday,
   OfficeShopItem,
   PurchaseOfficeItemRequest,
   SaveOfficeWorkspaceRequest,
@@ -40,6 +42,7 @@ class OfficeApi extends BaseApiWithErrors {
   overview = $state<OfficeOverview | null>(null);
   shop = $state<OfficeShopItem[] | null>(null);
   colleagues = $state<OfficeColleague[]>([]);
+  today = $state<OfficeToday | null>(null);
   settings = $state<OfficeSettings | null>(null);
   isSavingLayout = $state(false);
   isSavingSettings = $state(false);
@@ -53,9 +56,20 @@ class OfficeApi extends BaseApiWithErrors {
         this.overview = response.data;
         this.loadState = 'ready';
         rememberOfficeViewMode(response.data.profile.viewMode);
+        void this.loadToday();
       },
       onError: (error) => {
         this.loadState = errorCode(error) === 'OFFICE_DISABLED' ? 'disabled' : 'failed';
+      }
+    });
+  }
+
+  async loadToday() {
+    await this.execute<GetOfficeTodayRequest>({
+      requestFn: () => classroomio.office.today.$get(),
+      logContext: 'loading today in MP Office',
+      onSuccess: (response) => {
+        this.today = response.data;
       }
     });
   }
