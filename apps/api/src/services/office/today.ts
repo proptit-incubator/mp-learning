@@ -6,7 +6,12 @@ import {
   getEnrolledCourses,
   type TStudentCourse
 } from '@cio/db/queries/course/course';
-import { insertOfficeDailyMissions, listOfficeDailyMissions, listOfficeLearningDays } from '@cio/db/queries/office';
+import {
+  getLatestOfficeCoachCall,
+  insertOfficeDailyMissions,
+  listOfficeDailyMissions,
+  listOfficeLearningDays
+} from '@cio/db/queries/office';
 import { ContentType } from '@cio/utils/constants';
 import { flattenNavigableItems } from '@cio/utils/functions/course-progression';
 import {
@@ -26,6 +31,7 @@ const LESSON_COURSE_LIMIT = 3;
 const LESSON_MINUTES = 10;
 const PRACTICE_MINUTES = 8;
 const DAY_MS = 86_400_000;
+const COACH_CALL_DAYS = 14;
 
 function byUrgency(left: TStudentCourse, right: TStudentCourse): number {
   const dueOf = (course: TStudentCourse) =>
@@ -152,9 +158,11 @@ export async function getOfficeToday(organizationId: string, profileId: string) 
   const now = new Date();
   const businessDay = officeBusinessDay(now);
   const sinceDay = officeBusinessDay(new Date(now.getTime() - OFFICE_STREAK_HISTORY_DAYS * DAY_MS));
-  const [missions, learningDays] = await Promise.all([
+  const coachSince = new Date(now.getTime() - COACH_CALL_DAYS * DAY_MS).toISOString();
+  const [missions, learningDays, lastCall] = await Promise.all([
     ensureDailyMissions(organizationId, profileId, businessDay),
-    listOfficeLearningDays(organizationId, profileId, sinceDay)
+    listOfficeLearningDays(organizationId, profileId, sinceDay),
+    getLatestOfficeCoachCall(organizationId, profileId, coachSince)
   ]);
   const streak = officeStreak(learningDays, businessDay);
   const isPlanDone = missions.length > 0 && missions.every((mission) => mission.status === 'DONE');
@@ -163,6 +171,16 @@ export async function getOfficeToday(organizationId: string, profileId: string) 
     businessDay,
     cue: officeBuddyCue(missions, streak),
     streak,
+    lastCall: lastCall
+      ? {
+          callId: lastCall.callId,
+          scenarioId: lastCall.scenarioId,
+          scenarioTitle: lastCall.scenarioTitle,
+          score: lastCall.score,
+          passed: lastCall.passed === true,
+          improvement: lastCall.improvement
+        }
+      : null,
     missions: missions.map((mission) => ({
       id: mission.id,
       kind: mission.kind,

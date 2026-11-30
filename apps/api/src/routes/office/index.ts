@@ -13,6 +13,7 @@ import { authMiddleware } from '@api/middlewares/auth';
 import { orgAdminMiddleware } from '@api/middlewares/org-admin';
 import { orgMemberMiddleware } from '@api/middlewares/org-member';
 import { trustedSocketOriginMiddleware } from '@api/middlewares/trusted-socket-origin';
+import { getOfficeAdminReport, retryFailedOfficeEvents } from '@api/services/office/admin';
 import { getOfficeColleagues } from '@api/services/office/colleagues';
 import { resolveOfficeLiveIdentity } from '@api/services/office/live';
 import { joinOfficeLive, type OfficeLiveSession } from '@api/services/office/live-hub';
@@ -58,6 +59,26 @@ export const officeRouter = new Hono()
       return c.json({ success: true as const, data });
     } catch (error) {
       return handleError(c, error, 'Failed to update MP Office settings');
+    }
+  })
+  .get('/admin/report', authMiddleware, orgAdminMiddleware, async (c) => {
+    try {
+      const orgId = c.req.header('cio-org-id')!;
+      const data = await getOfficeAdminReport(orgId);
+
+      return c.json({ success: true as const, data });
+    } catch (error) {
+      return handleError(c, error, 'Failed to load the MP Office report');
+    }
+  })
+  .post('/admin/events/retry', authMiddleware, orgAdminMiddleware, async (c) => {
+    try {
+      const orgId = c.req.header('cio-org-id')!;
+      const data = await retryFailedOfficeEvents(orgId);
+
+      return c.json({ success: true as const, data });
+    } catch (error) {
+      return handleError(c, error, 'Failed to retry MP Office events');
     }
   })
   .get('/overview', authMiddleware, orgMemberMiddleware, async (c) => {

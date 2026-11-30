@@ -22,6 +22,7 @@ integration('MP Office on an isolated PostgreSQL database', () => {
   let workspace: typeof import('@api/services/office/workspace');
   let colleagues: typeof import('@api/services/office/colleagues');
   let today: typeof import('@api/services/office/today');
+  let admin: typeof import('@api/services/office/admin');
   let rules: typeof import('@cio/utils/functions/office-rewards');
 
   const organizationId = randomUUID();
@@ -159,6 +160,7 @@ integration('MP Office on an isolated PostgreSQL database', () => {
     workspace = await import('@api/services/office/workspace');
     colleagues = await import('@api/services/office/colleagues');
     today = await import('@api/services/office/today');
+    admin = await import('@api/services/office/admin');
     rules = await import('@cio/utils/functions/office-rewards');
 
     await database.db
@@ -663,6 +665,69 @@ integration('MP Office on an isolated PostgreSQL database', () => {
     expect(after.missions.map((item) => item.isDone)).toEqual([true, false]);
     expect(after.cue).toBe('KEEP_GOING');
     await expectLedgersMatchProfile(learner);
+  });
+
+  it("lets MP Buddy quote the grader's first improvement from the latest call", async () => {
+    const learner = await addPerson('coach');
+
+    expect((await today.getOfficeToday(organizationId, learner)).lastCall).toBeNull();
+
+    const callId = await addGradedCall(learner, 'hard', { score: 55, passed: false });
+    await database.db
+      .update(database.practiceCall)
+      .set({
+        feedback: {
+          score: 55,
+          summary: 'Close',
+          strengths: [],
+          improvements: ['Ask about the budget first'],
+          criteria: []
+        }
+      })
+      .where(database.eq(database.practiceCall.id, callId));
+
+    expect((await today.getOfficeToday(organizationId, learner)).lastCall).toEqual({
+      callId,
+      scenarioId: scenarioIds.hard,
+      scenarioTitle: 'Hard scenario',
+      score: 55,
+      passed: false,
+      improvement: 'Ask about the budget first'
+    });
+  });
+
+  it('shows failed events and ledger mismatches to the admin and replays failed events safely', async () => {
+    const learner = await addPerson('admin-report');
+    await completeLessons(learner, 1);
+    const [eventId] = await pendingEventIds(learner);
+    await database.db
+      .update(database.officeEventOutbox)
+      .set({ status: 'FAILED', attempts: 5, lastError: 'boom' })
+      .where(database.eq(database.officeEventOutbox.id, eventId));
+
+    const report = await admin.getOfficeAdminReport(organizationId);
+
+    expect(report.events.failed).toBeGreaterThanOrEqual(1);
+    expect(report.failedEvents.map((event) => event.id)).toContain(eventId);
+    expect(report.mismatches).toEqual([]);
+
+    expect((await admin.retryFailedOfficeEvents(organizationId)).requeued).toBeGreaterThanOrEqual(1);
+    expect(await settlePending(learner)).toMatchObject([{ status: 'PROCESSED', result: { xp: 20 } }]);
+    expect((await admin.getOfficeAdminReport(organizationId)).events.failed).toBe(0);
+
+    await database.db
+      .update(database.officeProfile)
+      .set({ coinBalance: 999 })
+      .where(database.eq(database.officeProfile.profileId, learner));
+
+    expect((await admin.getOfficeAdminReport(organizationId)).mismatches).toEqual([
+      { profileId: learner, fullname: 'admin-report', storedXp: 20, ledgerXp: 20, storedCoin: 999, ledgerCoin: 10 }
+    ]);
+
+    await database.db
+      .update(database.officeProfile)
+      .set({ coinBalance: 10 })
+      .where(database.eq(database.officeProfile.profileId, learner));
   });
 
   it('keeps balances and inventory when switched off, and stops new rewards', async () => {

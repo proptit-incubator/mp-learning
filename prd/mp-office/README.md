@@ -2,9 +2,26 @@
 
 ## Trạng thái
 
-- Phase 1 (My Desk vertical slice) đã triển khai và chạy được end-to-end trên môi trường dev.
+- Đã có: văn phòng 3D chung nhiều người chơi và trang 2D; EXP, level, hạng và Coin lấy từ việc học thật; shop, kho đồ và trang trí bàn; nhiệm vụ ngày cá nhân hóa kèm thưởng hoàn thành; chuỗi ngày học; MP Buddy (lời nhắc theo tình trạng trong ngày, góp ý từ cuộc gọi luyện tập gần nhất, nút dẫn tới việc cụ thể); chat, biểu cảm và cờ caro; màn hình vận hành cho admin.
 - Mặc định **tắt**. Admin bật ở *Cài đặt → Tùy chỉnh LMS → MP Office*.
-- Chưa làm: nhiệm vụ ngày, MP Buddy AI, Skill Tree, avatar tùy biến, pet, social, league, mùa, Boss Challenge, nhiệm vụ đội nhóm. Xem [Việc tiếp theo](#việc-tiếp-theo).
+- Cố ý chưa làm vì chi phí cao hoặc thiếu dữ liệu nền: MP Buddy dạng chat AI, thành tích, league tuần, mùa, pet, avatar tùy biến, Boss Challenge, nhiệm vụ đội nhóm, spaced repetition, email nhắc chuỗi ngày học.
+
+## Đưa vào sử dụng
+
+1. Chạy migration `0058_mp_office` và `0059_mp_office_journey` (`pnpm --filter @cio/db db:migrate`).
+2. Deploy cả `@cio/api`, `@cio/dashboard` và `@cio/jobs-worker`. Worker bắt buộc phải chạy vì EXP và Coin được cấp qua hàng đợi `office`, có quét lại định kỳ.
+3. Chỉ chạy **một** tiến trình API, hoặc dùng sticky session theo tổ chức. Trạng thái online, chat và caro đang nằm trong bộ nhớ (xem phần Giới hạn).
+4. Proxy phải cho phép nâng cấp WebSocket tại `/office/live`. Origin của dashboard phải nằm trong danh sách origin tin cậy.
+5. Admin bật MP Office. Từ thời điểm này việc học mới được tính, không cấp hồi tố.
+6. Theo dõi ở *Tùy chỉnh LMS → MP Office*: số liệu 30 ngày, hàng đợi thưởng, sự kiện lỗi (có nút xử lý lại an toàn) và đối soát số dư với sổ cái.
+7. Không chạy `db:seed:office-demo` trên dữ liệu thật.
+
+## Nhiệm vụ ngày và MP Buddy
+
+- Lần mở đầu tiên trong ngày (theo giờ Việt Nam), hệ thống chốt tối đa 3 nhiệm vụ cho ngày đó. Thứ tự ưu tiên: bài luyện được giao, luyện kỹ năng còn thiếu so với vị trí công việc (dùng gợi ý của Practice Home), bài tiếp theo chưa khóa của khóa học được giao hoặc sắp đến hạn, cuối cùng là một cuộc gọi luyện tập bất kỳ.
+- Nhiệm vụ được đánh dấu xong khi worker xử lý chính sự kiện học thật tương ứng. Mỗi nhiệm vụ thưởng thêm 15 EXP, xong cả kế hoạch thưởng thêm 30 EXP. Coin tính theo tỷ lệ chung. Thưởng có khóa duy nhất nên không bao giờ trả hai lần. Việc học không được EXP (ví dụ vượt giới hạn luyện tập trong ngày) không hoàn thành nhiệm vụ.
+- Chuỗi ngày học tính theo những ngày có EXP. Thứ Bảy và Chủ Nhật được bảo vệ: nghỉ không mất chuỗi, học vẫn được tính.
+- MP Buddy là coach dựa trên dữ liệu, không phải chatbot. Buddy nói theo tình trạng trong ngày và trích góp ý đầu tiên của bộ chấm từ cuộc gọi luyện tập trong 14 ngày gần nhất, kèm nút xem lại hoặc luyện lại.
 
 ## MP Office là gì
 
@@ -242,7 +259,7 @@ Kết quả lần chạy ngày 29/11/2026 trên máy dev (Windows, Node 26, Post
 
 - Chưa đo FPS, bộ nhớ hay kích thước bundle trên máy agent thật.
 - Chưa có job đối soát tự động cho trường hợp ghi outbox thất bại trong savepoint.
-- Chưa có màn hình admin cho luật thưởng, catalog, sự kiện `FAILED`, phân tích economy.
+- Admin chưa chỉnh được luật thưởng và catalog trên giao diện; luật đang là hằng số version 1 trong `office-rewards.ts`.
 - Ảnh vật phẩm ở shop và trang 2D được render bằng WebGL; khi không có WebGL sẽ hiện icon theo vùng.
 - Camera góc nhìn thứ ba chưa tránh vật cản.
 - Danh sách đồng nghiệp tải một lần tối đa 120 người kèm bố cục, chưa phân trang phía server và chưa tự cập nhật khi người khác đổi bàn.
@@ -257,6 +274,6 @@ Kết quả lần chạy ngày 29/11/2026 trên máy dev (Windows, Node 26, Post
 ## Việc tiếp theo
 
 1. Đo hiệu năng trên laptop GPU tích hợp, đặt ngưỡng tự hạ chất lượng.
-2. Phase 2: admin chỉnh luật và catalog, đối soát, hạng mở template mới, avatar cơ bản.
-3. Phase 3: nhiệm vụ ngày từ Skill Journey và Practice Home, cuộc gọi gợi ý ở tai nghe, MP Buddy.
+2. Redis pub/sub cho `/office/live` trước khi chạy nhiều tiến trình API.
+3. Admin chỉnh luật thưởng có version và catalog.
 4. Thay mô hình procedural bằng GLB khi có họa sĩ hoặc gói asset đã cấp phép.

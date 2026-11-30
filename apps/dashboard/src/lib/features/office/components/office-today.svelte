@@ -16,10 +16,14 @@
     today: OfficeToday | null;
     onOpenChange: (open: boolean) => void;
     /** Called just before the person leaves for a mission, so the page can remember to bring them back. */
-    onStart: (mission: OfficeMission) => void;
+    onStart: (mission: OfficeMission | null) => void;
   }
 
   let { open, today, onOpenChange, onStart }: Props = $props();
+
+  function onLeave() {
+    onStart(null);
+  }
 
   const doneCount = $derived(today?.missions.filter((mission) => mission.isDone).length ?? 0);
 
@@ -60,6 +64,39 @@
             {$t(`office.today.cues.${today.cue.toLowerCase()}`, { days: today.streak.current })}
           </p>
         </div>
+
+        {#if today.lastCall}
+          {@const call = today.lastCall}
+          <section
+            class="ui:border-border space-y-2 rounded-2xl border px-4 py-3"
+            aria-label={$t('office.today.coach.label')}
+            data-testid="office-coach"
+          >
+            <p class="ui:text-muted-foreground text-xs font-medium">{$t('office.today.coach.label')}</p>
+            <p class="ui:text-foreground text-sm">
+              {$t(call.passed ? 'office.today.coach.passed' : 'office.today.coach.not_passed', {
+                scenario: call.scenarioTitle,
+                score: call.score ?? 0
+              })}
+            </p>
+            {#if call.improvement}
+              <p class="ui:bg-muted ui:text-foreground rounded-xl px-3 py-2 text-sm">
+                <span class="font-semibold">{$t('office.today.coach.focus')}</span>
+                {call.improvement}
+              </p>
+            {/if}
+            <div class="flex flex-wrap gap-2">
+              <Button size="sm" variant="outline" href="/lms/practice/calls/{call.callId}" onclick={onLeave}>
+                {$t('office.today.coach.review')}
+              </Button>
+              {#if !call.passed}
+                <Button size="sm" href="/lms/practice/{call.scenarioId}" onclick={onLeave}>
+                  {$t('office.today.coach.retry')}
+                </Button>
+              {/if}
+            </div>
+          </section>
+        {/if}
 
         <section
           class="ui:border-border flex items-center gap-3 rounded-2xl border px-4 py-3"

@@ -2,17 +2,20 @@ import type { OfficePlacement } from '@cio/utils/functions/office-workspace';
 import type { TOfficeViewMode } from '@cio/utils/validation/office';
 
 import { snackbar } from '$features/ui/snackbar/store';
+import { t } from '$lib/utils/functions/translations';
 import { BaseApiWithErrors, classroomio } from '$lib/utils/services/api';
 
 import { rememberOfficeViewMode } from '../utils/view-mode';
 import type {
   AcknowledgeOfficeLevelUpRequest,
+  GetOfficeAdminReportRequest,
   GetOfficeColleaguesRequest,
   GetOfficeOverviewRequest,
   GetOfficeSettingsRequest,
   GetOfficeShopRequest,
   GetOfficeTodayRequest,
   MarkOfficeInventorySeenRequest,
+  OfficeAdminReport,
   OfficeColleague,
   OfficeLoadState,
   OfficeOverview,
@@ -20,6 +23,7 @@ import type {
   OfficeToday,
   OfficeShopItem,
   PurchaseOfficeItemRequest,
+  RetryOfficeEventsRequest,
   SaveOfficeWorkspaceRequest,
   UpdateOfficePreferencesRequest,
   UpdateOfficeSettingsRequest
@@ -46,6 +50,8 @@ class OfficeApi extends BaseApiWithErrors {
   settings = $state<OfficeSettings | null>(null);
   isSavingLayout = $state(false);
   isSavingSettings = $state(false);
+  adminReport = $state<OfficeAdminReport | null>(null);
+  isRetryingEvents = $state(false);
   buyingItemKey = $state<string | null>(null);
 
   async loadOverview() {
@@ -179,6 +185,29 @@ class OfficeApi extends BaseApiWithErrors {
         this.settings = response.data;
       }
     });
+  }
+
+  async loadAdminReport() {
+    await this.execute<GetOfficeAdminReportRequest>({
+      requestFn: () => classroomio.office.admin.report.$get(),
+      logContext: 'loading the MP Office report',
+      onSuccess: (response) => {
+        this.adminReport = response.data;
+      }
+    });
+  }
+
+  async retryFailedEvents() {
+    this.isRetryingEvents = true;
+    await this.execute<RetryOfficeEventsRequest>({
+      requestFn: () => classroomio.office.admin.events.retry.$post(),
+      logContext: 'retrying MP Office events',
+      onSuccess: (response) =>
+        snackbar.success(t.get('office.admin.report.retried', { count: response.data.requeued })),
+      onError: () => snackbar.error('office.admin.report.retry_failed')
+    });
+    this.isRetryingEvents = false;
+    await this.loadAdminReport();
   }
 
   async updateSettings(enabled: boolean): Promise<boolean> {

@@ -5,6 +5,7 @@
   import { t } from '$lib/utils/functions/translations';
   import { orgApi } from '$features/org/api/org.svelte';
   import { officeApi } from '$features/office/api/office.svelte';
+  import OfficeAdminReport from '$features/office/components/office-admin-report.svelte';
   import { handleOpenWidget } from '$features/ui/course-landing-page/store';
   import { Button } from '@cio/ui/base/button';
   import { Input } from '@cio/ui/base/input';
@@ -144,6 +145,9 @@
         <Switch bind:checked={officeEnabled} data-testid="office-admin-toggle" />
         <Field.Label>{$t('office.admin.toggle')}</Field.Label>
       </Field.Field>
+      {#if $currentOrg.settings?.office?.enabled}
+        <OfficeAdminReport />
+      {/if}
     </Field.Group>
   </Field.Set>
 

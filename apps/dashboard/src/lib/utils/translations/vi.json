@@ -5603,7 +5603,31 @@
       "description": "Bàn làm việc ảo nơi nhân viên nhận EXP và Coin từ việc học thật. Khi tắt, mọi số dư, kho đồ và bố cục vẫn được giữ.",
       "toggle": "Bật MP Office",
       "enabled_since": "Đang bật từ {date}. Hoạt động học trước thời điểm này không được tính.",
-      "save_failed": "Không lưu được thiết lập MP Office. Vui lòng thử lại."
+      "save_failed": "Không lưu được thiết lập MP Office. Vui lòng thử lại.",
+      "report": {
+        "title": "Vận hành 30 ngày qua",
+        "refresh": "Làm mới",
+        "active_learners": "Người học có EXP",
+        "xp_earned": "EXP đã cấp",
+        "coin_earned": "Coin đã cấp",
+        "coin_spent": "Coin đã tiêu",
+        "coin_held": "Coin đang giữ",
+        "missions": "Nhiệm vụ hoàn thành",
+        "missions_value": "{done}/{offered}",
+        "queue": "Hàng đợi thưởng: {pending} chờ xử lý · {processed} đã cấp · {skipped} không đủ điều kiện · {failed} lỗi",
+        "failed_title": "Sự kiện thưởng bị lỗi",
+        "failed_empty": "Không có sự kiện nào bị lỗi.",
+        "retry": "Xử lý lại",
+        "retried": "Đã đưa {count} sự kiện vào hàng đợi.",
+        "retry_failed": "Không xử lý lại được. Vui lòng thử lại.",
+        "mismatch_title": "Đối soát số dư",
+        "mismatch_ok": "Số dư EXP và Coin của mọi người khớp với sổ cái.",
+        "mismatch_row": "{name}: EXP {storedXp} (sổ cái {ledgerXp}) · Coin {storedCoin} (sổ cái {ledgerCoin})",
+        "event_types": {
+          "lesson": "Hoàn thành bài học",
+          "practice": "Chấm cuộc gọi luyện tập"
+        }
+      }
     },
     "items": {
       "pen_cup": "Ống cắm bút",
@@ -5781,6 +5805,14 @@
         "label": "Chuỗi ngày học",
         "current": "Chuỗi {days} ngày học",
         "detail": "Tuần này {week} ngày · Kỷ lục {longest} ngày · Nghỉ cuối tuần không mất chuỗi"
+      },
+      "coach": {
+        "label": "Góp ý từ cuộc gọi gần nhất",
+        "passed": "Bạn đã đạt tình huống \"{scenario}\" với {score} điểm.",
+        "not_passed": "Tình huống \"{scenario}\" được {score} điểm, chưa đạt.",
+        "focus": "Nên tập trung:",
+        "review": "Xem lại cuộc gọi",
+        "retry": "Luyện lại"
       }
     }
   }

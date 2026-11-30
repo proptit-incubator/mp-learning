@@ -5603,7 +5603,31 @@
       "description": "A virtual desk where employees earn EXP and Coin from real learning. Turning it off keeps every balance, inventory and layout.",
       "toggle": "Turn on MP Office",
       "enabled_since": "On since {date}. Learning before this moment is not counted.",
-      "save_failed": "Could not save the MP Office setting. Please try again."
+      "save_failed": "Could not save the MP Office setting. Please try again.",
+      "report": {
+        "title": "Last 30 days",
+        "refresh": "Refresh",
+        "active_learners": "Learners earning EXP",
+        "xp_earned": "EXP awarded",
+        "coin_earned": "Coin awarded",
+        "coin_spent": "Coin spent",
+        "coin_held": "Coin held",
+        "missions": "Missions completed",
+        "missions_value": "{done}/{offered}",
+        "queue": "Reward queue: {pending} pending · {processed} paid · {skipped} not eligible · {failed} failed",
+        "failed_title": "Failed reward events",
+        "failed_empty": "No failed events.",
+        "retry": "Retry",
+        "retried": "Queued {count} events again.",
+        "retry_failed": "Could not retry. Please try again.",
+        "mismatch_title": "Balance reconciliation",
+        "mismatch_ok": "Everyone’s EXP and Coin match the ledger.",
+        "mismatch_row": "{name}: EXP {storedXp} (ledger {ledgerXp}) · Coin {storedCoin} (ledger {ledgerCoin})",
+        "event_types": {
+          "lesson": "Lesson completed",
+          "practice": "Practice call graded"
+        }
+      }
     },
     "items": {
       "pen_cup": "Pen cup",
@@ -5781,6 +5805,14 @@
         "label": "Learning streak",
         "current": "{days}-day learning streak",
         "detail": "{week} days this week · Best {longest} days · Weekends off do not break it"
+      },
+      "coach": {
+        "label": "Feedback from your latest call",
+        "passed": "You passed \"{scenario}\" with {score} points.",
+        "not_passed": "\"{scenario}\" scored {score} points and did not pass yet.",
+        "focus": "Focus on:",
+        "review": "Review the call",
+        "retry": "Try again"
       }
     }
   }

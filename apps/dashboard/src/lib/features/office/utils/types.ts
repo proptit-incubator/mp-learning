@@ -3,6 +3,8 @@ import { classroomio, type InferResponseType } from '$lib/utils/services/api';
 export type GetOfficeSettingsRequest = typeof classroomio.office.settings.$get;
 export type UpdateOfficeSettingsRequest = typeof classroomio.office.settings.$put;
 export type GetOfficeOverviewRequest = typeof classroomio.office.overview.$get;
+export type GetOfficeAdminReportRequest = typeof classroomio.office.admin.report.$get;
+export type RetryOfficeEventsRequest = typeof classroomio.office.admin.events.retry.$post;
 export type GetOfficeTodayRequest = typeof classroomio.office.today.$get;
 export type GetOfficeColleaguesRequest = typeof classroomio.office.colleagues.$get;
 export type GetOfficeShopRequest = typeof classroomio.office.shop.$get;
@@ -15,6 +17,7 @@ export type MarkOfficeInventorySeenRequest = typeof classroomio.office.inventory
 type SuccessData<TRequest> = Extract<InferResponseType<TRequest>, { success: true }>['data'];
 
 export type OfficeSettings = SuccessData<GetOfficeSettingsRequest>;
+export type OfficeAdminReport = SuccessData<GetOfficeAdminReportRequest>;
 export type OfficeOverview = SuccessData<GetOfficeOverviewRequest>;
 export type OfficeProfile = OfficeOverview['profile'];
 export type OfficeInventoryItem = OfficeOverview['inventory'][number];

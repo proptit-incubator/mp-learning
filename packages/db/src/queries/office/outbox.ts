@@ -1,4 +1,4 @@
-import { and, asc, eq, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, sql } from 'drizzle-orm';
 
 import * as schema from '@db/schema';
 import { db, type DbOrTxClient } from '@db/drizzle';
@@ -71,4 +71,54 @@ export async function recordOfficeEventFailure(
       status: sql`CASE WHEN ${schema.officeEventOutbox.attempts} + 1 >= ${maxAttempts} THEN 'FAILED' ELSE 'PENDING' END`
     })
     .where(and(eq(schema.officeEventOutbox.id, eventId), eq(schema.officeEventOutbox.status, 'PENDING')));
+}
+
+/** How many of the organization's recorded learning events are in each status. */
+export async function countOfficeEventsByStatus(
+  organizationId: string,
+  dbClient: DbOrTxClient = db
+): Promise<Record<string, number>> {
+  const rows = await dbClient
+    .select({ status: schema.officeEventOutbox.status, total: sql<number>`count(*)::int` })
+    .from(schema.officeEventOutbox)
+    .where(eq(schema.officeEventOutbox.organizationId, organizationId))
+    .groupBy(schema.officeEventOutbox.status);
+
+  return Object.fromEntries(rows.map((row) => [row.status, row.total]));
+}
+
+/** The organization's events that ran out of attempts, newest first, with whose learning they record. */
+export async function listFailedOfficeEvents(organizationId: string, limit: number, dbClient: DbOrTxClient = db) {
+  return dbClient
+    .select({
+      id: schema.officeEventOutbox.id,
+      eventType: schema.officeEventOutbox.eventType,
+      fullname: schema.profile.fullname,
+      attempts: schema.officeEventOutbox.attempts,
+      lastError: schema.officeEventOutbox.lastError,
+      occurredAt: schema.officeEventOutbox.occurredAt
+    })
+    .from(schema.officeEventOutbox)
+    .innerJoin(schema.profile, eq(schema.profile.id, schema.officeEventOutbox.profileId))
+    .where(
+      and(eq(schema.officeEventOutbox.organizationId, organizationId), eq(schema.officeEventOutbox.status, 'FAILED'))
+    )
+    .orderBy(desc(schema.officeEventOutbox.occurredAt))
+    .limit(limit);
+}
+
+/**
+ * Puts the organization's FAILED events back in the queue with fresh attempts. Replaying is safe because every award
+ * is keyed, so an event that partly paid before failing pays only what is missing. Returns how many were requeued.
+ */
+export async function requeueFailedOfficeEvents(organizationId: string, dbClient: DbOrTxClient = db): Promise<number> {
+  const rows = await dbClient
+    .update(schema.officeEventOutbox)
+    .set({ status: 'PENDING', attempts: 0, lastError: null })
+    .where(
+      and(eq(schema.officeEventOutbox.organizationId, organizationId), eq(schema.officeEventOutbox.status, 'FAILED'))
+    )
+    .returning({ id: schema.officeEventOutbox.id });
+
+  return rows.length;
 }

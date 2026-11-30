@@ -306,6 +306,15 @@ test.describe('MP Office learning loop', () => {
     await expect(page.getByTestId('office-mission').first()).toBeVisible();
   });
 
+  test('an admin sees the economy, the reward queue and the balance reconciliation', async ({ page }) => {
+    await signIn(page, peer);
+    await page.goto(`/org/${process.env.E2E_OFFICE_ORG_SLUG ?? 'udemy-test'}/settings/customize-lms`);
+    const report = page.getByTestId('office-admin-report');
+    await expect(report).toBeVisible();
+    await expect(report.getByText(/EXP/).first()).toBeVisible();
+    await capture(page, '20-admin-report');
+  });
+
   test('the 2D LMS shows the same level, balance and layout, and both modes switch into each other', async ({
     page
   }) => {
