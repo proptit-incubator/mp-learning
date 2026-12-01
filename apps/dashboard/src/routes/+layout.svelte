@@ -13,6 +13,7 @@
   import { activateLocale, ensureTranslations, t } from '$lib/utils/functions/translations';
   import { translateUiLabels } from '$lib/utils/functions/ui-labels';
   import { setUiLabels } from '@cio/ui/tools';
+  import { pauseVideosWhenPageInactive } from '@cio/ui/custom/media-player/page-activity';
   import { authClient } from '$lib/utils/services/auth/client';
   import merge from 'lodash/merge';
   import { MetaTags } from 'svelte-meta-tags';
@@ -43,6 +44,8 @@
       });
     }
   });
+
+  onMount(() => pauseVideosWhenPageInactive());
 
   $effect(() => {
     let isCurrent = true;

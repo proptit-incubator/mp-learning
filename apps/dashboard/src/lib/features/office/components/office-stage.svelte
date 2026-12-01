@@ -6,6 +6,8 @@
   import ArrowUpIcon from '@lucide/svelte/icons/arrow-up';
   import AwardIcon from '@lucide/svelte/icons/award';
   import BotIcon from '@lucide/svelte/icons/bot';
+  import Building2Icon from '@lucide/svelte/icons/building-2';
+  import FlameIcon from '@lucide/svelte/icons/flame';
   import Gamepad2Icon from '@lucide/svelte/icons/gamepad-2';
   import ClipboardListIcon from '@lucide/svelte/icons/clipboard-list';
   import HeadsetIcon from '@lucide/svelte/icons/headset';
@@ -13,22 +15,28 @@
   import MapPinIcon from '@lucide/svelte/icons/map-pin';
   import MonitorPlayIcon from '@lucide/svelte/icons/monitor-play';
   import PackageOpenIcon from '@lucide/svelte/icons/package-open';
+  import TrophyIcon from '@lucide/svelte/icons/trophy';
   import { Spinner } from '@cio/ui/base/spinner';
   import { OFFICE_GAME_TABLES, type OfficeGameState, type OfficeGameTable } from '@cio/utils/functions/office-live';
   import type { OfficePlacement, OfficeTemplate, OfficeZoneKey } from '@cio/utils/functions/office-workspace';
 
   import { t } from '$lib/utils/functions/translations';
 
-  import { OFFICE_SPOT_KEYS } from '../scene/office-plan';
+  import { OFFICE_LEADERBOARD_REACH, OFFICE_SPOT_KEYS } from '../scene/office-plan';
   import type {
+    OfficeActivityContent,
+    OfficeHonorBoardKey,
+    OfficeHonorContent,
     OfficeMarkerId,
     OfficePeer,
     OfficeQuality,
     OfficeScene,
     OfficeSceneItem,
     OfficeSceneView,
+    OfficeScreenRect,
     OfficeSeatOccupant,
     OfficeSpotKey,
+    OfficeTourObject,
     OfficeViewpoint
   } from '../scene/office-scene';
   import {
@@ -55,6 +63,10 @@
     onlineIds: ReadonlySet<string>;
     games: Record<string, OfficeGameState>;
     nameOf: (playerId: string) => string;
+    /** What the honour corner's boards, plaques and podium show. */
+    honor: OfficeHonorContent;
+    /** What the learning activity panel at the person's own desk shows. */
+    activity: OfficeActivityContent;
     quality: OfficeQuality;
     /** True when an earlier visit on this device ran slowly, so the cheap office is built from the start. */
     wasSlowBefore: boolean;
@@ -68,11 +80,16 @@
     onMove: (inventoryId: string, cell: { x: number; y: number }) => void;
     onSelect: (inventoryId: string | null) => void;
     onHotspot: (hotspot: OfficeHotspot) => void;
+    onLeaderboard: (board: OfficeHonorBoardKey) => void;
     onGame: (table: OfficeGameTable) => void;
     onPose: (x: number, z: number, heading: number, isSeated: boolean) => void;
     onAreaChange: (area: OfficeSpotKey) => void;
     onSlowFrames: () => void;
     onLite: () => void;
+    /** The object the guided tour points at; its label stays shown and its screen rectangle is reported. */
+    tourFocus: OfficeTourObject | null;
+    /** Where the tour's object is on screen after it moved, or null while it is out of view. */
+    onTourRect: (rect: OfficeScreenRect | null) => void;
     onUnavailable: () => void;
   }
 
@@ -87,6 +104,8 @@
     peers,
     onlineIds,
     games,
+    honor,
+    activity,
     nameOf,
     quality,
     wasSlowBefore,
@@ -100,11 +119,14 @@
     onMove,
     onSelect,
     onHotspot,
+    onLeaderboard,
     onGame,
     onPose,
     onAreaChange,
     onSlowFrames,
     onLite,
+    tourFocus,
+    onTourRect,
     onUnavailable
   }: Props = $props();
 
@@ -121,13 +143,40 @@
     bookshelf: LibraryIcon,
     trophyShelf: AwardIcon,
     buddy: BotIcon,
-    drawer: PackageOpenIcon
+    drawer: PackageOpenIcon,
+    activity: FlameIcon
   };
-  const HOTSPOT_LABEL_RANGE = 4.6;
-  const HOTSPOT_PIN_RANGE = 9;
-  const PLACE_HIDE_RANGE = 3.5;
+  const HONOR_BOARDS = [
+    {
+      key: 'leaderboard',
+      icon: TrophyIcon,
+      labelKey: 'office.leaderboard.board_label',
+      hintKey: 'office.leaderboard.board_hint'
+    },
+    {
+      key: 'departments',
+      icon: Building2Icon,
+      labelKey: 'office.leaderboard.departments_board_label',
+      hintKey: 'office.leaderboard.departments_board_hint'
+    }
+  ] as const;
+  const OBJECT_LABEL_RANGE = 4.6;
   const SEAT_LABEL_RANGE = 9;
-  const SEAT_PIN_RANGE = 16;
+  const GAME_LABEL_RANGE = 6;
+  const BOARD_LABEL_RANGE = 8;
+  const PODIUM_LABEL_RANGE = 10;
+  const PLACE_LABEL_RANGES: Record<OfficeSpotKey, number> = {
+    myDesk: 6,
+    colleagues: 8,
+    lounge: 6,
+    meetingRoom: 6,
+    brandWall: 7,
+    gameCorner: 6,
+    honorCorner: 6.5
+  };
+  const SHOW_HYSTERESIS = 0.8;
+  const FOCUS_RADIUS_PX = 160;
+  const TOUCH_LABEL_RANGE = 2.4;
   const PEER_RANGE = 22;
   const PEER_NAME_RANGE = 12;
   const HOTSPOT_EDGE_MARGIN = 64;
@@ -145,7 +194,13 @@
   let isLite = $state(false);
   let isLockBroken = $state(false);
   let aimedMarker = $state<OfficeMarkerId | null>(null);
+  let lastView: OfficeSceneView | null = null;
+  let currentArea: OfficeSpotKey | null = null;
+  let lastTourRect = '';
 
+  const pointer = { x: 0, y: 0, isOver: false };
+  const tourRect: OfficeScreenRect = { x: 0, y: 0, width: 0, height: 0 };
+  const isCoarsePointer = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
   const markerElements: Partial<Record<OfficeMarkerId, HTMLElement>> = {};
   const distanceElements: Partial<Record<OfficeMarkerId, HTMLElement>> = {};
   const peerElements: Record<string, HTMLElement> = {};
@@ -209,42 +264,143 @@
     jump((target) => target.teleportToBay(seat));
   }
 
-  function handleView(view: OfficeSceneView) {
+  /** Stands the person in front of an object of their bay or a board of the honour corner, for the guided tour. */
+  export function showObject(target: OfficeTourObject) {
+    jump((current) => current.viewObject(target));
+  }
+
+  function labelRangeOf(id: OfficeMarkerId): number {
+    if (id.startsWith('seat:')) return SEAT_LABEL_RANGE;
+    if (id.startsWith('game:')) return GAME_LABEL_RANGE;
+    if (id.startsWith('podium:')) return PODIUM_LABEL_RANGE;
+    if (id.startsWith('place:')) return PLACE_LABEL_RANGES[id.slice('place:'.length) as OfficeSpotKey];
+
+    return id === 'leaderboard' || id === 'departments' ? BOARD_LABEL_RANGE : OBJECT_LABEL_RANGE;
+  }
+
+  /** Whether a usable object's label is the kind shown only for the one the person points at. */
+  function isObjectMarker(id: OfficeMarkerId): boolean {
+    return !id.startsWith('place:') && !id.startsWith('podium:');
+  }
+
+  /** Whether a marker is close enough to show, a little further for one already showing so it never flickers. */
+  function isInLabelRange(element: HTMLElement, marker: OfficeSceneView['markers'][number]): boolean {
+    const range = labelRangeOf(marker.id) + (element.dataset.shown === 'true' ? SHOW_HYSTERESIS : 0);
+
+    return marker.isOnScreen && marker.distance <= range;
+  }
+
+  /**
+   * The usable object the person points at: the one under the mouse or crosshair, else the nearest to it on screen.
+   * Without a pointer, as on a touch screen, it is the nearest object within arm's reach.
+   */
+  function focusedObject(view: OfficeSceneView): OfficeMarkerId | null {
+    if (isPaused) return null;
+    if (aimed) return aimed.key;
+    if (aimedMarker) return aimedMarker;
+
+    const hasPoint = isLocked || pointer.isOver;
+    if (!hasPoint && !isCoarsePointer) return null;
+
+    const pointX = isLocked ? (container?.clientWidth ?? 0) / 2 : pointer.x;
+    const pointY = isLocked ? (container?.clientHeight ?? 0) / 2 : pointer.y;
+    let focused: OfficeMarkerId | null = null;
+    let best = hasPoint ? FOCUS_RADIUS_PX : TOUCH_LABEL_RANGE;
+    for (const marker of view.markers) {
+      if (!isObjectMarker(marker.id) || !marker.isOnScreen || marker.distance > labelRangeOf(marker.id)) continue;
+
+      const score = hasPoint ? Math.hypot(marker.x - pointX, marker.y - pointY) : marker.distance;
+      if (score >= best) continue;
+
+      best = score;
+      focused = marker.id;
+    }
+
+    return focused;
+  }
+
+  function reveal(element: HTMLElement, isShown: boolean) {
+    const shown = isShown ? 'true' : 'false';
+    if (element.dataset.shown !== shown) element.dataset.shown = shown;
+  }
+
+  function isWanted(id: OfficeMarkerId, focused: OfficeMarkerId | null): boolean {
+    if (id.startsWith('place:')) return id !== `place:${currentArea}`;
+
+    return !isObjectMarker(id) || id === focused;
+  }
+
+  function applyMarkers(view: OfficeSceneView) {
     const width = container?.clientWidth ?? 0;
+    const focused = focusedObject(view);
     for (const marker of view.markers) {
       const element = markerElements[marker.id];
       if (!element) continue;
 
-      const isPlace = marker.id.startsWith('place:');
-      const isSeat = marker.id.startsWith('seat:');
-      const hideRange = marker.id === 'place:myDesk' ? HOTSPOT_PIN_RANGE : PLACE_HIDE_RANGE;
-      const pinRange = isSeat ? SEAT_PIN_RANGE : HOTSPOT_PIN_RANGE;
-      const isShown = marker.isOnScreen && (isPlace ? marker.distance > hideRange : marker.distance <= pinRange);
-      element.style.display = isShown ? '' : 'none';
+      const isTourFocus = marker.id === tourFocus && marker.isOnScreen;
+      const isShown = isTourFocus || (isInLabelRange(element, marker) && isWanted(marker.id, focused));
+      reveal(element, isShown);
       if (!isShown) continue;
 
+      const isPlace = marker.id.startsWith('place:');
       const margin = isPlace ? PLACE_EDGE_MARGIN : HOTSPOT_EDGE_MARGIN;
       const x = Math.min(Math.max(marker.x, margin), Math.max(width - margin, margin));
       const y = Math.max(marker.y, TOP_MARGIN);
       element.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
       if (isPlace) distanceElements[marker.id]!.textContent = `${Math.round(marker.distance)} m`;
-      else
-        element.dataset.range = marker.distance <= (isSeat ? SEAT_LABEL_RANGE : HOTSPOT_LABEL_RANGE) ? 'near' : 'far';
+      else element.dataset.reach = marker.distance <= OFFICE_LEADERBOARD_REACH ? 'in' : 'out';
     }
+  }
 
+  function refreshMarkers() {
+    if (lastView) applyMarkers(lastView);
+  }
+
+  /** Tells the page where the tour's object is on screen, only when it moved. */
+  function reportTourRect() {
+    if (!tourFocus || !scene) return;
+
+    const isVisible = scene.screenRectOf(tourFocus, tourRect);
+    const signature = isVisible
+      ? `${Math.round(tourRect.x)},${Math.round(tourRect.y)},${Math.round(tourRect.width)},${Math.round(tourRect.height)}`
+      : '';
+    if (signature === lastTourRect) return;
+
+    lastTourRect = signature;
+    onTourRect(isVisible ? tourRect : null);
+  }
+
+  function handleView(view: OfficeSceneView) {
+    lastView = view;
+    applyMarkers(view);
     for (const peer of view.peers) {
       const element = peerElements[peer.id];
       if (!element) continue;
 
       const isShown = peer.isOnScreen && peer.distance <= PEER_RANGE;
-      element.style.display = isShown ? '' : 'none';
+      reveal(element, isShown);
       if (!isShown) continue;
 
       element.style.transform = `translate3d(${peer.x.toFixed(1)}px, ${Math.max(peer.y, TOP_MARGIN).toFixed(1)}px, 0)`;
       element.dataset.range = peer.distance <= PEER_NAME_RANGE ? 'near' : 'far';
     }
 
+    reportTourRect();
     onPose(view.player.x, view.player.z, view.player.heading, view.player.isSeated);
+  }
+
+  function trackPointer(event: PointerEvent) {
+    if (event.pointerType !== 'mouse') return;
+
+    pointer.x = event.clientX;
+    pointer.y = event.clientY;
+    pointer.isOver = true;
+    refreshMarkers();
+  }
+
+  function forgetPointer() {
+    pointer.isOver = false;
+    refreshMarkers();
   }
 
   function trackPeer(element: HTMLElement, id: string) {
@@ -265,6 +421,7 @@
 
     const table = OFFICE_GAME_TABLES.find((candidate) => id === `game:${candidate}`);
     if (table) onGame(table);
+    if (id === 'leaderboard' || id === 'departments') onLeaderboard(id);
   }
 
   function gameHint(game: OfficeGameState | undefined): string {
@@ -319,7 +476,11 @@
               onItemMove: (inventoryId, cell) => onMove(inventoryId, cell),
               canPlace: (inventoryId, cell) => canPlace(inventoryId, cell),
               onView: handleView,
-              onAreaChange: (area) => onAreaChange(area),
+              onAreaChange: (area) => {
+                currentArea = area;
+                onAreaChange(area);
+                refreshMarkers();
+              },
               onSlowFrames: () => onSlowFrames(),
               onLockChange: (next) => (isLocked = next),
               onLockUnsupported: () => (isLockBroken = true),
@@ -339,6 +500,19 @@
     return () => {
       isCancelled = true;
       created?.dispose();
+    };
+  });
+
+  $effect(() => {
+    const element = container;
+    if (!element) return;
+
+    element.addEventListener('pointermove', trackPointer, { passive: true });
+    element.addEventListener('pointerleave', forgetPointer);
+
+    return () => {
+      element.removeEventListener('pointermove', trackPointer);
+      element.removeEventListener('pointerleave', forgetPointer);
     };
   });
 
@@ -381,6 +555,19 @@
   $effect(() => {
     scene?.setQuality(quality, isMotionReduced || isFocusMode);
   });
+
+  $effect(() => {
+    scene?.setHonor(honor);
+  });
+
+  $effect(() => {
+    scene?.setActivity(activity);
+  });
+
+  $effect(() => {
+    if (tourFocus) lastTourRect = '';
+    refreshMarkers();
+  });
 </script>
 
 <div
@@ -410,7 +597,7 @@
   {#if scene && !isEditing}
     <div class="office-markers" class:is-quiet={isFocusMode}>
       {#each seats as colleague, seat (colleague.profileId)}
-        <div class="office-marker" style="display: none;" use:track={{ id: `seat:${seat}`, registry: markerElements }}>
+        <div class="office-marker" use:track={{ id: `seat:${seat}`, registry: markerElements }}>
           <button
             type="button"
             class="office-marker-chip"
@@ -440,7 +627,7 @@
       {/each}
 
       {#each OFFICE_GAME_TABLES as table (table)}
-        <div class="office-marker" style="display: none;" use:track={{ id: `game:${table}`, registry: markerElements }}>
+        <div class="office-marker" use:track={{ id: `game:${table}`, registry: markerElements }}>
           <button
             type="button"
             class="office-marker-chip"
@@ -458,8 +645,40 @@
         </div>
       {/each}
 
+      {#each HONOR_BOARDS as board (board.key)}
+        {@const Icon = board.icon}
+        <div class="office-marker" use:track={{ id: board.key, registry: markerElements }}>
+          <button
+            type="button"
+            class="office-marker-chip"
+            class:is-aimed={aimedMarker === board.key}
+            data-testid="office-{board.key}-marker"
+            onclick={() => onLeaderboard(board.key)}
+          >
+            <span class="office-marker-pin is-trophy"><Icon class="custom size-4" aria-hidden="true" /></span>
+            <span class="office-marker-text">
+              <span class="office-marker-label">{$t(board.labelKey)}</span>
+              <span class="office-marker-hint">{$t(board.hintKey)}</span>
+            </span>
+            <kbd class="office-marker-key is-proximity">E</kbd>
+          </button>
+        </div>
+      {/each}
+
+      {#each honor.podium as person (person.rank)}
+        <div class="office-marker" use:track={{ id: `podium:${person.rank}`, registry: markerElements }}>
+          <div class="office-podium-label" data-rank={person.rank} data-testid="office-podium-{person.rank}">
+            <span class="office-podium-medal" aria-hidden="true">{person.rank}</span>
+            <span class="office-marker-text">
+              <span class="office-marker-label">{person.name}</span>
+              <span class="office-podium-xp">{person.xpLabel}</span>
+            </span>
+          </div>
+        </div>
+      {/each}
+
       {#each peers as peer (peer.id)}
-        <div class="office-marker" style="display: none;" use:trackPeer={peer.id}>
+        <div class="office-marker" use:trackPeer={peer.id}>
           <div class="office-peer" data-testid="office-peer-{peer.id}" data-seated={peer.seat !== null}>
             {#if peer.says}
               <p class="office-peer-bubble" data-testid="office-peer-bubble">{peer.says}</p>
@@ -472,7 +691,7 @@
       {#each OFFICE_HOTSPOTS as hotspot (hotspot.key)}
         {@const Icon = HOTSPOT_ICONS[hotspot.key]}
         {@const isAimed = aimed?.key === hotspot.key}
-        <div class="office-marker" style="display: none;" use:track={{ id: hotspot.key, registry: markerElements }}>
+        <div class="office-marker" use:track={{ id: hotspot.key, registry: markerElements }}>
           <button
             type="button"
             class="office-marker-chip"
@@ -498,7 +717,7 @@
       {/each}
 
       {#each OFFICE_SPOT_KEYS as spot (spot)}
-        <div class="office-marker" style="display: none;" use:track={{ id: `place:${spot}`, registry: markerElements }}>
+        <div class="office-marker" use:track={{ id: `place:${spot}`, registry: markerElements }}>
           <button
             type="button"
             class="office-marker-chip is-place"
@@ -580,7 +799,20 @@
     position: absolute;
     top: 0;
     left: 0;
-    will-change: transform;
+    opacity: 0;
+    visibility: hidden;
+    will-change: transform, opacity;
+    transition:
+      opacity 180ms ease,
+      visibility 0s linear 180ms;
+  }
+
+  :global(.office-marker[data-shown='true']) {
+    opacity: 1;
+    visibility: visible;
+    transition:
+      opacity 180ms ease,
+      visibility 0s;
   }
 
   .office-marker:hover,
@@ -649,6 +881,56 @@
 
   .office-marker-pin.is-game {
     background: linear-gradient(140deg, #d82676, #ff8a4c);
+  }
+
+  .office-marker-pin.is-trophy {
+    background: linear-gradient(140deg, #f2c443, #c28a1c);
+    color: #2a1a0b;
+  }
+
+  .office-podium-label {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    display: flex;
+    transform: translateX(-50%);
+    align-items: center;
+    gap: 0.4rem;
+    border-radius: 999px;
+    border: 1px solid rgb(242 196 67 / 0.55);
+    background: rgb(15 22 48 / 0.82);
+    padding: 0.2rem 0.7rem 0.2rem 0.2rem;
+    white-space: nowrap;
+    color: #fff;
+    box-shadow: 0 6px 18px rgb(10 16 40 / 0.28);
+    pointer-events: none;
+  }
+
+  .office-podium-medal {
+    display: flex;
+    height: 1.6rem;
+    width: 1.6rem;
+    align-items: center;
+    justify-content: center;
+    border-radius: 999px;
+    background: linear-gradient(140deg, #ffe27a, #c9921c);
+    font-size: 0.78rem;
+    font-weight: 800;
+    color: #2a1a0b;
+  }
+
+  .office-podium-label[data-rank='2'] .office-podium-medal {
+    background: linear-gradient(140deg, #f1f4f8, #9aa4b2);
+  }
+
+  .office-podium-label[data-rank='3'] .office-podium-medal {
+    background: linear-gradient(140deg, #f3b483, #a65f2e);
+  }
+
+  .office-podium-xp {
+    font-size: 0.7rem;
+    font-weight: 600;
+    color: #f6dd8a;
   }
 
   .office-marker-dot.is-online {
@@ -733,7 +1015,6 @@
   }
 
   .office-marker-hint {
-    display: none;
     font-size: 0.7rem;
     color: rgb(255 255 255 / 0.72);
   }
@@ -752,13 +1033,7 @@
     color: #161e38;
   }
 
-  :global(.office-marker[data-range='far']) .office-marker-chip:not(.is-aimed, :hover, :focus-visible) {
-    padding: 0.2rem;
-  }
-
-  :global(.office-marker[data-range='far'])
-    .office-marker-chip:not(.is-aimed, :hover, :focus-visible)
-    .office-marker-text {
+  :global(.office-marker[data-reach='out']) .office-marker-key.is-proximity {
     display: none;
   }
 
@@ -773,12 +1048,6 @@
       0 0 0 3px rgb(34 195 230 / 0.25),
       0 10px 26px rgb(10 16 40 / 0.4);
     outline: none;
-  }
-
-  .office-marker-chip.is-aimed .office-marker-hint,
-  .office-marker-chip:hover .office-marker-hint,
-  .office-marker-chip:focus-visible .office-marker-hint {
-    display: block;
   }
 
   .office-crosshair {
@@ -830,7 +1099,7 @@
 
   .office-dpad {
     position: absolute;
-    bottom: 6.5rem;
+    bottom: 9.5rem;
     left: 1rem;
     display: none;
     grid-template-areas: '. up .' 'left down right';
@@ -876,10 +1145,15 @@
     .office-lock-hint {
       display: none;
     }
+
+    .office-marker-key.is-proximity {
+      display: none;
+    }
   }
 
   @media (prefers-reduced-motion: reduce) {
     .office-crosshair,
+    .office-marker,
     .office-marker-chip,
     .office-markers,
     .office-fade {

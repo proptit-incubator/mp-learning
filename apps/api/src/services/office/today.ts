@@ -6,12 +6,8 @@ import {
   getEnrolledCourses,
   type TStudentCourse
 } from '@cio/db/queries/course/course';
-import {
-  getLatestOfficeCoachCall,
-  insertOfficeDailyMissions,
-  listOfficeDailyMissions,
-  listOfficeLearningDays
-} from '@cio/db/queries/office';
+import { getLatestOfficeCoachCall, insertOfficeDailyMissions, listOfficeDailyMissions } from '@cio/db/queries/office';
+import { listRecentLearningDays } from '@cio/db/queries/learning-stats';
 import { ContentType } from '@cio/utils/constants';
 import { flattenNavigableItems } from '@cio/utils/functions/course-progression';
 import {
@@ -159,12 +155,15 @@ export async function getOfficeToday(organizationId: string, profileId: string) 
   const businessDay = officeBusinessDay(now);
   const sinceDay = officeBusinessDay(new Date(now.getTime() - OFFICE_STREAK_HISTORY_DAYS * DAY_MS));
   const coachSince = new Date(now.getTime() - COACH_CALL_DAYS * DAY_MS).toISOString();
-  const [missions, learningDays, lastCall] = await Promise.all([
+  const [missions, recentLearningDays, lastCall] = await Promise.all([
     ensureDailyMissions(organizationId, profileId, businessDay),
-    listOfficeLearningDays(organizationId, profileId, sinceDay),
+    listRecentLearningDays(organizationId, [profileId], sinceDay),
     getLatestOfficeCoachCall(organizationId, profileId, coachSince)
   ]);
-  const streak = officeStreak(learningDays, businessDay);
+  const streak = officeStreak(
+    recentLearningDays.map((row) => row.day),
+    businessDay
+  );
   const isPlanDone = missions.length > 0 && missions.every((mission) => mission.status === 'DONE');
 
   return {

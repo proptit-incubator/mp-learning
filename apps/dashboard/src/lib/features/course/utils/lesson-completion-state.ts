@@ -5,6 +5,7 @@ export type LessonCompletionState = {
   isLessonComplete: boolean;
   isLessonLocked: boolean;
   isVideoWatchLesson: boolean;
+  isPracticeLesson: boolean;
   canMarkComplete: boolean;
 };
 
@@ -15,35 +16,39 @@ type CompletionContentItem = {
   completionPolicy?: string | null;
 };
 
-function isVideoWatchPolicy(
+type LoadedLessonPolicy = { id?: string | null; completionPolicy?: string | null };
+
+function resolveCompletionPolicy(
   lessonId: string | null | undefined,
-  loadedLesson: { id?: string | null; completionPolicy?: string | null } | null | undefined,
+  loadedLesson: LoadedLessonPolicy | null | undefined,
   contentCompletionPolicy: string | null | undefined
-): boolean {
+): string | null {
   if (!lessonId) {
-    return false;
+    return null;
   }
 
   if (loadedLesson?.id === lessonId) {
-    return loadedLesson.completionPolicy === 'video_watch';
+    return loadedLesson.completionPolicy ?? null;
   }
 
-  return contentCompletionPolicy === 'video_watch';
+  return contentCompletionPolicy ?? null;
 }
 
 export function getLessonCompletionState(input: {
   contentItem: CompletionContentItem | null | undefined;
   isLearnerView: boolean;
   lockReason: string | null | undefined;
-  loadedLesson?: { id?: string | null; completionPolicy?: string | null } | null;
+  loadedLesson?: LoadedLessonPolicy | null;
 }): LessonCompletionState {
   const isLesson = input.contentItem?.type === ContentType.Lesson;
   const isLessonLocked = input.isLearnerView && input.lockReason != null;
-  const isVideoWatchLesson = isVideoWatchPolicy(
+  const completionPolicy = resolveCompletionPolicy(
     input.contentItem?.id,
     input.loadedLesson,
     input.contentItem?.completionPolicy
   );
+  const isVideoWatchLesson = completionPolicy === 'video_watch';
+  const isPracticeLesson = completionPolicy === 'practice_pass';
 
   const isLessonComplete = input.contentItem?.isComplete ?? false;
 
@@ -51,7 +56,10 @@ export function getLessonCompletionState(input: {
     isLessonComplete,
     isLessonLocked,
     isVideoWatchLesson,
-    canMarkComplete: Boolean(isLesson && !isLessonLocked && !isVideoWatchLesson && !isLessonComplete)
+    isPracticeLesson,
+    canMarkComplete: Boolean(
+      isLesson && !isLessonLocked && !isVideoWatchLesson && !isPracticeLesson && !isLessonComplete
+    )
   };
 }
 

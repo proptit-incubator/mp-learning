@@ -4,6 +4,7 @@
   import { uiLabels } from '../../tools';
   import MusePlayer from './players/muse-player.svelte';
   import VimeoPlayer from './players/vimeo-player.svelte';
+  import { reloadWhenPageHidden, withYoutubeJsApi } from './page-activity';
   import {
     formatYoutubeEmbedUrl,
     formatVimeoEmbedUrl,
@@ -41,7 +42,7 @@
   const iframeTitle = $derived(source.metadata?.title?.trim() || uiLabels.video);
   const iframeMaxHeight = $derived(options.maxHeight ?? '400px');
   const iframeWidth = $derived(options.width ?? '100%');
-  const youtubeEmbedUrl = $derived(isYouTube ? formatYoutubeEmbedUrl(source.url) : '');
+  const youtubeEmbedUrl = $derived(isYouTube ? withYoutubeJsApi(formatYoutubeEmbedUrl(source.url)) : '');
   const vimeoEmbedUrl = $derived(isVimeo ? formatVimeoEmbedUrl(source.url) : '');
 </script>
 
@@ -55,6 +56,7 @@
       style:width={iframeWidth}
     >
       <iframe
+        use:reloadWhenPageHidden
         src={source.url}
         title={iframeTitle}
         class="ui:block ui:h-full ui:min-h-[240px] ui:w-full ui:border-0"

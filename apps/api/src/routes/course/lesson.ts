@@ -29,7 +29,9 @@ import {
   updateLessonCommentService,
   updateLessonService,
   updateLessonWatchProgressService,
-  upsertLessonCompletionService
+  upsertLessonCompletionService,
+  getPracticeLessonStatusService,
+  syncPracticeLessonCompletion
 } from '@api/services/lesson';
 import {
   assertContentRefsInCourse,
@@ -51,6 +53,7 @@ import { generateLessonPdf } from '@api/utils/lesson';
 import { ensureCourseGroupMemberId } from '@cio/core/services/course/course';
 import { handleError } from '@api/utils/errors';
 import { lessonLanguageRouter } from '@api/routes/course/lesson-language';
+import { lessonVideoQuestionRouter } from '@api/routes/course/lesson-video-question';
 import { zValidator } from '@hono/zod-validator';
 
 export const lessonRouter = new Hono()
@@ -397,6 +400,66 @@ export const lessonRouter = new Hono()
       }
     }
   )
+  .get(
+    '/:lessonId/practice',
+    authMiddleware,
+    courseMemberMiddleware,
+    courseContentScopeMiddleware,
+    zValidator('param', ZLessonGetParam),
+    async (c) => {
+      try {
+        const user = c.get('user')!;
+        const courseId = c.req.param('courseId')!;
+        const { lessonId } = c.req.valid('param');
+
+        await assertEnrolledStudentContentAccess({
+          courseId,
+          profileId: user.id,
+          contentId: lessonId,
+          type: ContentType.Lesson
+        });
+
+        const practiceStatus = await getPracticeLessonStatusService(lessonId, user.id);
+
+        return c.json({ success: true, data: practiceStatus }, 200);
+      } catch (error) {
+        return handleError(c, error, 'Failed to get practice lesson status');
+      }
+    }
+  )
+  .post(
+    '/:lessonId/practice/sync',
+    authMiddleware,
+    courseMemberMiddleware,
+    courseContentScopeMiddleware,
+    zValidator('param', ZLessonGetParam),
+    async (c) => {
+      try {
+        const user = c.get('user')!;
+        const courseId = c.req.param('courseId')!;
+        const { lessonId } = c.req.valid('param');
+
+        await assertEnrolledStudentContentAccess({
+          courseId,
+          profileId: user.id,
+          contentId: lessonId,
+          type: ContentType.Lesson
+        });
+
+        const syncResult = await syncPracticeLessonCompletion(lessonId, user.id);
+
+        if (syncResult.didJustComplete) {
+          void evaluateCourseCertification(courseId, user.id).catch((certError) => {
+            console.error('Failed to evaluate course certification after practice lesson completion:', certError);
+          });
+        }
+
+        return c.json({ success: true, data: syncResult }, 200);
+      } catch (error) {
+        return handleError(c, error, 'Failed to sync practice lesson completion');
+      }
+    }
+  )
   /**
    * GET /course/:courseId/lesson/:lessonId/history
    * Gets one keyset page of lesson version history, newest first.
@@ -444,4 +507,5 @@ export const lessonRouter = new Hono()
       })
     );
   })
-  .route('/:lessonId/language', lessonLanguageRouter);
+  .route('/:lessonId/language', lessonLanguageRouter)
+  .route('/:lessonId/video-questions', lessonVideoQuestionRouter);

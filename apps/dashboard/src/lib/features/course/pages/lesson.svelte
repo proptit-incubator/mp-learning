@@ -66,6 +66,7 @@
   import StudentContentLockedNotice from '$features/course/components/student-content-locked-notice.svelte';
   import LiveSessionCard from '$features/course/components/lesson/live-session-card.svelte';
   import LessonWatchProgressBar from '$features/course/components/lesson/lesson-watch-progress-bar.svelte';
+  import LessonPracticeCard from '$features/course/components/lesson/lesson-practice-card.svelte';
   import { liveSessionClock } from '$features/course/utils/live-session-phase';
   import { getLiveSessionPhase, type LiveSessionPhase } from '@cio/utils/functions/live-session';
 
@@ -262,6 +263,9 @@
       lessonApi.lesson?.completionPolicy === 'video_watch' &&
       (lessonApi.lesson?.watchProgress?.videosRequired ?? 0) > 0
   );
+  const isPracticeLesson = $derived(
+    lessonApi.lesson?.id === lessonId && lessonApi.lesson?.completionPolicy === 'practice_pass'
+  );
 
   let timeoutId: NodeJS.Timeout | undefined;
 
@@ -329,6 +333,8 @@
         title: lessonApi.lesson.title || undefined,
         isUnlocked: lessonApi.lesson.isUnlocked ?? undefined,
         completionPolicy: lessonApi.lesson.completionPolicy ?? undefined,
+        practiceScenarioId: lessonApi.lesson.practiceScenarioId ?? null,
+        practicePassScore: lessonApi.lesson.practicePassScore ?? null,
         videoWatchThreshold: lessonApi.lesson.videoWatchThreshold ?? undefined,
         commentsEnabled: lessonApi.lesson.commentsEnabled ?? true,
         slideUrl: lessonApi.lesson.slideUrl || undefined,
@@ -573,24 +579,30 @@
           </div>
         {:else if contentLockReason}
           <StudentContentLockedNotice reason={contentLockReason} contentType={ContentType.Lesson} />
-        {:else if lessonApi.lesson && !isMaterialsEmpty}
+        {:else if lessonApi.lesson && (!isMaterialsEmpty || isPracticeLesson)}
           {#key lessonId}
             <div class="mb-20 flex w-full flex-col gap-4" in:fade={{ duration: 150 }}>
               {#if showWatchProgressBar}
                 <LessonWatchProgressBar />
               {/if}
 
-              <article
-                class="ui:bg-card ui:shadow-card flex w-full flex-col rounded-xl border px-3 py-4 sm:px-5 sm:py-5 md:px-8 md:py-7"
-              >
-                {#if !hasLessonVideos}
-                  <LessonMaterialActions showSummarize {lessonId} alignWithNote />
-                {/if}
+              {#if !isMaterialsEmpty}
+                <article
+                  class="ui:bg-card ui:shadow-card flex w-full flex-col rounded-xl border px-3 py-4 sm:px-5 sm:py-5 md:px-8 md:py-7"
+                >
+                  {#if !hasLessonVideos}
+                    <LessonMaterialActions showSummarize {lessonId} alignWithNote />
+                  {/if}
 
-                {#each viewModeComponents as Component, index (index)}
-                  <Component {mode} {lessonId} {courseId} />
-                {/each}
-              </article>
+                  {#each viewModeComponents as Component, index (index)}
+                    <Component {mode} {lessonId} {courseId} />
+                  {/each}
+                </article>
+              {/if}
+
+              {#if isPracticeLesson}
+                <LessonPracticeCard {courseId} {lessonId} isLearner />
+              {/if}
 
               {#if showLessonComments}
                 <section class="ui:bg-card ui:shadow-card rounded-xl border px-3 py-4 sm:px-5 sm:py-5 md:px-8">
@@ -664,20 +676,26 @@
           </UnderlineTabs.Content>
           <!-- End Settings Tab -->
         </UnderlineTabs.Root>
-      {:else if lessonApi.lesson && !isMaterialsEmpty}
+      {:else if lessonApi.lesson && (!isMaterialsEmpty || isPracticeLesson)}
         {#key lessonId}
           <div class="mb-20 flex w-full flex-col gap-4" in:fade={{ duration: 150 }}>
-            <article
-              class="ui:bg-card ui:shadow-card flex w-full flex-col rounded-xl border px-3 py-4 sm:px-5 sm:py-5 md:px-8 md:py-7"
-            >
-              {#if !hasLessonVideos}
-                <LessonMaterialActions showSummarize {lessonId} alignWithNote />
-              {/if}
+            {#if !isMaterialsEmpty}
+              <article
+                class="ui:bg-card ui:shadow-card flex w-full flex-col rounded-xl border px-3 py-4 sm:px-5 sm:py-5 md:px-8 md:py-7"
+              >
+                {#if !hasLessonVideos}
+                  <LessonMaterialActions showSummarize {lessonId} alignWithNote />
+                {/if}
 
-              {#each viewModeComponents as Component, index (index)}
-                <Component {mode} {lessonId} {courseId} />
-              {/each}
-            </article>
+                {#each viewModeComponents as Component, index (index)}
+                  <Component {mode} {lessonId} {courseId} />
+                {/each}
+              </article>
+            {/if}
+
+            {#if isPracticeLesson}
+              <LessonPracticeCard {courseId} {lessonId} isLearner={false} />
+            {/if}
 
             {#if showLessonComments}
               <section class="ui:bg-card ui:shadow-card rounded-xl border px-3 py-4 sm:px-5 sm:py-5 md:px-8">

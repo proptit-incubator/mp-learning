@@ -150,6 +150,14 @@ export const updateExerciseParam = z
       .describe('Due date in ISO 8601 format (e.g. 2026-05-01T23:59:00Z). Omit to keep unchanged.'),
     isUnlocked: z.boolean().optional().describe('Whether the exercise is unlocked for students.'),
     allowMultipleAttempts: z.boolean().optional().describe('Whether students can re-take the exercise.'),
+    shuffleQuestions: z
+      .boolean()
+      .optional()
+      .describe('Whether each student sees questions in a shuffled order (within each section).'),
+    shuffleOptions: z
+      .boolean()
+      .optional()
+      .describe('Whether each student sees single and multiple choice answer options in a shuffled order.'),
     completionPolicy: z
       .enum(['submitted', 'passed'])
       .optional()
@@ -176,6 +184,8 @@ export const updateExerciseParam = z
       data.dueBy !== undefined ||
       data.isUnlocked !== undefined ||
       data.allowMultipleAttempts !== undefined ||
+      data.shuffleQuestions !== undefined ||
+      data.shuffleOptions !== undefined ||
       data.completionPolicy !== undefined ||
       data.passThreshold !== undefined,
     {

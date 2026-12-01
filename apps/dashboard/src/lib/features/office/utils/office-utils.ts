@@ -41,7 +41,8 @@ export const OFFICE_HOTSPOTS = [
     hintKey: 'office.hotspots.trophy_shelf_hint'
   },
   { key: 'buddy', href: null, labelKey: 'office.hotspots.buddy', hintKey: 'office.hotspots.buddy_hint' },
-  { key: 'drawer', href: null, labelKey: 'office.hotspots.drawer', hintKey: 'office.hotspots.drawer_hint' }
+  { key: 'drawer', href: null, labelKey: 'office.hotspots.drawer', hintKey: 'office.hotspots.drawer_hint' },
+  { key: 'activity', href: null, labelKey: 'office.hotspots.activity', hintKey: 'office.hotspots.activity_hint' }
 ] as const;
 
 export const OFFICE_EMOTE_GLYPHS: Record<OfficeLiveEmote, string> = {
@@ -70,6 +71,11 @@ export function missionHref(mission: Pick<OfficeMission, 'targetType' | 'targetI
 
 export type OfficeHotspot = (typeof OFFICE_HOTSPOTS)[number];
 export type OfficeHotspotId = OfficeHotspot['key'];
+export type OfficeClassicHotspot = Exclude<OfficeHotspot, { key: 'activity' }>;
+
+export const OFFICE_CLASSIC_HOTSPOTS = OFFICE_HOTSPOTS.filter(
+  (hotspot): hotspot is OfficeClassicHotspot => hotspot.key !== 'activity'
+);
 
 export const OFFICE_RARITY_STYLES: Record<string, { labelKey: string; chipClass: string; tileClass: string }> = {
   COMMON: {

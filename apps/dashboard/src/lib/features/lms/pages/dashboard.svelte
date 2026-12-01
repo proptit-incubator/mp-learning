@@ -22,6 +22,7 @@
   import { LearningWorkspaceApi } from '../api/learning-workspace.svelte';
   import CourseCover from '$features/course/components/course-cover.svelte';
   import UpcomingSessionsCard from '$features/lms/components/upcoming-sessions-card.svelte';
+  import LearningActivitySection from '$features/learning-stats/components/learning-activity-section.svelte';
   import LibraryCourseCard from '../components/library-course-card.svelte';
   import SectionCard from '$features/ui/section-card.svelte';
   import {
@@ -102,6 +103,8 @@
 </script>
 
 <div class="learning-workspace flex flex-col gap-6 pb-10" aria-busy={learningApi.isWorkspaceLoading}>
+  <LearningActivitySection />
+
   {#if learningApi.loadFailed}
     <div
       role="alert"

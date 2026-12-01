@@ -162,6 +162,60 @@ export type UpdateLessonWatchProgressSuccess = Extract<
 >;
 export type LessonWatchProgressUpdate = UpdateLessonWatchProgressSuccess['data'];
 
+export type GetLessonPracticeRequest =
+  (typeof classroomio.course)[':courseId']['lesson'][':lessonId']['practice']['$get'];
+export type LessonPracticeStatus = Extract<InferResponseType<GetLessonPracticeRequest>, { success: true }>['data'];
+
+export type SyncLessonPracticeRequest =
+  (typeof classroomio.course)[':courseId']['lesson'][':lessonId']['practice']['sync']['$post'];
+export type LessonPracticeSync = Extract<InferResponseType<SyncLessonPracticeRequest>, { success: true }>['data'];
+
+export type ListLessonVideoQuestionsRequest =
+  (typeof classroomio.course)[':courseId']['lesson'][':lessonId']['video-questions']['$get'];
+export type ListLessonVideoQuestionsSuccess = Extract<
+  InferResponseType<ListLessonVideoQuestionsRequest>,
+  { success: true }
+>;
+export type LearnerVideoQuestion = ListLessonVideoQuestionsSuccess['data'][number];
+
+export type ManageLessonVideoQuestionsRequest =
+  (typeof classroomio.course)[':courseId']['lesson'][':lessonId']['video-questions']['manage']['$get'];
+export type ManageLessonVideoQuestionsSuccess = Extract<
+  InferResponseType<ManageLessonVideoQuestionsRequest>,
+  { success: true }
+>;
+export type ManagedVideoQuestion = ManageLessonVideoQuestionsSuccess['data'][number];
+
+export type ReplaceLessonVideoQuestionsRequest =
+  (typeof classroomio.course)[':courseId']['lesson'][':lessonId']['video-questions'][':assetId']['$put'];
+
+export type AnswerLessonVideoQuestionRequest =
+  (typeof classroomio.course)[':courseId']['lesson'][':lessonId']['video-questions'][':questionId']['answer']['$post'];
+export type AnswerLessonVideoQuestionSuccess = Extract<
+  InferResponseType<AnswerLessonVideoQuestionRequest>,
+  { success: true }
+>;
+export type VideoQuestionAnswerResult = AnswerLessonVideoQuestionSuccess['data'];
+
+export type VideoQuestionOptionDraft = { id: string; label: string; isCorrect: boolean };
+
+export type VideoQuestionDraft = {
+  key: string;
+  id?: string;
+  atSeconds: number;
+  prompt: string;
+  options: VideoQuestionOptionDraft[];
+  explanation: string;
+};
+
+export type VideoQuestionDraftError =
+  | 'time_invalid'
+  | 'time_past_end'
+  | 'prompt_required'
+  | 'options_count'
+  | 'option_label_required'
+  | 'correct_required';
+
 // Get lesson history types
 export type GetLessonHistoryRequest =
   (typeof classroomio.course)[':courseId']['lesson'][':lessonId']['history']['$get'];

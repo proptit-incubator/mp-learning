@@ -400,6 +400,13 @@
       "when": 1796004000000,
       "tag": "0059_mp_office_journey",
       "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "7",
+      "when": 1796096517108,
+      "tag": "0060_learning_controls_and_onboarding_paths",
+      "breakpoints": true
     }
   ]
 }

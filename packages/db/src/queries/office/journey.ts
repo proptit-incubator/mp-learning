@@ -50,27 +50,6 @@ export async function completeOfficeDailyMission(
   return row ?? null;
 }
 
-/** The business days, from `sinceDay` on, on which the person earned EXP for real learning. */
-export async function listOfficeLearningDays(
-  organizationId: string,
-  profileId: string,
-  sinceDay: string,
-  dbClient: DbOrTxClient = db
-): Promise<string[]> {
-  const rows = await dbClient
-    .selectDistinct({ businessDay: schema.officeXpEvent.businessDay })
-    .from(schema.officeXpEvent)
-    .where(
-      and(
-        eq(schema.officeXpEvent.organizationId, organizationId),
-        eq(schema.officeXpEvent.profileId, profileId),
-        gte(schema.officeXpEvent.businessDay, sinceDay)
-      )
-    );
-
-  return rows.map((row) => row.businessDay);
-}
-
 /** The person's latest graded practice call since `since`, with what the grader said to improve first. */
 export async function getLatestOfficeCoachCall(
   organizationId: string,

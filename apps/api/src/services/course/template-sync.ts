@@ -57,7 +57,8 @@ import {
 
 import { invalidateOrgStats } from '@cio/core/utils/redis/org-stats-cache';
 import { AppError, ErrorCodes } from '@api/utils/errors';
-import { syncLessonAssetUsages, remapContentAssets } from '@api/services/course/clone';
+import { practiceSettingsForCopy, syncLessonAssetUsages, remapContentAssets } from '@api/services/course/clone';
+import { replaceLessonVideoQuestionsFromSource } from '@api/services/lesson/video-question';
 
 type SyncGraph = {
   sections: TCourseSection[];
@@ -576,7 +577,7 @@ export async function pullCourseTemplateUpdates(
               sessionDurationMinutes: remapped.sessionDurationMinutes,
               recordingUrl: crossOrg ? null : remapped.recordingUrl,
               isUnlocked: remapped.isUnlocked,
-              completionPolicy: remapped.completionPolicy,
+              ...practiceSettingsForCopy(remapped, crossOrg),
               videoWatchThreshold: remapped.videoWatchThreshold,
               commentsEnabled: remapped.commentsEnabled,
               videos: remapped.videos,
@@ -592,6 +593,7 @@ export async function pullCourseTemplateUpdates(
             userId,
             tx
           );
+          await replaceLessonVideoQuestionsFromSource(lesson, { id: existing.id, videos: remapped.videos }, tx);
           await writeLessonLanguages(
             lesson.id,
             existing.id,
@@ -632,7 +634,7 @@ export async function pullCourseTemplateUpdates(
               recordingUrl: crossOrg ? null : remapped.recordingUrl,
               order,
               isUnlocked: remapped.isUnlocked,
-              completionPolicy: remapped.completionPolicy,
+              ...practiceSettingsForCopy(remapped, crossOrg),
               videoWatchThreshold: remapped.videoWatchThreshold,
               commentsEnabled: remapped.commentsEnabled,
               videos: remapped.videos,
@@ -650,6 +652,7 @@ export async function pullCourseTemplateUpdates(
 
         courseGraph.lessons.push(created);
         await syncLessonAssetUsages([created], courseOrgId, userId, tx);
+        await replaceLessonVideoQuestionsFromSource(lesson, created, tx);
         await writeLessonLanguages(
           lesson.id,
           created.id,
@@ -679,6 +682,8 @@ export async function pullCourseTemplateUpdates(
               sectionDisplayMode: remapped.sectionDisplayMode,
               isUnlocked: remapped.isUnlocked,
               allowMultipleAttempts: remapped.allowMultipleAttempts,
+              shuffleQuestions: remapped.shuffleQuestions,
+              shuffleOptions: remapped.shuffleOptions,
               maxAttempts: remapped.maxAttempts,
               answerVisibility: remapped.answerVisibility,
               completionPolicy: remapped.completionPolicy,
@@ -727,6 +732,8 @@ export async function pullCourseTemplateUpdates(
               order,
               isUnlocked: remapped.isUnlocked,
               allowMultipleAttempts: remapped.allowMultipleAttempts,
+              shuffleQuestions: remapped.shuffleQuestions,
+              shuffleOptions: remapped.shuffleOptions,
               maxAttempts: remapped.maxAttempts,
               answerVisibility: remapped.answerVisibility,
               completionPolicy: remapped.completionPolicy,

@@ -770,7 +770,8 @@
     "reports": "Reports",
     "system": "System",
     "practice": "AI call practice",
-    "skills": "Skills"
+    "skills": "Skills",
+    "onboarding_paths": "Onboarding paths"
   },
   "pricing": {
     "modal": {
@@ -1163,7 +1164,9 @@
           "none_description": "This lesson does not block course progression.",
           "watch_threshold": "Watch threshold (%)",
           "watch_threshold_from_course": "Set by the course: {threshold}%.",
-          "open_course_video_rules": "Change in course settings"
+          "open_course_video_rules": "Change in course settings",
+          "practice_pass_label": "Pass a practice call",
+          "practice_pass_description": "The lesson completes automatically when the learner scores at least the pass score on a practice call for the chosen scenario."
         },
         "settings": {
           "comments": {
@@ -1183,7 +1186,15 @@
             "watch_videos_empty": "Video watch only tracks uploaded videos. YouTube and external embeds can't be tracked, so this lesson can't complete automatically and students can't mark it complete. Upload the video in the Video tab, or set the completion rule to Manual.",
             "watch_videos_no_uploads_title": "No uploaded videos in this lesson",
             "watch_videos_required": "Select at least one video when using video watch.",
-            "students_only_note": "These rules apply to students only. You can preview and navigate freely while teaching."
+            "students_only_note": "These rules apply to students only. You can preview and navigate freely while teaching.",
+            "practice": {
+              "scenario_label": "Practice scenario",
+              "scenario_placeholder": "Choose a scenario",
+              "scenario_unpublished": "This scenario is no longer published. Choose another one so learners can practice.",
+              "pass_score_label": "Pass score (0–100)",
+              "pass_score_helper": "AI scores every practice call out of 100. If a reviewer scores the call, that score replaces the AI score. The lesson completes once the learner's best score reaches this value.",
+              "no_scenarios": "No published practice scenarios yet. Create one in AI call practice to use this rule."
+            }
           }
         },
         "watch_progress": {
@@ -2144,7 +2155,11 @@
             "settings_answer_visibility_after_completion": "After completion",
             "settings_answer_visibility_after_submit": "Right after submitting",
             "settings_answer_visibility_never": "Never",
-            "settings_answer_visibility_helper": "Until then, learners see their score but not which answers were correct."
+            "settings_answer_visibility_helper": "Until then, learners see their score but not which answers were correct.",
+            "settings_shuffle_questions": "Shuffle question order",
+            "settings_shuffle_questions_helper": "Each student sees the questions in a different order within each section. The order changes on every new attempt.",
+            "settings_shuffle_options": "Shuffle answer order",
+            "settings_shuffle_options_helper": "Answer choices of single and multiple choice questions appear in a different order for each student."
           }
         },
         "comments": {
@@ -2179,6 +2194,66 @@
         "no_section": "No section",
         "poll": {
           "back": "Back"
+        },
+        "video_questions": {
+          "menu_item": "In-video questions",
+          "count_badge": "{count} questions",
+          "dialog_title": "In-video questions",
+          "dialog_description": "The video pauses at each question. Learners must answer correctly to keep watching.",
+          "preview_hint": "Play or scrub the video to pick a time, then add a question or use the current time.",
+          "empty": "No questions yet. Add one at the current time of the video.",
+          "question_heading": "Question {number}",
+          "delete_question": "Delete question",
+          "time_label": "Time (m:ss)",
+          "use_current_time": "Use current time",
+          "jump_to_time": "Go to this time",
+          "prompt_label": "Question",
+          "prompt_placeholder": "Enter the question",
+          "options_label": "Answers",
+          "options_hint": "Tick every correct answer. With more than one correct answer, learners must pick all of them.",
+          "option_placeholder": "Answer {number}",
+          "correct_label": "Correct answer",
+          "remove_option": "Remove answer",
+          "add_option": "Add answer",
+          "explanation_label": "Explanation (optional)",
+          "explanation_placeholder": "Shown after the learner answers correctly",
+          "add_question": "Add question",
+          "max_reached": "A video can have at most {max} questions.",
+          "cancel": "Cancel",
+          "save": "Save questions",
+          "saved": "Questions saved",
+          "save_error": "Couldn't save the questions. Save the lesson first if you just added this video, then try again.",
+          "answer_error": "Couldn't submit your answer. Please try again.",
+          "errors": {
+            "fix_before_save": "Fix the highlighted questions before saving.",
+            "time_invalid": "Enter a time as m:ss, for example 1:30.",
+            "time_past_end": "This time is past the end of the video.",
+            "prompt_required": "Enter the question.",
+            "option_label_required": "Every answer needs text.",
+            "options_count": "A question needs 2 to 6 answers.",
+            "correct_required": "Tick at least one correct answer."
+          },
+          "overlay": {
+            "eyebrow": "Answer to keep watching",
+            "pick_one": "Choose one answer.",
+            "pick_all": "Choose all correct answers.",
+            "submit": "Answer",
+            "wrong": "Not quite. Try again or rewatch the previous part.",
+            "correct": "Correct.",
+            "rewatch": "Rewatch previous part",
+            "continue": "Keep watching"
+          }
+        },
+        "practice": {
+          "heading": "Practice call",
+          "intro": "Complete a practice call with an AI customer and reach the required score to finish this lesson.",
+          "customer": "Customer: {name}",
+          "required_score": "Required score",
+          "best_score": "Your best score",
+          "attempts": "Attempts",
+          "start": "Start practice call",
+          "unavailable": "The practice scenario for this lesson is no longer available. Contact the course team.",
+          "load_failed": "Could not load the practice call. Please reload the page."
         }
       },
       "attendance": {
@@ -3095,7 +3170,9 @@
     "group_learning": "Learning",
     "practice": "Call practice",
     "skills": "Skills",
-    "office": "MP Office"
+    "office": "MP Office",
+    "onboarding_paths": "Onboarding paths",
+    "leaderboard": "Hall of fame"
   },
   "my_learning": {
     "progress": "In progress",
@@ -4583,7 +4660,8 @@
       "reconnect": "Reconnect",
       "end_and_grade": "Hang up and grade",
       "scenario_missing": "This scenario does not exist or is hidden.",
-      "back_to_catalog": "Back to scenarios"
+      "back_to_catalog": "Back to scenarios",
+      "back_to_lesson": "Back to lesson"
     },
     "failure": {
       "connection_lost": "The call connection dropped. Reconnect to continue.",
@@ -5487,7 +5565,9 @@
       "buddy": "MP Buddy",
       "buddy_hint": "Today's missions and your streak",
       "drawer": "Drawer",
-      "drawer_hint": "Inventory and desk decoration"
+      "drawer_hint": "Inventory and desk decoration",
+      "activity": "Learning activity",
+      "activity_hint": "Your streak and activity map"
     },
     "zones": {
       "desk": "Desk",
@@ -5696,7 +5776,8 @@
         "lounge": "Lounge and pantry",
         "meetingRoom": "Meeting room",
         "brandWall": "Brand wall",
-        "gameCorner": "Game corner"
+        "gameCorner": "Game corner",
+        "honorCorner": "Hall of fame corner"
       }
     },
     "dock": {
@@ -5707,10 +5788,6 @@
       "go_to": "Go to {area}"
     },
     "guide": {
-      "title": "Welcome to your office",
-      "subtitle": "Walk around and use things as you would in a real office.",
-      "close": "Close the guide",
-      "start": "Start exploring",
       "walk": "Walk",
       "look": "Capture the mouse, then move it to look; Esc releases",
       "click_floor": "Aim the centre at the floor and click to walk there",
@@ -5814,6 +5891,425 @@
         "review": "Review the call",
         "retry": "Try again"
       }
+    },
+    "leaderboard": {
+      "title": "Learning hall of fame",
+      "description": "Colleagues who learned the most, ranked by EXP. Finish lessons, practice calls and daily missions to earn EXP.",
+      "open": "Hall of fame",
+      "periods_label": "Ranking period",
+      "periods": {
+        "week": "This week",
+        "month": "This month",
+        "all": "All time"
+      },
+      "board_title": "Hall of fame",
+      "board_label": "Hall of fame",
+      "board_hint": "Top learners this week",
+      "board_xp": "{xp} EXP",
+      "board_loading": "Loading the ranking…",
+      "board_failed": "The ranking could not be loaded",
+      "board_empty": "No EXP earned this week yet. Be the first!",
+      "weekly_title": "This week's hall of fame",
+      "view_all": "View all",
+      "view_full": "Open the full hall of fame",
+      "empty_title": "No EXP yet",
+      "empty_description": "Nobody has earned EXP in this period. Finish a lesson to open the ranking.",
+      "failed_title": "The ranking could not be loaded",
+      "failed_description": "Check your connection and try again.",
+      "views_label": "Ranking",
+      "views": {
+        "people": "People",
+        "departments": "Departments"
+      },
+      "corner_title": "Hall of fame",
+      "podium_empty": "Nobody yet",
+      "departments_board_title": "Top departments",
+      "departments_board_label": "Top departments",
+      "departments_board_hint": "Department ranking this week",
+      "departments_board_empty": "No department has earned EXP this week yet",
+      "board_top_member": "Top: {name} · {count} people",
+      "board_members": "{count} people",
+      "departments_empty_title": "No department EXP yet",
+      "departments_empty_description": "No department has earned EXP in this period yet."
+    },
+    "activity": {
+      "title": "Learning activity",
+      "description": "Your learning streak, the days you have learned and your activity over the past year.",
+      "streak_label": "days in a row",
+      "active_days": "{days} days learned",
+      "loading": "Loading your activity…",
+      "failed": "Your activity could not be loaded",
+      "open_lms": "Open learning home"
+    },
+    "tour": {
+      "counter": "{current}/{total}",
+      "next": "Next",
+      "back": "Back",
+      "skip": "Skip",
+      "finish": "Start exploring",
+      "shortcut": "Shortcut",
+      "steps": {
+        "welcome": {
+          "title": "Welcome to MP Office",
+          "body": "This is your 3D office. Take a quick tour to learn what each part is for."
+        },
+        "profile": {
+          "title": "Level and EXP",
+          "body": "Learn, practise calls and finish missions to earn EXP. Enough EXP takes you to the next level and unlocks more decorations."
+        },
+        "coin": {
+          "title": "Coin",
+          "body": "You earn Coin by learning and finishing missions. Spend it in the Shop."
+        },
+        "streak": {
+          "title": "Learning streak",
+          "body": "The days in a row you have learned. Learn every day to keep the flame alive."
+        },
+        "my_desk": {
+          "title": "My desk",
+          "body": "Go back to your own desk from anywhere."
+        },
+        "today": {
+          "title": "Today",
+          "body": "Today's suggested learning missions and the reward for finishing them."
+        },
+        "leaderboard": {
+          "title": "Hall of fame",
+          "body": "Go to the hall of fame corner and see the people and department rankings."
+        },
+        "travel": {
+          "title": "Quick travel",
+          "body": "Jump to an area or use an item at your desk without walking."
+        },
+        "shop": {
+          "title": "Shop",
+          "body": "Spend Coin on decorations for your desk."
+        },
+        "decorate": {
+          "title": "Decorate",
+          "body": "Arrange items on your desk, wall and floor."
+        },
+        "people": {
+          "title": "Colleagues",
+          "body": "See who is in the office and visit their desks."
+        },
+        "viewpoint": {
+          "title": "Viewpoint",
+          "body": "Switch between first-person and third-person view."
+        },
+        "minimap": {
+          "title": "Map",
+          "body": "Shows where you are. Click an area on the map to go there."
+        },
+        "chat": {
+          "title": "Chat",
+          "body": "Message and send reactions to colleagues who are online."
+        },
+        "help": {
+          "title": "Guide",
+          "body": "Open this tour again at any time."
+        },
+        "settings": {
+          "title": "View options",
+          "body": "Adjust graphics quality, mouse look and focus mode."
+        },
+        "classic": {
+          "title": "LMS 2D",
+          "body": "Switch to the familiar 2D view. It shares the same data with the 3D office."
+        },
+        "monitor": {
+          "title": "Monitor",
+          "body": "Click it to continue your courses."
+        },
+        "headset": {
+          "title": "Headset",
+          "body": "Opens call practice with AI customers."
+        },
+        "pinboard": {
+          "title": "Pinboard",
+          "body": "See today's to-do list on your learning home."
+        },
+        "bookshelf": {
+          "title": "Bookshelf",
+          "body": "Opens the training library to find new courses."
+        },
+        "trophy_shelf": {
+          "title": "Trophy shelf",
+          "body": "See the certificates you have earned."
+        },
+        "buddy": {
+          "title": "MP Buddy",
+          "body": "Your assistant for today's missions and your learning streak."
+        },
+        "drawer": {
+          "title": "Drawer",
+          "body": "Your storage: take out items you bought to decorate your desk."
+        },
+        "activity": {
+          "title": "Learning activity",
+          "body": "Your streak, days learned and the last 20 weeks of activity. Click it for details."
+        },
+        "honor": {
+          "title": "Hall of fame corner",
+          "body": "This week's top three stand on the podium, next to the people and department boards. Learn regularly to see your name here!"
+        }
+      }
+    }
+  },
+  "onboarding_paths": {
+    "status": {
+      "DRAFT": "Draft",
+      "ACTIVE": "Active",
+      "ARCHIVED": "Archived"
+    },
+    "stage_kinds": {
+      "CULTURE": "MPT culture onboarding",
+      "INDUSTRY": "General industry knowledge",
+      "PROJECT": "Project-specific knowledge"
+    },
+    "stage_status": {
+      "DONE": "Completed",
+      "IN_PROGRESS": "In progress",
+      "NOT_STARTED": "Not started"
+    },
+    "actions": {
+      "cancel": "Cancel",
+      "delete": "Delete",
+      "save": "Save"
+    },
+    "tabs": {
+      "structure": "Structure",
+      "people": "Employees"
+    },
+    "admin": {
+      "title": "Onboarding paths",
+      "subtitle": "Everything a new hire must finish before starting work, grouped into stages.",
+      "create": "New path",
+      "empty_title": "No onboarding paths yet",
+      "empty_description": "Create a path, add courses and skills to each stage, then assign it to new hires.",
+      "no_job_role": "No job role",
+      "for_role": "Prepares for: {role}",
+      "stages": "Stages",
+      "courses": "Courses",
+      "skills": "Skills",
+      "members": "Employees",
+      "stage_count": "{count} stages",
+      "course_count": "{count} courses",
+      "skill_count": "{count} skills",
+      "member_count": "{count} employees",
+      "target_days": "Target: {days} days",
+      "back": "All onboarding paths",
+      "not_found_title": "Onboarding path not found",
+      "not_found_description": "It may have been deleted, or you do not have access to it."
+    },
+    "create": {
+      "title": "New onboarding path",
+      "description": "The path starts with three stages: culture, industry knowledge and project knowledge. You can change them afterwards.",
+      "submit": "Create path"
+    },
+    "form": {
+      "title": "Path name",
+      "title_placeholder": "e.g. Onboarding for telesales staff",
+      "description": "Description",
+      "description_placeholder": "Who this path is for and what they will be able to do",
+      "job_role": "Job role",
+      "job_role_hint": "The role this path prepares new hires for.",
+      "no_job_role": "No job role",
+      "target_days": "Target days",
+      "target_days_hint": "How many days a new hire should take to finish.",
+      "status": "Status",
+      "status_hint": "Employees only see active paths. Activating enrolls assigned employees in the path's courses."
+    },
+    "structure": {
+      "details": "Details",
+      "stages": "Stages",
+      "stages_hint": "Stages are a recommended order; employees can study items in any stage.",
+      "stage_kind": "Stage type",
+      "stage_title": "Stage name",
+      "stage_description": "What this stage covers (optional)",
+      "stage_empty": "No courses or skills in this stage yet.",
+      "add_stage": "Add stage",
+      "remove_stage": "Delete stage",
+      "move_up": "Move up",
+      "move_down": "Move down",
+      "add_course": "Add course",
+      "add_skill": "Add skill",
+      "search_courses": "Search courses",
+      "search_skills": "Search skills",
+      "no_courses": "No matching courses.",
+      "no_skills": "No matching skills.",
+      "unpublished": "Unpublished",
+      "unavailable": "No longer available",
+      "required": "Required",
+      "remove_item": "Remove from path",
+      "target_level": "Target level",
+      "target_short": "Target: {level}",
+      "item_limit": "A path holds at most {max} courses and skills."
+    },
+    "members": {
+      "assign": "Assign employees",
+      "dialog_title": "Employees on {path}",
+      "dialog_description": "Assigned employees are given every course on the path. Removing someone keeps their course progress.",
+      "due_date": "Due date",
+      "due_date_hint": "Applies to employees you add now. Leave empty for no due date.",
+      "due_on": "due {date}",
+      "current": "On this path ({count})",
+      "none": "Nobody is on this path yet.",
+      "add_title": "Add employees",
+      "search": "Search by name or employee code",
+      "no_results": "No employees to add.",
+      "add": "Add",
+      "add_all": "Add all {count}",
+      "remove": "Remove {name} from the path",
+      "summary_total": "{count} employees",
+      "summary_ready": "{count} ready to start work",
+      "summary_overdue": "{count} overdue",
+      "inactive_hint": "This path is not active yet. Employees are given its courses once you activate it.",
+      "empty_title": "No employees on this path",
+      "empty_description": "Assign new hires so they can follow the path.",
+      "table": {
+        "name": "Employee",
+        "department": "Department",
+        "due_date": "Due date",
+        "progress": "Progress",
+        "status": "Status"
+      }
+    },
+    "progress": {
+      "done_of": "{done}/{total} required items",
+      "ready": "Ready to start work",
+      "not_ready": "Not ready",
+      "overdue": "Overdue"
+    },
+    "learner": {
+      "title": "Onboarding paths",
+      "subtitle": "What you need to finish before you start work.",
+      "empty_title": "You have no onboarding path",
+      "empty_description": "When HR or L&D assigns you a path, it shows up here.",
+      "due": "Due {date}",
+      "for_role": "Prepares you for {role}",
+      "stages_done": "{done}/{total} stages completed",
+      "current_stage": "Current stage: {stage}",
+      "back": "My onboarding paths",
+      "not_found_title": "Onboarding path not found",
+      "not_found_description": "It may have ended or no longer be assigned to you.",
+      "next_title": "Up next",
+      "next_badge": "Up next",
+      "next_course_cta": "Continue course",
+      "next_skill_cta": "Practice skill",
+      "optional": "Optional",
+      "not_enrolled": "Not assigned to you yet",
+      "no_items_title": "This path has no content yet",
+      "no_items_description": "Courses and skills will appear here once L&D adds them."
+    },
+    "team": {
+      "title": "My team's progress",
+      "subtitle": "How your reports are doing on each active path.",
+      "view": "View progress",
+      "dialog_description": "Only employees in your reporting line are shown."
+    },
+    "toasts": {
+      "created": "Onboarding path created",
+      "saved": "Onboarding path saved",
+      "deleted": "Onboarding path deleted",
+      "members_saved": "Employees updated"
+    },
+    "errors": {
+      "load_failed": "Could not load onboarding paths. Please try again.",
+      "save_failed": "Could not save the onboarding path. Please try again.",
+      "title_required": "Enter a path name.",
+      "too_many_items": "A path holds at most 60 courses and skills.",
+      "duplicate_item": "A course or skill can appear only once in a path.",
+      "duplicate_id": "The path structure is invalid. Reload the page and try again."
+    }
+  },
+  "learning_stats": {
+    "activity": {
+      "title": "Learning activity",
+      "description": "Every lesson, exercise, video and practice call counts toward your day.",
+      "load_error": "Could not load your learning activity. Please try again.",
+      "retry": "Try again"
+    },
+    "streak": {
+      "label": "Learning streak",
+      "days_in_a_row": "days in a row",
+      "longest": "Longest: {count} days",
+      "keep_today": "Learn something today to keep your streak.",
+      "start_today": "Finish a lesson today to start a streak.",
+      "done_today": "You learned today. Keep it up tomorrow.",
+      "weekend_note": "Weekends off never break your streak."
+    },
+    "stats": {
+      "active_days": "Days learned",
+      "active_days_hint": "Days with any learning activity",
+      "days_joined": "Days with us",
+      "joined_on": "Since {date}",
+      "days_unit": "days"
+    },
+    "heatmap": {
+      "title": "Activity map",
+      "summary": "{count} learning activities on {days} days in the last 12 months",
+      "cell": "{date}: {count} learning activities",
+      "less": "Less",
+      "more": "More",
+      "empty": "No learning activity yet. Start a lesson to light up your first day.",
+      "month_short": "M{month}",
+      "weekday_mon": "Mon",
+      "weekday_wed": "Wed",
+      "weekday_fri": "Fri"
+    },
+    "leaderboard": {
+      "title": "Hall of fame",
+      "subtitle": "Learners with the best learning achievements in your company",
+      "card_title": "Hall of fame",
+      "card_description": "Top learners this week",
+      "view_all": "View hall of fame",
+      "periods": {
+        "week": "This week",
+        "month": "This month",
+        "all": "All time"
+      },
+      "xp": "{count} EXP",
+      "xp_label": "EXP",
+      "your_rank": "Your rank",
+      "you": "You",
+      "rank": "Rank {rank}",
+      "streak_days": "{count}-day streak",
+      "lessons": "{count} lessons",
+      "practice": "{count} practice calls",
+      "missions": "{count} daily missions",
+      "empty_title": "No EXP yet",
+      "empty_description": "Complete a lesson or a practice call to earn EXP and appear on the hall of fame.",
+      "not_ranked": "You have no EXP in this period yet.",
+      "load_error": "Could not load the hall of fame. Please try again.",
+      "how_title": "How to earn EXP",
+      "how_description": "The hall of fame ranks by EXP earned in the period, the same EXP as MP Office. Every EXP award also pays Coin worth {coinPercent}% of it. Ties go to whoever got there first.",
+      "rules": {
+        "lesson": "Complete a lesson (once per lesson)",
+        "practice": "Finish a graded practice call (up to {cap} a day)",
+        "practice_passed": "Pass a practice call on its first grading",
+        "practice_hard": "Pass a Hard practice scenario (extra)",
+        "mission": "Complete a daily mission",
+        "daily_plan": "Complete the whole daily plan"
+      },
+      "rule_xp": "+{count} EXP"
+    },
+    "departments": {
+      "title": "Department ranking",
+      "view_label": "Ranking view",
+      "view_people": "People",
+      "view_departments": "Departments",
+      "filter_label": "Filter by department",
+      "all": "All departments",
+      "yours": "Your department",
+      "your_department": "Your department",
+      "ranked_members": "{ranked}/{total} people with EXP",
+      "top_member": "Top: {name} · {xp} EXP",
+      "no_department": "You are not in a department yet.",
+      "not_ranked_in_department": "You have no rank in this department for this period.",
+      "empty_title": "No departments yet",
+      "empty_description": "Departments with active employees appear here once HR assigns them.",
+      "load_error": "Could not load the department ranking. Please try again."
     }
   }
 }

@@ -1,3 +1,5 @@
+const AUTH_ENTRY_ROUTE = /^\/(login|signup|onboarding)(\/|$)/;
+
 export default (path: string): boolean => {
-  return ['login', 'signup', 'onboarding'].some((r) => path.includes(r)) || path === '/';
+  return AUTH_ENTRY_ROUTE.test(path) || path === '/';
 };

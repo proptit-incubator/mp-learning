@@ -730,6 +730,8 @@ export function buildAgentTools(
             dueBy: args.dueBy,
             isUnlocked: args.isUnlocked,
             allowMultipleAttempts: args.allowMultipleAttempts,
+            shuffleQuestions: args.shuffleQuestions,
+            shuffleOptions: args.shuffleOptions,
             completionPolicy: args.completionPolicy,
             passThreshold: args.passThreshold
           });

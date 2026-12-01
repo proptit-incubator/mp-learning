@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { Snippet } from 'svelte';
   import ArchiveIcon from '@lucide/svelte/icons/archive';
   import AwardIcon from '@lucide/svelte/icons/award';
   import BotIcon from '@lucide/svelte/icons/bot';
@@ -17,11 +18,11 @@
   import { t } from '$lib/utils/functions/translations';
 
   import {
-    OFFICE_HOTSPOTS,
+    OFFICE_CLASSIC_HOTSPOTS,
     hotspotHasIndicator,
     itemNameKey,
     toPlaceable,
-    type OfficeHotspot
+    type OfficeClassicHotspot
   } from '../utils/office-utils';
   import type { OfficeIndicators, OfficeInventoryItem } from '../utils/types';
   import ItemThumb from './item-thumb.svelte';
@@ -34,10 +35,13 @@
     isEditing: boolean;
     selectedId: string | null;
     onSelect: (inventoryId: string | null) => void;
-    onHotspot: (hotspot: OfficeHotspot) => void;
+    onHotspot: (hotspot: OfficeClassicHotspot) => void;
+    /** Shown under the list of areas, where the column has room to spare. */
+    areasFooter?: Snippet;
   }
 
-  let { template, placements, inventory, indicators, isEditing, selectedId, onSelect, onHotspot }: Props = $props();
+  let { template, placements, inventory, indicators, isEditing, selectedId, onSelect, onHotspot, areasFooter }: Props =
+    $props();
 
   const HOTSPOT_ICONS = {
     monitor: MonitorPlayIcon,
@@ -71,7 +75,7 @@
       {$t('office.classic.areas_title')}
     </h2>
     <ul class="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
-      {#each OFFICE_HOTSPOTS as hotspot (hotspot.key)}
+      {#each OFFICE_CLASSIC_HOTSPOTS as hotspot (hotspot.key)}
         {@const Icon = HOTSPOT_ICONS[hotspot.key]}
         {@const hasIndicator = hotspotHasIndicator(hotspot.key, indicators)}
         <li>
@@ -103,6 +107,9 @@
         </li>
       {/each}
     </ul>
+    {#if areasFooter}
+      <div class="mt-4">{@render areasFooter()}</div>
+    {/if}
   </section>
 
   <section aria-labelledby="office-classic-desk">

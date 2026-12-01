@@ -323,7 +323,8 @@ export type EmployeeEnrollmentRow = CourseEnrollmentRow & {
   progressPercent: number;
 };
 
-export async function listEmployeeEnrollments(employeeId: string, client: DbOrTxClient = db) {
+/** Lesson and exercise progress, 0–100, of the learner behind enrollment `ce` in course `co`. */
+function enrollmentProgressPercentSql() {
   const profile = employeeProfileIdSql(sql`ce.employee_id`);
   const totalItems = sql`((select count(*) from lesson where course_id = ce.course_id)
     + (select count(*) from exercise ex left join lesson l on ex.lesson_id = l.id where ex.course_id = ce.course_id or l.course_id = ce.course_id))`;
@@ -333,10 +334,15 @@ export async function listEmployeeEnrollments(employeeId: string, client: DbOrTx
       left join lesson l on l.id = ex.lesson_id join groupmember gm on gm.id = cs.submitted_by
       where (ex.course_id = ce.course_id or l.course_id = ce.course_id) and gm.profile_id = ${profile} and gm.group_id = co.group_id
         and ${submissionMeetsCompletionPolicySql('ex', 'cs')}))`;
+  return sql<number>`case when ${totalItems} > 0 then least(100, round(${completedItems} * 100.0 / ${totalItems}))::int else 0 end`;
+}
+
+export async function listEmployeeEnrollments(employeeId: string, client: DbOrTxClient = db) {
+  const profile = employeeProfileIdSql(sql`ce.employee_id`);
   const rows = await client.execute<EmployeeEnrollmentRow>(sql`select ${enrollmentRowSelect},
       co.title "courseTitle", coalesce(co.is_published, false) "isPublished", co.recertification_months "recertificationMonths",
       latest.completed_at "completedAt", latest.score,
-      case when ${totalItems} > 0 then least(100, round(${completedItems} * 100.0 / ${totalItems}))::int else 0 end "progressPercent"
+      ${enrollmentProgressPercentSql()} "progressPercent"
     ${enrollmentRowFrom}
     join course co on co.id = ce.course_id
     left join lateral (select ccr.completed_at, ccr.score from course_completion_record ccr
@@ -347,6 +353,29 @@ export async function listEmployeeEnrollments(employeeId: string, client: DbOrTx
     ...normalizeEnrollmentRow(row),
     completedAt: row.completedAt ? new Date(row.completedAt).toISOString() : null
   }));
+}
+
+export type EnrollmentProgressRow = {
+  employeeId: string;
+  courseId: string;
+  state: EnrollmentState;
+  progressPercent: number;
+};
+
+/**
+ * State and progress percent of every live enrollment pairing the given employees and courses, one row per pair,
+ * preferring the assigned enrollment over a self-enrollment. Pairs without an enrollment are absent.
+ */
+export async function listEnrollmentProgress(employeeIds: string[], courseIds: string[], client: DbOrTxClient = db) {
+  if (!employeeIds.length || !courseIds.length) return [];
+
+  return client.execute<EnrollmentProgressRow>(sql`select distinct on (ce.employee_id, ce.course_id)
+      ce.employee_id "employeeId", ce.course_id "courseId", ${enrollmentStateSql('ce')} state,
+      ${enrollmentProgressPercentSql()} "progressPercent"
+    from course_enrollment ce
+    join course co on co.id = ce.course_id
+    where ce.status <> 'REVOKED' and ${inArray(sql`ce.employee_id`, employeeIds)} and ${inArray(sql`ce.course_id`, courseIds)}
+    order by ce.employee_id, ce.course_id, case ce.kind when 'ASSIGNED' then 0 else 1 end, ce.created_at desc`);
 }
 
 export type LearnerEnrollmentSummary = {

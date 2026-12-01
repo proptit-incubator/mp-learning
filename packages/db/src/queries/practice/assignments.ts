@@ -108,6 +108,25 @@ export async function listPracticeScenarioProgress(orgId: string, profileId: str
     .groupBy(schema.practiceCall.scenarioId);
 }
 
+/** One person's ended calls on one scenario: how many, and the best reviewed-or-AI score among them. */
+export async function getPracticeScenarioProgressForProfile(scenarioId: string, profileId: string) {
+  const [row] = await db
+    .select({
+      attempts: sql<number>`count(*)::int`,
+      bestScore: sql<number | null>`max(coalesce(${schema.practiceCall.reviewScore}, ${schema.practiceCall.score}))`
+    })
+    .from(schema.practiceCall)
+    .where(
+      and(
+        eq(schema.practiceCall.scenarioId, scenarioId),
+        eq(schema.practiceCall.profileId, profileId),
+        eq(schema.practiceCall.status, 'ENDED')
+      )
+    );
+
+  return { attempts: row?.attempts ?? 0, bestScore: row?.bestScore ?? null };
+}
+
 /** Ended calls of the given people since `since` that nobody has reviewed yet, newest first. */
 export async function listUnreviewedPracticeCalls(orgId: string, profileIds: string[], since: string, limit: number) {
   if (!profileIds.length) return [];

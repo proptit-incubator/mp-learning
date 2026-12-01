@@ -3,6 +3,7 @@
   import PaintbrushIcon from '@lucide/svelte/icons/paintbrush';
   import StoreIcon from '@lucide/svelte/icons/store';
   import TargetIcon from '@lucide/svelte/icons/target';
+  import TrophyIcon from '@lucide/svelte/icons/trophy';
   import { Button } from '@cio/ui/base/button';
   import { Skeleton } from '@cio/ui/base/skeleton';
   import { Empty } from '@cio/ui/custom/empty';
@@ -17,17 +18,23 @@
   import OfficeClassic from '../components/office-classic.svelte';
   import OfficeEditorPanel from '../components/office-editor-panel.svelte';
   import OfficeHud from '../components/office-hud.svelte';
+  import OfficeLeaderboardPanel from '../components/office-leaderboard.svelte';
+  import OfficeLeaderboardCard from '../components/office-leaderboard-card.svelte';
   import OfficeLevelUp from '../components/office-level-up.svelte';
   import OfficeShop from '../components/office-shop.svelte';
   import OfficeToday from '../components/office-today.svelte';
+  import { OfficeLeaderboard, type OfficeLeaderboardView } from '../store/leaderboard.svelte';
   import { OfficeSession } from '../store/session.svelte';
   import { templateOf, type OfficeHotspot } from '../utils/office-utils';
   import { OFFICE_3D_PATH } from '../utils/view-mode';
 
   const session = new OfficeSession();
+  const leaderboard = new OfficeLeaderboard();
   const editor = session.editor;
 
   let isTodayOpen = $state(false);
+  let isLeaderboardOpen = $state(false);
+  let leaderboardView = $state<OfficeLeaderboardView>('people');
 
   const overview = $derived(session.overview);
   const today = $derived(officeApi.today);
@@ -36,6 +43,10 @@
 
   $effect(() => {
     session.load($currentOrg.id);
+  });
+
+  $effect(() => {
+    leaderboard.loadWeekly($currentOrg.id);
   });
 
   $effect(() => {
@@ -83,12 +94,7 @@
 {:else}
   <div class="space-y-4 py-4" data-testid="office-page" data-mode="classic">
     <div class="flex flex-wrap items-start justify-between gap-3">
-      <OfficeHud
-        profile={overview.profile}
-        fullname={$profile.fullname ?? ''}
-        streakDays={today?.streak.current ?? null}
-        onStreak={() => (isTodayOpen = true)}
-      />
+      <OfficeHud profile={overview.profile} fullname={$profile.fullname ?? ''} />
       <div class="flex flex-wrap items-center justify-end gap-2">
         <Button size="sm" variant="outline" testId="office-open-today" onclick={() => (isTodayOpen = true)}>
           <TargetIcon class="size-4" />
@@ -97,6 +103,10 @@
         <Button size="sm" variant="outline" testId="office-open-shop" onclick={() => (session.isShopOpen = true)}>
           <StoreIcon class="size-4" />
           {$t('office.actions.shop')}
+        </Button>
+        <Button size="sm" variant="outline" testId="office-open-leaderboard" onclick={() => (isLeaderboardOpen = true)}>
+          <TrophyIcon class="size-4" />
+          {$t('office.leaderboard.open')}
         </Button>
         {#if !editor.isActive}
           <Button size="sm" variant="outline" testId="office-open-editor" onclick={() => session.openEditor()}>
@@ -132,7 +142,11 @@
         selectedId={editor.selectedId}
         onSelect={(inventoryId) => (editor.selectedId = inventoryId)}
         onHotspot={handleHotspot}
-      />
+      >
+        {#snippet areasFooter()}
+          <OfficeLeaderboardCard {leaderboard} onOpen={() => (isLeaderboardOpen = true)} />
+        {/snippet}
+      </OfficeClassic>
       {#if editor.isActive}
         <div class="xl:sticky xl:top-4 xl:max-h-[calc(100dvh-6rem)] xl:self-start">
           <OfficeEditorPanel
@@ -150,7 +164,21 @@
     </div>
   </div>
 
-  <OfficeToday open={isTodayOpen} {today} onOpenChange={(open) => (isTodayOpen = open)} onStart={() => {}} />
+  <OfficeToday
+    open={isTodayOpen}
+    {today}
+    onOpenChange={(open) => (isTodayOpen = open)}
+    onStart={() => {}}
+    showStreak={false}
+  />
+  <OfficeLeaderboardPanel
+    open={isLeaderboardOpen}
+    {leaderboard}
+    view={leaderboardView}
+    onOpenChange={(open) => (isLeaderboardOpen = open)}
+    onViewChange={(view) => (leaderboardView = view)}
+    showStreak={false}
+  />
   <OfficeShop
     open={session.isShopOpen}
     coinBalance={overview.profile.coinBalance}

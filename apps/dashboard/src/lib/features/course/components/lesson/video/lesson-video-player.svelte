@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type Plyr from 'plyr';
   import { onDestroy, onMount } from 'svelte';
   import { MediaPlayer } from '@cio/ui/custom/media-player';
   import { presignApi } from '$features/course/api/presign.svelte';
@@ -6,10 +7,10 @@
   import { jobsApi, JobPoller, type MediaJobEnvelope } from '$features/jobs';
   import { t } from '$lib/utils/functions/translations';
   import { sidePanel } from '$features/side-panel';
-  import { classroomio, isAuthError } from '$lib/utils/services/api';
+  import { classroomio } from '$lib/utils/services/api';
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
-  import { lessonApi } from '$features/course/api';
+  import { lessonApi, lessonVideoQuestionApi } from '$features/course/api';
   import { snackbar } from '$features/ui/snackbar/store';
   import type { AssetTranscriptPayload } from '$features/media/utils/types';
   import { isCourseLearnerView } from '$lib/utils/store/app';
@@ -17,48 +18,9 @@
   import { lessonVideoBus } from './lesson-video-bus.svelte';
   import { TRANSCRIPT_PANEL_ID } from './transcript-panel-definition';
   import TranscriptSidePanel from './transcript-side-panel.svelte';
-
-  /**
-   * HLS playback flag — set by the upload flow when the asset was encoded
-   * via Mediabunny and stored as a manifest. `video.metadata` is untyped
-   * `Record<string, unknown>` at the call site, so the cast keeps the
-   * boolean lookup honest.
-   */
-  function isHlsVideo(v: LessonVideo): boolean {
-    return Boolean((v.metadata as { hls?: boolean } | undefined)?.hls);
-  }
-
-  /**
-   * Build a fully-qualified URL for an HLS manifest or segment from the
-   * relative `/hls/{assetId}/{rest}` form stored in `lesson.videos[].link`.
-   * Uses the typed Hono client so the URL goes through the same base every
-   * other API call uses (PUBLIC_SERVER_URL locally, `${origin}/proxy/...`
-   * in Cloud production — the tenant-router Worker intercepts the latter
-   * and streams directly from R2).
-   */
-  function resolveHlsUrl(rawUrl: string): string {
-    if (/^https?:\/\//i.test(rawUrl)) return rawUrl;
-    const match = rawUrl.match(/^\/?hls\/([^/]+)\/(.+)$/);
-    if (!match) return rawUrl;
-
-    const [, assetId, rest] = match;
-    const built = classroomio.hls[':assetId']['*'].$url({ param: { assetId } });
-    return built.toString().replace(/\/\*$/, '') + '/' + rest;
-  }
-
-  async function mintHlsCookie(assetId: string): Promise<{ authExpired?: boolean } | void> {
-    try {
-      await classroomio.organization.assets[':assetId'].hls.cookie.$post({
-        param: { assetId }
-      });
-    } catch (error) {
-      // A 401 here means the viewer's session expired — the player should
-      // prompt a re-login rather than retry. Other failures (e.g. 503 when
-      // HLS_SIGNING_SECRET is unset locally) fall through so playback can
-      // still attempt the session-auth streaming route.
-      if (isAuthError(error)) return { authExpired: true };
-    }
-  }
+  import VideoQuestionOverlay from './video-question-overlay.svelte';
+  import { isHlsLessonVideo, mintHlsCookie, resolveHlsUrl } from './lesson-video-playback';
+  import { findDueVideoQuestion, getPreviousCheckpointSeconds } from './video-question-utils';
 
   /**
    * Fetch the transcript VTT through the typed RPC client and turn it
@@ -126,8 +88,8 @@
   const PLAYBACK_URL_REFRESH_MS = 50 * 60 * 1000;
 
   let isMounted = true;
-  const isHls = $derived(isHlsVideo(video));
-  let playbackUrl = $state(isHlsVideo(video) ? resolveHlsUrl(video.link) : video.link);
+  const isHls = $derived(isHlsLessonVideo(video));
+  let playbackUrl = $state(isHlsLessonVideo(video) ? resolveHlsUrl(video.link) : video.link);
   let playbackUrlIssuedAt = $state(Date.now());
   let playbackRefreshTimer: ReturnType<typeof setTimeout> | null = null;
   let vttRefetchTimer: ReturnType<typeof setTimeout> | null = null;
@@ -167,7 +129,7 @@
   });
 
   $effect(() => {
-    playbackUrl = isHlsVideo(video) ? resolveHlsUrl(video.link) : video.link;
+    playbackUrl = isHlsLessonVideo(video) ? resolveHlsUrl(video.link) : video.link;
     playbackUrlIssuedAt = Date.now();
     schedulePlaybackUrlRefresh();
   });
@@ -366,7 +328,6 @@
       mode: 'locked_until_complete' as const,
       watchThresholdPercent: lesson.videoWatchThreshold ?? 95,
       initialFurthestSeconds: assetWatchProgress?.furthestSeconds ?? 0,
-      pauseOnHidden: true,
       onProgress: (payload: { positionSeconds: number; playedDeltaSeconds: number; durationSeconds: number }) => {
         if (!uploadAssetId) return;
 
@@ -397,6 +358,57 @@
     }
   }
 
+  const isQuestionGateEnabled = $derived($isCourseLearnerView && uploadAssetId !== null);
+
+  const assetQuestions = $derived(
+    isQuestionGateEnabled && lessonVideoQuestionApi.learnerLessonId === lessonId
+      ? lessonVideoQuestionApi.learnerQuestions.filter((question) => question.assetId === uploadAssetId)
+      : []
+  );
+
+  let activeQuestionId = $state<string | null>(null);
+  const activeQuestion = $derived(assetQuestions.find((question) => question.id === activeQuestionId) ?? null);
+  let gatePlayer: Plyr | null = null;
+
+  function holdAtDueQuestion(seconds: number) {
+    if (activeQuestionId || !gatePlayer) return;
+
+    const dueQuestion = findDueVideoQuestion(assetQuestions, seconds);
+    if (!dueQuestion) return;
+
+    activeQuestionId = dueQuestion.id;
+    gatePlayer.pause();
+    gatePlayer.currentTime = dueQuestion.atSeconds;
+  }
+
+  function keepPausedWhileAsking() {
+    if (!activeQuestion || !gatePlayer) return;
+
+    gatePlayer.pause();
+    gatePlayer.currentTime = activeQuestion.atSeconds;
+  }
+
+  function resumePlayback(fromSeconds?: number) {
+    activeQuestionId = null;
+    if (!gatePlayer) return;
+
+    if (fromSeconds !== undefined) gatePlayer.currentTime = fromSeconds;
+    // Browsers reject play() when a later pause interrupts it; that is not a playback failure.
+    void Promise.resolve(gatePlayer.play()).catch(() => undefined);
+  }
+
+  function rewatchBeforeActiveQuestion() {
+    if (!activeQuestion) return;
+
+    resumePlayback(getPreviousCheckpointSeconds(assetQuestions, activeQuestion.atSeconds));
+  }
+
+  function answerActiveQuestion(optionIds: string[]) {
+    if (!activeQuestion) return Promise.resolve(null);
+
+    return lessonVideoQuestionApi.answer(courseId, lessonId, activeQuestion.id, optionIds);
+  }
+
   onMount(() => {
     // Register on the transcript bus for both upload and YouTube assets
     if (transcriptAssetId) {
@@ -415,6 +427,10 @@
     }
 
     void restoreWatchProgress();
+
+    if (isQuestionGateEnabled) {
+      void lessonVideoQuestionApi.loadLearner(courseId, lessonId);
+    }
 
     void (async () => {
       await loadTranscript();
@@ -517,7 +533,7 @@
 </script>
 
 <div class="lesson-video-stage w-full" data-lesson-video-stage>
-  <div class="lesson-video-stage__player min-w-0">
+  <div class="lesson-video-stage__player relative min-w-0">
     <MediaPlayer
       source={{
         type: video.type,
@@ -561,6 +577,8 @@
           if (ownsPlaybackBus()) {
             lessonVideoBus.currentTimeSeconds = seconds;
           }
+
+          holdAtDueQuestion(seconds);
         },
         onPlayerReady: (player) => {
           localSeekFn = (seconds) => {
@@ -570,6 +588,9 @@
           if (ownsPlaybackBus()) {
             lessonVideoBus.setSeekFn(localSeekFn);
           }
+
+          gatePlayer = player;
+          player.on('play', keepPausedWhileAsking);
         },
         onFirstPlay: handleFirstPlay,
         onSourceLoaded: handleSourceLoaded,
@@ -587,6 +608,17 @@
         onFullscreenChange: handleFullscreenChange
       }}
     />
+
+    {#if activeQuestion}
+      {#key activeQuestion.id}
+        <VideoQuestionOverlay
+          question={activeQuestion}
+          onSubmit={answerActiveQuestion}
+          onContinue={() => resumePlayback()}
+          onRewatch={rewatchBeforeActiveQuestion}
+        />
+      {/key}
+    {/if}
   </div>
 
   {#if isFullscreen && isFullscreenTranscriptOpen}

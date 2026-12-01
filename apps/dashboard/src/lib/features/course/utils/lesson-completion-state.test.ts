@@ -25,4 +25,22 @@ describe('getLessonCompletionState', () => {
     expect(stateOf(lesson(), 'sequential').canMarkComplete).toBe(false);
     expect(stateOf(lesson({ completionPolicy: 'video_watch' })).canMarkComplete).toBe(false);
   });
+
+  it('never offers marking a practice-call lesson, which completes on a passing score', () => {
+    expect(stateOf(lesson({ completionPolicy: 'practice_pass' }))).toMatchObject({
+      isPracticeLesson: true,
+      canMarkComplete: false
+    });
+  });
+
+  it('reads the policy from the loaded lesson when it is the same lesson', () => {
+    const state = getLessonCompletionState({
+      contentItem: lesson(),
+      isLearnerView: true,
+      lockReason: null,
+      loadedLesson: { id: 'lesson-1', completionPolicy: 'practice_pass' }
+    });
+
+    expect(state).toMatchObject({ isPracticeLesson: true, canMarkComplete: false });
+  });
 });

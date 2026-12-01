@@ -770,7 +770,8 @@
     "reports": "Báo cáo",
     "system": "Hệ thống",
     "practice": "Luyện gọi AI",
-    "skills": "Kỹ năng"
+    "skills": "Kỹ năng",
+    "onboarding_paths": "Lộ trình"
   },
   "pricing": {
     "modal": {
@@ -1163,7 +1164,9 @@
           "none_description": "Bài học này không chặn tiến độ học tiếp của khóa học.",
           "watch_threshold": "Ngưỡng xem (%)",
           "watch_threshold_from_course": "Theo cài đặt khóa học: {threshold}%.",
-          "open_course_video_rules": "Chỉnh trong cài đặt khóa học"
+          "open_course_video_rules": "Chỉnh trong cài đặt khóa học",
+          "practice_pass_label": "Đạt bài luyện gọi",
+          "practice_pass_description": "Bài học tự động hoàn thành khi học viên có cuộc gọi luyện tập đạt điểm ngưỡng với tình huống đã chọn."
         },
         "settings": {
           "comments": {
@@ -1183,7 +1186,15 @@
             "watch_videos_empty": "Quy tắc Xem video chỉ theo dõi được video đã tải lên. Video YouTube và nội dung nhúng bên ngoài không theo dõi được, nên bài học này sẽ không tự hoàn thành và học viên cũng không thể tự đánh dấu hoàn thành. Hãy tải video lên ở tab Video hoặc chuyển quy tắc hoàn thành sang Thủ công.",
             "watch_videos_no_uploads_title": "Bài học này chưa có video tải lên",
             "watch_videos_required": "Hãy chọn ít nhất một video khi dùng quy tắc Xem video.",
-            "students_only_note": "Các quy tắc này chỉ áp dụng cho học viên. Khi giảng dạy, bạn có thể xem trước và di chuyển tự do."
+            "students_only_note": "Các quy tắc này chỉ áp dụng cho học viên. Khi giảng dạy, bạn có thể xem trước và di chuyển tự do.",
+            "practice": {
+              "scenario_label": "Tình huống luyện gọi",
+              "scenario_placeholder": "Chọn tình huống",
+              "scenario_unpublished": "Tình huống này không còn được xuất bản. Hãy chọn tình huống khác để học viên có thể luyện tập.",
+              "pass_score_label": "Điểm đạt (0–100)",
+              "pass_score_helper": "AI chấm mỗi cuộc gọi luyện tập trên thang 100. Nếu người chấm cho điểm lại, điểm đó thay cho điểm AI. Bài học hoàn thành khi điểm cao nhất của học viên đạt mức này.",
+              "no_scenarios": "Chưa có tình huống luyện gọi nào được xuất bản. Hãy tạo tình huống trong mục Luyện gọi AI để dùng quy tắc này."
+            }
           }
         },
         "watch_progress": {
@@ -2144,7 +2155,11 @@
             "settings_answer_visibility_after_completion": "Sau khi hoàn thành",
             "settings_answer_visibility_after_submit": "Ngay sau khi nộp",
             "settings_answer_visibility_never": "Không bao giờ",
-            "settings_answer_visibility_helper": "Trước đó, học viên chỉ thấy điểm, không thấy câu nào đúng hay sai."
+            "settings_answer_visibility_helper": "Trước đó, học viên chỉ thấy điểm, không thấy câu nào đúng hay sai.",
+            "settings_shuffle_questions": "Xáo trộn thứ tự câu hỏi",
+            "settings_shuffle_questions_helper": "Mỗi học viên thấy câu hỏi theo thứ tự khác nhau trong từng phần. Thứ tự thay đổi ở mỗi lượt làm mới.",
+            "settings_shuffle_options": "Xáo trộn thứ tự đáp án",
+            "settings_shuffle_options_helper": "Đáp án của câu hỏi một lựa chọn và nhiều lựa chọn hiển thị theo thứ tự khác nhau cho mỗi học viên."
           }
         },
         "comments": {
@@ -2179,7 +2194,67 @@
           "fetch_failed": "Không tải được lịch sử phiên bản.",
           "restore_failed": "Không khôi phục được phiên bản này."
         },
-        "no_section": "Không thuộc chương nào"
+        "no_section": "Không thuộc chương nào",
+        "video_questions": {
+          "menu_item": "Câu hỏi trong video",
+          "count_badge": "{count} câu hỏi",
+          "dialog_title": "Câu hỏi trong video",
+          "dialog_description": "Video sẽ dừng ở mỗi câu hỏi. Học viên phải trả lời đúng để xem tiếp.",
+          "preview_hint": "Phát hoặc tua video để chọn thời điểm, rồi thêm câu hỏi hoặc lấy thời điểm hiện tại.",
+          "empty": "Chưa có câu hỏi nào. Thêm câu hỏi tại thời điểm hiện tại của video.",
+          "question_heading": "Câu hỏi {number}",
+          "delete_question": "Xóa câu hỏi",
+          "time_label": "Thời điểm (phút:giây)",
+          "use_current_time": "Lấy thời điểm hiện tại",
+          "jump_to_time": "Đến thời điểm này",
+          "prompt_label": "Câu hỏi",
+          "prompt_placeholder": "Nhập câu hỏi",
+          "options_label": "Đáp án",
+          "options_hint": "Đánh dấu mọi đáp án đúng. Nếu có nhiều đáp án đúng, học viên phải chọn đủ tất cả.",
+          "option_placeholder": "Đáp án {number}",
+          "correct_label": "Đáp án đúng",
+          "remove_option": "Xóa đáp án",
+          "add_option": "Thêm đáp án",
+          "explanation_label": "Giải thích (không bắt buộc)",
+          "explanation_placeholder": "Hiện sau khi học viên trả lời đúng",
+          "add_question": "Thêm câu hỏi",
+          "max_reached": "Mỗi video có tối đa {max} câu hỏi.",
+          "cancel": "Hủy",
+          "save": "Lưu câu hỏi",
+          "saved": "Đã lưu câu hỏi",
+          "save_error": "Không lưu được câu hỏi. Nếu vừa thêm video này, hãy lưu bài học trước rồi thử lại.",
+          "answer_error": "Không gửi được câu trả lời. Vui lòng thử lại.",
+          "errors": {
+            "fix_before_save": "Hãy sửa các câu hỏi được đánh dấu trước khi lưu.",
+            "time_invalid": "Nhập thời điểm dạng phút:giây, ví dụ 1:30.",
+            "time_past_end": "Thời điểm này vượt quá độ dài video.",
+            "prompt_required": "Nhập câu hỏi.",
+            "option_label_required": "Mỗi đáp án cần có nội dung.",
+            "options_count": "Mỗi câu hỏi cần từ 2 đến 6 đáp án.",
+            "correct_required": "Đánh dấu ít nhất một đáp án đúng."
+          },
+          "overlay": {
+            "eyebrow": "Trả lời để xem tiếp",
+            "pick_one": "Chọn một đáp án.",
+            "pick_all": "Chọn tất cả đáp án đúng.",
+            "submit": "Trả lời",
+            "wrong": "Chưa đúng. Hãy thử lại hoặc xem lại đoạn trước.",
+            "correct": "Chính xác.",
+            "rewatch": "Xem lại đoạn trước",
+            "continue": "Xem tiếp"
+          }
+        },
+        "practice": {
+          "heading": "Bài luyện gọi",
+          "intro": "Thực hiện cuộc gọi luyện tập với khách hàng AI và đạt điểm yêu cầu để hoàn thành bài học này.",
+          "customer": "Khách hàng: {name}",
+          "required_score": "Điểm yêu cầu",
+          "best_score": "Điểm cao nhất của bạn",
+          "attempts": "Số lần gọi",
+          "start": "Bắt đầu luyện gọi",
+          "unavailable": "Tình huống luyện gọi của bài học này không còn khả dụng. Hãy liên hệ nhóm phụ trách khóa.",
+          "load_failed": "Không tải được bài luyện gọi. Vui lòng tải lại trang."
+        }
       },
       "attendance": {
         "title": "Điểm danh",
@@ -3095,7 +3170,9 @@
     "group_learning": "Học tập",
     "practice": "Luyện gọi AI",
     "skills": "Kỹ năng",
-    "office": "MP Office"
+    "office": "MP Office",
+    "onboarding_paths": "Lộ trình",
+    "leaderboard": "Bảng vàng"
   },
   "my_learning": {
     "progress": "Đang học",
@@ -4583,7 +4660,8 @@
       "reconnect": "Kết nối lại",
       "end_and_grade": "Kết thúc và chấm điểm",
       "scenario_missing": "Không tìm thấy tình huống này hoặc tình huống đã bị ẩn.",
-      "back_to_catalog": "Về danh sách tình huống"
+      "back_to_catalog": "Về danh sách tình huống",
+      "back_to_lesson": "Quay lại bài học"
     },
     "failure": {
       "connection_lost": "Mất kết nối cuộc gọi. Bạn có thể kết nối lại để tiếp tục.",
@@ -5487,7 +5565,9 @@
       "buddy": "MP Buddy",
       "buddy_hint": "Nhiệm vụ hôm nay và chuỗi ngày học",
       "drawer": "Ngăn kéo",
-      "drawer_hint": "Kho đồ và trang trí bàn"
+      "drawer_hint": "Kho đồ và trang trí bàn",
+      "activity": "Hoạt động học tập",
+      "activity_hint": "Chuỗi ngày học và bản đồ hoạt động"
     },
     "zones": {
       "desk": "Mặt bàn",
@@ -5696,7 +5776,8 @@
         "lounge": "Lounge và pantry",
         "meetingRoom": "Phòng họp",
         "brandWall": "Sảnh thương hiệu",
-        "gameCorner": "Góc giải trí"
+        "gameCorner": "Góc giải trí",
+        "honorCorner": "Góc vinh danh"
       }
     },
     "dock": {
@@ -5707,10 +5788,6 @@
       "go_to": "Đi tới {area}"
     },
     "guide": {
-      "title": "Chào mừng đến văn phòng của bạn",
-      "subtitle": "Đi lại và dùng mọi thứ như ở văn phòng thật.",
-      "close": "Đóng hướng dẫn",
-      "start": "Bắt đầu khám phá",
       "walk": "Đi lại",
       "look": "Khóa chuột rồi di chuột để nhìn; Esc để thả",
       "click_floor": "Ngắm tâm xuống sàn rồi bấm để đi tới đó",
@@ -5814,6 +5891,425 @@
         "review": "Xem lại cuộc gọi",
         "retry": "Luyện lại"
       }
+    },
+    "leaderboard": {
+      "title": "Bảng vàng thành tích học tập",
+      "description": "Những đồng nghiệp chăm học nhất, xếp theo EXP. Học bài, luyện gọi và hoàn thành nhiệm vụ ngày để nhận EXP.",
+      "open": "Bảng vàng",
+      "periods_label": "Thời gian xếp hạng",
+      "periods": {
+        "week": "Tuần này",
+        "month": "Tháng này",
+        "all": "Tất cả"
+      },
+      "board_title": "Bảng vàng",
+      "board_label": "Bảng vàng",
+      "board_hint": "Học tập nổi bật tuần này",
+      "board_xp": "{xp} EXP",
+      "board_loading": "Đang tải bảng xếp hạng…",
+      "board_failed": "Chưa tải được bảng xếp hạng",
+      "board_empty": "Tuần này chưa ai nhận EXP. Hãy là người đầu tiên!",
+      "weekly_title": "Bảng vàng tuần này",
+      "view_all": "Xem tất cả",
+      "view_full": "Mở bảng vàng đầy đủ",
+      "empty_title": "Chưa có EXP",
+      "empty_description": "Chưa ai nhận EXP trong khoảng thời gian này. Hoàn thành một bài học để mở bảng xếp hạng.",
+      "failed_title": "Chưa tải được bảng xếp hạng",
+      "failed_description": "Kiểm tra kết nối rồi thử lại.",
+      "views_label": "Xếp hạng",
+      "views": {
+        "people": "Cá nhân",
+        "departments": "Phòng ban"
+      },
+      "corner_title": "Góc vinh danh",
+      "podium_empty": "Chưa có ai",
+      "departments_board_title": "Phòng ban dẫn đầu",
+      "departments_board_label": "Phòng ban dẫn đầu",
+      "departments_board_hint": "Xếp hạng phòng ban tuần này",
+      "departments_board_empty": "Tuần này chưa phòng ban nào nhận EXP",
+      "board_top_member": "Dẫn đầu: {name} · {count} người",
+      "board_members": "{count} người",
+      "departments_empty_title": "Chưa có EXP phòng ban",
+      "departments_empty_description": "Chưa phòng ban nào nhận EXP trong khoảng thời gian này."
+    },
+    "activity": {
+      "title": "Hoạt động học tập",
+      "description": "Chuỗi ngày học, số ngày đã học và hoạt động học tập trong năm qua của bạn.",
+      "streak_label": "ngày liên tiếp",
+      "active_days": "{days} ngày đã học",
+      "loading": "Đang tải hoạt động…",
+      "failed": "Chưa tải được hoạt động học tập",
+      "open_lms": "Mở trang học tập"
+    },
+    "tour": {
+      "counter": "{current}/{total}",
+      "next": "Tiếp",
+      "back": "Quay lại",
+      "skip": "Bỏ qua",
+      "finish": "Bắt đầu khám phá",
+      "shortcut": "Phím tắt",
+      "steps": {
+        "welcome": {
+          "title": "Chào mừng đến MP Office",
+          "body": "Đây là văn phòng 3D của bạn. Đi một vòng ngắn để biết mỗi phần dùng để làm gì."
+        },
+        "profile": {
+          "title": "Cấp độ và EXP",
+          "body": "Học bài, luyện gọi và làm nhiệm vụ để nhận EXP. Đủ EXP bạn lên cấp và mở thêm đồ trang trí."
+        },
+        "coin": {
+          "title": "Coin",
+          "body": "Coin nhận được khi học và hoàn thành nhiệm vụ. Dùng Coin để mua đồ trong Cửa hàng."
+        },
+        "streak": {
+          "title": "Chuỗi ngày học",
+          "body": "Số ngày liên tiếp bạn có học. Học mỗi ngày để ngọn lửa không tắt."
+        },
+        "my_desk": {
+          "title": "Bàn của tôi",
+          "body": "Quay về bàn làm việc của bạn từ bất cứ đâu."
+        },
+        "today": {
+          "title": "Hôm nay",
+          "body": "Nhiệm vụ học tập gợi ý cho hôm nay và phần thưởng khi hoàn thành."
+        },
+        "leaderboard": {
+          "title": "Bảng vàng",
+          "body": "Đi tới Góc vinh danh và xem bảng xếp hạng cá nhân, phòng ban."
+        },
+        "travel": {
+          "title": "Đi nhanh",
+          "body": "Đến ngay một khu vực hoặc dùng vật dụng ở bàn mà không cần đi bộ."
+        },
+        "shop": {
+          "title": "Cửa hàng",
+          "body": "Dùng Coin mua đồ trang trí cho bàn làm việc."
+        },
+        "decorate": {
+          "title": "Trang trí",
+          "body": "Sắp xếp đồ trên mặt bàn, tường và sàn quanh bàn của bạn."
+        },
+        "people": {
+          "title": "Đồng nghiệp",
+          "body": "Xem ai đang ở văn phòng và ghé thăm bàn của họ."
+        },
+        "viewpoint": {
+          "title": "Góc nhìn",
+          "body": "Đổi giữa góc nhìn thứ nhất và góc nhìn thứ ba."
+        },
+        "minimap": {
+          "title": "Bản đồ",
+          "body": "Cho biết bạn đang ở đâu. Bấm một khu vực trên bản đồ để đi tới."
+        },
+        "chat": {
+          "title": "Trò chuyện",
+          "body": "Nhắn tin và gửi biểu cảm cho đồng nghiệp đang online."
+        },
+        "help": {
+          "title": "Hướng dẫn",
+          "body": "Mở lại phần giới thiệu này bất cứ lúc nào."
+        },
+        "settings": {
+          "title": "Tùy chọn hiển thị",
+          "body": "Chỉnh chất lượng đồ họa, nhìn bằng chuột và chế độ tập trung."
+        },
+        "classic": {
+          "title": "LMS 2D",
+          "body": "Chuyển sang giao diện 2D quen thuộc. Dữ liệu dùng chung với văn phòng 3D."
+        },
+        "monitor": {
+          "title": "Màn hình",
+          "body": "Bấm vào để học tiếp các khóa học của bạn."
+        },
+        "headset": {
+          "title": "Tai nghe",
+          "body": "Mở phần luyện gọi với khách hàng AI."
+        },
+        "pinboard": {
+          "title": "Bảng ghim",
+          "body": "Xem việc cần làm hôm nay trên trang học tập."
+        },
+        "bookshelf": {
+          "title": "Kệ sách",
+          "body": "Mở Thư viện đào tạo để tìm khóa học mới."
+        },
+        "trophy_shelf": {
+          "title": "Kệ cúp",
+          "body": "Xem các chứng chỉ bạn đã nhận."
+        },
+        "buddy": {
+          "title": "MP Buddy",
+          "body": "Trợ lý nhắc nhiệm vụ hôm nay và chuỗi ngày học của bạn."
+        },
+        "drawer": {
+          "title": "Ngăn kéo",
+          "body": "Kho đồ của bạn: lấy đồ đã mua ra để trang trí bàn."
+        },
+        "activity": {
+          "title": "Hoạt động học tập",
+          "body": "Chuỗi ngày học, số ngày đã học và hoạt động 20 tuần gần nhất. Bấm vào để xem chi tiết."
+        },
+        "honor": {
+          "title": "Góc vinh danh",
+          "body": "Ba người dẫn đầu tuần đứng trên bục, cạnh Bảng vàng cá nhân và bảng phòng ban. Học đều để có tên ở đây!"
+        }
+      }
+    }
+  },
+  "onboarding_paths": {
+    "status": {
+      "DRAFT": "Bản nháp",
+      "ACTIVE": "Đang áp dụng",
+      "ARCHIVED": "Đã lưu trữ"
+    },
+    "stage_kinds": {
+      "CULTURE": "Hội nhập văn hóa MPT",
+      "INDUSTRY": "Kiến thức chung về ngành",
+      "PROJECT": "Kiến thức riêng cho dự án"
+    },
+    "stage_status": {
+      "DONE": "Hoàn thành",
+      "IN_PROGRESS": "Đang học",
+      "NOT_STARTED": "Chưa bắt đầu"
+    },
+    "actions": {
+      "cancel": "Hủy",
+      "delete": "Xóa",
+      "save": "Lưu"
+    },
+    "tabs": {
+      "structure": "Cấu trúc",
+      "people": "Nhân viên"
+    },
+    "admin": {
+      "title": "Lộ trình",
+      "subtitle": "Mọi thứ nhân viên mới cần hoàn thành để sẵn sàng đi làm, chia theo giai đoạn.",
+      "create": "Tạo lộ trình",
+      "empty_title": "Chưa có lộ trình nào",
+      "empty_description": "Tạo lộ trình, thêm khóa học và kỹ năng cho từng giai đoạn rồi giao cho nhân viên mới.",
+      "no_job_role": "Chưa gắn vị trí",
+      "for_role": "Chuẩn bị cho: {role}",
+      "stages": "Giai đoạn",
+      "courses": "Khóa học",
+      "skills": "Kỹ năng",
+      "members": "Nhân viên",
+      "stage_count": "{count} giai đoạn",
+      "course_count": "{count} khóa học",
+      "skill_count": "{count} kỹ năng",
+      "member_count": "{count} nhân viên",
+      "target_days": "Mục tiêu: {days} ngày",
+      "back": "Tất cả lộ trình",
+      "not_found_title": "Không tìm thấy lộ trình",
+      "not_found_description": "Lộ trình có thể đã bị xóa hoặc bạn không có quyền xem."
+    },
+    "create": {
+      "title": "Tạo lộ trình",
+      "description": "Lộ trình mới có sẵn ba giai đoạn: văn hóa, kiến thức ngành và kiến thức dự án. Bạn có thể đổi sau.",
+      "submit": "Tạo lộ trình"
+    },
+    "form": {
+      "title": "Tên lộ trình",
+      "title_placeholder": "Ví dụ: Hội nhập cho nhân viên telesales",
+      "description": "Mô tả",
+      "description_placeholder": "Lộ trình dành cho ai và học xong sẽ làm được gì",
+      "job_role": "Vị trí công việc",
+      "job_role_hint": "Vị trí mà lộ trình chuẩn bị cho nhân viên mới.",
+      "no_job_role": "Không gắn vị trí",
+      "target_days": "Số ngày mục tiêu",
+      "target_days_hint": "Số ngày nhân viên mới nên hoàn thành lộ trình.",
+      "status": "Trạng thái",
+      "status_hint": "Nhân viên chỉ thấy lộ trình đang áp dụng. Khi áp dụng, nhân viên đã được giao lộ trình sẽ được giao các khóa học trong đó."
+    },
+    "structure": {
+      "details": "Thông tin",
+      "stages": "Giai đoạn",
+      "stages_hint": "Giai đoạn là thứ tự gợi ý; nhân viên vẫn học được nội dung ở mọi giai đoạn.",
+      "stage_kind": "Phân loại giai đoạn",
+      "stage_title": "Tên giai đoạn",
+      "stage_description": "Giai đoạn này gồm những gì (không bắt buộc)",
+      "stage_empty": "Giai đoạn này chưa có khóa học hay kỹ năng nào.",
+      "add_stage": "Thêm giai đoạn",
+      "remove_stage": "Xóa giai đoạn",
+      "move_up": "Lên trên",
+      "move_down": "Xuống dưới",
+      "add_course": "Thêm khóa học",
+      "add_skill": "Thêm kỹ năng",
+      "search_courses": "Tìm khóa học",
+      "search_skills": "Tìm kỹ năng",
+      "no_courses": "Không có khóa học phù hợp.",
+      "no_skills": "Không có kỹ năng phù hợp.",
+      "unpublished": "Chưa xuất bản",
+      "unavailable": "Không còn khả dụng",
+      "required": "Bắt buộc",
+      "remove_item": "Bỏ khỏi lộ trình",
+      "target_level": "Mức mục tiêu",
+      "target_short": "Mục tiêu: {level}",
+      "item_limit": "Mỗi lộ trình có tối đa {max} khóa học và kỹ năng."
+    },
+    "members": {
+      "assign": "Giao lộ trình",
+      "dialog_title": "Nhân viên của {path}",
+      "dialog_description": "Nhân viên được giao lộ trình sẽ được giao mọi khóa học trong đó. Bỏ nhân viên khỏi lộ trình không xóa tiến độ học của họ.",
+      "due_date": "Hạn hoàn thành",
+      "due_date_hint": "Áp dụng cho nhân viên bạn thêm lúc này. Để trống nếu không có hạn.",
+      "due_on": "hạn {date}",
+      "current": "Đang theo lộ trình ({count})",
+      "none": "Chưa có nhân viên nào.",
+      "add_title": "Thêm nhân viên",
+      "search": "Tìm theo tên hoặc mã nhân viên",
+      "no_results": "Không có nhân viên để thêm.",
+      "add": "Thêm",
+      "add_all": "Thêm cả {count}",
+      "remove": "Bỏ {name} khỏi lộ trình",
+      "summary_total": "{count} nhân viên",
+      "summary_ready": "{count} sẵn sàng đi làm",
+      "summary_overdue": "{count} quá hạn",
+      "inactive_hint": "Lộ trình chưa được áp dụng. Nhân viên chỉ được giao các khóa học khi bạn chuyển lộ trình sang Đang áp dụng.",
+      "empty_title": "Chưa có nhân viên nào theo lộ trình",
+      "empty_description": "Giao lộ trình cho nhân viên mới để họ bắt đầu học.",
+      "table": {
+        "name": "Nhân viên",
+        "department": "Phòng ban",
+        "due_date": "Hạn hoàn thành",
+        "progress": "Tiến độ",
+        "status": "Trạng thái"
+      }
+    },
+    "progress": {
+      "done_of": "{done}/{total} mục bắt buộc",
+      "ready": "Sẵn sàng đi làm",
+      "not_ready": "Chưa sẵn sàng",
+      "overdue": "Quá hạn"
+    },
+    "learner": {
+      "title": "Lộ trình",
+      "subtitle": "Những gì bạn cần hoàn thành để sẵn sàng đi làm.",
+      "empty_title": "Bạn chưa có lộ trình nào",
+      "empty_description": "Khi HR hoặc L&D giao lộ trình cho bạn, lộ trình sẽ hiện ở đây.",
+      "due": "Hạn {date}",
+      "for_role": "Chuẩn bị cho vị trí {role}",
+      "stages_done": "Hoàn thành {done}/{total} giai đoạn",
+      "current_stage": "Giai đoạn hiện tại: {stage}",
+      "back": "Lộ trình của tôi",
+      "not_found_title": "Không tìm thấy lộ trình",
+      "not_found_description": "Lộ trình có thể đã kết thúc hoặc không còn được giao cho bạn.",
+      "next_title": "Việc tiếp theo",
+      "next_badge": "Tiếp theo",
+      "next_course_cta": "Học tiếp",
+      "next_skill_cta": "Luyện kỹ năng",
+      "optional": "Không bắt buộc",
+      "not_enrolled": "Bạn chưa được giao khóa này",
+      "no_items_title": "Lộ trình chưa có nội dung",
+      "no_items_description": "Khóa học và kỹ năng sẽ hiện ở đây khi L&D thêm vào."
+    },
+    "team": {
+      "title": "Tiến độ của đội",
+      "subtitle": "Nhân viên dưới quyền bạn đang ở đâu trên từng lộ trình đang áp dụng.",
+      "view": "Xem tiến độ",
+      "dialog_description": "Chỉ hiện nhân viên trong cây báo cáo của bạn."
+    },
+    "toasts": {
+      "created": "Đã tạo lộ trình",
+      "saved": "Đã lưu lộ trình",
+      "deleted": "Đã xóa lộ trình",
+      "members_saved": "Đã cập nhật nhân viên"
+    },
+    "errors": {
+      "load_failed": "Không tải được lộ trình. Vui lòng thử lại.",
+      "save_failed": "Không lưu được lộ trình. Vui lòng thử lại.",
+      "title_required": "Nhập tên lộ trình.",
+      "too_many_items": "Mỗi lộ trình có tối đa 60 khóa học và kỹ năng.",
+      "duplicate_item": "Mỗi khóa học hoặc kỹ năng chỉ xuất hiện một lần trong lộ trình.",
+      "duplicate_id": "Cấu trúc lộ trình không hợp lệ. Tải lại trang rồi thử lại."
+    }
+  },
+  "learning_stats": {
+    "activity": {
+      "title": "Hoạt động học tập",
+      "description": "Mỗi bài học, bài tập, video và cuộc gọi luyện tập đều được tính vào ngày học của bạn.",
+      "load_error": "Không tải được hoạt động học tập. Vui lòng thử lại.",
+      "retry": "Thử lại"
+    },
+    "streak": {
+      "label": "Chuỗi ngày học",
+      "days_in_a_row": "ngày liên tiếp",
+      "longest": "Kỷ lục: {count} ngày",
+      "keep_today": "Học hôm nay để giữ chuỗi.",
+      "start_today": "Hoàn thành một bài học hôm nay để bắt đầu chuỗi.",
+      "done_today": "Hôm nay bạn đã học. Ngày mai tiếp tục nhé.",
+      "weekend_note": "Nghỉ cuối tuần không mất chuỗi."
+    },
+    "stats": {
+      "active_days": "Số ngày đã học",
+      "active_days_hint": "Số ngày có hoạt động học tập",
+      "days_joined": "Đã tham gia",
+      "joined_on": "Từ {date}",
+      "days_unit": "ngày"
+    },
+    "heatmap": {
+      "title": "Bản đồ hoạt động",
+      "summary": "{count} hoạt động học tập trong {days} ngày của 12 tháng qua",
+      "cell": "{date}: {count} hoạt động học tập",
+      "less": "Ít",
+      "more": "Nhiều",
+      "empty": "Chưa có hoạt động học tập. Bắt đầu một bài học để thắp sáng ngày đầu tiên.",
+      "month_short": "Th{month}",
+      "weekday_mon": "T2",
+      "weekday_wed": "T4",
+      "weekday_fri": "T6"
+    },
+    "leaderboard": {
+      "title": "Bảng vàng thành tích học tập",
+      "subtitle": "Những nhân viên có thành tích học tập nổi bật trong công ty",
+      "card_title": "Bảng vàng",
+      "card_description": "Dẫn đầu tuần này",
+      "view_all": "Xem bảng vàng",
+      "periods": {
+        "week": "Tuần này",
+        "month": "Tháng này",
+        "all": "Tất cả"
+      },
+      "xp": "{count} EXP",
+      "xp_label": "EXP",
+      "your_rank": "Hạng của bạn",
+      "you": "Bạn",
+      "rank": "Hạng {rank}",
+      "streak_days": "Chuỗi {count} ngày",
+      "lessons": "{count} bài học",
+      "practice": "{count} cuộc gọi luyện tập",
+      "missions": "{count} nhiệm vụ ngày",
+      "empty_title": "Chưa có EXP",
+      "empty_description": "Hoàn thành một bài học hoặc cuộc gọi luyện tập để nhận EXP và có tên trên bảng vàng.",
+      "not_ranked": "Bạn chưa có EXP trong giai đoạn này.",
+      "load_error": "Không tải được bảng vàng. Vui lòng thử lại.",
+      "how_title": "Cách nhận EXP",
+      "how_description": "Bảng vàng xếp theo EXP nhận được trong giai đoạn, cùng EXP với MP Office. Mỗi lần nhận EXP bạn cũng nhận Coin bằng {coinPercent}% số EXP đó. Bằng EXP thì ai đạt mức đó sớm hơn xếp trên.",
+      "rules": {
+        "lesson": "Hoàn thành một bài học (mỗi bài tính một lần)",
+        "practice": "Kết thúc một cuộc gọi luyện tập có điểm chấm (tối đa {cap} cuộc mỗi ngày)",
+        "practice_passed": "Đạt cuộc gọi luyện tập ở lần chấm đầu tiên",
+        "practice_hard": "Đạt cuộc gọi ở tình huống độ khó Khó (cộng thêm)",
+        "mission": "Hoàn thành một nhiệm vụ ngày",
+        "daily_plan": "Hoàn thành cả kế hoạch trong ngày"
+      },
+      "rule_xp": "+{count} EXP"
+    },
+    "departments": {
+      "title": "Xếp hạng phòng ban",
+      "view_label": "Kiểu xếp hạng",
+      "view_people": "Cá nhân",
+      "view_departments": "Phòng ban",
+      "filter_label": "Lọc theo phòng ban",
+      "all": "Tất cả phòng ban",
+      "yours": "Phòng của bạn",
+      "your_department": "Phòng ban của bạn",
+      "ranked_members": "{ranked}/{total} người có EXP",
+      "top_member": "Dẫn đầu: {name} · {xp} EXP",
+      "no_department": "Bạn chưa thuộc phòng ban nào.",
+      "not_ranked_in_department": "Bạn chưa có hạng trong phòng ban này ở giai đoạn này.",
+      "empty_title": "Chưa có phòng ban",
+      "empty_description": "Phòng ban có nhân viên đang làm việc sẽ hiện ở đây khi HR phân phòng ban.",
+      "load_error": "Không tải được xếp hạng phòng ban. Vui lòng thử lại."
     }
   }
 }

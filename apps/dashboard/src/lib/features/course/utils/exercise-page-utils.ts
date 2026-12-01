@@ -105,6 +105,8 @@ export function hydrateExercisePageData(exercise: Exercise, exerciseId: string) 
     sectionDisplayMode: exercise.sectionDisplayMode ?? 'one_question',
     totalSubmissions: 0,
     allowMultipleAttempts: !!exercise.allowMultipleAttempts,
+    shuffleQuestions: !!exercise.shuffleQuestions,
+    shuffleOptions: !!exercise.shuffleOptions,
     maxAttempts: exercise.maxAttempts ?? null,
     answerVisibility: exercise.answerVisibility ?? 'after_completion',
     answersRevealed: exercise.answersRevealed ?? true,

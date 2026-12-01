@@ -32,6 +32,7 @@
   <section
     class="office-hud-card flex min-w-0 items-center gap-3 py-2 pr-4 pl-2"
     aria-label={$t('office.hud.level_label', { level: profile.level })}
+    data-tour="profile"
   >
     <div
       class="office-hud-level flex size-11 flex-none flex-col items-center justify-center rounded-full text-white"
@@ -68,6 +69,7 @@
   <section
     class="office-hud-card flex flex-none items-center gap-2 pr-4 pl-2"
     aria-label={$t('office.hud.coin_label', { amount: profile.coinBalance })}
+    data-tour="coin"
   >
     <span class="flex size-9 items-center justify-center rounded-full bg-amber-400/90 text-amber-950">
       <CoinsIcon class="size-4.5" strokeWidth={2.2} aria-hidden="true" />
@@ -90,6 +92,7 @@
       class="office-hud-card flex flex-none items-center gap-1.5 px-3.5"
       aria-label={$t('office.today.streak.current', { days: streakDays })}
       data-testid="office-hud-streak"
+      data-tour="streak"
       onclick={() => onStreak?.()}
     >
       <FlameIcon class="custom size-4.5 text-orange-400" aria-hidden="true" />

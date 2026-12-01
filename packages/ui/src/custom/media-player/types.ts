@@ -96,7 +96,6 @@ export interface MediaPlayerOptions {
     mode: 'locked_until_complete';
     watchThresholdPercent: number;
     initialFurthestSeconds?: number;
-    pauseOnHidden?: boolean;
     onProgress?: (payload: { positionSeconds: number; playedDeltaSeconds: number; durationSeconds: number }) => void;
     onSeekBlocked?: () => void;
   };

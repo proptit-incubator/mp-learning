@@ -28,12 +28,16 @@
 
   interface Props {
     scenarioId: string;
+    returnTo?: string | null;
   }
 
-  let { scenarioId }: Props = $props();
+  let { scenarioId, returnTo = null }: Props = $props();
 
   const CATALOG_HREF = '/lms/practice';
   const controller = new PracticeCallController();
+
+  const backHref = $derived(returnTo ?? CATALOG_HREF);
+  const backLabelKey = $derived(returnTo ? 'practice.call.back_to_lesson' : 'practice.call.back_to_catalog');
 
   let draftText = $state('');
   let loadedOrgId = '';
@@ -95,9 +99,9 @@
 </script>
 
 <div class="flex w-full flex-col gap-3 pt-2 pb-10">
-  <Button href={CATALOG_HREF} variant="ghost" size="sm" class="self-start">
+  <Button href={backHref} variant="ghost" size="sm" class="self-start">
     <ArrowLeftIcon class="size-4" />
-    {$t('practice.call.back_to_catalog')}
+    {$t(backLabelKey)}
   </Button>
 
   {#if !scenario}
@@ -108,7 +112,7 @@
       </div>
     {:else}
       <Empty title={$t('practice.call.scenario_missing')} icon={PhoneOffIcon} variant="page">
-        <Button href={CATALOG_HREF}>{$t('practice.call.back_to_catalog')}</Button>
+        <Button href={backHref}>{$t(backLabelKey)}</Button>
       </Empty>
     {/if}
   {:else}
@@ -238,7 +242,13 @@
                 <RotateCcwIcon class="size-4" />
                 {$t('practice.call.retry')}
               </Button>
-              <Button variant="outline" href={CATALOG_HREF}>{$t('practice.call.choose_another')}</Button>
+              {#if returnTo}
+                <Button variant="outline" href={returnTo} testId="practice-call-return">
+                  {$t('practice.call.back_to_lesson')}
+                </Button>
+              {:else}
+                <Button variant="outline" href={CATALOG_HREF}>{$t('practice.call.choose_another')}</Button>
+              {/if}
             </div>
           {/if}
         </footer>

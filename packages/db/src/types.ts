@@ -287,6 +287,14 @@ export type TJobRoleSkill = typeof schema.jobRoleSkill.$inferSelect;
 export type TCourseSkill = typeof schema.courseSkill.$inferSelect;
 export type TSkillRating = typeof schema.skillRating.$inferSelect;
 export type TNewSkillRating = typeof schema.skillRating.$inferInsert;
+export type TLessonVideoQuestion = typeof schema.lessonVideoQuestion.$inferSelect;
+export type TNewLessonVideoQuestion = typeof schema.lessonVideoQuestion.$inferInsert;
+export type TLessonVideoQuestionResponse = typeof schema.lessonVideoQuestionResponse.$inferSelect;
+export type TOnboardingPath = typeof schema.onboardingPath.$inferSelect;
+export type TNewOnboardingPath = typeof schema.onboardingPath.$inferInsert;
+export type TOnboardingPathStage = typeof schema.onboardingPathStage.$inferSelect;
+export type TOnboardingPathItem = typeof schema.onboardingPathItem.$inferSelect;
+export type TOnboardingPathMember = typeof schema.onboardingPathMember.$inferSelect;
 
 export type TOfficeEventOutbox = typeof schema.officeEventOutbox.$inferSelect;
 export type TNewOfficeEventOutbox = typeof schema.officeEventOutbox.$inferInsert;

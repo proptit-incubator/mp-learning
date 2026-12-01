@@ -17,15 +17,17 @@
     onOpenChange: (open: boolean) => void;
     /** Called just before the person leaves for a mission, so the page can remember to bring them back. */
     onStart: (mission: OfficeMission | null) => void;
+    showStreak?: boolean;
   }
 
-  let { open, today, onOpenChange, onStart }: Props = $props();
+  let { open, today, onOpenChange, onStart, showStreak = true }: Props = $props();
 
   function onLeave() {
     onStart(null);
   }
 
   const doneCount = $derived(today?.missions.filter((mission) => mission.isDone).length ?? 0);
+  const cue = $derived(!showStreak && today?.cue === 'STREAK_AT_RISK' ? 'START' : today?.cue);
 
   function titleOf(mission: OfficeMission): string {
     return mission.title || $t('office.today.kinds.free_practice_title');
@@ -59,9 +61,9 @@
           <p
             class="ui:bg-muted ui:text-foreground rounded-2xl rounded-tl-sm px-3.5 py-2.5 text-sm"
             data-testid="office-today-cue"
-            data-cue={today.cue}
+            data-cue={cue}
           >
-            {$t(`office.today.cues.${today.cue.toLowerCase()}`, { days: today.streak.current })}
+            {$t(`office.today.cues.${cue?.toLowerCase()}`, { days: today.streak.current })}
           </p>
         </div>
 
@@ -98,30 +100,32 @@
           </section>
         {/if}
 
-        <section
-          class="ui:border-border flex items-center gap-3 rounded-2xl border px-4 py-3"
-          aria-label={$t('office.today.streak.label')}
-        >
-          <span
-            class="flex size-10 flex-none items-center justify-center rounded-full {today.streak.hasLearnedToday
-              ? 'bg-orange-500 text-white'
-              : 'bg-orange-100 text-orange-600 dark:bg-orange-950 dark:text-orange-300'}"
+        {#if showStreak}
+          <section
+            class="ui:border-border flex items-center gap-3 rounded-2xl border px-4 py-3"
+            aria-label={$t('office.today.streak.label')}
           >
-            <FlameIcon class="custom size-5" aria-hidden="true" />
-          </span>
-          <div class="min-w-0 flex-1">
-            <p
-              class="ui:text-foreground text-sm font-semibold"
-              data-testid="office-streak"
-              data-days={today.streak.current}
+            <span
+              class="flex size-10 flex-none items-center justify-center rounded-full {today.streak.hasLearnedToday
+                ? 'bg-orange-500 text-white'
+                : 'bg-orange-100 text-orange-600 dark:bg-orange-950 dark:text-orange-300'}"
             >
-              {$t('office.today.streak.current', { days: today.streak.current })}
-            </p>
-            <p class="ui:text-muted-foreground text-xs">
-              {$t('office.today.streak.detail', { week: today.streak.daysThisWeek, longest: today.streak.longest })}
-            </p>
-          </div>
-        </section>
+              <FlameIcon class="custom size-5" aria-hidden="true" />
+            </span>
+            <div class="min-w-0 flex-1">
+              <p
+                class="ui:text-foreground text-sm font-semibold"
+                data-testid="office-streak"
+                data-days={today.streak.current}
+              >
+                {$t('office.today.streak.current', { days: today.streak.current })}
+              </p>
+              <p class="ui:text-muted-foreground text-xs">
+                {$t('office.today.streak.detail', { week: today.streak.daysThisWeek, longest: today.streak.longest })}
+              </p>
+            </div>
+          </section>
+        {/if}
 
         <section>
           <div class="mb-2 flex items-baseline justify-between">

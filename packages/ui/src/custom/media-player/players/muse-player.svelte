@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { MediaPlayerOptions } from '../types';
+  import { reloadWhenPageHidden } from '../page-activity';
 
   interface Props {
     svid?: string;
@@ -14,6 +15,7 @@
 {#if embedUrl}
   <div class="ui:relative ui:overflow-hidden ui:rounded-md" style="padding-bottom:51.416579%">
     <iframe
+      use:reloadWhenPageHidden
       src={embedUrl}
       class="ui:absolute ui:left-0 ui:top-0 ui:h-full ui:w-full"
       frameborder="0"

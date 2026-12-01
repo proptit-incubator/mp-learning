@@ -71,6 +71,8 @@ export interface QuestionnaireState {
   sectionDisplayMode: ExerciseSectionDisplayMode;
   totalSubmissions: number;
   allowMultipleAttempts?: boolean;
+  shuffleQuestions?: boolean;
+  shuffleOptions?: boolean;
   maxAttempts?: number | null;
   answerVisibility?: ExerciseAnswerVisibility;
   answersRevealed?: boolean;
@@ -109,6 +111,8 @@ export const questionnaire: Writable<QuestionnaireState> = writable({
   sectionDisplayMode: 'one_question',
   totalSubmissions: 0,
   allowMultipleAttempts: false,
+  shuffleQuestions: false,
+  shuffleOptions: false,
   maxAttempts: null,
   answerVisibility: 'after_completion',
   answersRevealed: true,

@@ -44,6 +44,10 @@ function toCompletionPolicy(value: string | null): LessonCompletionPolicy {
   return 'manual';
 }
 
+function isGovernedByVideoRules(row: { completionPolicy: string | null }): boolean {
+  return row.completionPolicy !== 'practice_pass';
+}
+
 function getVideoTitle(video: LessonVideo, index: number): string {
   return video.metadata?.title || video.fileName || `Video ${index + 1}`;
 }
@@ -65,7 +69,7 @@ export async function getCourseVideoRules(courseId: string): Promise<CourseVideo
   const course = await requireCourse(courseId);
   const rows = await getLessonVideoRulesByCourseId(courseId);
 
-  const lessons = rows.map((row) => {
+  const lessons = rows.filter(isGovernedByVideoRules).map((row) => {
     const videos = (row.videos ?? []).map((video, index) => ({
       assetId: video.assetId ?? null,
       type: video.type,
@@ -114,6 +118,8 @@ export async function updateCourseVideoRules(
       throw new AppError('Lesson does not belong to this course', ErrorCodes.VALIDATION_ERROR, 400);
     }
 
+    if (!isGovernedByVideoRules(row)) continue;
+
     if (rule.completionPolicy === 'video_watch' && rule.enforcedAssetIds.length === 0) {
       throw new AppError(
         `Lesson "${row.title}" needs at least one uploaded video to watch`,
@@ -125,7 +131,7 @@ export async function updateCourseVideoRules(
 
   await db.transaction(async (tx) => {
     for (const row of rows) {
-      const rule = rulesByLessonId.get(row.id);
+      const rule = isGovernedByVideoRules(row) ? rulesByLessonId.get(row.id) : undefined;
       const patch: Partial<TLesson> = {};
 
       if (row.videoWatchThreshold !== payload.videoWatchThreshold) {

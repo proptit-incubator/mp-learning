@@ -34,6 +34,8 @@
 
     await exerciseApi.update(courseApi.course.id, exerciseId, {
       allowMultipleAttempts,
+      shuffleQuestions: !!$questionnaire.shuffleQuestions,
+      shuffleOptions: !!$questionnaire.shuffleOptions,
       maxAttempts: allowMultipleAttempts ? ($questionnaire.maxAttempts ?? null) : null,
       answerVisibility: $questionnaire.answerVisibility ?? 'after_completion',
       completionPolicy,
@@ -83,6 +85,42 @@
       />
     </div>
   {/if}
+
+  <div class="flex items-center justify-between gap-4 rounded-lg border border-neutral-200 p-4 dark:border-neutral-700">
+    <div class="space-y-1">
+      <Label for="shuffle-questions" class="text-sm font-medium dark:text-gray-100">
+        {$t('course.navItem.lessons.exercises.all_exercises.settings_shuffle_questions')}
+      </Label>
+      <p class="ui:text-muted-foreground text-sm">
+        {$t('course.navItem.lessons.exercises.all_exercises.settings_shuffle_questions_helper')}
+      </p>
+    </div>
+    <Switch
+      id="shuffle-questions"
+      checked={!!$questionnaire.shuffleQuestions}
+      onCheckedChange={(checked) => {
+        questionnaire.update((q) => ({ ...q, shuffleQuestions: checked }));
+      }}
+    />
+  </div>
+
+  <div class="flex items-center justify-between gap-4 rounded-lg border border-neutral-200 p-4 dark:border-neutral-700">
+    <div class="space-y-1">
+      <Label for="shuffle-options" class="text-sm font-medium dark:text-gray-100">
+        {$t('course.navItem.lessons.exercises.all_exercises.settings_shuffle_options')}
+      </Label>
+      <p class="ui:text-muted-foreground text-sm">
+        {$t('course.navItem.lessons.exercises.all_exercises.settings_shuffle_options_helper')}
+      </p>
+    </div>
+    <Switch
+      id="shuffle-options"
+      checked={!!$questionnaire.shuffleOptions}
+      onCheckedChange={(checked) => {
+        questionnaire.update((q) => ({ ...q, shuffleOptions: checked }));
+      }}
+    />
+  </div>
 
   <div class="rounded-lg border border-neutral-200 p-4 dark:border-neutral-700">
     <Label class="mb-2 block text-sm font-medium dark:text-gray-100">

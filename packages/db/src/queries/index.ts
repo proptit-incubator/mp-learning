@@ -23,3 +23,5 @@ export * from './webhook';
 export * from './practice';
 export * from './skills';
 export * from './office';
+export * from './onboarding-path';
+export * from './learning-stats';

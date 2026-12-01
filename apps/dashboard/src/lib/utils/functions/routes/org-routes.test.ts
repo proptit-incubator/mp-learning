@@ -11,6 +11,8 @@ describe('orgSectionRoute', () => {
     expect(orgSectionRoute('/practice')).toBe('/org/_/practice');
     expect(orgSectionRoute('/practice/calls/abc')).toBe('/org/_/practice/calls/abc');
     expect(orgSectionRoute('/skills')).toBe('/org/_/skills');
+    expect(orgSectionRoute('/onboarding-paths')).toBe('/org/_/onboarding-paths');
+    expect(orgSectionRoute('/onboarding-paths/abc')).toBe('/org/_/onboarding-paths/abc');
   });
 
   it('leaves course pages, learner pages and the API proxy alone', () => {

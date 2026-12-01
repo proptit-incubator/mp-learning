@@ -6,7 +6,9 @@ import HouseIcon from '@lucide/svelte/icons/house';
 import LibraryBigIcon from '@lucide/svelte/icons/library-big';
 import MessagesSquareIcon from '@lucide/svelte/icons/messages-square';
 import PhoneCallIcon from '@lucide/svelte/icons/phone-call';
+import RouteIcon from '@lucide/svelte/icons/route';
 import TargetIcon from '@lucide/svelte/icons/target';
+import TrophyIcon from '@lucide/svelte/icons/trophy';
 import SettingsIcon from '@lucide/svelte/icons/settings';
 
 import type { AccountOrg } from '$features/app/types';
@@ -65,6 +67,19 @@ export const baseNavConfig: NavItemConfig[] = [
     path: '/mylearning',
     icon: BookMarkedIcon,
     matchPattern: '^/lms/mylearning(/.*)?$'
+  },
+  {
+    titleKey: 'lms_navigation.onboarding_paths',
+    path: '/onboarding-paths',
+    icon: RouteIcon,
+    supportsDynamicSegment: true,
+    matchPattern: '^/lms/onboarding-paths(/.*)?$'
+  },
+  {
+    titleKey: 'lms_navigation.leaderboard',
+    path: '/leaderboard',
+    icon: TrophyIcon,
+    matchPattern: '^/lms/leaderboard(/.*)?$'
   },
   {
     titleKey: 'lms_navigation.explore',

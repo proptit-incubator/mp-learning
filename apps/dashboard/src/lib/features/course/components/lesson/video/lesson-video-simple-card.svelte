@@ -2,7 +2,9 @@
   import { Image } from '$features/ui';
   import VideoIcon from '@lucide/svelte/icons/video';
   import { ExternalLinkIcon, HoverableItem } from '@cio/ui/custom/moving-icons';
-  import { courseApi, lessonApi } from '$features/course/api';
+  import { courseApi, lessonApi, lessonVideoQuestionApi } from '$features/course/api';
+  import { Badge } from '@cio/ui/base/badge';
+  import { untrack } from 'svelte';
   import VideoCardDropdown from './video-card-dropdown.svelte';
   import VideoHlsStatusBadge from './video-hls-status-badge.svelte';
   import {
@@ -12,6 +14,7 @@
     formatVideoDuration,
     getVideoCreatedAt,
     formatVideoCreatedAt,
+    isEnforceableLessonVideo,
     type LessonVideo
   } from './video-card-utils';
   import { t } from '$lib/utils/functions/translations';
@@ -65,6 +68,21 @@
   });
 
   const hlsStatus = $derived(video.assetId ? lessonApi.videoHlsStatuses[video.assetId] : undefined);
+
+  const questionLessonId = $derived(isEditMode && isEnforceableLessonVideo(video) ? lessonApi.lesson?.id : undefined);
+
+  $effect(() => {
+    const courseId = courseApi.course?.id;
+    if (!questionLessonId || !courseId) return;
+
+    untrack(() => lessonVideoQuestionApi.loadManaged(courseId, questionLessonId));
+  });
+
+  const questionCount = $derived(
+    questionLessonId && lessonVideoQuestionApi.managedLessonId === questionLessonId
+      ? lessonVideoQuestionApi.managedQuestions.filter((question) => question.assetId === video.assetId).length
+      : 0
+  );
 
   const metaLine = $derived.by(() => {
     if (createdAtFormatted) {
@@ -150,6 +168,11 @@
         <p class="ui:text-muted-foreground line-clamp-1 text-sm leading-snug">{metaLine}</p>
         {#if isEditMode}
           <VideoHlsStatusBadge status={hlsStatus} />
+        {/if}
+        {#if questionCount > 0}
+          <Badge variant="secondary" class="shrink-0">
+            {$t('course.navItem.lessons.video_questions.count_badge', { count: questionCount })}
+          </Badge>
         {/if}
       </div>
     </div>

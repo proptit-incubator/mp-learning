@@ -107,6 +107,7 @@
   const isLessonComplete = $derived(completionState.isLessonComplete);
   const isLessonLocked = $derived(completionState.isLessonLocked);
   const isVideoWatchLesson = $derived(completionState.isVideoWatchLesson);
+  const isPracticeLesson = $derived(completionState.isPracticeLesson);
   const watchedPercent = $derived(getLessonWatchedPercent(lessonApi.lesson?.watchProgress));
 
   const watchedPercentDisplay = $derived(Math.round(watchedPercent));
@@ -116,7 +117,7 @@
   const isVideoWatchComplete = $derived(isVideoWatchLesson && (lessonApi.lesson?.watchProgress?.isComplete ?? false));
   const showVideoWatchCompleteState = $derived(isVideoWatchComplete || (isVideoWatchLesson && isLessonComplete));
   const isMarkCompleteDisabled = $derived(
-    isMarkingComplete || isLessonLocked || isLessonComplete || isVideoWatchLesson
+    isMarkingComplete || isLessonLocked || isLessonComplete || isVideoWatchLesson || isPracticeLesson
   );
   const showWatchProgress = $derived(
     !!lessonId && $isCourseLearnerView && isVideoWatchLesson && !showVideoWatchCompleteState && !isLessonLocked
@@ -169,7 +170,7 @@
           {watchProgressTooltip}
         </Tooltip.Content>
       </Tooltip.Root>
-    {:else if showPrevNext && showMarkComplete && lessonId && !isLessonLocked && !isLessonComplete && !isVideoWatchLesson}
+    {:else if showPrevNext && showMarkComplete && lessonId && !isLessonLocked && !isLessonComplete && !isVideoWatchLesson && !isPracticeLesson}
       <Button
         size="sm"
         variant="secondary"

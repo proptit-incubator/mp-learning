@@ -61,6 +61,17 @@ import {
 import { DESK, ROOM, WALL, reservedSlotCentre, zonePointToCell, zoneRectCentre } from './geometry';
 import { buildOfficeItem } from './items';
 import { PALETTE, at, bake, clearBaked, disposeKit, group, setKitDetail } from './kit';
+import { activityPanel, drawActivityPanel, type OfficeActivityContent } from './activity-panel';
+import {
+  drawHonorCorner,
+  honorBoard,
+  honorBoardLabel,
+  honorCornerModel,
+  placePodiumPeople,
+  podiumLabel,
+  type OfficeHonorBoardKey,
+  type OfficeHonorContent
+} from './honor-corner';
 import { OFFICE_SUN, bayPartition, buildOfficeFloor } from './office-floor';
 import { OFFICE_GAME_TABLES, type OfficeGameTable } from '@cio/utils/functions/office-live';
 import {
@@ -70,6 +81,9 @@ import {
   OFFICE_BAYS,
   OFFICE_BOUNDS,
   OFFICE_GAME_SPOTS,
+  OFFICE_HONOR_CORNER,
+  OFFICE_HONOR_OBSTACLES,
+  OFFICE_LEADERBOARD_REACH,
   OFFICE_SPOTS,
   OFFICE_WING,
   OFFICE_SPOT_KEYS,
@@ -91,11 +105,18 @@ export const OFFICE_HOTSPOT_KEYS = [
   'bookshelf',
   'trophyShelf',
   'buddy',
-  'drawer'
+  'drawer',
+  'activity'
 ] as const;
 export type OfficeHotspotKey = (typeof OFFICE_HOTSPOT_KEYS)[number];
 export type OfficeQuality = 'low' | 'medium' | 'high';
-export type OfficeMarkerId = OfficeHotspotKey | `place:${OfficeSpotKey}` | `seat:${number}` | `game:${OfficeGameTable}`;
+export type OfficeMarkerId =
+  | OfficeHotspotKey
+  | `place:${OfficeSpotKey}`
+  | `seat:${number}`
+  | `game:${OfficeGameTable}`
+  | OfficeHonorBoardKey
+  | `podium:${number}`;
 
 /** Who works in one of the colleagues' bays, with the layout they saved for it. */
 export interface OfficeSeatOccupant {
@@ -106,7 +127,7 @@ export interface OfficeSeatOccupant {
   placements: OfficePlacement[];
   items: Map<string, OfficeSceneItem>;
 }
-export type { OfficeSpotKey, OfficeViewpoint };
+export type { OfficeActivityContent, OfficeHonorBoardKey, OfficeHonorContent, OfficeSpotKey, OfficeViewpoint };
 
 export interface OfficeMarkerView {
   id: OfficeMarkerId;
@@ -138,6 +159,17 @@ export interface OfficePeerView {
   isOnScreen: boolean;
 }
 
+/** An object the guided tour can stand the person in front of and point at. */
+export type OfficeTourObject = OfficeHotspotKey | OfficeHonorBoardKey;
+
+/** A rectangle of the container in CSS pixels. */
+export interface OfficeScreenRect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
 export interface OfficeSceneView {
   markers: OfficeMarkerView[];
   /** Where each visible person's head is on screen; the array and its entries are reused between calls. */
@@ -163,9 +195,9 @@ export interface OfficeSceneCallbacks {
   onLockChange(isLocked: boolean): void;
   /** The browser said it captured the mouse but the pointer still moves freely, so captured looking cannot work. */
   onLockUnsupported(): void;
-  /** The colleague's bay or game table the centre of the view points at while the mouse is captured, if any. */
+  /** The colleague's bay, game table or honour board the centre of the view points at while the mouse is captured. */
   onMarkerAim(id: OfficeMarkerId | null): void;
-  /** The person clicked while aiming at a colleague's bay or a game table. */
+  /** The person used a colleague's bay, a game table or an honour board: aimed and clicked, clicked it, or pressed E. */
   onMarkerUse(id: OfficeMarkerId): void;
   /** Several frames in a row took too long at the current quality, as on a machine without a GPU. */
   onSlowFrames(): void;
@@ -234,6 +266,8 @@ const PEER_SEATED_HEAD = 1.5;
 const SEAT_AIM_X_PX = 110;
 const SEAT_AIM_Y_PX = 80;
 const SEAT_AIM_RANGE = 16;
+const LEADERBOARD_AIM_RANGE = 10;
+const HONOR_VIEW_DISTANCE = 3.4;
 const CLICK_SLOP_PX = 6;
 const IDLE_FRAME_MS = 1000 / 30;
 const QUALITY_PIXEL_RATIO: Record<OfficeQuality, number> = { low: 1, medium: 1.5, high: 2 };
@@ -329,9 +363,14 @@ export class OfficeScene {
     player: { x: 0, z: 0, heading: 0, isSeated: false }
   };
   private readonly scratch = new Vector3();
+  private readonly objectBox = new Box3();
   private readonly resizeObserver: ResizeObserver;
   private readonly options: OfficeSceneOptions;
   private readonly ceiling: Group;
+  private readonly honorTargets: Group[];
+  private readonly podiumPeople = new Group();
+  private podiumLooks = '';
+  private readonly screenCentre = new Vector2();
 
   private environment: Texture | null = null;
   private post: OfficePost | null = null;
@@ -352,6 +391,7 @@ export class OfficeScene {
   private items = new Map<string, OfficeSceneItem>();
   private placements: OfficePlacement[] = [];
   private hoveredHotspot: OfficeHotspotKey | null = null;
+  private isHonorHovered = false;
   private isHoverInReach = false;
   private selectedInventoryId: string | null = null;
   private drag: DragState | null = null;
@@ -393,6 +433,7 @@ export class OfficeScene {
     this.ceiling = floor.ceiling;
     this.player = new OfficePlayer(this.walkCamera, OFFICE_BOUNDS, [
       ...floor.obstacles,
+      ...OFFICE_HONOR_OBSTACLES,
       ...OFFICE_BAYS.flatMap((bay) => [...BAY_OBSTACLES, BAY_PARTITION].map((rect) => bayRect(bay, rect)))
     ]);
     this.player.teleport(OFFICE_SPOTS.myDesk);
@@ -418,7 +459,12 @@ export class OfficeScene {
       ...bake(floor.model, (object) => object === floor.ceiling, FLOOR_STRIP_WIDTH),
       ...bake(floor.ceiling, undefined, FLOOR_STRIP_WIDTH)
     ].filter((mesh) => mesh.userData.cellX !== undefined);
-    this.scene.add(floor.model, this.player.avatar, this.player.seatedAvatar);
+    const honorModel = honorCornerModel();
+    bake(honorModel);
+    this.podiumPeople.userData.honorBoard = 'leaderboard';
+    this.honorTargets = [honorBoard('leaderboard'), honorBoard('departments'), this.podiumPeople];
+    this.honorTargets.slice(0, 2).forEach((board) => bake(board));
+    this.scene.add(floor.model, honorModel, ...this.honorTargets, this.player.avatar, this.player.seatedAvatar);
     this.buildBay();
     this.buildColleagueBays();
     this.buildGrids();
@@ -508,6 +554,24 @@ export class OfficeScene {
       bake(layer);
     });
 
+    this.invalidate();
+  }
+
+  /** Repaints the boards and plaques of the honour corner and stands this week's leaders on its podium. */
+  setHonor(content: OfficeHonorContent): void {
+    drawHonorCorner(content);
+    const looks = content.podium.map((person) => `${person.rank}:${person.lookSeed}`).join(',');
+    if (looks !== this.podiumLooks) {
+      this.podiumLooks = looks;
+      placePodiumPeople(this.podiumPeople, content.podium);
+    }
+
+    this.invalidate();
+  }
+
+  /** Repaints the learning activity panel at the person's own desk. */
+  setActivity(content: OfficeActivityContent): void {
+    drawActivityPanel(content);
     this.invalidate();
   }
 
@@ -757,6 +821,59 @@ export class OfficeScene {
     if (spot === 'myDesk' && this.homeBay) this.player.sit(this.seatPose(this.homeBay));
     else this.player.teleport(OFFICE_SPOTS[spot]);
     this.refreshShadows();
+  }
+
+  /** Stands the person where they see a usable object of their own bay, or a board of the honour corner, in full. */
+  viewObject(target: OfficeTourObject): void {
+    this.pendingUse = null;
+    this.hideFloorTarget();
+    if (target === 'leaderboard' || target === 'departments') {
+      const board = OFFICE_HONOR_CORNER[target];
+      this.player.teleport({ x: board.x, z: OFFICE_HONOR_CORNER.face - HONOR_VIEW_DISTANCE, heading: Math.PI });
+    } else if (this.homeBay) {
+      this.player.teleport(this.approachPose(target));
+    }
+
+    this.refreshShadows();
+  }
+
+  /** Writes where an object appears in the container into `rect`; returns false while it is behind the camera. */
+  screenRectOf(target: OfficeTourObject, rect: OfficeScreenRect): boolean {
+    const model =
+      target === 'leaderboard' || target === 'departments'
+        ? this.honorTargets.find(
+            (candidate) => candidate.userData.honorBoard === target && candidate !== this.podiumPeople
+          )
+        : this.hotspots.get(target);
+    if (!model) return false;
+
+    const { clientWidth, clientHeight } = this.options.container;
+    const box = this.objectBox.setFromObject(model);
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+    for (let corner = 0; corner < 8; corner += 1) {
+      this.scratch.set(
+        corner & 1 ? box.max.x : box.min.x,
+        corner & 2 ? box.max.y : box.min.y,
+        corner & 4 ? box.max.z : box.min.z
+      );
+      if (this.scratch.applyMatrix4(this.walkCamera.matrixWorldInverse).z > -0.05) return false;
+
+      this.scratch.applyMatrix4(this.walkCamera.projectionMatrix);
+      minX = Math.min(minX, this.scratch.x);
+      maxX = Math.max(maxX, this.scratch.x);
+      minY = Math.min(minY, this.scratch.y);
+      maxY = Math.max(maxY, this.scratch.y);
+    }
+
+    rect.x = ((minX + 1) / 2) * clientWidth;
+    rect.y = ((1 - maxY) / 2) * clientHeight;
+    rect.width = ((maxX - minX) / 2) * clientWidth;
+    rect.height = ((maxY - minY) / 2) * clientHeight;
+
+    return true;
   }
 
   /** Lets the view follow the mouse without a button held; dragging still works either way. */
@@ -1036,6 +1153,10 @@ export class OfficeScene {
       this.addHotspot(key, model);
       bake(model, (object) => object.name === 'buddy-body');
     }
+
+    const activity = activityPanel();
+    this.addHotspot('activity', activity);
+    bake(activity);
     this.buddyBody = this.hotspots.get('buddy')?.getObjectByName('buddy-body') ?? null;
   }
 
@@ -1094,6 +1215,12 @@ export class OfficeScene {
     for (const table of OFFICE_GAME_TABLES) {
       const spot = OFFICE_GAME_SPOTS[table];
       this.markerAnchors.set(`game:${table}`, new Vector3(spot.x, 1.25, spot.z));
+    }
+
+    this.markerAnchors.set('leaderboard', new Vector3(...honorBoardLabel('leaderboard')));
+    this.markerAnchors.set('departments', new Vector3(...honorBoardLabel('departments')));
+    for (const tier of OFFICE_HONOR_CORNER.tiers) {
+      this.markerAnchors.set(`podium:${tier.rank}`, new Vector3(...podiumLabel(tier.rank)));
     }
 
     this.view.markers = [...this.markerAnchors.keys()].map((id) => ({
@@ -1197,6 +1324,7 @@ export class OfficeScene {
       aimed = marker.id;
     }
 
+    if (aimed === null && this.isLocked) aimed = this.honorBoardAt(this.screenCentre);
     this.setAimedMarker(aimed);
     this.projectPeers(clientWidth, clientHeight);
     this.view.player.x = position.x;
@@ -1410,6 +1538,28 @@ export class OfficeScene {
     return Math.hypot(centre.x - this.player.position.x, centre.z - this.player.position.z) <= INTERACTION_REACH;
   }
 
+  /** The honour board, or the podium standing for the leaderboard, under a point of the walking view if near enough. */
+  private honorBoardAt(point: Vector2): OfficeHonorBoardKey | null {
+    this.raycaster.setFromCamera(point, this.walkCamera);
+    const [hit] = this.raycaster.intersectObjects(this.honorTargets, true);
+    if (!hit || hit.distance > LEADERBOARD_AIM_RANGE) return null;
+
+    return findTagged<OfficeHonorBoardKey>(hit.object, 'honorBoard');
+  }
+
+  /** The nearest honour board in front of the person and close enough to open with the use key, if any. */
+  private honorBoardInReach(): OfficeHonorBoardKey | null {
+    const inReach = this.view.markers.filter(
+      (marker) =>
+        (marker.id === 'leaderboard' || marker.id === 'departments') &&
+        marker.isOnScreen &&
+        marker.distance <= OFFICE_LEADERBOARD_REACH
+    );
+    const [nearest] = inReach.sort((first, second) => first.distance - second.distance);
+
+    return nearest ? (nearest.id as OfficeHonorBoardKey) : null;
+  }
+
   private aimAtCentre(): void {
     this.pointer.set(0, 0);
     const key = this.hotspotUnderPointer();
@@ -1428,6 +1578,13 @@ export class OfficeScene {
     this.isHoverInReach = isInReach;
     this.options.canvas.style.cursor = key ? 'pointer' : '';
     this.options.callbacks.onHotspotHover(key, isInReach);
+  }
+
+  private setHonorHover(isHovered: boolean): void {
+    if (isHovered === this.isHonorHovered) return;
+
+    this.isHonorHovered = isHovered;
+    this.options.canvas.style.cursor = isHovered || this.hoveredHotspot ? 'pointer' : '';
   }
 
   private zonePoint(zone: OfficeZoneKey): Vector3 | null {
@@ -1480,9 +1637,11 @@ export class OfficeScene {
 
     const key = this.hotspotUnderPointer();
     this.setHover(key, key ? this.isInReach(key) : false);
+    const isOverHonor = !key && this.honorBoardAt(this.pointer) !== null;
+    this.setHonorHover(isOverHonor);
     if (this.isFloorTargetPinned || event.pointerType !== 'mouse') return;
 
-    const point = key ? null : this.floorPointUnderPointer();
+    const point = key || isOverHonor ? null : this.floorPointUnderPointer();
     if (point) this.showFloorTarget(point, false);
     else this.hideFloorTarget();
   };
@@ -1590,6 +1749,13 @@ export class OfficeScene {
       return;
     }
 
+    const board = this.honorBoardAt(this.pointer);
+    if (board) {
+      this.options.callbacks.onMarkerUse(board);
+
+      return;
+    }
+
     const point = this.floorPointUnderPointer();
     if (!point) return;
 
@@ -1603,6 +1769,7 @@ export class OfficeScene {
     if (this.drag || this.look || this.isLocked) return;
 
     this.setHover(null, false);
+    this.setHonorHover(false);
     if (!this.isFloorTargetPinned) this.hideFloorTarget();
   };
 
@@ -1613,7 +1780,14 @@ export class OfficeScene {
     const isOnControl = event.target instanceof HTMLElement && ['BUTTON', 'A'].includes(event.target.tagName);
     if (event.code === 'KeyE') {
       this.aimAtCentre();
-      if (this.hoveredHotspot && this.isHoverInReach) this.useHotspot(this.hoveredHotspot);
+      if (this.hoveredHotspot && this.isHoverInReach) {
+        this.useHotspot(this.hoveredHotspot);
+
+        return;
+      }
+
+      const board = this.honorBoardInReach();
+      if (board) this.options.callbacks.onMarkerUse(board);
 
       return;
     }

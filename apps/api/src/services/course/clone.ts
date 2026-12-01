@@ -34,6 +34,7 @@ import { ROLE } from '@cio/utils/constants';
 import { invalidateOrgStats } from '@cio/core/utils/redis/org-stats-cache';
 import { captureServerEvent } from '@cio/core/services/posthog';
 import { transferUploadedAsset, withAssetStorageRollback } from '@cio/core/services/assets/asset-transfer';
+import { copyLessonVideoQuestions } from '@api/services/lesson/video-question';
 
 const ASSET_ID_PATTERN = /[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}/gi;
 
@@ -210,6 +211,26 @@ function metadataWithoutReviews(metadata: TCourse['metadata']): TCourse['metadat
   return next;
 }
 
+type PracticeLessonSettings = Pick<TLesson, 'completionPolicy' | 'practiceScenarioId' | 'practicePassScore'>;
+
+/**
+ * Practice settings a lesson copy keeps. Scenarios belong to one organization, so a copy into another
+ * organization drops the scenario and falls back to manual completion.
+ */
+export function practiceSettingsForCopy(lesson: PracticeLessonSettings, isCrossOrg: boolean): PracticeLessonSettings {
+  if (!isCrossOrg) {
+    return {
+      completionPolicy: lesson.completionPolicy,
+      practiceScenarioId: lesson.practiceScenarioId,
+      practicePassScore: lesson.practicePassScore
+    };
+  }
+
+  const completionPolicy = lesson.completionPolicy === 'practice_pass' ? 'manual' : lesson.completionPolicy;
+
+  return { completionPolicy, practiceScenarioId: null, practicePassScore: null };
+}
+
 export async function cloneCourse(
   courseId: string,
   options: CloneCourseOptions,
@@ -372,7 +393,7 @@ async function cloneCourseWithClient(
             recordingUrl: crossOrg ? null : lesson.recordingUrl,
             order: lesson.order,
             isUnlocked: lesson.isUnlocked,
-            completionPolicy: lesson.completionPolicy,
+            ...practiceSettingsForCopy(lesson, crossOrg),
             videoWatchThreshold: lesson.videoWatchThreshold,
             commentsEnabled: lesson.commentsEnabled,
             videos: lesson.videos,
@@ -395,6 +416,7 @@ async function cloneCourseWithClient(
   if (targetOrgId) {
     await syncLessonAssetUsages(newLessons, targetOrgId, options.userId, tx);
   }
+  await copyLessonVideoQuestions(lessonMap, assetIds, tx);
 
   const languageCopies = replaceAssetIds(oldLessonLanguages, assetIds);
   if (languageCopies.length > 0) {
@@ -423,6 +445,8 @@ async function cloneCourseWithClient(
             order: exercise.order,
             isUnlocked: exercise.isUnlocked,
             allowMultipleAttempts: exercise.allowMultipleAttempts,
+            shuffleQuestions: exercise.shuffleQuestions,
+            shuffleOptions: exercise.shuffleOptions,
             maxAttempts: exercise.maxAttempts,
             answerVisibility: exercise.answerVisibility,
             completionPolicy: exercise.completionPolicy,

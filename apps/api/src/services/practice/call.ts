@@ -45,6 +45,7 @@ import {
   recordPracticeSkillGrades,
   recordReviewSkillLevels
 } from '@api/services/skills/practice';
+import { syncPracticeLessonsForCall } from '@api/services/course/practice-lesson';
 
 const HISTORY_LIMIT = 30;
 const DAY_MS = 86_400_000;
@@ -321,6 +322,7 @@ export async function endPracticeCall(callId: string, viewer: PracticeViewer) {
 
   if (recordingKey) await queueRecordingCompression(callId, recordingKey);
   await recordSkillGrades(updated, scenario, feedback);
+  await syncPracticeLessonsForCall(updated);
 
   return toCallDetail(updated, scenario, viewer);
 }
@@ -379,6 +381,7 @@ export async function regradePracticeCall(callId: string, viewer: PracticeViewer
   }
 
   await recordSkillGrades(updated, scenario, feedback);
+  await syncPracticeLessonsForCall(updated);
 
   return toCallDetail(updated, scenario, viewer);
 }
@@ -410,6 +413,8 @@ export async function reviewPracticeCall(
   if (!updated) {
     throw new AppError('Practice call not found', ErrorCodes.PRACTICE_CALL_NOT_FOUND, 404);
   }
+
+  await syncPracticeLessonsForCall(updated);
 
   return toCallDetail(updated, scenario, viewer);
 }

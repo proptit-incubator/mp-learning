@@ -249,27 +249,6 @@
     return PLYR_DEFAULT_CONTROLS;
   }
 
-  function handleVisibilityChange(): void {
-    if (!options.seekPolicy?.pauseOnHidden) return;
-    if (!document.hidden) return;
-
-    try {
-      playerInstance?.pause();
-    } catch {
-      // Player may be mid-teardown.
-    }
-  }
-
-  function handleWindowBlur(): void {
-    if (!options.seekPolicy?.pauseOnHidden) return;
-
-    try {
-      playerInstance?.pause();
-    } catch {
-      // Player may be mid-teardown.
-    }
-  }
-
   function attachFirstPlay(player: Plyr): () => void {
     const handler = () => {
       if (hasFiredFirstPlay) return;
@@ -728,9 +707,6 @@
     }
   });
 </script>
-
-<svelte:document onvisibilitychange={handleVisibilityChange} />
-<svelte:window onblur={handleWindowBlur} />
 
 <div
   class="cio-player-frame ui:relative ui:aspect-video ui:w-full ui:overflow-hidden ui:rounded-md"

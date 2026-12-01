@@ -14,6 +14,8 @@
   import { toast } from '@cio/ui/base/sonner';
   import { classroomio } from '$lib/utils/services/api';
   import { t } from '$lib/utils/functions/translations';
+  import { currentOrg } from '$lib/utils/store/org';
+  import { practiceApi } from '$features/practice/api/practice.svelte';
   import { goAndHighlight } from '$lib/routing/go-and-highlight';
   import { ROUTE_NAME, ROUTE_SECTIONS } from '$lib/routing/routes';
   import { getBrowserTimezone, instantToZonedWallClock, zonedWallClockToInstant } from '$lib/utils/functions/date';
@@ -32,7 +34,9 @@
 
   let { hasUnsavedSessionChanges = $bindable(false) }: Props = $props();
 
-  type LessonCompletionPolicy = 'manual' | 'video_watch' | 'none';
+  type LessonCompletionPolicy = 'manual' | 'video_watch' | 'none' | 'practice_pass';
+
+  const DEFAULT_PRACTICE_PASS_SCORE = 70;
 
   // ── Live session (Zoom link + scheduled time + timezone) ──────────────────
   const timezoneOptions = (() => {
@@ -184,6 +188,23 @@
   });
 
   const completionPolicy = $derived(lessonApi.lesson?.completionPolicy ?? 'manual');
+  const practiceScenarioId = $derived(lessonApi.lesson?.practiceScenarioId ?? null);
+  const practicePassScore = $derived(lessonApi.lesson?.practicePassScore ?? null);
+  const practiceScenarios = $derived(practiceApi.scenarios ?? []);
+  const hasNoPracticeScenarios = $derived(practiceApi.scenarios !== null && practiceApi.scenarios.length === 0);
+  const selectedPracticeScenario = $derived(
+    practiceScenarios.find((scenario) => scenario.id === practiceScenarioId) ?? null
+  );
+
+  let practiceScenariosOrgId = '';
+  $effect(() => {
+    const organizationId = $currentOrg.id;
+    if (!organizationId || organizationId === practiceScenariosOrgId) return;
+
+    practiceScenariosOrgId = organizationId;
+    if (!practiceApi.scenarios) void practiceApi.listScenarios();
+  });
+
   const courseCommentsEnabled = $derived(courseApi.course?.metadata?.commentsEnabled ?? true);
   const lessonCommentsEnabled = $derived(lessonApi.lesson?.commentsEnabled ?? true);
   const videoWatchThreshold = $derived(
@@ -206,14 +227,35 @@
   function policyTriggerLabel(policy: LessonCompletionPolicy): string {
     if (policy === 'video_watch') return t.get('course.navItem.lessons.completion_policy.video_watch_label');
     if (policy === 'none') return t.get('course.navItem.lessons.completion_policy.none_label');
+    if (policy === 'practice_pass') return t.get('course.navItem.lessons.completion_policy.practice_pass_label');
 
     return t.get('course.navItem.lessons.completion_policy.manual_label');
   }
 
   function handleCompletionPolicyChange(value: string) {
-    if (value !== 'manual' && value !== 'video_watch' && value !== 'none') return;
+    if (value !== 'manual' && value !== 'video_watch' && value !== 'none' && value !== 'practice_pass') return;
+
+    if (value === 'practice_pass') {
+      const scenarioId = practiceScenarioId ?? practiceScenarios[0]?.id ?? null;
+      if (!scenarioId) return;
+
+      lessonApi.updateLessonState('practiceScenarioId', scenarioId);
+      lessonApi.updateLessonState('practicePassScore', practicePassScore ?? DEFAULT_PRACTICE_PASS_SCORE);
+    }
 
     lessonApi.updateLessonState('completionPolicy', value);
+  }
+
+  function handlePracticeScenarioChange(scenarioId: string) {
+    if (!scenarioId) return;
+
+    lessonApi.updateLessonState('practiceScenarioId', scenarioId);
+  }
+
+  function handlePracticePassScoreChange(score: number | null) {
+    if (score === null) return;
+
+    lessonApi.updateLessonState('practicePassScore', score);
   }
 
   function toggleVideoWatchEnforced(index: number, checked: boolean) {
@@ -368,6 +410,12 @@
                       <span class="font-medium">{$t('course.navItem.lessons.completion_policy.none_label')}:</span>
                       {$t('course.navItem.lessons.completion_policy.none_description')}
                     </li>
+                    <li>
+                      <span class="font-medium"
+                        >{$t('course.navItem.lessons.completion_policy.practice_pass_label')}:</span
+                      >
+                      {$t('course.navItem.lessons.completion_policy.practice_pass_description')}
+                    </li>
                   </ul>
                 </Tooltip.Content>
               </Tooltip.Root>
@@ -402,8 +450,21 @@
                   </span>
                 </div>
               </Select.Item>
+              <Select.Item value="practice_pass" disabled={hasNoPracticeScenarios}>
+                <div class="flex flex-col items-start gap-0.5">
+                  <span>{$t('course.navItem.lessons.completion_policy.practice_pass_label')}</span>
+                  <span class="ui:text-muted-foreground text-xs">
+                    {$t('course.navItem.lessons.completion_policy.practice_pass_description')}
+                  </span>
+                </div>
+              </Select.Item>
             </Select.Content>
           </Select.Root>
+          {#if hasNoPracticeScenarios}
+            <Field.Description>
+              {$t('course.navItem.lessons.settings.progression.practice.no_scenarios')}
+            </Field.Description>
+          {/if}
         </Field.Field>
 
         {#if completionPolicy === 'video_watch'}
@@ -457,6 +518,48 @@
                 <Field.Error>{$t('course.navItem.lessons.settings.progression.watch_videos_required')}</Field.Error>
               {/if}
             {/if}
+          </Field.Field>
+        {/if}
+
+        {#if completionPolicy === 'practice_pass'}
+          <Field.Field>
+            <Field.Label for="lesson-practice-scenario">
+              {$t('course.navItem.lessons.settings.progression.practice.scenario_label')}
+            </Field.Label>
+            <Select.Root type="single" value={practiceScenarioId ?? ''} onValueChange={handlePracticeScenarioChange}>
+              <Select.Trigger id="lesson-practice-scenario" class="w-full max-w-md">
+                {selectedPracticeScenario?.title ??
+                  $t('course.navItem.lessons.settings.progression.practice.scenario_placeholder')}
+              </Select.Trigger>
+              <Select.Content class="max-w-md">
+                {#each practiceScenarios as scenario (scenario.id)}
+                  <Select.Item value={scenario.id}>
+                    <div class="flex flex-col items-start gap-0.5">
+                      <span>{scenario.title}</span>
+                      <span class="ui:text-muted-foreground text-xs">{scenario.customerName}</span>
+                    </div>
+                  </Select.Item>
+                {/each}
+              </Select.Content>
+            </Select.Root>
+            {#if practiceScenarioId && practiceApi.scenarios && !selectedPracticeScenario}
+              <Field.Error
+                >{$t('course.navItem.lessons.settings.progression.practice.scenario_unpublished')}</Field.Error
+              >
+            {/if}
+          </Field.Field>
+
+          <Field.Field class="max-w-xs">
+            <NumberField
+              integer
+              min={0}
+              max={100}
+              label={$t('course.navItem.lessons.settings.progression.practice.pass_score_label')}
+              helperMessage={$t('course.navItem.lessons.settings.progression.practice.pass_score_helper')}
+              value={practicePassScore}
+              onValueChange={handlePracticePassScoreChange}
+              testId="lesson-practice-pass-score"
+            />
           </Field.Field>
         {/if}
       </Field.Group>

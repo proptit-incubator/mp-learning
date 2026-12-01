@@ -28,3 +28,5 @@ export * from './office-workspace';
 export * from './office-rewards';
 export * from './office-live';
 export * from './office-journey';
+export * from './learning-leaderboard';
+export * from './seeded-shuffle';

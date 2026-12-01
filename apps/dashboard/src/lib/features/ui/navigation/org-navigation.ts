@@ -6,6 +6,7 @@ import LayoutDashboardIcon from '@lucide/svelte/icons/layout-dashboard';
 import MessagesSquareIcon from '@lucide/svelte/icons/messages-square';
 import PhoneCallIcon from '@lucide/svelte/icons/phone-call';
 import TargetIcon from '@lucide/svelte/icons/target';
+import RouteIcon from '@lucide/svelte/icons/route';
 import PlugIcon from '@lucide/svelte/icons/plug';
 import SettingsIcon from '@lucide/svelte/icons/settings';
 import SparklesIcon from '@lucide/svelte/icons/sparkles';
@@ -132,6 +133,14 @@ export const baseNavConfig: NavItemConfig[] = [
     path: '/skills',
     icon: TargetIcon,
     matchPattern: '^/skills(/.*)?$'
+  },
+  {
+    group: 'content',
+    titleKey: 'org_navigation.onboarding_paths',
+    path: '/onboarding-paths',
+    icon: RouteIcon,
+    supportsDynamicSegment: true,
+    matchPattern: '^/onboarding-paths(/.*)?$'
   },
   {
     group: 'content',

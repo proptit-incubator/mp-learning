@@ -63,7 +63,8 @@ export const OFFICE_SPOTS = {
   lounge: { x: 2.4, z: 8, heading: Math.PI },
   meetingRoom: { x: 10.6, z: -0.5, heading: -1.2 },
   brandWall: { x: 7.4, z: -0.9, heading: 0 },
-  gameCorner: { x: 6.75, z: 7.1, heading: 0 }
+  gameCorner: { x: 6.75, z: 7.1, heading: 0 },
+  honorCorner: { x: 1.05, z: 3.1, heading: Math.PI }
 } as const satisfies Record<string, OfficeSpot>;
 
 export type OfficeSpotKey = keyof typeof OFFICE_SPOTS;
@@ -95,6 +96,7 @@ export const OFFICE_AREAS: Record<OfficeSpotKey, OfficeArea> = {
     sign: [7.6, 2.6, -3.9]
   },
   gameCorner: { rects: [{ minX: 4.4, maxX: 9.3, minZ: 3.2, maxZ: 7.6 }], sign: [6.75, 2.3, 4.9] },
+  honorCorner: { rects: [{ minX: -2.4, maxX: 4.4, minZ: 3.2, maxZ: 7.5 }], sign: [1.05, 2.95, 7.1] },
   colleagues: {
     rects: [OFFICE_BOUNDS],
     sign: [WING_START_X + BLOCK_LENGTH / 2, 2.6, OFFICE_WING.northAisleZ]
@@ -131,6 +133,51 @@ export const OFFICE_BAYS: OfficeBay[] = OFFICE_BAY_COLUMNS.flatMap((x) => [
 ]);
 
 export const OFFICE_BAYS_PER_FLOOR = OFFICE_BAYS.length;
+
+const HONOR_WALL_Z = 7.3;
+const HONOR_WALL_THICKNESS = 0.12;
+const PODIUM_DEPTH = 0.8;
+
+/**
+ * The honour corner by the west windows: a free-standing feature wall facing the lobby with the leaderboard on one
+ * side, the department ranking on the other, and a three-step podium in between. Boards are given by the centre of
+ * their face; `face` is the Z of the wall side they hang on.
+ */
+export const OFFICE_HONOR_CORNER = {
+  wall: { minX: -2.35, maxX: 4.55, z: HONOR_WALL_Z, thickness: HONOR_WALL_THICKNESS, height: 2.94 },
+  face: HONOR_WALL_Z - HONOR_WALL_THICKNESS / 2,
+  leaderboard: { x: 3.4, y: 1.6 },
+  departments: { x: -1.3, y: 1.6 },
+  sign: { x: 1.05, y: 2.76 },
+  podium: { minX: -0.15, maxX: 2.25, z: HONOR_WALL_Z - HONOR_WALL_THICKNESS / 2 - 0.04 - PODIUM_DEPTH / 2 },
+  podiumDepth: PODIUM_DEPTH,
+  tierWidth: 0.8,
+  /** The steps from first place to third; first stands in the middle, second on its left as seen from the lobby. */
+  tiers: [
+    { rank: 1, x: 1.05, height: 0.6 },
+    { rank: 2, x: 1.85, height: 0.42 },
+    { rank: 3, x: 0.25, height: 0.3 }
+  ]
+} as const;
+
+/** The floor the honour corner's wall and podium take up. */
+export const OFFICE_HONOR_OBSTACLES: FloorRect[] = [
+  {
+    minX: OFFICE_HONOR_CORNER.wall.minX,
+    maxX: OFFICE_HONOR_CORNER.wall.maxX,
+    minZ: HONOR_WALL_Z - HONOR_WALL_THICKNESS / 2,
+    maxZ: HONOR_WALL_Z + HONOR_WALL_THICKNESS / 2
+  },
+  {
+    minX: OFFICE_HONOR_CORNER.podium.minX,
+    maxX: OFFICE_HONOR_CORNER.podium.maxX,
+    minZ: OFFICE_HONOR_CORNER.podium.z - PODIUM_DEPTH / 2,
+    maxZ: OFFICE_HONOR_CORNER.face
+  }
+];
+
+/** How close the person stands to a board of the honour corner before the use key opens it. */
+export const OFFICE_LEADERBOARD_REACH = 4.6;
 
 /** Where each game table stands in the game corner. */
 export const OFFICE_GAME_SPOTS: Record<OfficeGameTable, { x: number; z: number }> = {
@@ -182,6 +229,12 @@ export const OFFICE_PLAN_FURNITURE: [number, number, number, number][] = [
   [13.6, -1.9, 2.6, 1.05],
   [2.2, 11.35, 2.3, 0.9],
   [6.6, 11.66, 3.2, 0.6],
+  [
+    (OFFICE_HONOR_CORNER.podium.minX + OFFICE_HONOR_CORNER.podium.maxX) / 2,
+    OFFICE_HONOR_CORNER.podium.z,
+    OFFICE_HONOR_CORNER.podium.maxX - OFFICE_HONOR_CORNER.podium.minX,
+    PODIUM_DEPTH
+  ],
   ...Object.values(OFFICE_GAME_SPOTS).map(({ x, z }): [number, number, number, number] => [x, z, 0.9, 0.9]),
   ...OFFICE_WING.hubs.map((x): [number, number, number, number] => [x, SPINE_Z, 0.75, 1.9]),
   ...OFFICE_BAYS.map((bay): [number, number, number, number] => {
@@ -197,6 +250,7 @@ export const OFFICE_PLAN_WALLS: [number, number, number, number][] = [
   [11.6, -0.1, 11.6, 0.2],
   [11.6, 0.2, 15.6, 0.2],
   [15.6, -4, 15.6, 0.2],
+  [OFFICE_HONOR_CORNER.wall.minX, HONOR_WALL_Z, OFFICE_HONOR_CORNER.wall.maxX, HONOR_WALL_Z],
   ...OFFICE_WING.spines.map(([from, to]): [number, number, number, number] => [from, SPINE_Z, to, SPINE_Z]),
   ...OFFICE_BAYS.map((bay): [number, number, number, number] => {
     const from = bayPoint(bay, 2.4, -2);

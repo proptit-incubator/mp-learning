@@ -27,6 +27,7 @@ import type { AnswerData } from '@cio/question-types';
 import type { CourseProgressionMode } from '@cio/utils/functions/course-progression';
 import type { EmployeeRole } from '@cio/utils/validation/organization';
 import type { TPracticeFeedback, TPracticeTurn } from '@cio/utils/validation/practice';
+import type { TLessonVideoQuestionOption } from '@cio/utils/validation/lesson';
 import type { OfficeLayout } from '@cio/utils/functions/office-workspace';
 import { LESSON_VERSION_KIND_VALUES } from '@cio/utils/constants/lesson-version';
 import type { LessonSlide } from '@cio/utils/functions/slide-embed';
@@ -1181,7 +1182,11 @@ export const lesson = pgTable(
     }),
     slug: varchar().notNull(),
     sourceId: uuid('source_id').references((): AnyPgColumn => lesson.id, { onDelete: 'set null' }),
-    sourceSyncedAt: timestamp('source_synced_at', { withTimezone: true, mode: 'string' })
+    sourceSyncedAt: timestamp('source_synced_at', { withTimezone: true, mode: 'string' }),
+    practiceScenarioId: uuid('practice_scenario_id').references((): AnyPgColumn => practiceScenario.id, {
+      onDelete: 'set null'
+    }),
+    practicePassScore: integer('practice_pass_score')
   },
   (table) => [
     foreignKey({
@@ -1197,7 +1202,14 @@ export const lesson = pgTable(
     index('idx_lesson_course_slug').on(table.courseId, table.slug),
     index('lesson_source_id_idx')
       .on(table.sourceId)
-      .where(sql`${table.sourceId} is not null`)
+      .where(sql`${table.sourceId} is not null`),
+    index('lesson_practice_scenario_idx')
+      .on(table.practiceScenarioId)
+      .where(sql`${table.practiceScenarioId} IS NOT NULL`),
+    check(
+      'lesson_practice_pass_score_check',
+      sql`${table.practicePassScore} IS NULL OR ${table.practicePassScore} BETWEEN 0 AND 100`
+    )
   ]
 );
 
@@ -1376,6 +1388,8 @@ export const exercise = pgTable(
     sectionDisplayMode: varchar('section_display_mode').default('one_question'),
     completionPolicy: varchar('completion_policy').default('submitted').notNull(),
     passThreshold: integer('pass_threshold'),
+    shuffleQuestions: boolean('shuffle_questions').default(false).notNull(),
+    shuffleOptions: boolean('shuffle_options').default(false).notNull(),
     slug: varchar().notNull(),
     sourceId: uuid('source_id').references((): AnyPgColumn => exercise.id, { onDelete: 'set null' }),
     sourceSyncedAt: timestamp('source_synced_at', { withTimezone: true, mode: 'string' })
@@ -4322,6 +4336,137 @@ export const practiceAssignment = pgTable(
       .on(table.scenarioId, table.profileId)
       .where(sql`${table.completedAt} IS NULL`),
     index('practice_assignment_profile_idx').on(table.organizationId, table.profileId, table.completedAt)
+  ]
+);
+
+export const lessonVideoQuestion = pgTable(
+  'lesson_video_question',
+  {
+    id: uuid().defaultRandom().primaryKey(),
+    lessonId: uuid('lesson_id')
+      .notNull()
+      .references(() => lesson.id, { onDelete: 'cascade' }),
+    assetId: text('asset_id').notNull(),
+    atSeconds: integer('at_seconds').notNull(),
+    prompt: text().notNull(),
+    options: jsonb()
+      .$type<TLessonVideoQuestionOption[]>()
+      .notNull()
+      .default(sql`'[]'::jsonb`),
+    explanation: text().notNull().default(''),
+    createdAt: timestamp('created_at', { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'string' }).defaultNow().notNull()
+  },
+  (table) => [
+    index('lesson_video_question_lesson_idx').on(table.lessonId, table.assetId, table.atSeconds),
+    check('lesson_video_question_at_check', sql`${table.atSeconds} >= 0`),
+    check('lesson_video_question_prompt_check', sql`btrim(${table.prompt}) <> ''`)
+  ]
+);
+
+export const lessonVideoQuestionResponse = pgTable(
+  'lesson_video_question_response',
+  {
+    questionId: uuid('question_id')
+      .notNull()
+      .references(() => lessonVideoQuestion.id, { onDelete: 'cascade' }),
+    profileId: uuid('profile_id')
+      .notNull()
+      .references(() => profile.id, { onDelete: 'cascade' }),
+    attempts: integer().notNull().default(0),
+    passedAt: timestamp('passed_at', { withTimezone: true, mode: 'string' }),
+    updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'string' }).defaultNow().notNull()
+  },
+  (table) => [primaryKey({ columns: [table.questionId, table.profileId] })]
+);
+
+export const onboardingPath = pgTable(
+  'onboarding_path',
+  {
+    id: uuid().defaultRandom().primaryKey(),
+    organizationId: uuid('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    title: text().notNull(),
+    description: text().notNull().default(''),
+    jobRoleId: uuid('job_role_id').references(() => jobRole.id, { onDelete: 'set null' }),
+    targetDays: integer('target_days'),
+    status: varchar({ length: 10 }).notNull().default('DRAFT'),
+    createdBy: uuid('created_by').references(() => profile.id, { onDelete: 'set null' }),
+    createdAt: timestamp('created_at', { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'string' }).defaultNow().notNull()
+  },
+  (table) => [
+    index('onboarding_path_org_idx').on(table.organizationId, table.status),
+    check('onboarding_path_title_check', sql`btrim(${table.title}) <> ''`),
+    check('onboarding_path_status_check', sql`${table.status} IN ('DRAFT','ACTIVE','ARCHIVED')`),
+    check(
+      'onboarding_path_target_days_check',
+      sql`${table.targetDays} IS NULL OR ${table.targetDays} BETWEEN 1 AND 365`
+    )
+  ]
+);
+
+export const onboardingPathStage = pgTable(
+  'onboarding_path_stage',
+  {
+    id: uuid().defaultRandom().primaryKey(),
+    pathId: uuid('path_id')
+      .notNull()
+      .references(() => onboardingPath.id, { onDelete: 'cascade' }),
+    kind: varchar({ length: 10 }).notNull(),
+    title: text().notNull().default(''),
+    description: text().notNull().default(''),
+    position: integer().notNull()
+  },
+  (table) => [
+    index('onboarding_path_stage_path_idx').on(table.pathId, table.position),
+    check('onboarding_path_stage_kind_check', sql`${table.kind} IN ('CULTURE','INDUSTRY','PROJECT')`)
+  ]
+);
+
+export const onboardingPathItem = pgTable(
+  'onboarding_path_item',
+  {
+    id: uuid().defaultRandom().primaryKey(),
+    stageId: uuid('stage_id')
+      .notNull()
+      .references(() => onboardingPathStage.id, { onDelete: 'cascade' }),
+    kind: varchar({ length: 10 }).notNull(),
+    courseId: uuid('course_id').references(() => course.id, { onDelete: 'cascade' }),
+    skillId: uuid('skill_id').references(() => skill.id, { onDelete: 'cascade' }),
+    targetLevel: integer('target_level'),
+    isRequired: boolean('is_required').notNull().default(true),
+    position: integer().notNull()
+  },
+  (table) => [
+    index('onboarding_path_item_stage_idx').on(table.stageId, table.position),
+    index('onboarding_path_item_course_idx')
+      .on(table.courseId)
+      .where(sql`${table.courseId} IS NOT NULL`),
+    check(
+      'onboarding_path_item_kind_check',
+      sql`(${table.kind} = 'COURSE' AND ${table.courseId} IS NOT NULL AND ${table.skillId} IS NULL AND ${table.targetLevel} IS NULL) OR (${table.kind} = 'SKILL' AND ${table.skillId} IS NOT NULL AND ${table.courseId} IS NULL AND ${table.targetLevel} BETWEEN 1 AND 4)`
+    )
+  ]
+);
+
+export const onboardingPathMember = pgTable(
+  'onboarding_path_member',
+  {
+    pathId: uuid('path_id')
+      .notNull()
+      .references(() => onboardingPath.id, { onDelete: 'cascade' }),
+    employeeId: uuid('employee_id')
+      .notNull()
+      .references(() => employee.id, { onDelete: 'cascade' }),
+    assignedBy: uuid('assigned_by').references(() => profile.id, { onDelete: 'set null' }),
+    dueDate: date('due_date'),
+    createdAt: timestamp('created_at', { withTimezone: true, mode: 'string' }).defaultNow().notNull()
+  },
+  (table) => [
+    primaryKey({ columns: [table.pathId, table.employeeId] }),
+    index('onboarding_path_member_employee_idx').on(table.employeeId)
   ]
 );
 

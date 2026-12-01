@@ -37,6 +37,12 @@ import { assertNoSubmittedWork } from '../course/content';
 import { emitCourseWebhookEvent } from '../webhook/emit';
 import { captureCourseEvent } from '../posthog';
 import { recordOfficeEventSafely, recordOfficeLessonCompleted, requestOfficeEventProcessing } from '../office/events';
+import {
+  getPracticeScenario,
+  getPracticeScenarioById,
+  getPracticeScenarioProgressForProfile
+} from '@cio/db/queries/practice';
+import { getCourseOrganizationId } from '@cio/db/queries/tag';
 
 export type LessonWriteOptions = {
   actorProfileId?: string | null;
@@ -149,6 +155,47 @@ function hasSessionMoved(
   return beforeAt !== afterAt || (before.callUrl ?? null) !== (after.callUrl ?? null);
 }
 
+const PRACTICE_PASS_POLICY = 'practice_pass';
+
+/**
+ * Practice fields the lesson must store after `payload` applies: both null unless the resulting policy is
+ * `practice_pass`, which needs a pass score and a live scenario of the course's organization. Throws otherwise.
+ */
+async function resolvePracticeSettings(
+  existing: LessonById,
+  payload: TLessonUpdate
+): Promise<Pick<TLesson, 'practiceScenarioId' | 'practicePassScore'>> {
+  const completionPolicy = payload.completionPolicy ?? existing.completionPolicy;
+  if (completionPolicy !== PRACTICE_PASS_POLICY) {
+    return { practiceScenarioId: null, practicePassScore: null };
+  }
+
+  const practiceScenarioId =
+    payload.practiceScenarioId === undefined ? existing.practiceScenarioId : payload.practiceScenarioId;
+  const practicePassScore =
+    payload.practicePassScore === undefined ? existing.practicePassScore : payload.practicePassScore;
+
+  if (!practiceScenarioId) {
+    throw new AppError('Choose a practice scenario', ErrorCodes.VALIDATION_ERROR, 400, 'practiceScenarioId');
+  }
+  if (practicePassScore === null) {
+    throw new AppError('Enter a pass score', ErrorCodes.VALIDATION_ERROR, 400, 'practicePassScore');
+  }
+
+  const organizationId = await getCourseOrganizationId(existing.courseId);
+  const scenario = organizationId ? await getPracticeScenario(organizationId, practiceScenarioId) : null;
+  if (!scenario) {
+    throw new AppError(
+      'Practice scenario not found',
+      ErrorCodes.PRACTICE_SCENARIO_NOT_FOUND,
+      400,
+      'practiceScenarioId'
+    );
+  }
+
+  return { practiceScenarioId, practicePassScore };
+}
+
 /**
  * Updates a lesson
  * @param lessonId Lesson ID
@@ -163,8 +210,23 @@ export async function updateLessonService(
   try {
     const payload: TLessonUpdate = { ...data };
     const touchesSession = payload.lessonAt !== undefined || payload.callUrl !== undefined;
-    const needsExisting = payload.slug !== undefined || payload.order !== undefined || touchesSession;
+    const touchesPractice =
+      payload.completionPolicy !== undefined ||
+      payload.practiceScenarioId !== undefined ||
+      payload.practicePassScore !== undefined;
+    const needsExisting =
+      payload.slug !== undefined || payload.order !== undefined || touchesSession || touchesPractice;
     const existing = needsExisting ? await getLessonById(lessonId) : null;
+
+    if (touchesPractice) {
+      if (!existing) {
+        throw new AppError('Lesson not found', ErrorCodes.LESSON_NOT_FOUND, 404);
+      }
+
+      const practiceSettings = await resolvePracticeSettings(existing, payload);
+      payload.practiceScenarioId = practiceSettings.practiceScenarioId;
+      payload.practicePassScore = practiceSettings.practicePassScore;
+    }
 
     if (payload.slug !== undefined) {
       if (!existing) {
@@ -525,7 +587,7 @@ function captureLessonCompleted(
   courseId: string,
   lessonId: string,
   profileId: string,
-  completionMethod: 'manual' | 'video_watch' | 'admin'
+  completionMethod: 'manual' | 'video_watch' | 'practice' | 'admin'
 ) {
   captureCourseEvent(courseId, {
     event: 'lesson_completed',
@@ -579,6 +641,14 @@ export async function upsertLessonCompletionService(
       );
     }
 
+    if (isComplete && lesson.completionPolicy === PRACTICE_PASS_POLICY) {
+      throw new AppError(
+        'This lesson completes automatically when the practice call pass score is reached',
+        ErrorCodes.VALIDATION_ERROR,
+        400
+      );
+    }
+
     const previous = isComplete ? await getLessonCompletion(lessonId, profileId) : null;
     const completion = await storeLessonCompletion(lesson, profileId, isComplete);
 
@@ -596,6 +666,118 @@ export async function upsertLessonCompletionService(
 
     throw new AppError(
       error instanceof Error ? error.message : 'Failed to update lesson completion',
+      ErrorCodes.INTERNAL_ERROR,
+      500
+    );
+  }
+}
+
+export type PracticeLessonStanding = {
+  isComplete: boolean;
+  bestScore: number | null;
+  attempts: number;
+};
+
+export type PracticeLessonSyncResult = PracticeLessonStanding & { didJustComplete: boolean };
+
+export type PracticeLessonStatus = PracticeLessonStanding & {
+  scenario: { id: string; title: string; summary: string; customerName: string; difficulty: string } | null;
+  passScore: number | null;
+};
+
+async function requireLesson(lessonId: string): Promise<LessonById> {
+  const lesson = await getLessonById(lessonId);
+  if (!lesson) {
+    throw new AppError('Lesson not found', ErrorCodes.LESSON_NOT_FOUND, 404);
+  }
+
+  return lesson;
+}
+
+async function readPracticeStanding(lesson: LessonById, profileId: string): Promise<PracticeLessonStanding> {
+  const completion = await getLessonCompletion(lesson.id, profileId);
+  const isComplete = completion?.isComplete ?? false;
+  if (lesson.completionPolicy !== PRACTICE_PASS_POLICY || !lesson.practiceScenarioId) {
+    return { isComplete, bestScore: null, attempts: 0 };
+  }
+
+  const progress = await getPracticeScenarioProgressForProfile(lesson.practiceScenarioId, profileId);
+
+  return { isComplete, bestScore: progress.bestScore, attempts: progress.attempts };
+}
+
+/** The lesson's practice scenario, pass score and the learner's standing on it. */
+export async function getPracticeLessonStatusService(
+  lessonId: string,
+  profileId: string
+): Promise<PracticeLessonStatus> {
+  try {
+    const lesson = await requireLesson(lessonId);
+    const standing = await readPracticeStanding(lesson, profileId);
+    const scenarioRow =
+      lesson.completionPolicy === PRACTICE_PASS_POLICY && lesson.practiceScenarioId
+        ? await getPracticeScenarioById(lesson.practiceScenarioId)
+        : null;
+    const scenario =
+      scenarioRow && !scenarioRow.deletedAt
+        ? {
+            id: scenarioRow.id,
+            title: scenarioRow.title,
+            summary: scenarioRow.summary,
+            customerName: scenarioRow.customerName,
+            difficulty: scenarioRow.difficulty
+          }
+        : null;
+
+    return { ...standing, scenario, passScore: lesson.practicePassScore };
+  } catch (error) {
+    if (error instanceof AppError) {
+      throw error;
+    }
+
+    throw new AppError(
+      error instanceof Error ? error.message : 'Failed to get practice lesson status',
+      ErrorCodes.INTERNAL_ERROR,
+      500
+    );
+  }
+}
+
+/**
+ * Completes a `practice_pass` lesson for the learner once their best practice score on its scenario reaches the
+ * pass score. Completions are never revoked. `didJustComplete` is true only when this call stored the completion,
+ * in which case the caller must re-evaluate the course certificate.
+ */
+export async function syncPracticeLessonCompletion(
+  lessonId: string,
+  profileId: string
+): Promise<PracticeLessonSyncResult> {
+  try {
+    const lesson = await requireLesson(lessonId);
+    const standing = await readPracticeStanding(lesson, profileId);
+    const passScore = lesson.practicePassScore;
+    const hasPassed = standing.bestScore !== null && passScore !== null && standing.bestScore >= passScore;
+
+    if (standing.isComplete || !hasPassed || lesson.completionPolicy !== PRACTICE_PASS_POLICY) {
+      return { ...standing, didJustComplete: false };
+    }
+
+    await storeLessonCompletion(lesson, profileId, true);
+    await emitCourseWebhookEvent(lesson.courseId, 'lesson.completion.updated', {
+      lessonId,
+      profileId,
+      isComplete: true
+    });
+    captureLessonCompleted(lesson.courseId, lessonId, profileId, 'practice');
+
+    return { ...standing, isComplete: true, didJustComplete: true };
+  } catch (error) {
+    if (error instanceof AppError) {
+      throw error;
+    }
+
+    throw new AppError(
+      error instanceof Error ? error.message : 'Failed to sync practice lesson completion',
       ErrorCodes.INTERNAL_ERROR,
       500
     );

@@ -4,9 +4,11 @@
   import EllipsisVerticalIcon from '@lucide/svelte/icons/ellipsis-vertical';
   import EyeIcon from '@lucide/svelte/icons/eye';
   import ImageIcon from '@lucide/svelte/icons/image';
+  import MessageCircleQuestionIcon from '@lucide/svelte/icons/message-circle-question-mark';
   import SparklesIcon from '@lucide/svelte/icons/sparkles';
   import Trash2Icon from '@lucide/svelte/icons/trash-2';
   import { IconButton } from '@cio/ui/custom/icon-button';
+  import { courseApi, lessonApi } from '$features/course/api';
   import { mediaApi } from '$features/media/api';
   import { ManageThumbnailsDialog } from '$features/media/components';
   import type { OrganizationAsset } from '$features/media/utils';
@@ -20,12 +22,14 @@
     getHls1080Status,
     getVideoMetadata,
     isHlsUploadVideo,
+    isEnforceableLessonVideo,
     hasHls1080Rendition,
     type LessonVideo
   } from './video-card-utils';
   import { encodeAndUploadHls1080 } from './hls-encoder';
   import { lessonVideoBus } from './lesson-video-bus.svelte';
   import { TRANSCRIPT_PANEL_ID } from './transcript-panel-definition';
+  import VideoQuestionsDialog from './video-questions-dialog.svelte';
 
   interface Props {
     video: LessonVideo;
@@ -68,6 +72,11 @@
   const canGenerateTranscript = $derived((video.type === 'upload' || video.type === 'youtube') && !!assetId);
   const canViewTranscript = $derived((video.type === 'upload' || video.type === 'youtube') && !!assetId);
   const canManageThumbnails = $derived(video.type === 'upload' && !!assetId);
+  const canManageQuestions = $derived(isEnforceableLessonVideo(video));
+  const courseId = $derived(courseApi.course?.id ?? null);
+  const lessonId = $derived(lessonApi.lesson?.id ?? null);
+  let questionsOpen = $state(false);
+
   const hls1080Status = $derived(getHls1080Status(video));
   const showGenerate1080 = $derived(canGenerateHls1080(video) && !isGenerating1080);
   const show1080Ready = $derived(hls1080Status === 'ready');
@@ -411,6 +420,19 @@
         </span>
       </DropdownMenu.Item>
     {/if}
+    {#if canManageQuestions && courseId && lessonId}
+      <DropdownMenu.Item
+        onclick={() => {
+          dropdownOpen = false;
+          questionsOpen = true;
+        }}
+      >
+        <span class="flex items-center gap-2">
+          <MessageCircleQuestionIcon size={14} />
+          {$t('course.navItem.lessons.video_questions.menu_item')}
+        </span>
+      </DropdownMenu.Item>
+    {/if}
     <DropdownMenu.Item class="text-red-600" onclick={onRemove}>
       <span class="flex items-center gap-2">
         <Trash2Icon size={14} />
@@ -425,3 +447,7 @@
   asset={manageThumbsAsset}
   onThumbnailSaved={handleThumbnailSaved}
 />
+
+{#if questionsOpen && assetId && courseId && lessonId}
+  <VideoQuestionsDialog {video} {assetId} {courseId} {lessonId} onClose={() => (questionsOpen = false)} />
+{/if}

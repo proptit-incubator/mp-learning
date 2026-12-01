@@ -34,6 +34,8 @@ Use this file to keep a single prioritized view of all PRDs.
 | - | - | `prd/gamification` | draft (prototyped; learner XP, streaks, badges, leaderboards, admin settings) |
 | - | - | `prd/mp-office` | in-progress (Phase 1 shipped behind an admin switch: 3D office at `/office`, 2D at `/lms/office`, EXP/Coin ledger, shop, desk layout) |
 | - | - | `prd/job-roles-and-hiring` | draft (learner side prototyped in `prototypes/skill-journey`; job role journey, trial shift, role certificate, employer jobs and applications) |
+| - | - | `prd/onboarding-paths` | in-progress (v1 built: admin path builder with stages, course and skill items, employee assignment with course enrollment; learner path timeline and readiness) |
+| - | - | `prd/learning-activity-leaderboard` | in-progress (learner home activity map, streak flame, days learned and joined; leaderboard at `/lms/leaderboard` and in MP Office; no migration) |
 
 ## DONE (Completed PRDs)
 

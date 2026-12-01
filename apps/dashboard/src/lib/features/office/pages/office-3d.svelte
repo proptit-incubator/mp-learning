@@ -12,6 +12,7 @@
   import UserIcon from '@lucide/svelte/icons/user';
   import UsersIcon from '@lucide/svelte/icons/users';
   import TargetIcon from '@lucide/svelte/icons/target';
+  import TrophyIcon from '@lucide/svelte/icons/trophy';
   import * as DropdownMenu from '@cio/ui/base/dropdown-menu';
   import { Spinner } from '@cio/ui/base/spinner';
 
@@ -22,19 +23,23 @@
 
   import type { OfficeGameTable, OfficeLivePosition } from '@cio/utils/functions/office-live';
 
+  import { learningStatsApi } from '$features/learning-stats/api/learning-stats.svelte';
+
   import { officeApi } from '../api/office.svelte';
   import { OfficeLive } from '../api/office-live.svelte';
   import OfficeCaro from '../components/office-caro.svelte';
   import OfficeChat from '../components/office-chat.svelte';
   import OfficeEditorPanel from '../components/office-editor-panel.svelte';
-  import OfficeGuide from '../components/office-guide.svelte';
   import OfficeHud from '../components/office-hud.svelte';
   import OfficeToday from '../components/office-today.svelte';
+  import OfficeActivity from '../components/office-activity.svelte';
+  import OfficeLeaderboardPanel from '../components/office-leaderboard.svelte';
   import OfficeLevelUp from '../components/office-level-up.svelte';
   import OfficeMinimap from '../components/office-minimap.svelte';
   import OfficePeople from '../components/office-people.svelte';
   import OfficeShop from '../components/office-shop.svelte';
   import OfficeStage from '../components/office-stage.svelte';
+  import OfficeTour from '../components/office-tour.svelte';
   import {
     OFFICE_BAYS,
     OFFICE_BAYS_PER_FLOOR,
@@ -43,7 +48,8 @@
     isInBay,
     type OfficeSpotKey
   } from '../scene/office-plan';
-  import type { OfficeQuality, OfficeViewpoint } from '../scene/office-scene';
+  import type { OfficeHonorBoardKey, OfficeQuality, OfficeScreenRect, OfficeViewpoint } from '../scene/office-scene';
+  import { OfficeLeaderboard, type OfficeLeaderboardView } from '../store/leaderboard.svelte';
   import { OfficeSession } from '../store/session.svelte';
   import {
     OFFICE_EMOTE_GLYPHS,
@@ -54,6 +60,8 @@
     type OfficeHotspot
   } from '../utils/office-utils';
   import type { OfficeColleague } from '../utils/types';
+  import { activityContent, honorContent } from '../utils/learning-content';
+  import { OFFICE_TOUR_STEPS, tourElement, type OfficeTourStep } from '../utils/office-tour';
   import { OFFICE_2D_PATH, markOfficeLanded, setOfficeTrip } from '../utils/view-mode';
 
   const QUALITY_STORAGE_KEY = 'mp-office-quality';
@@ -66,6 +74,7 @@
 
   const session = new OfficeSession();
   const live = new OfficeLive();
+  const leaderboard = new OfficeLeaderboard();
   const editor = session.editor;
 
   let stage = $state<OfficeStage | null>(null);
@@ -75,13 +84,21 @@
   let wasSlowBefore = $state(false);
   let isLite = $state(false);
   let hasReadDevice = $state(false);
-  let isGuideOpen = $state(false);
+  let isTourOpen = $state(false);
+  let tourSteps = $state<OfficeTourStep[]>([]);
+  let tourIndex = $state(0);
+  let tourRect = $state<OfficeScreenRect | null>(null);
+  let hasCheckedTour = false;
+  let hasTourMoved = false;
   let isTravelOpen = $state(false);
   let quality = $state<OfficeQuality>('medium');
   let viewpoint = $state<OfficeViewpoint>('first');
   let area = $state<OfficeSpotKey | null>(null);
   let isPeopleOpen = $state(false);
   let isTodayOpen = $state(false);
+  let isLeaderboardOpen = $state(false);
+  let leaderboardView = $state<OfficeLeaderboardView>('people');
+  let isActivityOpen = $state(false);
   let floor = $state(0);
   let hasChosenFloor = false;
   let isChatOpen = $state(false);
@@ -95,6 +112,9 @@
     session.isShopOpen ||
       isPeopleOpen ||
       isTodayOpen ||
+      isTourOpen ||
+      isLeaderboardOpen ||
+      isActivityOpen ||
       isTravelOpen ||
       isChatOpen ||
       openTable !== null ||
@@ -103,6 +123,10 @@
   const colleagues = $derived(officeApi.colleagues);
   const today = $derived(officeApi.today);
   const openMissions = $derived(today?.missions.filter((mission) => !mission.isDone).length ?? 0);
+  const honor = $derived(honorContent(leaderboard, $t));
+  const activity = $derived(activityContent(learningStatsApi.activity, learningStatsApi.activityFailed, $t));
+  const tourStep = $derived(isTourOpen ? (tourSteps[tourIndex] ?? null) : null);
+  const tourFocus = $derived(tourStep?.target.kind === 'object' ? tourStep.target.object : null);
   const me = $derived(colleagues.find((colleague) => colleague.isMe) ?? null);
   const homeFloor = $derived(me ? Math.floor(me.seat / OFFICE_BAYS_PER_FLOOR) : 0);
   const homeSeat = $derived(me && homeFloor === floor ? me.seat % OFFICE_BAYS_PER_FLOOR : null);
@@ -169,7 +193,6 @@
     const isModestDevice = (navigator.hardwareConcurrency ?? 8) <= 4;
     quality = readStored(QUALITY_STORAGE_KEY, QUALITY_OPTIONS) ?? (isModestDevice ? 'low' : 'medium');
     viewpoint = readStored(VIEWPOINT_STORAGE_KEY, ['first', 'third'] as const) ?? 'first';
-    isGuideOpen = readStored(GUIDE_STORAGE_KEY, ['1'] as const) === null;
     isMouseLook = readStored(MOUSE_LOOK_STORAGE_KEY, ['on', 'off'] as const) !== 'off';
     wasSlowBefore = readStored(SLOW_DEVICE_STORAGE_KEY, ['1'] as const) !== null;
     hasReadDevice = true;
@@ -179,6 +202,25 @@
 
   $effect(() => {
     session.load($currentOrg.id);
+  });
+
+  $effect(() => {
+    leaderboard.loadWeekly($currentOrg.id);
+  });
+
+  $effect(() => {
+    const organizationId = $currentOrg.id;
+    const profileId = $profile.id;
+    if (hasCheckedTour || !stage || !me || !organizationId || !profileId || !hasReadDevice) return;
+
+    hasCheckedTour = true;
+    const hasSeenTour =
+      readStored(GUIDE_STORAGE_KEY, ['1'] as const) !== null || readStored(tourSeenKey(), ['1'] as const) !== null;
+    if (!hasSeenTour) void tick().then(() => untrack(startTour));
+  });
+
+  $effect(() => {
+    if ($currentOrg.id) untrack(() => void learningStatsApi.loadActivity());
   });
 
   $effect(() => {
@@ -241,9 +283,48 @@
     store(MOUSE_LOOK_STORAGE_KEY, next ? 'on' : 'off');
   }
 
-  function closeGuide() {
-    isGuideOpen = false;
+  function tourSeenKey(): string {
+    return `mp-office-tour-seen:${$currentOrg.id}:${$profile.id}`;
+  }
+
+  function isTourStepAvailable(step: OfficeTourStep): boolean {
+    if (step.target.kind === 'element') return tourElement(step.target.selector) !== null;
+    if (step.target.kind === 'object' && step.target.object !== 'leaderboard') return me !== null;
+
+    return true;
+  }
+
+  function startTour() {
+    tourSteps = OFFICE_TOUR_STEPS.filter(isTourStepAvailable);
+    tourIndex = 0;
+    tourRect = null;
+    hasTourMoved = false;
+    isTourOpen = true;
+  }
+
+  /** Moves the tour to a step, first standing the person in front of the step's object when it has one. */
+  async function showTourStep(index: number) {
+    const step = tourSteps[index];
+    tourRect = null;
+    tourIndex = index;
+    if (step?.target.kind !== 'object') return;
+
+    const object = step.target.object;
+    if (object !== 'leaderboard' && object !== 'departments' && floor !== homeFloor) {
+      floor = homeFloor;
+      await tick();
+    }
+
+    hasTourMoved = true;
+    stage?.showObject(object);
+  }
+
+  function closeTour() {
+    isTourOpen = false;
+    tourRect = null;
     store(GUIDE_STORAGE_KEY, '1');
+    store(tourSeenKey(), '1');
+    if (hasTourMoved) void travel('myDesk');
   }
 
   function handleHotspot(hotspot: OfficeHotspot) {
@@ -255,7 +336,19 @@
     }
 
     if (hotspot.key === 'buddy') isTodayOpen = true;
+    else if (hotspot.key === 'activity') isActivityOpen = true;
     else session.openEditor();
+  }
+
+  function openLeaderboard(board: OfficeHonorBoardKey) {
+    leaderboardView = board === 'departments' ? 'departments' : 'people';
+    isLeaderboardOpen = true;
+  }
+
+  /** Takes the person to the honour corner, unless they stand in it already, and opens the leaderboard there. */
+  async function visitHonorCorner() {
+    if (area !== 'honorCorner') await travel('honorCorner');
+    openLeaderboard('leaderboard');
   }
 
   /** Goes to an area; "my desk" first brings back the floor the person's own bay is on. */
@@ -307,6 +400,7 @@
     KeyT: () => void decorate(),
     KeyP: () => (isPeopleOpen = true),
     KeyJ: () => (isTodayOpen = true),
+    KeyL: () => void visitHonorCorner(),
     KeyV: toggleViewpoint
   };
 
@@ -325,7 +419,7 @@
     }
 
     if (event.key === '?') {
-      isGuideOpen = !isGuideOpen;
+      startTour();
 
       return;
     }
@@ -382,6 +476,9 @@
       onMove={(inventoryId, cell) => editor.move(inventoryId, cell)}
       onSelect={(inventoryId) => (editor.selectedId = inventoryId)}
       onHotspot={handleHotspot}
+      {honor}
+      {activity}
+      onLeaderboard={openLeaderboard}
       onGame={(table) => (openTable = table)}
       onPose={reportPose}
       onAreaChange={(next) => (area = next)}
@@ -390,6 +487,8 @@
         store(SLOW_DEVICE_STORAGE_KEY, '1');
       }}
       onUnavailable={handleUnavailable}
+      {tourFocus}
+      onTourRect={(rect) => (tourRect = rect ? { ...rect } : null)}
     />
 
     <header
@@ -408,12 +507,25 @@
       <div class="office-glass pointer-events-auto ml-auto flex items-center gap-1 rounded-full p-1">
         <button
           type="button"
+          class="office-icon-button is-compact-only"
+          aria-label={$t('office.leaderboard.open')}
+          title={$t('office.leaderboard.open')}
+          data-testid="office-open-leaderboard-compact"
+          data-tour="leaderboard"
+          onclick={visitHonorCorner}
+        >
+          <TrophyIcon class="custom size-4.5" aria-hidden="true" />
+        </button>
+
+        <button
+          type="button"
           class="office-icon-button"
           aria-label={$t('office.actions.help')}
-          aria-pressed={isGuideOpen}
+          aria-pressed={isTourOpen}
           title={$t('office.actions.help')}
           data-testid="office-help"
-          onclick={() => (isGuideOpen = !isGuideOpen)}
+          data-tour="help"
+          onclick={startTour}
         >
           <CircleQuestionMarkIcon class="custom size-4.5" aria-hidden="true" />
         </button>
@@ -428,6 +540,7 @@
                 aria-label={$t('office.actions.view_options')}
                 title={$t('office.actions.view_options')}
                 data-testid="office-view-options"
+                data-tour="settings"
               >
                 <SlidersHorizontalIcon class="custom size-4.5" aria-hidden="true" />
               </button>
@@ -451,7 +564,13 @@
           </DropdownMenu.Content>
         </DropdownMenu.Root>
 
-        <button type="button" class="office-mode-switch" data-testid="office-switch-classic" onclick={switchToClassic}>
+        <button
+          type="button"
+          class="office-mode-switch"
+          data-testid="office-switch-classic"
+          data-tour="classic"
+          onclick={switchToClassic}
+        >
           <LayoutDashboardIcon class="custom size-4" aria-hidden="true" />
           {$t('office.view.switch_to_classic')}
         </button>
@@ -464,7 +583,7 @@
           ? 'opacity-50'
           : ''}"
       >
-        <div class="pointer-events-auto">
+        <div class="pointer-events-auto" data-tour="chat">
           <OfficeChat
             lines={live.chat}
             status={live.status}
@@ -476,7 +595,7 @@
             onEmote={(emote) => live.sendEmote(emote)}
           />
         </div>
-        <div class="pointer-events-auto hidden md:block">
+        <div class="pointer-events-auto hidden md:block" data-tour="minimap">
           <OfficeMinimap bind:this={minimap} {area} {homeDesk} onTravel={travel} />
         </div>
       </div>
@@ -500,11 +619,17 @@
       {/if}
 
       <nav
-        class="office-glass absolute bottom-3 left-1/2 flex -translate-x-1/2 items-stretch gap-0.5 rounded-[1.4rem] p-1.5 sm:bottom-4"
+        class="office-dock office-glass absolute bottom-3 left-1/2 flex -translate-x-1/2 items-stretch gap-0.5 rounded-[1.4rem] p-1.5 sm:bottom-4"
         aria-label={$t('office.dock.label')}
         data-testid="office-dock"
       >
-        <button type="button" class="office-dock-item" data-testid="office-go-home" onclick={() => travel('myDesk')}>
+        <button
+          type="button"
+          class="office-dock-item"
+          data-testid="office-go-home"
+          data-tour="my_desk"
+          onclick={() => travel('myDesk')}
+        >
           <HouseIcon class="custom size-5" aria-hidden="true" />
           <span>{$t('office.actions.my_desk')}</span>
           {@render dockKey('H')}
@@ -514,6 +639,7 @@
           type="button"
           class="office-dock-item"
           data-testid="office-open-today"
+          data-tour="today"
           onclick={() => (isTodayOpen = true)}
         >
           <TargetIcon class="custom size-5" aria-hidden="true" />
@@ -525,10 +651,28 @@
           {/if}
         </button>
 
+        <button
+          type="button"
+          class="office-dock-item is-roomy-only"
+          data-testid="office-open-leaderboard"
+          data-tour="leaderboard"
+          onclick={visitHonorCorner}
+        >
+          <TrophyIcon class="custom size-5" aria-hidden="true" />
+          <span>{$t('office.leaderboard.open')}</span>
+          {@render dockKey('L')}
+        </button>
+
         <DropdownMenu.Root bind:open={isTravelOpen}>
           <DropdownMenu.Trigger>
             {#snippet child({ props })}
-              <button {...props} type="button" class="office-dock-item" data-testid="office-quick-travel">
+              <button
+                {...props}
+                type="button"
+                class="office-dock-item"
+                data-testid="office-quick-travel"
+                data-tour="travel"
+              >
                 <CompassIcon class="custom size-5" aria-hidden="true" />
                 <span>{$t('office.actions.quick_travel')}</span>
                 {@render dockKey('M')}
@@ -562,6 +706,7 @@
           type="button"
           class="office-dock-item is-primary"
           data-testid="office-open-shop"
+          data-tour="shop"
           onclick={() => (session.isShopOpen = true)}
         >
           <StoreIcon class="custom size-5" aria-hidden="true" />
@@ -569,7 +714,13 @@
           {@render dockKey('B')}
         </button>
 
-        <button type="button" class="office-dock-item" data-testid="office-open-editor" onclick={decorate}>
+        <button
+          type="button"
+          class="office-dock-item"
+          data-testid="office-open-editor"
+          data-tour="decorate"
+          onclick={decorate}
+        >
           <PaintbrushIcon class="custom size-5" aria-hidden="true" />
           <span>{$t('office.actions.decorate')}</span>
           {#if overview.indicators.unplacedItems > 0}
@@ -583,6 +734,7 @@
           type="button"
           class="office-dock-item"
           data-testid="office-open-people"
+          data-tour="people"
           onclick={() => (isPeopleOpen = true)}
         >
           <UsersIcon class="custom size-5" aria-hidden="true" />
@@ -596,6 +748,7 @@
           aria-label={$t(viewpoint === 'first' ? 'office.view.to_third_person' : 'office.view.to_first_person')}
           aria-pressed={viewpoint === 'third'}
           data-testid="office-viewpoint"
+          data-tour="viewpoint"
           onclick={toggleViewpoint}
         >
           {#if viewpoint === 'first'}
@@ -607,14 +760,6 @@
           {@render dockKey('V')}
         </button>
       </nav>
-
-      {#if isGuideOpen && !isPaused}
-        <div class="pointer-events-none absolute inset-0 flex items-center justify-center bg-[#0f1630]/35 p-4 pb-28">
-          <div class="pointer-events-auto">
-            <OfficeGuide onClose={closeGuide} />
-          </div>
-        </div>
-      {/if}
     {/if}
 
     {#if editor.isActive}
@@ -639,6 +784,19 @@
       {today}
       onOpenChange={(open) => (isTodayOpen = open)}
       onStart={() => setOfficeTrip(true)}
+    />
+    <OfficeLeaderboardPanel
+      open={isLeaderboardOpen}
+      {leaderboard}
+      view={leaderboardView}
+      onOpenChange={(open) => (isLeaderboardOpen = open)}
+      onViewChange={(view) => (leaderboardView = view)}
+      onLeave={() => setOfficeTrip(true)}
+    />
+    <OfficeActivity
+      open={isActivityOpen}
+      onOpenChange={(open) => (isActivityOpen = open)}
+      onLeave={() => setOfficeTrip(true)}
     />
     <OfficePeople
       open={isPeopleOpen}
@@ -665,6 +823,16 @@
       rankKey={overview.profile.rankKey}
       onClose={() => officeApi.acknowledgeLevelUp()}
     />
+
+    {#if isTourOpen}
+      <OfficeTour
+        steps={tourSteps}
+        index={tourIndex}
+        objectRect={tourRect}
+        onIndexChange={(index) => void showTourStep(index)}
+        onClose={closeTour}
+      />
+    {/if}
   {/if}
 </div>
 
@@ -793,11 +961,34 @@
     }
   }
 
-  @media (max-width: 26rem) {
+  .office-icon-button.is-compact-only {
+    display: none;
+  }
+
+  @media (max-width: 40rem) {
+    .office-icon-button.is-compact-only {
+      display: flex;
+    }
+
+    .office-dock-item.is-roomy-only {
+      display: none;
+    }
+
+    .office-dock {
+      left: 0.5rem;
+      right: 0.5rem;
+      translate: none;
+      transform: none;
+    }
+
     .office-dock-item {
-      min-width: 3.4rem;
-      padding-inline: 0.2rem;
+      flex: 1 1 0;
+      min-width: 0;
+      padding-inline: 0.15rem;
       font-size: 0.62rem;
+      line-height: 1.15;
+      white-space: normal;
+      text-align: center;
     }
   }
 
