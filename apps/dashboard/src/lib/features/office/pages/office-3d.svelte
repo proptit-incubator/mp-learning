@@ -75,6 +75,7 @@
   } from '../utils/view-mode';
   import OfficeMonitor from '../components/office-monitor.svelte';
   import OfficeDiscover from '../components/office-discover.svelte';
+  import OfficeReview from '../components/office-review.svelte';
 
   const QUALITY_STORAGE_KEY = 'mp-office-quality';
   const VIEWPOINT_STORAGE_KEY = 'mp-office-viewpoint';
@@ -105,6 +106,7 @@
   let isTravelOpen = $state(false);
   let monitorUrl = $state<string | null>(null);
   let isDiscoverOpen = $state(false);
+  let isReviewOpen = $state(false);
   let isViewOptionsOpen = $state(false);
   let quality = $state<OfficeQuality>('medium');
   let viewpoint = $state<OfficeViewpoint>('first');
@@ -134,13 +136,17 @@
       isViewOptionsOpen ||
       monitorUrl !== null ||
       isDiscoverOpen ||
+      isReviewOpen ||
       isChatOpen ||
       openTable !== null ||
       overview?.profile.uncelebratedLevel != null
   );
   const colleagues = $derived(officeApi.colleagues);
   const today = $derived(officeApi.today);
-  const openMissions = $derived(today?.missions.filter((mission) => !mission.isDone).length ?? 0);
+  const openMissions = $derived(
+    (today?.missions.filter((mission) => !mission.isDone).length ?? 0) +
+      (officeApi.review && officeApi.review.items.length && !officeApi.review.isCompleted ? 1 : 0)
+  );
   const honor = $derived(honorContent(leaderboard, $t));
   const activity = $derived(activityContent(learningStatsApi.activity, learningStatsApi.activityFailed, $t));
   const deskScreen = $derived(deskScreenContent(officeApi.today, $t));
@@ -865,6 +871,11 @@
     <OfficeToday
       open={isTodayOpen}
       {today}
+      review={officeApi.review}
+      onReview={() => {
+        isTodayOpen = false;
+        isReviewOpen = true;
+      }}
       onOpenChange={(open) => (isTodayOpen = open)}
       onStart={() => setOfficeTrip(true)}
     />
@@ -900,6 +911,11 @@
         session.isShopOpen = false;
         void decorate();
       }}
+    />
+    <OfficeReview
+      open={isReviewOpen}
+      onOpenChange={(open) => (isReviewOpen = open)}
+      onFinished={() => session.watchForRewards()}
     />
     <OfficeDiscover open={isDiscoverOpen} onOpenChange={(open) => (isDiscoverOpen = open)} />
     <OfficeMonitor url={monitorUrl} onClose={closeMonitor} />

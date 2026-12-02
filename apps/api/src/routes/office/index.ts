@@ -6,6 +6,7 @@ import {
   ZOfficeLiveQuery,
   ZOfficePreferences,
   ZOfficePurchase,
+  ZOfficeReviewAnswer,
   ZOfficeSettings
 } from '@cio/utils/validation/office';
 
@@ -15,6 +16,7 @@ import { orgMemberMiddleware } from '@api/middlewares/org-member';
 import { trustedSocketOriginMiddleware } from '@api/middlewares/trusted-socket-origin';
 import { getOfficeAdminReport, retryFailedOfficeEvents } from '@api/services/office/admin';
 import { getOfficeDiscover } from '@api/services/office/discover';
+import { answerOfficeReview, getOfficeReview } from '@api/services/office/review';
 import { getOfficeColleagues } from '@api/services/office/colleagues';
 import { resolveOfficeLiveIdentity } from '@api/services/office/live';
 import { joinOfficeLive, type OfficeLiveSession } from '@api/services/office/live-hub';
@@ -102,6 +104,28 @@ export const officeRouter = new Hono()
       return c.json({ success: true as const, data });
     } catch (error) {
       return handleError(c, error, 'Failed to load today in MP Office');
+    }
+  })
+  .get('/review', authMiddleware, orgMemberMiddleware, async (c) => {
+    try {
+      const orgId = c.req.header('cio-org-id')!;
+      const user = c.get('user')!;
+      const data = await getOfficeReview(orgId, user.id);
+
+      return c.json({ success: true as const, data });
+    } catch (error) {
+      return handleError(c, error, 'Failed to load the quick review');
+    }
+  })
+  .post('/review/answers', authMiddleware, orgMemberMiddleware, zValidator('json', ZOfficeReviewAnswer), async (c) => {
+    try {
+      const orgId = c.req.header('cio-org-id')!;
+      const user = c.get('user')!;
+      const data = await answerOfficeReview(orgId, user.id, c.req.valid('json'));
+
+      return c.json({ success: true as const, data });
+    } catch (error) {
+      return handleError(c, error, 'Failed to check the answer');
     }
   })
   .get('/discover', authMiddleware, orgMemberMiddleware, async (c) => {

@@ -10,7 +10,9 @@ import type {
   AcknowledgeOfficeLevelUpRequest,
   GetOfficeAdminReportRequest,
   GetOfficeColleaguesRequest,
+  AnswerOfficeReviewRequest,
   GetOfficeDiscoverRequest,
+  GetOfficeReviewRequest,
   GetOfficeOverviewRequest,
   GetOfficeSettingsRequest,
   GetOfficeShopRequest,
@@ -19,6 +21,7 @@ import type {
   OfficeAdminReport,
   OfficeColleague,
   OfficeDiscover,
+  OfficeReview,
   OfficeLoadState,
   OfficeOverview,
   OfficeSettings,
@@ -58,6 +61,7 @@ class OfficeApi extends BaseApiWithErrors {
   shopState = $state<'idle' | 'loading' | 'failed'>('idle');
   adminReportState = $state<'idle' | 'loading' | 'failed'>('idle');
   discover = $state<OfficeDiscover | null>(null);
+  review = $state<OfficeReview | null>(null);
   discoverState = $state<'idle' | 'loading' | 'failed'>('idle');
   private organizationId = '';
 
@@ -74,6 +78,7 @@ class OfficeApi extends BaseApiWithErrors {
       this.today = null;
       this.adminReport = null;
       this.discover = null;
+      this.review = null;
       this.loadState = 'loading';
 
       return;
@@ -91,6 +96,7 @@ class OfficeApi extends BaseApiWithErrors {
         this.loadState = 'ready';
         rememberOfficeViewMode(response.data.profile.viewMode);
         void this.loadToday();
+        void this.loadReview();
       },
       onError: (error) => {
         const isDisabled = errorCode(error) === 'OFFICE_DISABLED';
@@ -222,6 +228,32 @@ class OfficeApi extends BaseApiWithErrors {
       logContext: 'loading MP Office settings',
       onSuccess: (response) => {
         this.settings = response.data;
+      }
+    });
+  }
+
+  /** Loads today's quick review; the day's questions are fixed by the server the first time. */
+  async loadReview() {
+    await this.execute<GetOfficeReviewRequest>({
+      requestFn: () => classroomio.office.review.$get(),
+      logContext: 'loading the quick review',
+      onSuccess: (response) => {
+        this.review = response.data;
+      }
+    });
+  }
+
+  /** Checks one answer of today's review; the response says whether it was right and which options were. */
+  async answerReview(questionId: number, optionIds: number[]) {
+    await this.execute<AnswerOfficeReviewRequest>({
+      requestFn: () => classroomio.office.review.answers.$post({ json: { questionId, optionIds } }),
+      logContext: 'checking a quick review answer',
+      onSuccess: (response) => {
+        this.review = response.data;
+      },
+      onError: () => {
+        snackbar.error('office.review.check_failed');
+        void this.loadReview();
       }
     });
   }

@@ -22,6 +22,8 @@ export interface OfficeLearnerDay {
   missionsPlanned: number;
   liveClasses: number;
   coursesCompleted: number;
+  /** 1 when the day's quick review was finished. */
+  reviews: number;
 }
 
 export interface OfficeLearnerPersona {
@@ -47,7 +49,8 @@ const NOTHING: OfficeLearnerDay = {
   missionsDone: 0,
   missionsPlanned: 0,
   liveClasses: 0,
-  coursesCompleted: 0
+  coursesCompleted: 0,
+  reviews: 0
 };
 
 /** Three typical learners, from someone who learns a little most days to a very active one. */
@@ -73,6 +76,7 @@ export const OFFICE_LEARNER_PERSONAS: readonly OfficeLearnerPersona[] = [
       practicePasses: 1,
       missionsDone: 3,
       missionsPlanned: 3,
+      reviews: 1,
       coursesCompleted: index % 10 === 9 ? 1 : 0
     })
   },
@@ -89,6 +93,7 @@ export const OFFICE_LEARNER_PERSONAS: readonly OfficeLearnerPersona[] = [
       missionsDone: 3,
       missionsPlanned: 3,
       liveClasses: index % 5 === 0 ? 1 : 0,
+      reviews: 1,
       coursesCompleted: index % 5 === 4 ? 1 : 0
     })
   }
@@ -121,6 +126,9 @@ function eventsOf(day: OfficeLearnerDay, prefix: string, rules: OfficeRewardRule
   }
   for (let index = 0; index < day.liveClasses; index += 1) {
     events.push({ type: 'learning.live.attended', payload: { lessonId: id('live', index), courseId: 'course' } });
+  }
+  for (let index = 0; index < Math.min(day.reviews, 1); index += 1) {
+    events.push({ type: 'learning.review.completed', payload: { businessDay: prefix } });
   }
   for (let index = 0; index < day.coursesCompleted; index += 1) {
     events.push({ type: 'learning.course.completed', payload: { courseId: id('course', index) } });

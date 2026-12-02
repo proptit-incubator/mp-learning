@@ -28,6 +28,7 @@
   import { hotspotHref, templateOf, type OfficeHotspot } from '../utils/office-utils';
   import OfficeRewardToast from '../components/office-reward-toast.svelte';
   import OfficeDiscover from '../components/office-discover.svelte';
+  import OfficeReview from '../components/office-review.svelte';
   import { OFFICE_3D_PATH } from '../utils/view-mode';
 
   const session = new OfficeSession();
@@ -36,6 +37,7 @@
 
   let isTodayOpen = $state(false);
   let isDiscoverOpen = $state(false);
+  let isReviewOpen = $state(false);
   let isLeaderboardOpen = $state(false);
   let leaderboardView = $state<OfficeLeaderboardView>('people');
 
@@ -172,6 +174,11 @@
   <OfficeToday
     open={isTodayOpen}
     {today}
+    review={officeApi.review}
+    onReview={() => {
+      isTodayOpen = false;
+      isReviewOpen = true;
+    }}
     onOpenChange={(open) => (isTodayOpen = open)}
     onStart={() => {}}
     showStreak={false}
@@ -192,6 +199,11 @@
       session.isShopOpen = false;
       session.openEditor();
     }}
+  />
+  <OfficeReview
+    open={isReviewOpen}
+    onOpenChange={(open) => (isReviewOpen = open)}
+    onFinished={() => session.watchForRewards()}
   />
   <OfficeDiscover open={isDiscoverOpen} onOpenChange={(open) => (isDiscoverOpen = open)} />
   {#if $profile.id}

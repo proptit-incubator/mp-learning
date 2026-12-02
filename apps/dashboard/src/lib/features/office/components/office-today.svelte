@@ -1,6 +1,7 @@
 <script lang="ts">
   import BookOpenIcon from '@lucide/svelte/icons/book-open';
   import CheckIcon from '@lucide/svelte/icons/check';
+  import BrainIcon from '@lucide/svelte/icons/brain';
   import FlameIcon from '@lucide/svelte/icons/flame';
   import HeadsetIcon from '@lucide/svelte/icons/headset';
   import { Button } from '@cio/ui/base/button';
@@ -8,7 +9,7 @@
 
   import { t } from '$lib/utils/functions/translations';
 
-  import type { OfficeMission, OfficeToday } from '../utils/types';
+  import type { OfficeMission, OfficeReview, OfficeToday } from '../utils/types';
   import { missionHref } from '../utils/office-utils';
 
   interface Props {
@@ -18,9 +19,14 @@
     /** Called just before the person leaves for a mission, so the page can remember to bring them back. */
     onStart: (mission: OfficeMission | null) => void;
     showStreak?: boolean;
+    /** Today's quick review, or null while it loads. */
+    review?: OfficeReview | null;
+    onReview?: () => void;
   }
 
-  let { open, today, onOpenChange, onStart, showStreak = true }: Props = $props();
+  let { open, today, onOpenChange, onStart, showStreak = true, review = null, onReview }: Props = $props();
+
+  const reviewLeft = $derived(review ? review.items.filter((item) => !item.answer).length : 0);
 
   function onLeave() {
     onStart(null);
@@ -66,6 +72,48 @@
             {$t(`office.today.cues.${cue?.toLowerCase()}`, { days: today.streak.current })}
           </p>
         </div>
+
+        {#if review && review.items.length}
+          <section
+            class="flex items-center gap-3 rounded-2xl border px-4 py-3 {review.isCompleted
+              ? 'border-emerald-200 bg-emerald-50 dark:border-emerald-900 dark:bg-emerald-950'
+              : 'border-violet-200 bg-violet-50 dark:border-violet-900 dark:bg-violet-950'}"
+            data-testid="office-today-review"
+            data-completed={review.isCompleted}
+          >
+            <span
+              class="flex size-10 flex-none items-center justify-center rounded-full text-white {review.isCompleted
+                ? 'bg-emerald-500'
+                : 'bg-violet-500'}"
+            >
+              {#if review.isCompleted}
+                <CheckIcon class="custom size-5" aria-hidden="true" />
+              {:else}
+                <BrainIcon class="custom size-5" aria-hidden="true" />
+              {/if}
+            </span>
+            <div class="min-w-0 flex-1">
+              <p class="ui:text-foreground text-sm font-semibold">{$t('office.review.title')}</p>
+              <p class="ui:text-muted-foreground text-xs">
+                {review.isCompleted
+                  ? $t('office.review.done_today')
+                  : $t('office.review.invite', {
+                      count: reviewLeft,
+                      xp: review.reward.xp,
+                      coin: review.reward.coin
+                    })}
+              </p>
+            </div>
+            <Button
+              size="sm"
+              variant={review.isCompleted ? 'outline' : 'default'}
+              testId="office-open-review"
+              onclick={() => onReview?.()}
+            >
+              {review.isCompleted ? $t('office.review.see') : $t('office.review.start')}
+            </Button>
+          </section>
+        {/if}
 
         {#if today.lastCall}
           {@const call = today.lastCall}

@@ -4688,6 +4688,54 @@ export const officeWorkspace = pgTable(
   (table) => [unique('office_workspace_org_profile_key').on(table.organizationId, table.profileId)]
 );
 
+export const officeReviewCard = pgTable(
+  'office_review_card',
+  {
+    id: uuid().defaultRandom().primaryKey(),
+    organizationId: uuid('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    profileId: uuid('profile_id')
+      .notNull()
+      .references(() => profile.id, { onDelete: 'cascade' }),
+    questionId: bigint('question_id', { mode: 'number' })
+      .notNull()
+      .references(() => question.id, { onDelete: 'cascade' }),
+    box: integer().notNull().default(0),
+    dueDay: date('due_day').notNull(),
+    correctCount: integer('correct_count').notNull().default(0),
+    wrongCount: integer('wrong_count').notNull().default(0),
+    lastReviewedAt: timestamp('last_reviewed_at', { withTimezone: true, mode: 'string' }).defaultNow().notNull()
+  },
+  (table) => [
+    unique('office_review_card_owner_question_key').on(table.organizationId, table.profileId, table.questionId),
+    index('office_review_card_due_idx').on(table.organizationId, table.profileId, table.dueDay),
+    check('office_review_card_box_check', sql`${table.box} >= 0`)
+  ]
+);
+
+export const officeReviewSession = pgTable(
+  'office_review_session',
+  {
+    id: uuid().defaultRandom().primaryKey(),
+    organizationId: uuid('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    profileId: uuid('profile_id')
+      .notNull()
+      .references(() => profile.id, { onDelete: 'cascade' }),
+    businessDay: date('business_day').notNull(),
+    questionIds: jsonb('question_ids').$type<number[]>().notNull(),
+    answers: jsonb()
+      .$type<Record<string, { optionIds: number[]; isCorrect: boolean }>>()
+      .notNull()
+      .default(sql`'{}'::jsonb`),
+    completedAt: timestamp('completed_at', { withTimezone: true, mode: 'string' }),
+    createdAt: timestamp('created_at', { withTimezone: true, mode: 'string' }).defaultNow().notNull()
+  },
+  (table) => [unique('office_review_session_day_key').on(table.organizationId, table.profileId, table.businessDay)]
+);
+
 export const officeDailyMission = pgTable(
   'office_daily_mission',
   {

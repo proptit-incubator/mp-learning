@@ -6104,6 +6104,28 @@
       "idle_title": "My courses",
       "idle_detail": "Click the screen to keep learning.",
       "courses": "Open my courses"
+    },
+    "review": {
+      "title": "Quick review",
+      "description": "A few questions from what you have already done, so it sticks.",
+      "invite": "Questions left: {count} · about 2 minutes · +{xp} EXP · +{coin} Coin",
+      "done_today": "Reviewed today. Missed questions come back tomorrow, right ones in a few days.",
+      "start": "Review now",
+      "see": "See results",
+      "progress": "Question {current}/{total}",
+      "pick_all": "Pick every correct answer.",
+      "check": "Check",
+      "next": "Next question",
+      "finish": "See results",
+      "right": "Correct!",
+      "wrong": "Not quite. The right answer is marked green; this question comes back tomorrow.",
+      "score": "Right: {correct}/{total}",
+      "reward": "+{xp} EXP · +{coin} Coin",
+      "all_right": "Great! These come back in a few days so they stay with you.",
+      "some_wrong": "Missed questions come back tomorrow. A little every day is how it sticks.",
+      "loading": "Getting your questions ready…",
+      "empty": "Nothing to review yet. Do a multiple-choice exercise and its questions come back here tomorrow.",
+      "check_failed": "Could not check the answer. Please try again."
     }
   },
   "onboarding_paths": {

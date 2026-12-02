@@ -16,6 +16,13 @@
 6. Theo dõi ở *Tùy chỉnh LMS → MP Office*: số liệu 30 ngày, hàng đợi thưởng, sự kiện lỗi (có nút xử lý lại an toàn) và đối soát số dư với sổ cái.
 7. Không chạy `db:seed:office-demo` trên dữ liệu thật.
 
+## Ôn tập nhanh mỗi ngày
+
+- Mỗi ngày tối đa 3 câu hỏi rút từ bài tập người học đã từng nộp. Chỉ dùng câu tự chấm được: một đáp án, nhiều đáp án và đúng/sai (đáp án đúng lấy từ `option.is_correct`). Câu hỏi của ngày được chốt lần đầu mở (`office_review_session`).
+- Lặp lại cách quãng theo hộp Leitner (`office_review_card`, `functions/office-review.ts`): đúng thì lên một hộp, câu quay lại sau 1, 2, 4, 7, 14 rồi 30 ngày; sai thì về hộp đầu và hỏi lại ngày mai. Câu đến hạn được hỏi trước (quá hạn lâu và hộp thấp trước), chỗ còn lại lấy câu mới theo thứ tự đổi mỗi ngày.
+- Đáp án đúng chỉ được gửi về sau khi đã trả lời; mỗi câu trả lời một lần (khóa phiên khi chấm). Trả lời câu cuối thì ghi sự kiện `learning.review.completed` trong cùng transaction để worker trả `REVIEW_COMPLETED`.
+- Giao diện: thẻ **Ôn tập nhanh** ở đầu bảng Hôm nay (cả 3D và 2D) mở hộp ôn từng câu, chấm ngay, đánh dấu đáp án đúng, rồi tổng kết và thưởng. Nút Hôm nay trên dock tính cả lượt ôn chưa làm. Bài tập cũ gắn khóa học qua bài học (`exercise.lesson_id`) vẫn được tính.
+
 ## Nhiệm vụ ngày và MP Buddy
 
 - Lần mở đầu tiên trong ngày (theo giờ Việt Nam), hệ thống chốt tối đa 3 nhiệm vụ cho ngày đó. Thứ tự ưu tiên: bài luyện được giao, luyện kỹ năng còn thiếu so với vị trí công việc (dùng gợi ý của Practice Home), bài tiếp theo chưa khóa của khóa học được giao hoặc sắp đến hạn, cuối cùng là một cuộc gọi luyện tập bất kỳ.
@@ -99,7 +106,7 @@ Chống trùng ba lớp:
 
 Lý do bỏ qua một sự kiện (`SKIPPED`): `OFFICE_DISABLED`, `BEFORE_ENABLED`, `SOURCE_MISSING`, `SOURCE_MISMATCH`, `SOURCE_NOT_GRADED`, `DAILY_CAP`, `UNKNOWN_EVENT`.
 
-### Luật thưởng (version 2)
+### Luật thưởng (version 3)
 
 | Luật | EXP | Điều kiện |
 | --- | ---: | --- |
@@ -113,6 +120,7 @@ Lý do bỏ qua một sự kiện (`SKIPPED`): `OFFICE_DISABLED`, `BEFORE_ENABLE
 | `COURSE_COMPLETED` | 300 | Lần đầu hoàn thành một khóa (có bản ghi `course_completion_record`); các chu kỳ tái chứng nhận sau không thưởng lại. |
 | `MISSION_COMPLETED` | 20 | Mỗi nhiệm vụ ngày. |
 | `DAILY_PLAN_COMPLETED` | 30 | Xong cả kế hoạch ngày. |
+| `REVIEW_COMPLETED` | 10 | Trả lời hết các câu ôn tập nhanh của ngày (đúng hay sai đều được); mỗi ngày một lần. |
 
 Version 2 thêm bài tập, khóa học, buổi live và nâng thưởng nhiệm vụ từ 15 lên 20 theo spec. Sự kiện đã trả theo version 1 giữ nguyên, không tính lại hồi tố. Cố ý không thưởng riêng cho chứng chỉ, vì chứng chỉ được cấp ngay sau khi hoàn thành khóa nên sẽ thưởng hai lần cho cùng một việc. Cũng chưa có thưởng "reviewer xác nhận đạt", vì hệ thống chưa có định nghĩa đạt của reviewer.
 
@@ -125,8 +133,8 @@ Coin = 50% EXP, làm tròn xuống theo từng award. Lên cấp thưởng `50 �
 | Kiểu | 1 ngày | 1 tuần | 1 tháng | 3 tháng |
 | --- | --- | --- | --- | --- |
 | Nhẹ: 1 bài/ngày, quiz cách ngày | L1 · 20 Coin | L2 · 230 | L4 · 1.055 | L7 · 3.165 |
-| Đều đặn: 2 bài, 1 quiz, 1 cuộc gọi, xong kế hoạch | L2 · 210 | L4 · 1.010 | L9 · 4.975 | L14 · 13.525 |
-| Rất tích cực | L3 · 485 | L6 · 2.225 | L11 · 8.595 | L19 · 25.610 |
+| Đều đặn: 2 bài, 1 quiz, 1 cuộc gọi, ôn tập, xong kế hoạch | L2 · 215 | L4 · 1.035 | L9 · 5.085 | L14 · 13.855 |
+| Rất tích cực | L3 · 490 | L6 · 2.250 | L12 · 9.305 | L19 · 25.940 |
 
 Mục tiêu đang được test giữ: một phiên học ngắn đủ mua món rẻ nhất; người học thưa vẫn lên L2 trong tuần đầu; sau tuần đầu người học đều đặn mua được ít nhất 5 món; đồ huyền thoại (từ L22) vẫn ngoài tầm 3 tháng của người tích cực nhất; 3 tháng học không mua hết catalog đã mở khóa; một ngày rất tích cực không quá 800 EXP.
 

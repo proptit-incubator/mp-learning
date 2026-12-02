@@ -7,6 +7,8 @@ export type GetOfficeAdminReportRequest = typeof classroomio.office.admin.report
 export type RetryOfficeEventsRequest = typeof classroomio.office.admin.events.retry.$post;
 export type GetOfficeTodayRequest = typeof classroomio.office.today.$get;
 export type GetOfficeDiscoverRequest = typeof classroomio.office.discover.$get;
+export type GetOfficeReviewRequest = typeof classroomio.office.review.$get;
+export type AnswerOfficeReviewRequest = typeof classroomio.office.review.answers.$post;
 export type GetOfficeColleaguesRequest = typeof classroomio.office.colleagues.$get;
 export type GetOfficeShopRequest = typeof classroomio.office.shop.$get;
 export type PurchaseOfficeItemRequest = typeof classroomio.office.shop.purchases.$post;
@@ -25,6 +27,7 @@ export type OfficeInventoryItem = OfficeOverview['inventory'][number];
 export type OfficeIndicators = OfficeOverview['indicators'];
 export type OfficeToday = SuccessData<GetOfficeTodayRequest>;
 export type OfficeDiscover = SuccessData<GetOfficeDiscoverRequest>;
+export type OfficeReview = SuccessData<GetOfficeReviewRequest>;
 export type OfficeMission = OfficeToday['missions'][number];
 export type OfficeColleague = SuccessData<GetOfficeColleaguesRequest>[number];
 /** What the 3D stage needs to draw a placed item, whether it is the person's own or a colleague's. */

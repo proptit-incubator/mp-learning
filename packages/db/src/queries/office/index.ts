@@ -6,3 +6,4 @@ export * from './workspace';
 export * from './sources';
 export * from './colleagues';
 export * from './journey';
+export * from './review';

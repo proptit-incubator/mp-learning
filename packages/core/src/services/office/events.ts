@@ -159,6 +159,26 @@ export async function recordOfficeLiveAttended(
   );
 }
 
+/** Records that a person finished the quick review of a business day, inside the transaction that finishes it. */
+export async function recordOfficeReviewCompleted(
+  review: { organizationId: string; profileId: string; businessDay: string },
+  dbClient: DbOrTxClient
+): Promise<boolean> {
+  const office = await getOrgOfficeSettings(review.organizationId, dbClient);
+  if (!office?.enabled) return false;
+
+  return recordEvent(
+    {
+      organizationId: review.organizationId,
+      profileId: review.profileId,
+      sourceType: 'review',
+      sourceId: review.businessDay
+    },
+    { type: 'learning.review.completed', payload: { businessDay: review.businessDay } },
+    dbClient
+  );
+}
+
 /**
  * Records a learning fact written outside any transaction, then wakes the worker. A failure is logged and never
  * reaches the learner, because the learning itself is already saved.

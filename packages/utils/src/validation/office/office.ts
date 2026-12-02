@@ -23,6 +23,12 @@ export const ZOfficePurchase = z.object({
 });
 export type TOfficePurchase = z.infer<typeof ZOfficePurchase>;
 
+export const ZOfficeReviewAnswer = z.object({
+  questionId: z.number().int().positive(),
+  optionIds: z.array(z.number().int().positive()).min(1).max(20)
+});
+export type TOfficeReviewAnswer = z.infer<typeof ZOfficeReviewAnswer>;
+
 export const ZOfficePlacement = z.object({
   inventoryId: z.uuid(),
   zone: z.enum(OFFICE_ZONE_KEYS),

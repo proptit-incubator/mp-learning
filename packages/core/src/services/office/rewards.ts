@@ -7,6 +7,7 @@ import {
   getOfficeCourseCompletionSource,
   getOfficeExerciseSource,
   getOfficeLessonSource,
+  getOfficeReviewSource,
   getOfficePracticeCallSource,
   getOrgOfficeSettings,
   insertOfficeCoinTransaction,
@@ -81,6 +82,12 @@ function toLearningEvent(event: TOfficeEventOutbox): OfficeLearningEvent | null 
 
   if (event.eventType === 'learning.course.completed') {
     return courseId ? { type: 'learning.course.completed', payload: { courseId } } : null;
+  }
+
+  if (event.eventType === 'learning.review.completed') {
+    const businessDay = stringField(payload, 'businessDay');
+
+    return businessDay ? { type: 'learning.review.completed', payload: { businessDay } } : null;
   }
 
   if (event.eventType === 'learning.live.attended') {
@@ -220,6 +227,16 @@ async function sourceSkipReason(
   }
   if (learningEvent.type === 'learning.live.attended') {
     return attendanceSkipReason(event, learningEvent.payload.lessonId, transaction);
+  }
+  if (learningEvent.type === 'learning.review.completed') {
+    const source = await getOfficeReviewSource(
+      event.organizationId,
+      event.profileId,
+      learningEvent.payload.businessDay,
+      transaction
+    );
+
+    return source ? null : 'SOURCE_MISSING';
   }
 
   return practiceSkipReason(event, learningEvent.payload.callId, enabledAt, rules, transaction);

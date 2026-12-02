@@ -1,4 +1,4 @@
-export const OFFICE_REWARD_RULE_VERSION = 2;
+export const OFFICE_REWARD_RULE_VERSION = 3;
 export const OFFICE_BUSINESS_TIME_ZONE = 'Asia/Ho_Chi_Minh';
 export const OFFICE_EVENT_SCHEMA_VERSION = 1;
 
@@ -7,7 +7,8 @@ export const OFFICE_EVENT_TYPES = [
   'practice.call.graded',
   'learning.exercise.completed',
   'learning.course.completed',
-  'learning.live.attended'
+  'learning.live.attended',
+  'learning.review.completed'
 ] as const;
 export type OfficeEventType = (typeof OFFICE_EVENT_TYPES)[number];
 
@@ -21,7 +22,8 @@ export const OFFICE_REWARD_RULE_KEYS = [
   'EXERCISE_PASSED',
   'EXERCISE_HIGH_SCORE',
   'COURSE_COMPLETED',
-  'LIVE_ATTENDED'
+  'LIVE_ATTENDED',
+  'REVIEW_COMPLETED'
 ] as const;
 export type OfficeRewardRuleKey = (typeof OFFICE_REWARD_RULE_KEYS)[number];
 
@@ -47,7 +49,8 @@ export const OFFICE_DEFAULT_REWARD_RULES: OfficeRewardRules = {
     EXERCISE_PASSED: 30,
     EXERCISE_HIGH_SCORE: 10,
     COURSE_COMPLETED: 300,
-    LIVE_ATTENDED: 50
+    LIVE_ATTENDED: 50,
+    REVIEW_COMPLETED: 10
   },
   coinRate: 0.5,
   practiceDailyCap: 3,
@@ -82,6 +85,11 @@ export interface OfficeLiveAttendedPayload {
   courseId: string;
 }
 
+export interface OfficeReviewCompletedPayload {
+  /** The business day whose quick review was finished. */
+  businessDay: string;
+}
+
 /** The score, in percent, from which a passed exercise also earns the high-score bonus. */
 export const OFFICE_EXERCISE_HIGH_SCORE_PERCENT = 90;
 
@@ -90,11 +98,12 @@ export type OfficeLearningEvent =
   | { type: 'practice.call.graded'; payload: OfficePracticeGradedPayload }
   | { type: 'learning.exercise.completed'; payload: OfficeExerciseCompletedPayload }
   | { type: 'learning.course.completed'; payload: OfficeCourseCompletedPayload }
-  | { type: 'learning.live.attended'; payload: OfficeLiveAttendedPayload };
+  | { type: 'learning.live.attended'; payload: OfficeLiveAttendedPayload }
+  | { type: 'learning.review.completed'; payload: OfficeReviewCompletedPayload };
 
 export interface OfficeRewardAward {
   rule: OfficeRewardRuleKey;
-  sourceType: 'lesson' | 'practice_call' | 'mission' | 'daily_plan' | 'exercise' | 'course' | 'live_lesson';
+  sourceType: 'lesson' | 'practice_call' | 'mission' | 'daily_plan' | 'exercise' | 'course' | 'live_lesson' | 'review';
   sourceId: string;
   xp: number;
   coin: number;
@@ -140,6 +149,10 @@ export function officeAwardsForEvent(event: OfficeLearningEvent, rules: OfficeRe
 
   if (event.type === 'learning.live.attended') {
     return [award('LIVE_ATTENDED', 'live_lesson', event.payload.lessonId, rules)];
+  }
+
+  if (event.type === 'learning.review.completed') {
+    return [award('REVIEW_COMPLETED', 'review', event.payload.businessDay, rules)];
   }
 
   const awards = [award('PRACTICE_COMPLETED', 'practice_call', event.payload.callId, rules)];

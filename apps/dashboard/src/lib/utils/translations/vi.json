@@ -6104,6 +6104,28 @@
       "idle_title": "Khóa học của tôi",
       "idle_detail": "Bấm vào màn hình để học tiếp.",
       "courses": "Mở khóa học"
+    },
+    "review": {
+      "title": "Ôn tập nhanh",
+      "description": "Vài câu hỏi từ những bài bạn đã làm, để nhớ lâu hơn.",
+      "invite": "Còn {count} câu · khoảng 2 phút · +{xp} EXP · +{coin} Coin",
+      "done_today": "Đã ôn hôm nay. Câu sai sẽ quay lại ngày mai, câu đúng sẽ hỏi lại sau ít hôm.",
+      "start": "Ôn ngay",
+      "see": "Xem lại",
+      "progress": "Câu {current}/{total}",
+      "pick_all": "Chọn tất cả đáp án đúng.",
+      "check": "Kiểm tra",
+      "next": "Câu tiếp",
+      "finish": "Xem kết quả",
+      "right": "Chính xác!",
+      "wrong": "Chưa đúng. Đáp án đúng được đánh dấu xanh; câu này sẽ quay lại ngày mai.",
+      "score": "Đúng {correct}/{total} câu",
+      "reward": "+{xp} EXP · +{coin} Coin",
+      "all_right": "Tuyệt vời! Những câu này sẽ được hỏi lại sau vài ngày để bạn nhớ lâu.",
+      "some_wrong": "Câu sai sẽ quay lại ngày mai. Ôn đều mỗi ngày là cách nhớ lâu nhất.",
+      "loading": "Đang chuẩn bị câu hỏi…",
+      "empty": "Chưa có câu hỏi để ôn. Làm một bài tập trắc nghiệm để có câu ôn tập vào ngày mai.",
+      "check_failed": "Không kiểm tra được câu trả lời. Vui lòng thử lại."
     }
   },
   "onboarding_paths": {

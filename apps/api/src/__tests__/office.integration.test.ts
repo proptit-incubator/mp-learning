@@ -23,6 +23,7 @@ integration('MP Office on an isolated PostgreSQL database', () => {
   let colleagues: typeof import('@api/services/office/colleagues');
   let today: typeof import('@api/services/office/today');
   let admin: typeof import('@api/services/office/admin');
+  let review: typeof import('@api/services/office/review');
   let rules: typeof import('@cio/utils/functions/office-rewards');
 
   const organizationId = randomUUID();
@@ -161,6 +162,7 @@ integration('MP Office on an isolated PostgreSQL database', () => {
     colleagues = await import('@api/services/office/colleagues');
     today = await import('@api/services/office/today');
     admin = await import('@api/services/office/admin');
+    review = await import('@api/services/office/review');
     rules = await import('@cio/utils/functions/office-rewards');
 
     await database.db
@@ -858,6 +860,99 @@ integration('MP Office on an isolated PostgreSQL database', () => {
 
     expect(await settlePending(present)).toMatchObject([{ status: 'PROCESSED', result: { xp: 50 } }]);
     expect(await settlePending(absent)).toEqual([{ status: 'SKIPPED', reason: 'SOURCE_MISSING' }]);
+  });
+
+  async function addReviewQuiz(questionCount: number): Promise<{ exerciseId: string; correct: Map<number, number> }> {
+    const exerciseId = await addExercise('submitted');
+    await database.db.delete(database.question).where(database.eq(database.question.exerciseId, exerciseId));
+    const correct = new Map<number, number>();
+    for (let index = 0; index < questionCount; index += 1) {
+      const [question] = await database.db
+        .insert(database.question)
+        .values({ exerciseId, questionTypeId: 1, title: `Question ${index + 1}`, points: 10 })
+        .returning({ id: database.question.id });
+      const options = await database.db
+        .insert(database.option)
+        .values([
+          { questionId: question.id, label: 'Right', isCorrect: true },
+          { questionId: question.id, label: 'Wrong', isCorrect: false }
+        ])
+        .returning({ id: database.option.id, isCorrect: database.option.isCorrect });
+      correct.set(question.id, options.find((option) => option.isCorrect)!.id);
+    }
+
+    return { exerciseId, correct };
+  }
+
+  it('reviews three questions from done exercises once a day, without revealing answers early', async () => {
+    const learner = await addPerson('reviewer');
+    const stranger = await addPerson('no-exercises');
+    const { exerciseId, correct } = await addReviewQuiz(4);
+    await submit(exerciseId, await joinCourse(learner), 10);
+
+    expect((await review.getOfficeReview(organizationId, stranger)).items).toEqual([]);
+
+    const first = await review.getOfficeReview(organizationId, learner);
+    const again = await review.getOfficeReview(organizationId, learner);
+
+    expect(first.items).toHaveLength(3);
+    expect(again.items.map((item) => item.questionId)).toEqual(first.items.map((item) => item.questionId));
+    expect(
+      first.items.every((item) => item.answer === null && item.options.every((option) => !('isCorrect' in option)))
+    ).toBe(true);
+
+    const [one, two, three] = first.items;
+    const wrongOf = (questionId: number) =>
+      one.options.length &&
+      first.items
+        .find((item) => item.questionId === questionId)!
+        .options.find((option) => option.id !== correct.get(questionId))!.id;
+    const afterOne = await review.answerOfficeReview(organizationId, learner, {
+      questionId: one.questionId,
+      optionIds: [correct.get(one.questionId)!]
+    });
+
+    expect(afterOne.items[0].answer).toMatchObject({
+      isCorrect: true,
+      correctOptionIds: [correct.get(one.questionId)]
+    });
+    expect(afterOne.items[1].answer).toBeNull();
+    await expect(
+      review.answerOfficeReview(organizationId, learner, { questionId: one.questionId, optionIds: [1] })
+    ).rejects.toMatchObject({ code: 'CONFLICT' });
+
+    await review.answerOfficeReview(organizationId, learner, {
+      questionId: two.questionId,
+      optionIds: [wrongOf(two.questionId)]
+    });
+    expect(await pendingEventIds(learner)).toEqual([]);
+    const done = await review.answerOfficeReview(organizationId, learner, {
+      questionId: three.questionId,
+      optionIds: [correct.get(three.questionId)!]
+    });
+
+    expect(done.isCompleted).toBe(true);
+    expect(await settlePending(learner)).toMatchObject([{ status: 'PROCESSED', result: { xp: 10, coin: 5 } }]);
+
+    const cards = await database.db
+      .select()
+      .from(database.officeReviewCard)
+      .where(database.eq(database.officeReviewCard.profileId, learner));
+    const today = rules.officeBusinessDay(new Date());
+    const tomorrow = new Date(Date.parse(`${today}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+
+    expect(cards).toHaveLength(3);
+    expect(cards.find((card) => card.questionId === two.questionId)).toMatchObject({
+      box: 0,
+      wrongCount: 1,
+      dueDay: tomorrow
+    });
+    expect(cards.find((card) => card.questionId === one.questionId)).toMatchObject({
+      box: 0,
+      correctCount: 1,
+      dueDay: tomorrow
+    });
+    await expectLedgersMatchProfile(learner);
   });
 
   it('keeps balances and inventory when switched off, and stops new rewards', async () => {
