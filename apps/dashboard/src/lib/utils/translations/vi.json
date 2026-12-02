@@ -6349,15 +6349,27 @@
     "streak": {
       "label": "Chuỗi ngày học",
       "days_in_a_row": "ngày liên tiếp",
-      "longest": "Kỷ lục: {count} ngày",
+      "longest_label": "Kỷ lục chuỗi",
       "keep_today": "Học hôm nay để giữ chuỗi.",
       "start_today": "Hoàn thành một bài học hôm nay để bắt đầu chuỗi.",
       "done_today": "Hôm nay bạn đã học. Ngày mai tiếp tục nhé.",
-      "weekend_note": "Nghỉ cuối tuần không mất chuỗi."
+      "weekend_note": "Nghỉ cuối tuần không mất chuỗi.",
+      "this_week": "Tuần này",
+      "weekdays": {
+        "mon": "T2",
+        "tue": "T3",
+        "wed": "T4",
+        "thu": "T5",
+        "fri": "T6",
+        "sat": "T7",
+        "sun": "CN"
+      },
+      "day_learned": "{date}: đã học",
+      "day_open": "{date}: chưa học",
+      "day_upcoming": "{date}: sắp tới"
     },
     "stats": {
       "active_days": "Số ngày đã học",
-      "active_days_hint": "Số ngày có hoạt động học tập",
       "days_joined": "Đã tham gia",
       "joined_on": "Từ {date}",
       "days_unit": "ngày"

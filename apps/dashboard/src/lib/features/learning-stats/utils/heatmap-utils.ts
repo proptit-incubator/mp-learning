@@ -1,6 +1,6 @@
 import { shiftLearningDay } from '@cio/utils/functions/learning-leaderboard';
 
-import type { HeatmapCell, HeatmapGrid, HeatmapMonthLabel, LearningActivityDay } from './types';
+import type { HeatmapCell, HeatmapGrid, HeatmapMonthLabel, LearningActivityDay, LearningWeekDay } from './types';
 
 export const HEATMAP_WEEK_COUNT = 52;
 export const HEATMAP_LEVEL_COUNT = 5;
@@ -62,6 +62,18 @@ export function buildHeatmapGrid(
   );
 
   return { weeks, monthLabels: monthLabelsOf(weeks) };
+}
+
+/** Monday to Sunday of the week holding `today`, each with its activity count. */
+export function buildLearningWeek(days: LearningActivityDay[], today: string): LearningWeekDay[] {
+  const countByDay = new Map(days.map((activity) => [activity.day, activity.count]));
+  const monday = shiftLearningDay(today, -weekdayFromMonday(today));
+
+  return Array.from({ length: DAYS_PER_WEEK }, (_, weekday) => {
+    const day = shiftLearningDay(monday, weekday);
+
+    return { day, weekday, count: countByDay.get(day) ?? 0, isToday: day === today, isFuture: day > today };
+  });
 }
 
 /** `YYYY-MM-DD` as `dd/mm/yyyy`. */

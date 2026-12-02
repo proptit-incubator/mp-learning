@@ -6349,15 +6349,27 @@
     "streak": {
       "label": "Learning streak",
       "days_in_a_row": "days in a row",
-      "longest": "Longest: {count} days",
+      "longest_label": "Best streak",
       "keep_today": "Learn something today to keep your streak.",
       "start_today": "Finish a lesson today to start a streak.",
       "done_today": "You learned today. Keep it up tomorrow.",
-      "weekend_note": "Weekends off never break your streak."
+      "weekend_note": "Weekends off never break your streak.",
+      "this_week": "This week",
+      "weekdays": {
+        "mon": "Mon",
+        "tue": "Tue",
+        "wed": "Wed",
+        "thu": "Thu",
+        "fri": "Fri",
+        "sat": "Sat",
+        "sun": "Sun"
+      },
+      "day_learned": "{date}: learned",
+      "day_open": "{date}: no learning",
+      "day_upcoming": "{date}: upcoming"
     },
     "stats": {
       "active_days": "Days learned",
-      "active_days_hint": "Days with any learning activity",
       "days_joined": "Days with us",
       "joined_on": "Since {date}",
       "days_unit": "days"

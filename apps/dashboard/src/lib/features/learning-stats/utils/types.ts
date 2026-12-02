@@ -23,6 +23,15 @@ export interface HeatmapCell {
   isFuture: boolean;
 }
 
+export interface LearningWeekDay {
+  day: string;
+  /** 0 for Monday through 6 for Sunday. */
+  weekday: number;
+  count: number;
+  isToday: boolean;
+  isFuture: boolean;
+}
+
 export interface HeatmapMonthLabel {
   weekIndex: number;
   month: number;
