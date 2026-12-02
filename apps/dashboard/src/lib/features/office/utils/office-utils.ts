@@ -30,7 +30,7 @@ export const OFFICE_HOTSPOTS = [
   { key: 'pinboard', href: '/lms', labelKey: 'office.hotspots.pinboard', hintKey: 'office.hotspots.pinboard_hint' },
   {
     key: 'bookshelf',
-    href: '/lms/explore',
+    href: null,
     labelKey: 'office.hotspots.bookshelf',
     hintKey: 'office.hotspots.bookshelf_hint'
   },

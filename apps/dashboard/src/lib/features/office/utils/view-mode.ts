@@ -71,3 +71,41 @@ export function isOnOfficeTrip(): boolean {
     return false;
   }
 }
+
+/** Posted by a page opened on the office monitor to ask the office to turn the monitor off. */
+export const OFFICE_MONITOR_CLOSE_MESSAGE = 'mp-office:monitor-close';
+
+/** Added to the first page the monitor opens, so that page can drop the LMS frame already when rendered on the server. */
+export const OFFICE_MONITOR_PARAM = 'office';
+export const OFFICE_MONITOR_PARAM_VALUE = 'monitor';
+
+/** The address of a learning page as the office monitor opens it. */
+export function officeMonitorUrl(href: string): string {
+  const url = new URL(href, window.location.origin);
+  url.searchParams.set(OFFICE_MONITOR_PARAM, OFFICE_MONITOR_PARAM_VALUE);
+
+  return `${url.pathname}${url.search}${url.hash}`;
+}
+
+/** Whether this page is shown on the monitor of the 3D office, inside its frame. */
+export function isInOfficeMonitor(): boolean {
+  try {
+    return window.self !== window.top && window.top?.location.pathname === OFFICE_3D_PATH;
+  } catch {
+    return false;
+  }
+}
+
+/** Whether a link leads to a learning page the office can show on its monitor instead of leaving the office. */
+export function isOfficeLearningLink(href: string): boolean {
+  try {
+    const url = new URL(href, window.location.origin);
+    if (url.origin !== window.location.origin) return false;
+
+    const path = url.pathname;
+
+    return path.startsWith('/courses/') || (path.startsWith('/lms') && !path.startsWith(OFFICE_2D_PATH));
+  } catch {
+    return false;
+  }
+}

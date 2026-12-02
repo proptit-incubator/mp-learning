@@ -5559,7 +5559,7 @@
       "pinboard": "Pinboard",
       "pinboard_hint": "What to do today",
       "bookshelf": "Bookshelf",
-      "bookshelf_hint": "Training library",
+      "bookshelf_hint": "Learning picked for you",
       "trophy_shelf": "Trophy shelf",
       "trophy_shelf_hint": "Your certificates",
       "buddy": "MP Buddy",
@@ -6064,6 +6064,34 @@
     "reward": {
       "from_learning": "Earned from your learning",
       "missions": "Missions completed: {count}"
+    },
+    "monitor": {
+      "label": "Computer screen",
+      "back": "Back to my desk",
+      "full_page": "Open as a full page and leave the office",
+      "loading": "Opening on the screen…"
+    },
+    "discover": {
+      "title": "For you",
+      "description": "Pick up where you left off, grow your skills and explore more, chosen from your own path.",
+      "description_role": "Chosen for your role as {role}: continue, close your skill gaps and explore more.",
+      "continue_title": "Continue learning",
+      "assigned": "Assigned",
+      "self_paced": "Self-paced",
+      "due": "due {date}",
+      "resume": "Resume",
+      "start": "Start",
+      "skills_title": "Skills for your role",
+      "level": "Level {level}/{target}",
+      "skill_met": "Target reached",
+      "skill_no_picks": "No practice or course is linked to this skill yet.",
+      "no_role": "Choose your job role to get picks for your skills.",
+      "choose_role": "Choose a role",
+      "library_title": "Explore the library",
+      "library_all": "See all",
+      "lessons": "Lessons: {count}",
+      "empty": "Nothing to suggest yet. Courses you are given and new courses in the library will show up here.",
+      "load_failed": "Could not load your picks. Please try again."
     }
   },
   "onboarding_paths": {

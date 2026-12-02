@@ -64,7 +64,17 @@
   import { activityContent, honorContent } from '../utils/learning-content';
   import { OFFICE_TOUR_FIRST_RUN_IDS, OFFICE_TOUR_STEPS, tourElement, type OfficeTourStep } from '../utils/office-tour';
   import OfficeRewardToast from '../components/office-reward-toast.svelte';
-  import { OFFICE_2D_PATH, isOnOfficeTrip, markOfficeLanded, setOfficeTrip } from '../utils/view-mode';
+  import {
+    OFFICE_2D_PATH,
+    OFFICE_MONITOR_CLOSE_MESSAGE,
+    isOfficeLearningLink,
+    isOnOfficeTrip,
+    markOfficeLanded,
+    officeMonitorUrl,
+    setOfficeTrip
+  } from '../utils/view-mode';
+  import OfficeMonitor from '../components/office-monitor.svelte';
+  import OfficeDiscover from '../components/office-discover.svelte';
 
   const QUALITY_STORAGE_KEY = 'mp-office-quality';
   const VIEWPOINT_STORAGE_KEY = 'mp-office-viewpoint';
@@ -93,6 +103,8 @@
   let hasCheckedTour = false;
   let hasTourMoved = false;
   let isTravelOpen = $state(false);
+  let monitorUrl = $state<string | null>(null);
+  let isDiscoverOpen = $state(false);
   let isViewOptionsOpen = $state(false);
   let quality = $state<OfficeQuality>('medium');
   let viewpoint = $state<OfficeViewpoint>('first');
@@ -120,6 +132,8 @@
       isActivityOpen ||
       isTravelOpen ||
       isViewOptionsOpen ||
+      monitorUrl !== null ||
+      isDiscoverOpen ||
       isChatOpen ||
       openTable !== null ||
       overview?.profile.uncelebratedLevel != null
@@ -200,6 +214,12 @@
     isMouseLook = readStored(MOUSE_LOOK_STORAGE_KEY, ['on', 'off'] as const) !== 'off';
     wasSlowBefore = readStored(SLOW_DEVICE_STORAGE_KEY, ['1'] as const) !== null;
     hasReadDevice = true;
+    if (window.self !== window.top) {
+      window.parent.postMessage({ type: OFFICE_MONITOR_CLOSE_MESSAGE }, window.location.origin);
+
+      return;
+    }
+
     markOfficeLanded();
     if (isOnOfficeTrip()) session.watchForRewards();
     setOfficeTrip(false);
@@ -338,16 +358,65 @@
     if (hasTourMoved) void travel('myDesk');
   }
 
+  /**
+   * Shows a learning page on the desk monitor, so learning happens inside the office instead of sending the person
+   * away to the LMS. Any panel open over the office closes first.
+   */
+  function openOnMonitor(href: string) {
+    isTodayOpen = false;
+    isDiscoverOpen = false;
+    isLeaderboardOpen = false;
+    isActivityOpen = false;
+    isPeopleOpen = false;
+    isTravelOpen = false;
+    session.isShopOpen = false;
+    monitorUrl = officeMonitorUrl(href);
+  }
+
+  /** Turns the monitor off and picks up whatever the learning on it earned. */
+  function closeMonitor() {
+    monitorUrl = null;
+    void officeApi.loadToday();
+    session.watchForRewards();
+  }
+
+  /** Learning links anywhere in the office (missions, Buddy, leaderboards) open on the monitor. */
+  function openLearningLinksOnMonitor(event: MouseEvent) {
+    if (
+      event.defaultPrevented ||
+      event.button !== 0 ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      event.altKey
+    ) {
+      return;
+    }
+
+    const link = (event.target as Element | null)?.closest?.('a[href]');
+    if (!(link instanceof HTMLAnchorElement) || link.target === '_blank') return;
+    if (!isOfficeLearningLink(link.href)) return;
+
+    event.preventDefault();
+    openOnMonitor(link.href);
+  }
+
+  $effect(() => {
+    document.addEventListener('click', openLearningLinksOnMonitor, true);
+
+    return () => document.removeEventListener('click', openLearningLinksOnMonitor, true);
+  });
+
   function handleHotspot(hotspot: OfficeHotspot) {
     const href = hotspotHref(hotspot, today?.missions ?? null);
     if (href) {
-      setOfficeTrip(true);
-      void goto(href);
+      openOnMonitor(href);
 
       return;
     }
 
     if (hotspot.key === 'buddy') isTodayOpen = true;
+    else if (hotspot.key === 'bookshelf') isDiscoverOpen = true;
     else if (hotspot.key === 'activity') isActivityOpen = true;
     else session.openEditor();
   }
@@ -830,6 +899,8 @@
         void decorate();
       }}
     />
+    <OfficeDiscover open={isDiscoverOpen} onOpenChange={(open) => (isDiscoverOpen = open)} />
+    <OfficeMonitor url={monitorUrl} onClose={closeMonitor} />
     {#if $profile.id}
       <OfficeRewardToast
         profile={overview.profile}

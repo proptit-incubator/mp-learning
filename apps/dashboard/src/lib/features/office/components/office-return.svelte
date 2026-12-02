@@ -6,7 +6,7 @@
   import { t } from '$lib/utils/functions/translations';
   import { currentOrg } from '$lib/utils/store/org';
 
-  import { OFFICE_2D_PATH, OFFICE_3D_PATH, isOnOfficeTrip } from '../utils/view-mode';
+  import { OFFICE_2D_PATH, OFFICE_3D_PATH, isInOfficeMonitor, isOnOfficeTrip } from '../utils/view-mode';
 
   interface Props {
     /** Sits higher, above a bar fixed to the bottom of the page. */
@@ -22,7 +22,7 @@
   );
 
   onMount(() => {
-    isOnTrip = isOnOfficeTrip();
+    isOnTrip = isOnOfficeTrip() && !isInOfficeMonitor();
   });
 </script>
 

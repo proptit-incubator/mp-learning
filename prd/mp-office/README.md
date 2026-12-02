@@ -254,6 +254,8 @@ Khoang của chính người dùng cũng theo hạng của họ; lên hạng m�
 - **Đường về**: khi một vật ở bàn mở trang học 2D, trang đó (kể cả trang khóa học và bài học) hiện nút **Quay lại văn phòng** (`components/office-return.svelte`) cho tới khi người dùng chủ động chuyển sang LMS 2D.
 - **Bàn làm việc là nút "học tiếp"**: màn hình mở thẳng bài học tiếp theo trong nhiệm vụ hôm nay, tai nghe mở thẳng cuộc gọi luyện tập trong nhiệm vụ; khi hôm nay không còn nhiệm vụ loại đó thì mở trang Khóa học của tôi hoặc trang Luyện gọi như trước.
 - **Phản hồi phần thưởng** (`components/office-reward-toast.svelte`): lần mở văn phòng sau khi học, một thông báo cho biết EXP, Coin và số nhiệm vụ vừa nhận kể từ lần xem trước (trình duyệt nhớ theo từng người và tổ chức). Vì thưởng do worker trả sau vài giây, khi quay lại từ một bài học văn phòng tự tải lại tối đa 5 lần, cách nhau 3 giây, cho tới khi EXP thay đổi.
+- **Học ngay trong văn phòng** (`components/office-monitor.svelte`): mọi liên kết tới trang học trong văn phòng 3D (vật trên bàn, nhiệm vụ, MP Buddy, bảng xếp hạng, gợi ý) mở trên "màn hình máy tính" phủ lên bàn làm việc thay vì rời sang LMS 2D. Màn hình nhúng chính trang học thật (cùng domain, CSP `frame-ancestors self`), nên video, bài tập và cuộc gọi luyện tập có micro chạy y nguyên. Trang LMS hiện trên màn hình bỏ thanh bên và header (`components/office-monitor-frame.svelte`, nhận biết qua tham số `?office=monitor` ở trang đầu và qua khung cha ở các trang sau). **Về bàn làm việc** tắt màn hình, tải lại nhiệm vụ và chờ thưởng để hiện thông báo; nút mở toàn trang vẫn cho rời văn phòng khi cần.
+- **Dành cho bạn** (`components/office-discover.svelte`, `GET /office/discover`): kệ sách mở bảng gợi ý cá nhân: khóa đang học dở (khóa được giao và sắp đến hạn lên trước, có tiến độ), kỹ năng của vị trí với mức hiện tại so với mục tiêu và bài luyện/khóa học cho kỹ năng còn thiếu, và khóa chưa học trong thư viện. Chưa chọn vị trí thì bảng mời chọn vị trí. Ở trang 2D bảng này cũng có, liên kết mở như trang thường.
 - **Tour lần đầu ngắn**: lần đầu chỉ giới thiệu 9 điểm chính (cấp, Coin, chuỗi ngày học, Hôm nay, màn hình, cửa hàng, trang trí, trợ giúp); nút **?** mở tour đầy đủ.
 
 ## Dữ liệu giả cho môi trường dev
@@ -290,7 +292,7 @@ Kết quả lần chạy ngày 29/11/2026 trên máy dev (Windows, Node 26, Post
 - Hình ảnh đã có ánh sáng và hậu kỳ nhưng mô hình vẫn là low-poly dựng bằng code; ảnh trong thư mục `screenshots/` chụp từ trình duyệt kiểm thử dựng bằng CPU nên ở mức Thấp, không có bóng đổ và hậu kỳ.
 - Giao diện 2D (`/lms/office`) chưa có danh sách đồng nghiệp.
 - Đi theo cú bấm trên sàn đi thẳng, chưa tìm đường vòng qua vật cản; nhãn nổi chưa bị che khi vật nằm sau vách.
-- Trang học mở từ vật ở bàn vẫn là giao diện LMS 2D kèm nút quay lại, chưa hiển thị ngay trong văn phòng.
+- Trang khóa học hiện trên màn hình văn phòng vẫn giữ thanh nội dung của khóa (danh sách bài, nút tiếp theo); Esc chỉ đóng màn hình khi con trỏ không ở trong trang học. Hình trên màn hình 3D ở bàn vẫn là minh họa chung, chưa hiện tên bài tiếp theo.
 - E2E chạy trên dữ liệu seed, chưa tự dựng dữ liệu như `learning-journey.spec.ts`.
 - Dark mode chưa được rà riêng cho cảnh 3D.
 

@@ -10,6 +10,7 @@ import type {
   AcknowledgeOfficeLevelUpRequest,
   GetOfficeAdminReportRequest,
   GetOfficeColleaguesRequest,
+  GetOfficeDiscoverRequest,
   GetOfficeOverviewRequest,
   GetOfficeSettingsRequest,
   GetOfficeShopRequest,
@@ -17,6 +18,7 @@ import type {
   MarkOfficeInventorySeenRequest,
   OfficeAdminReport,
   OfficeColleague,
+  OfficeDiscover,
   OfficeLoadState,
   OfficeOverview,
   OfficeSettings,
@@ -55,6 +57,8 @@ class OfficeApi extends BaseApiWithErrors {
   buyingItemKey = $state<string | null>(null);
   shopState = $state<'idle' | 'loading' | 'failed'>('idle');
   adminReportState = $state<'idle' | 'loading' | 'failed'>('idle');
+  discover = $state<OfficeDiscover | null>(null);
+  discoverState = $state<'idle' | 'loading' | 'failed'>('idle');
   private organizationId = '';
 
   /**
@@ -69,6 +73,7 @@ class OfficeApi extends BaseApiWithErrors {
       this.colleagues = [];
       this.today = null;
       this.adminReport = null;
+      this.discover = null;
       this.loadState = 'loading';
 
       return;
@@ -217,6 +222,22 @@ class OfficeApi extends BaseApiWithErrors {
       logContext: 'loading MP Office settings',
       onSuccess: (response) => {
         this.settings = response.data;
+      }
+    });
+  }
+
+  /** Loads what the bookshelf offers the person. Keeps the previous picks on screen while it refreshes. */
+  async loadDiscover() {
+    this.discoverState = 'loading';
+    await this.execute<GetOfficeDiscoverRequest>({
+      requestFn: () => classroomio.office.discover.$get(),
+      logContext: 'loading learning picks',
+      onSuccess: (response) => {
+        this.discover = response.data;
+        this.discoverState = 'idle';
+      },
+      onError: () => {
+        this.discoverState = 'failed';
       }
     });
   }

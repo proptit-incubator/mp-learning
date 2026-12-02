@@ -5559,7 +5559,7 @@
       "pinboard": "Bảng ghim",
       "pinboard_hint": "Việc cần làm hôm nay",
       "bookshelf": "Kệ sách",
-      "bookshelf_hint": "Thư viện đào tạo",
+      "bookshelf_hint": "Gợi ý học dành cho bạn",
       "trophy_shelf": "Kệ cúp",
       "trophy_shelf_hint": "Chứng chỉ của bạn",
       "buddy": "MP Buddy",
@@ -6064,6 +6064,34 @@
     "reward": {
       "from_learning": "Nhận được từ việc học của bạn",
       "missions": "Nhiệm vụ hoàn thành: {count}"
+    },
+    "monitor": {
+      "label": "Màn hình máy tính",
+      "back": "Về bàn làm việc",
+      "full_page": "Mở toàn trang, rời văn phòng",
+      "loading": "Đang mở trên màn hình…"
+    },
+    "discover": {
+      "title": "Dành cho bạn",
+      "description": "Học tiếp, nâng kỹ năng và khám phá thêm, chọn từ chính lộ trình của bạn.",
+      "description_role": "Chọn theo vị trí {role} của bạn: học tiếp, nâng kỹ năng còn thiếu và khám phá thêm.",
+      "continue_title": "Học tiếp",
+      "assigned": "Được giao",
+      "self_paced": "Tự học",
+      "due": "hạn {date}",
+      "resume": "Học tiếp",
+      "start": "Bắt đầu",
+      "skills_title": "Kỹ năng của vị trí",
+      "level": "Mức {level}/{target}",
+      "skill_met": "Đã đạt mục tiêu",
+      "skill_no_picks": "Chưa có bài luyện hay khóa học gắn với kỹ năng này.",
+      "no_role": "Chọn vị trí công việc để nhận gợi ý theo kỹ năng.",
+      "choose_role": "Chọn vị trí",
+      "library_title": "Khám phá thư viện",
+      "library_all": "Xem tất cả",
+      "lessons": "{count} bài học",
+      "empty": "Chưa có gì để gợi ý. Khi được giao khóa học hoặc có khóa mới trong thư viện, chúng sẽ hiện ở đây.",
+      "load_failed": "Không tải được gợi ý. Vui lòng thử lại."
     }
   },
   "onboarding_paths": {
