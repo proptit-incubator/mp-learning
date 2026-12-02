@@ -69,6 +69,25 @@ export function missionHref(mission: Pick<OfficeMission, 'targetType' | 'targetI
     : '/lms/practice';
 }
 
+/**
+ * Where a desk object leads. The monitor goes straight to today's next lesson and the headset to today's next
+ * practice call when the plan has one, so the desk works as a "continue" button; otherwise each opens its page.
+ */
+export function hotspotHref(
+  hotspot: { key: string; href: string | null },
+  missions: Pick<OfficeMission, 'targetType' | 'targetId' | 'courseId' | 'isDone'>[] | null
+): string | null {
+  const open = (missions ?? []).filter((mission) => !mission.isDone);
+  const next =
+    hotspot.key === 'monitor'
+      ? open.find((mission) => mission.targetType === 'lesson')
+      : hotspot.key === 'headset'
+        ? open.find((mission) => mission.targetType !== 'lesson')
+        : undefined;
+
+  return next ? missionHref(next) : hotspot.href;
+}
+
 export type OfficeHotspot = (typeof OFFICE_HOTSPOTS)[number];
 export type OfficeHotspotId = OfficeHotspot['key'];
 export type OfficeClassicHotspot = Exclude<OfficeHotspot, { key: 'activity' }>;

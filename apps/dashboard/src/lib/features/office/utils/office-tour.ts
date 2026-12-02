@@ -53,6 +53,19 @@ export const OFFICE_TOUR_STEPS: OfficeTourStep[] = [
   object('honor', 'leaderboard', 'L')
 ];
 
+/** The steps shown the first time someone opens the office; the help button shows every step. */
+export const OFFICE_TOUR_FIRST_RUN_IDS: readonly string[] = [
+  'welcome',
+  'profile',
+  'coin',
+  'streak',
+  'today',
+  'monitor',
+  'shop',
+  'decorate',
+  'help'
+];
+
 /** The first element on the page a tour step points at that is actually laid out, if any. */
 export function tourElement(selector: string): HTMLElement | null {
   const candidates = document.querySelectorAll<HTMLElement>(selector);

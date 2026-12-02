@@ -281,7 +281,7 @@ test.describe('MP Office learning loop', () => {
 
     await openOffice3d(page);
     await quickTravel(page, 'office-use-monitor');
-    await page.waitForURL(/\/lms\/mylearning/);
+    await page.waitForURL(/\/(lms\/mylearning|courses\/[^/]+\/lessons\/)/);
   });
 
   test('MP Buddy shows the missions of the day and streak, and a mission opens real learning', async ({ page }) => {

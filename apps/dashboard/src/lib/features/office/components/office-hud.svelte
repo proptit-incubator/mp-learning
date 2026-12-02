@@ -45,7 +45,7 @@
       <span class="text-lg leading-tight font-bold">{profile.level}</span>
     </div>
 
-    <div class="min-w-0 {tone === 'glass' ? 'w-32 sm:w-44' : 'w-52'}">
+    <div class="min-w-0 {tone === 'glass' ? 'w-24 sm:w-44' : 'w-52'}">
       <div class="flex items-baseline justify-between gap-2">
         <p class="office-hud-strong truncate text-sm font-semibold">{fullname}</p>
         <span class="office-hud-accent flex-none text-xs font-medium">{rankLabel}</span>
@@ -82,7 +82,7 @@
       >
         {profile.coinBalance.toLocaleString('vi-VN')}
       </p>
-      <p class="office-hud-muted text-[0.7rem]">{$t('office.hud.coin')}</p>
+      <p class="office-hud-muted text-[0.7rem] {tone === 'glass' ? 'max-sm:hidden' : ''}">{$t('office.hud.coin')}</p>
     </div>
   </section>
 

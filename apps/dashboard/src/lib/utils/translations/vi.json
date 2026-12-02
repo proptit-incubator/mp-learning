@@ -5886,7 +5886,8 @@
       "streak": {
         "label": "Chuỗi ngày học",
         "current": "Chuỗi {days} ngày học",
-        "detail": "Tuần này {week} ngày · Kỷ lục {longest} ngày · Nghỉ cuối tuần không mất chuỗi"
+        "detail": "Tuần này {week} ngày · Kỷ lục {longest} ngày · Nghỉ cuối tuần không mất chuỗi",
+        "none": "Chưa có chuỗi ngày học. Học một việc hôm nay để bắt đầu."
       },
       "coach": {
         "label": "Góp ý từ cuộc gọi gần nhất",
@@ -6059,6 +6060,10 @@
           "body": "Ba người dẫn đầu tuần đứng trên bục, cạnh Bảng vàng cá nhân và bảng phòng ban. Học đều để có tên ở đây!"
         }
       }
+    },
+    "reward": {
+      "from_learning": "Nhận được từ việc học của bạn",
+      "missions": "Nhiệm vụ hoàn thành: {count}"
     }
   },
   "onboarding_paths": {

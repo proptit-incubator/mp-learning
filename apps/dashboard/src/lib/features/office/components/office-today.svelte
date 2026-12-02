@@ -118,7 +118,9 @@
                 data-testid="office-streak"
                 data-days={today.streak.current}
               >
-                {$t('office.today.streak.current', { days: today.streak.current })}
+                {today.streak.current > 0
+                  ? $t('office.today.streak.current', { days: today.streak.current })
+                  : $t('office.today.streak.none')}
               </p>
               <p class="ui:text-muted-foreground text-xs">
                 {$t('office.today.streak.detail', { week: today.streak.daysThisWeek, longest: today.streak.longest })}

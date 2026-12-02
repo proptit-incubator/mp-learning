@@ -25,7 +25,8 @@
   import OfficeToday from '../components/office-today.svelte';
   import { OfficeLeaderboard, type OfficeLeaderboardView } from '../store/leaderboard.svelte';
   import { OfficeSession } from '../store/session.svelte';
-  import { templateOf, type OfficeHotspot } from '../utils/office-utils';
+  import { hotspotHref, templateOf, type OfficeHotspot } from '../utils/office-utils';
+  import OfficeRewardToast from '../components/office-reward-toast.svelte';
   import { OFFICE_3D_PATH } from '../utils/view-mode';
 
   const session = new OfficeSession();
@@ -54,8 +55,9 @@
   });
 
   function handleHotspot(hotspot: OfficeHotspot) {
-    if (hotspot.href) {
-      void goto(hotspot.href);
+    const href = hotspotHref(hotspot, officeApi.today?.missions ?? null);
+    if (href) {
+      void goto(href);
 
       return;
     }
@@ -188,6 +190,14 @@
       session.openEditor();
     }}
   />
+  {#if $profile.id}
+    <OfficeRewardToast
+      profile={overview.profile}
+      missionsDone={officeApi.today ? officeApi.today.missions.filter((mission) => mission.isDone).length : null}
+      businessDay={officeApi.today?.businessDay ?? null}
+      storageKey="mp-office-seen:{$currentOrg.id}:{$profile.id}"
+    />
+  {/if}
   <OfficeLevelUp
     level={overview.profile.uncelebratedLevel}
     rankKey={overview.profile.rankKey}

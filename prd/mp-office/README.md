@@ -251,7 +251,10 @@ Khoang của chính người dùng cũng theo hạng của họ; lên hạng m�
 - **Bản đồ nhỏ** (`components/office-minimap.svelte`, từ 768 px trở lên): mặt bằng, vị trí và hướng nhìn, tên khu đang đứng; bấm một khu để tới đó.
 - **Hướng dẫn điều khiển** (`components/office-guide.svelte`): hiện một lần ở lần vào đầu tiên, mở lại bằng nút **?** hoặc phím `?`; nội dung khác nhau cho chuột/bàn phím và màn hình cảm ứng.
 - **HUD kính tối**: cấp, EXP, Coin ở góc trên trái; hướng dẫn, tùy chọn hiển thị và nút về LMS 2D ở góc trên phải. Nền tối trong mờ để đọc được trên mọi góc nhìn của cảnh sáng.
-- **Đường về**: khi một vật ở bàn mở trang học 2D, trang đó hiện nút **Quay lại văn phòng** (`components/office-return.svelte`) cho tới khi người dùng chủ động chuyển sang LMS 2D.
+- **Đường về**: khi một vật ở bàn mở trang học 2D, trang đó (kể cả trang khóa học và bài học) hiện nút **Quay lại văn phòng** (`components/office-return.svelte`) cho tới khi người dùng chủ động chuyển sang LMS 2D.
+- **Bàn làm việc là nút "học tiếp"**: màn hình mở thẳng bài học tiếp theo trong nhiệm vụ hôm nay, tai nghe mở thẳng cuộc gọi luyện tập trong nhiệm vụ; khi hôm nay không còn nhiệm vụ loại đó thì mở trang Khóa học của tôi hoặc trang Luyện gọi như trước.
+- **Phản hồi phần thưởng** (`components/office-reward-toast.svelte`): lần mở văn phòng sau khi học, một thông báo cho biết EXP, Coin và số nhiệm vụ vừa nhận kể từ lần xem trước (trình duyệt nhớ theo từng người và tổ chức). Vì thưởng do worker trả sau vài giây, khi quay lại từ một bài học văn phòng tự tải lại tối đa 5 lần, cách nhau 3 giây, cho tới khi EXP thay đổi.
+- **Tour lần đầu ngắn**: lần đầu chỉ giới thiệu 9 điểm chính (cấp, Coin, chuỗi ngày học, Hôm nay, màn hình, cửa hàng, trang trí, trợ giúp); nút **?** mở tour đầy đủ.
 
 ## Dữ liệu giả cho môi trường dev
 

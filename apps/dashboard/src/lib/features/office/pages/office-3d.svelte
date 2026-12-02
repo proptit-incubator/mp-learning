@@ -55,14 +55,16 @@
     OFFICE_EMOTE_GLYPHS,
     OFFICE_HOTSPOTS,
     hotspotHasIndicator,
+    hotspotHref,
     lookSeedOf,
     templateOf,
     type OfficeHotspot
   } from '../utils/office-utils';
   import type { OfficeColleague } from '../utils/types';
   import { activityContent, honorContent } from '../utils/learning-content';
-  import { OFFICE_TOUR_STEPS, tourElement, type OfficeTourStep } from '../utils/office-tour';
-  import { OFFICE_2D_PATH, markOfficeLanded, setOfficeTrip } from '../utils/view-mode';
+  import { OFFICE_TOUR_FIRST_RUN_IDS, OFFICE_TOUR_STEPS, tourElement, type OfficeTourStep } from '../utils/office-tour';
+  import OfficeRewardToast from '../components/office-reward-toast.svelte';
+  import { OFFICE_2D_PATH, isOnOfficeTrip, markOfficeLanded, setOfficeTrip } from '../utils/view-mode';
 
   const QUALITY_STORAGE_KEY = 'mp-office-quality';
   const VIEWPOINT_STORAGE_KEY = 'mp-office-viewpoint';
@@ -199,6 +201,7 @@
     wasSlowBefore = readStored(SLOW_DEVICE_STORAGE_KEY, ['1'] as const) !== null;
     hasReadDevice = true;
     markOfficeLanded();
+    if (isOnOfficeTrip()) session.watchForRewards();
     setOfficeTrip(false);
   });
 
@@ -218,7 +221,7 @@
     hasCheckedTour = true;
     const hasSeenTour =
       readStored(GUIDE_STORAGE_KEY, ['1'] as const) !== null || readStored(tourSeenKey(), ['1'] as const) !== null;
-    if (!hasSeenTour) void tick().then(() => untrack(startTour));
+    if (!hasSeenTour) void tick().then(() => untrack(() => startTour(false)));
   });
 
   $effect(() => {
@@ -251,7 +254,10 @@
     return () => clearInterval(timer);
   });
 
-  onDestroy(() => live.disconnect());
+  onDestroy(() => {
+    live.disconnect();
+    session.stopWatchingForRewards();
+  });
 
   /** Tells the others where this person stands, in the coordinates everyone shares. */
   function reportPose(x: number, z: number, heading: number, isSeated: boolean) {
@@ -296,8 +302,11 @@
     return true;
   }
 
-  function startTour() {
-    tourSteps = OFFICE_TOUR_STEPS.filter(isTourStepAvailable);
+  /** Starts the guided tour: a short one the first time, every step when asked for from the help button. */
+  function startTour(isFull = true) {
+    tourSteps = OFFICE_TOUR_STEPS.filter(
+      (step) => (isFull || OFFICE_TOUR_FIRST_RUN_IDS.includes(step.id)) && isTourStepAvailable(step)
+    );
     tourIndex = 0;
     tourRect = null;
     hasTourMoved = false;
@@ -330,9 +339,10 @@
   }
 
   function handleHotspot(hotspot: OfficeHotspot) {
-    if (hotspot.href) {
+    const href = hotspotHref(hotspot, today?.missions ?? null);
+    if (href) {
       setOfficeTrip(true);
-      void goto(hotspot.href);
+      void goto(href);
 
       return;
     }
@@ -421,7 +431,7 @@
     }
 
     if (event.key === '?') {
-      startTour();
+      startTour(true);
 
       return;
     }
@@ -527,7 +537,7 @@
           title={$t('office.actions.help')}
           data-testid="office-help"
           data-tour="help"
-          onclick={startTour}
+          onclick={() => startTour(true)}
         >
           <CircleQuestionMarkIcon class="custom size-4.5" aria-hidden="true" />
         </button>
@@ -820,6 +830,14 @@
         void decorate();
       }}
     />
+    {#if $profile.id}
+      <OfficeRewardToast
+        profile={overview.profile}
+        missionsDone={today ? today.missions.filter((mission) => mission.isDone).length : null}
+        businessDay={today?.businessDay ?? null}
+        storageKey="mp-office-seen:{$currentOrg.id}:{$profile.id}"
+      />
+    {/if}
     <OfficeLevelUp
       level={overview.profile.uncelebratedLevel}
       rankKey={overview.profile.rankKey}

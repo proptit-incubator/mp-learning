@@ -5659,7 +5659,7 @@
       "areas_title": "Areas",
       "desk_title": "My desk",
       "desk_description": "This layout is shared with the 3D office.",
-      "zone_count": "{count} items",
+      "zone_count": "Items: {count}",
       "reserved": "Reserved for a fixed object"
     },
     "level_up": {
@@ -5885,8 +5885,9 @@
       },
       "streak": {
         "label": "Learning streak",
-        "current": "{days}-day learning streak",
-        "detail": "{week} days this week · Best {longest} days · Weekends off do not break it"
+        "current": "Learning streak: {days}",
+        "detail": "This week: {week} · Best: {longest} · Weekends off never break it",
+        "none": "No streak yet. Learn one thing today to start one."
       },
       "coach": {
         "label": "Feedback from your latest call",
@@ -6059,6 +6060,10 @@
           "body": "This week's top three stand on the podium, next to the people and department boards. Learn regularly to see your name here!"
         }
       }
+    },
+    "reward": {
+      "from_learning": "Earned from your learning",
+      "missions": "Missions completed: {count}"
     }
   },
   "onboarding_paths": {
