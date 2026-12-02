@@ -25,6 +25,7 @@
   import { OFFICE_LEADERBOARD_REACH, OFFICE_SPOT_KEYS } from '../scene/office-plan';
   import type {
     OfficeActivityContent,
+    OfficeDeskScreenContent,
     OfficeHonorBoardKey,
     OfficeHonorContent,
     OfficeMarkerId,
@@ -67,6 +68,8 @@
     honor: OfficeHonorContent;
     /** What the learning activity panel at the person's own desk shows. */
     activity: OfficeActivityContent;
+    /** What the screen of the person's own monitor shows. */
+    deskScreen: OfficeDeskScreenContent;
     quality: OfficeQuality;
     /** True when an earlier visit on this device ran slowly, so the cheap office is built from the start. */
     wasSlowBefore: boolean;
@@ -106,6 +109,7 @@
     games,
     honor,
     activity,
+    deskScreen,
     nameOf,
     quality,
     wasSlowBefore,
@@ -595,6 +599,10 @@
 
   $effect(() => {
     scene?.setActivity(activity);
+  });
+
+  $effect(() => {
+    scene?.setDeskScreen(deskScreen);
   });
 
   $effect(() => {

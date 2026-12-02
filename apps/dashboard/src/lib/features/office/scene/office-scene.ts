@@ -62,6 +62,7 @@ import { DESK, ROOM, WALL, reservedSlotCentre, zonePointToCell, zoneRectCentre }
 import { buildOfficeItem } from './items';
 import { PALETTE, at, bake, clearBaked, disposeKit, group, setKitDetail } from './kit';
 import { activityPanel, drawActivityPanel, type OfficeActivityContent } from './activity-panel';
+import { deskScreenTexture, drawDeskScreen, type OfficeDeskScreenContent } from './desk-screen';
 import {
   drawHonorCorner,
   honorBoard,
@@ -127,7 +128,14 @@ export interface OfficeSeatOccupant {
   placements: OfficePlacement[];
   items: Map<string, OfficeSceneItem>;
 }
-export type { OfficeActivityContent, OfficeHonorBoardKey, OfficeHonorContent, OfficeSpotKey, OfficeViewpoint };
+export type {
+  OfficeActivityContent,
+  OfficeDeskScreenContent,
+  OfficeHonorBoardKey,
+  OfficeHonorContent,
+  OfficeSpotKey,
+  OfficeViewpoint
+};
 
 export interface OfficeMarkerView {
   id: OfficeMarkerId;
@@ -569,6 +577,12 @@ export class OfficeScene {
       placePodiumPeople(this.podiumPeople, content.podium);
     }
 
+    this.invalidate();
+  }
+
+  /** Repaints the screen of the person's own monitor with their next learning. */
+  setDeskScreen(content: OfficeDeskScreenContent): void {
+    drawDeskScreen(content);
     this.invalidate();
   }
 
@@ -1137,7 +1151,10 @@ export class OfficeScene {
         at(chair(style), ...SEAT_POSE)
       ],
       usable: [
-        ['monitor', at(monitor(style.monitorScale), [monitorSpot.x, monitorSpot.y, monitorSpot.z + 0.02])],
+        [
+          'monitor',
+          at(monitor(style.monitorScale, deskScreenTexture()), [monitorSpot.x, monitorSpot.y, monitorSpot.z + 0.02])
+        ],
         ['headset', at(headset(), [headsetSpot.x, headsetSpot.y, headsetSpot.z], [0, -0.5, 0])],
         ['pinboard', at(pinboard(), [pinboardSpot.x, pinboardSpot.y, WALL.surfaceZ])],
         ['trophyShelf', at(trophyShelf(), [trophySpot.x, trophySpot.y - 0.3, WALL.surfaceZ])],

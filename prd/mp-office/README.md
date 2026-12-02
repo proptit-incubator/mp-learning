@@ -252,6 +252,7 @@ Khoang của chính người dùng cũng theo hạng của họ; lên hạng m�
 - **Hướng dẫn điều khiển** (`components/office-guide.svelte`): hiện một lần ở lần vào đầu tiên, mở lại bằng nút **?** hoặc phím `?`; nội dung khác nhau cho chuột/bàn phím và màn hình cảm ứng.
 - **HUD kính tối**: cấp, EXP, Coin ở góc trên trái; hướng dẫn, tùy chọn hiển thị và nút về LMS 2D ở góc trên phải. Nền tối trong mờ để đọc được trên mọi góc nhìn của cảnh sáng.
 - **Đường về**: khi một vật ở bàn mở trang học 2D, trang đó (kể cả trang khóa học và bài học) hiện nút **Quay lại văn phòng** (`components/office-return.svelte`) cho tới khi người dùng chủ động chuyển sang LMS 2D.
+- **Màn hình ở bàn hiện việc tiếp theo** (`scene/desk-screen.ts`): màn hình 3D trên bàn của chính người dùng vẽ động nhiệm vụ mở tiếp theo của hôm nay (ưu tiên bài học, đúng thứ tự màn hình sẽ mở), lý do, thời lượng, nút học/luyện và thanh tiến độ nhiệm vụ; xong kế hoạch thì chúc mừng, chưa có kế hoạch thì mời mở khóa học. Màn hình ở bàn đồng nghiệp vẫn là hình minh họa.
 - **Bàn làm việc là nút "học tiếp"**: màn hình mở thẳng bài học tiếp theo trong nhiệm vụ hôm nay, tai nghe mở thẳng cuộc gọi luyện tập trong nhiệm vụ; khi hôm nay không còn nhiệm vụ loại đó thì mở trang Khóa học của tôi hoặc trang Luyện gọi như trước.
 - **Phản hồi phần thưởng** (`components/office-reward-toast.svelte`): lần mở văn phòng sau khi học, một thông báo cho biết EXP, Coin và số nhiệm vụ vừa nhận kể từ lần xem trước (trình duyệt nhớ theo từng người và tổ chức). Vì thưởng do worker trả sau vài giây, khi quay lại từ một bài học văn phòng tự tải lại tối đa 5 lần, cách nhau 3 giây, cho tới khi EXP thay đổi.
 - **Học ngay trong văn phòng** (`components/office-monitor.svelte`): mọi liên kết tới trang học trong văn phòng 3D (vật trên bàn, nhiệm vụ, MP Buddy, bảng xếp hạng, gợi ý) mở trên "màn hình máy tính" phủ lên bàn làm việc thay vì rời sang LMS 2D. Màn hình nhúng chính trang học thật (cùng domain, CSP `frame-ancestors self`), nên video, bài tập và cuộc gọi luyện tập có micro chạy y nguyên. Trang LMS hiện trên màn hình bỏ thanh bên và header (`components/office-monitor-frame.svelte`, nhận biết qua tham số `?office=monitor` ở trang đầu và qua khung cha ở các trang sau). **Về bàn làm việc** tắt màn hình, tải lại nhiệm vụ và chờ thưởng để hiện thông báo; nút mở toàn trang vẫn cho rời văn phòng khi cần.
@@ -292,7 +293,7 @@ Kết quả lần chạy ngày 29/11/2026 trên máy dev (Windows, Node 26, Post
 - Hình ảnh đã có ánh sáng và hậu kỳ nhưng mô hình vẫn là low-poly dựng bằng code; ảnh trong thư mục `screenshots/` chụp từ trình duyệt kiểm thử dựng bằng CPU nên ở mức Thấp, không có bóng đổ và hậu kỳ.
 - Giao diện 2D (`/lms/office`) chưa có danh sách đồng nghiệp.
 - Đi theo cú bấm trên sàn đi thẳng, chưa tìm đường vòng qua vật cản; nhãn nổi chưa bị che khi vật nằm sau vách.
-- Trang khóa học hiện trên màn hình văn phòng vẫn giữ thanh nội dung của khóa (danh sách bài, nút tiếp theo); Esc chỉ đóng màn hình khi con trỏ không ở trong trang học. Hình trên màn hình 3D ở bàn vẫn là minh họa chung, chưa hiện tên bài tiếp theo.
+- Trang khóa học hiện trên màn hình văn phòng vẫn giữ thanh nội dung của khóa (danh sách bài, nút tiếp theo); Esc chỉ đóng màn hình khi con trỏ không ở trong trang học.
 - E2E chạy trên dữ liệu seed, chưa tự dựng dữ liệu như `learning-journey.spec.ts`.
 - Dark mode chưa được rà riêng cho cảnh 3D.
 

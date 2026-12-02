@@ -6092,6 +6092,18 @@
       "lessons": "{count} bài học",
       "empty": "Chưa có gì để gợi ý. Khi được giao khóa học hoặc có khóa mới trong thư viện, chúng sẽ hiện ở đây.",
       "load_failed": "Không tải được gợi ý. Vui lòng thử lại."
+    },
+    "desk_screen": {
+      "next": "Tiếp theo hôm nay · {done}/{total} nhiệm vụ",
+      "learn": "Bấm để học",
+      "practise": "Bấm để luyện gọi",
+      "done_kicker": "Hôm nay",
+      "done_title": "Bạn đã xong kế hoạch hôm nay",
+      "done_detail": "Muốn học thêm thì mở khóa học của bạn.",
+      "idle_kicker": "MP Learning",
+      "idle_title": "Khóa học của tôi",
+      "idle_detail": "Bấm vào màn hình để học tiếp.",
+      "courses": "Mở khóa học"
     }
   },
   "onboarding_paths": {

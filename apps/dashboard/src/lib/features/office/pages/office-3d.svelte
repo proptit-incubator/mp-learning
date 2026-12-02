@@ -61,7 +61,7 @@
     type OfficeHotspot
   } from '../utils/office-utils';
   import type { OfficeColleague } from '../utils/types';
-  import { activityContent, honorContent } from '../utils/learning-content';
+  import { activityContent, deskScreenContent, honorContent } from '../utils/learning-content';
   import { OFFICE_TOUR_FIRST_RUN_IDS, OFFICE_TOUR_STEPS, tourElement, type OfficeTourStep } from '../utils/office-tour';
   import OfficeRewardToast from '../components/office-reward-toast.svelte';
   import {
@@ -143,6 +143,7 @@
   const openMissions = $derived(today?.missions.filter((mission) => !mission.isDone).length ?? 0);
   const honor = $derived(honorContent(leaderboard, $t));
   const activity = $derived(activityContent(learningStatsApi.activity, learningStatsApi.activityFailed, $t));
+  const deskScreen = $derived(deskScreenContent(officeApi.today, $t));
   const tourStep = $derived(isTourOpen ? (tourSteps[tourIndex] ?? null) : null);
   const tourFocus = $derived(tourStep?.target.kind === 'object' ? tourStep.target.object : null);
   const me = $derived(colleagues.find((colleague) => colleague.isMe) ?? null);
@@ -559,6 +560,7 @@
       onHotspot={handleHotspot}
       {honor}
       {activity}
+      {deskScreen}
       onLeaderboard={openLeaderboard}
       onGame={(table) => (openTable = table)}
       onPose={reportPose}

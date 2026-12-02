@@ -1,4 +1,4 @@
-import type { Group } from 'three';
+import type { CanvasTexture, Group } from 'three';
 
 import { BAY_STYLES, type BayStyle } from './bay-style';
 import { DESK, ROOM, WALL } from './geometry';
@@ -140,15 +140,18 @@ function screenTexture() {
   });
 }
 
-/** A monitor; `widthScale` above 1 makes the wider screen of a higher rank. */
-export function monitor(widthScale = 1): Group {
+/**
+ * A monitor; `widthScale` above 1 makes the wider screen of a higher rank. `screen` replaces the painted
+ * illustration, as on the person's own monitor, whose screen shows their next learning.
+ */
+export function monitor(widthScale = 1, screen: CanvasTexture | null = null): Group {
   const shell = surface(PALETTE.charcoal, { roughness: 0.5 });
   const stand = surface(PALETTE.steel, { roughness: 0.4, metalness: 0.3 });
   const lift = widthScale > 1 ? 0.05 : 0;
 
   return group(
     block([0.82 * widthScale, 0.5, 0.04], shell, [0, 0.42 + lift, 0], 0.02),
-    decal([0.82 * widthScale - 0.05, 0.45], glowing(screenTexture()), [0, 0.42 + lift, 0.0215]),
+    decal([0.82 * widthScale - 0.05, 0.45], glowing(screen ?? screenTexture()), [0, 0.42 + lift, 0.0215]),
     block([0.06, 0.2 + lift, 0.04], stand, [0, 0.11 + lift / 2, -0.03], 0.01),
     block([0.3, 0.02, 0.18], stand, [0, 0.01, 0], 0.01),
     contactShadow(0.5, 0.3)

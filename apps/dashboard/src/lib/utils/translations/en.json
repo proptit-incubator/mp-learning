@@ -6092,6 +6092,18 @@
       "lessons": "Lessons: {count}",
       "empty": "Nothing to suggest yet. Courses you are given and new courses in the library will show up here.",
       "load_failed": "Could not load your picks. Please try again."
+    },
+    "desk_screen": {
+      "next": "Next today · {done}/{total} missions",
+      "learn": "Click to learn",
+      "practise": "Click to practise",
+      "done_kicker": "Today",
+      "done_title": "You've finished today's plan",
+      "done_detail": "Want more? Open your courses.",
+      "idle_kicker": "MP Learning",
+      "idle_title": "My courses",
+      "idle_detail": "Click the screen to keep learning.",
+      "courses": "Open my courses"
     }
   },
   "onboarding_paths": {
