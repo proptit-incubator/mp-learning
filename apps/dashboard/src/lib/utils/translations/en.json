@@ -6412,7 +6412,10 @@
         "course": "Complete a course (once per course)",
         "live": "Be marked present at a live class"
       },
-      "rule_xp": "+{count} EXP"
+      "rule_xp": "+{count} EXP",
+      "podium_open": "Open spot",
+      "leading": "Leading the board",
+      "next_rank": "{xp} more EXP to pass {name}"
     },
     "departments": {
       "title": "Department ranking",

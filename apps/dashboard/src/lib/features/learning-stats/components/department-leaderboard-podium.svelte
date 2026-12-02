@@ -4,37 +4,41 @@
 
   import type { DepartmentLeaderboardEntry } from '../utils/types';
   import PodiumPlace from './podium-place.svelte';
+  import PodiumStage from './podium-stage.svelte';
 
   interface Props {
     entries: DepartmentLeaderboardEntry[];
   }
 
   let { entries }: Props = $props();
+
+  const PODIUM_RANKS = [1, 2, 3];
 </script>
 
-<ol class="grid items-end gap-3 sm:grid-cols-3" aria-label={$t('learning_stats.departments.title')}>
-  {#each entries.slice(0, 3) as entry (entry.departmentId)}
-    <PodiumPlace rank={entry.rank} isHighlighted={entry.isViewerDepartment}>
-      <span
-        class="ui:bg-info-soft ui:text-info-foreground grid place-items-center rounded-2xl {entry.rank === 1
-          ? 'size-16'
-          : 'size-14'}"
-        aria-hidden="true"><Building2Icon class="custom size-7" /></span
+<PodiumStage label={$t('learning_stats.departments.title')}>
+  {#each PODIUM_RANKS as rank, index (rank)}
+    {@const entry = entries[index]}
+    {#if entry}
+      <PodiumPlace
+        rank={entry.rank}
+        xp={entry.xp}
+        badge={entry.isViewerDepartment ? $t('learning_stats.departments.yours') : undefined}
       >
-      <div class="max-w-full min-w-0">
-        <p class="truncate text-sm font-semibold">
-          {entry.name}{#if entry.isViewerDepartment}{` · ${$t('learning_stats.departments.yours')}`}{/if}
-        </p>
+        {#snippet media()}
+          <span class="ui:bg-info-soft ui:text-info-foreground grid size-full place-items-center"
+            ><Building2Icon class="custom size-1/2" /></span
+          >
+        {/snippet}
+        <p class="line-clamp-2 text-sm leading-snug font-semibold break-words">{entry.name}</p>
         <p class="ui:text-muted-foreground truncate text-xs">
           {$t('learning_stats.departments.ranked_members', {
             ranked: entry.rankedMembers,
             total: entry.memberCount
           })}
         </p>
-      </div>
-      <p class="text-xl font-semibold tabular-nums">
-        {$t('learning_stats.leaderboard.xp', { count: entry.xp.toLocaleString() })}
-      </p>
-    </PodiumPlace>
+      </PodiumPlace>
+    {:else}
+      <PodiumPlace {rank} xp={null} />
+    {/if}
   {/each}
-</ol>
+</PodiumStage>

@@ -8,18 +8,10 @@
   import * as UnderlineTabs from '@cio/ui/custom/underline-tabs';
   import { LEARNING_LEADERBOARD_PERIODS } from '@cio/utils/functions/learning-leaderboard';
   import { OFFICE_DEFAULT_REWARD_RULES } from '@cio/utils/functions/office-rewards';
-  import BadgeCheckIcon from '@lucide/svelte/icons/badge-check';
-  import BookOpenIcon from '@lucide/svelte/icons/book-open';
   import Building2Icon from '@lucide/svelte/icons/building-2';
-  import CalendarCheckIcon from '@lucide/svelte/icons/calendar-check';
-  import ClipboardCheckIcon from '@lucide/svelte/icons/clipboard-check';
-  import GraduationCapIcon from '@lucide/svelte/icons/graduation-cap';
-  import PhoneCallIcon from '@lucide/svelte/icons/phone-call';
-  import TargetIcon from '@lucide/svelte/icons/target';
+  import CrownIcon from '@lucide/svelte/icons/crown';
   import TrophyIcon from '@lucide/svelte/icons/trophy';
   import UserIcon from '@lucide/svelte/icons/user';
-  import VideoIcon from '@lucide/svelte/icons/video';
-  import ZapIcon from '@lucide/svelte/icons/zap';
   import SectionCard from '$features/ui/section-card.svelte';
   import { t } from '$lib/utils/functions/translations';
   import { currentOrg } from '$lib/utils/store/org';
@@ -29,6 +21,7 @@
   import DepartmentLeaderboardPodium from '../components/department-leaderboard-podium.svelte';
   import LeaderboardList from '../components/leaderboard-list.svelte';
   import LeaderboardPodium from '../components/leaderboard-podium.svelte';
+  import { leaderboardMedal, type LeaderboardMedal } from '../utils/leaderboard-utils';
   import type { DepartmentLeaderboard, Leaderboard, LeaderboardPeriod } from '../utils/types';
 
   type LeaderboardView = 'people' | 'departments';
@@ -41,17 +34,23 @@
   ];
   const REWARD_XP = OFFICE_DEFAULT_REWARD_RULES.xp;
   const XP_RULES = [
-    { key: 'learning_stats.leaderboard.rules.lesson', xp: REWARD_XP.LESSON_COMPLETED, icon: BookOpenIcon },
-    { key: 'learning_stats.leaderboard.rules.exercise', xp: REWARD_XP.EXERCISE_PASSED, icon: ClipboardCheckIcon },
-    { key: 'learning_stats.leaderboard.rules.exercise_high', xp: REWARD_XP.EXERCISE_HIGH_SCORE, icon: BadgeCheckIcon },
-    { key: 'learning_stats.leaderboard.rules.course', xp: REWARD_XP.COURSE_COMPLETED, icon: GraduationCapIcon },
-    { key: 'learning_stats.leaderboard.rules.live', xp: REWARD_XP.LIVE_ATTENDED, icon: VideoIcon },
-    { key: 'learning_stats.leaderboard.rules.practice', xp: REWARD_XP.PRACTICE_COMPLETED, icon: PhoneCallIcon },
-    { key: 'learning_stats.leaderboard.rules.practice_passed', xp: REWARD_XP.PRACTICE_PASSED, icon: BadgeCheckIcon },
-    { key: 'learning_stats.leaderboard.rules.practice_hard', xp: REWARD_XP.PRACTICE_HARD_PASSED, icon: ZapIcon },
-    { key: 'learning_stats.leaderboard.rules.mission', xp: REWARD_XP.MISSION_COMPLETED, icon: TargetIcon },
-    { key: 'learning_stats.leaderboard.rules.daily_plan', xp: REWARD_XP.DAILY_PLAN_COMPLETED, icon: CalendarCheckIcon }
+    { key: 'learning_stats.leaderboard.rules.lesson', xp: REWARD_XP.LESSON_COMPLETED },
+    { key: 'learning_stats.leaderboard.rules.exercise', xp: REWARD_XP.EXERCISE_PASSED },
+    { key: 'learning_stats.leaderboard.rules.exercise_high', xp: REWARD_XP.EXERCISE_HIGH_SCORE },
+    { key: 'learning_stats.leaderboard.rules.course', xp: REWARD_XP.COURSE_COMPLETED },
+    { key: 'learning_stats.leaderboard.rules.live', xp: REWARD_XP.LIVE_ATTENDED },
+    { key: 'learning_stats.leaderboard.rules.practice', xp: REWARD_XP.PRACTICE_COMPLETED },
+    { key: 'learning_stats.leaderboard.rules.practice_passed', xp: REWARD_XP.PRACTICE_PASSED },
+    { key: 'learning_stats.leaderboard.rules.practice_hard', xp: REWARD_XP.PRACTICE_HARD_PASSED },
+    { key: 'learning_stats.leaderboard.rules.mission', xp: REWARD_XP.MISSION_COMPLETED },
+    { key: 'learning_stats.leaderboard.rules.daily_plan', xp: REWARD_XP.DAILY_PLAN_COMPLETED }
   ];
+  const MEDAL_TEXT: Record<LeaderboardMedal, string> = {
+    gold: 'text-amber-600 dark:text-amber-400',
+    silver: 'text-slate-500 dark:text-slate-300',
+    bronze: 'text-orange-700 dark:text-orange-400',
+    none: ''
+  };
   const PRACTICE_DAILY_CAP = OFFICE_DEFAULT_REWARD_RULES.practiceDailyCap;
   const COIN_PERCENT = Math.round(OFFICE_DEFAULT_REWARD_RULES.coinRate * 100);
 
@@ -78,6 +77,10 @@
   );
   const viewerDepartment = $derived(departmentEntries.find((entry) => entry.isViewerDepartment) ?? null);
   const isRankLoading = $derived(view === 'people' ? isLoading : isDepartmentLoading);
+  const viewerAhead = $derived(viewer ? (entries.find((entry) => entry.rank === viewer.rank - 1) ?? null) : null);
+  const viewerDepartmentAhead = $derived(
+    viewerDepartment ? (departmentEntries.find((entry) => entry.rank === viewerDepartment.rank - 1) ?? null) : null
+  );
 
   async function load(nextPeriod: LeaderboardPeriod, nextDepartmentId: string) {
     isLoading = true;
@@ -118,9 +121,47 @@
   });
 </script>
 
-<div class="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_300px]">
-  <div class="flex min-w-0 flex-col gap-5">
-    <div class="flex flex-wrap items-end justify-between gap-3">
+{#snippet rankSummary(rank: number, xp: number, meta: string, ahead: { name: string; xp: number } | null)}
+  <div class="flex items-end justify-between gap-3">
+    <p class={['text-4xl leading-none font-bold tracking-tight tabular-nums', MEDAL_TEXT[leaderboardMedal(rank)]]}>
+      #{rank}
+    </p>
+    <p class="min-w-0 text-right">
+      <span class="block text-lg leading-tight font-semibold tabular-nums"
+        >{$t('learning_stats.leaderboard.xp', { count: xp.toLocaleString() })}</span
+      >
+      <span class="ui:text-muted-foreground block truncate text-xs">{meta}</span>
+    </p>
+  </div>
+  {#if rank === 1}
+    <p class="mt-4 flex items-center gap-1.5 text-sm font-medium text-amber-700 dark:text-amber-300">
+      <CrownIcon class="size-4" />{$t('learning_stats.leaderboard.leading')}
+    </p>
+  {:else if ahead}
+    {@const needed = ahead.xp - xp + 1}
+    <div class="mt-4 space-y-2">
+      <div class="ui:bg-muted h-1.5 overflow-hidden rounded-full" aria-hidden="true">
+        <div class="ui:bg-primary h-full rounded-full" style:width="{Math.round((xp / (ahead.xp + 1)) * 100)}%"></div>
+      </div>
+      <p class="ui:text-muted-foreground text-xs leading-relaxed">
+        {$t('learning_stats.leaderboard.next_rank', { xp: needed.toLocaleString(), name: ahead.name })}
+      </p>
+    </div>
+  {/if}
+{/snippet}
+
+{#snippet boardSkeleton(rows: number)}
+  <Skeleton class="h-64 w-full rounded-2xl sm:h-80" />
+  <div class="space-y-2">
+    {#each Array.from({ length: rows }, (_, index) => index) as index (index)}<Skeleton
+        class="h-14 w-full rounded-lg"
+      />{/each}
+  </div>
+{/snippet}
+
+<div class="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+  <div class="flex min-w-0 flex-col gap-4">
+    <div class="flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
       <UnderlineTabs.Root
         value={period}
         onValueChange={(value) => (period = value as LeaderboardPeriod)}
@@ -134,44 +175,40 @@
           {/each}
         </UnderlineTabs.List>
       </UnderlineTabs.Root>
-      <ToggleGroup.Root
-        type="single"
-        variant="outline"
-        size="sm"
-        value={view}
-        onValueChange={changeView}
-        aria-label={$t('learning_stats.departments.view_label')}
-      >
-        {#each VIEWS as option (option.value)}
-          <ToggleGroup.Item value={option.value} class="gap-1.5 px-3"
-            ><option.icon class="size-4" />{$t(option.key)}</ToggleGroup.Item
-          >
-        {/each}
-      </ToggleGroup.Root>
+      <div class="flex flex-wrap items-center gap-2">
+        {#if view === 'people' && departmentOptions.length}
+          <Select.Root type="single" value={departmentId} onValueChange={(value) => (departmentId = value ?? '')}>
+            <Select.Trigger size="sm" class="w-48" aria-label={$t('learning_stats.departments.filter_label')}
+              ><span class="truncate">{departmentLabel}</span></Select.Trigger
+            >
+            <Select.Content>
+              <Select.Item value="">{$t('learning_stats.departments.all')}</Select.Item>
+              {#each departmentOptions as option (option.departmentId)}
+                <Select.Item value={option.departmentId}>{option.name}</Select.Item>
+              {/each}
+            </Select.Content>
+          </Select.Root>
+        {/if}
+        <ToggleGroup.Root
+          type="single"
+          variant="outline"
+          size="sm"
+          value={view}
+          onValueChange={changeView}
+          aria-label={$t('learning_stats.departments.view_label')}
+        >
+          {#each VIEWS as option (option.value)}
+            <ToggleGroup.Item value={option.value} class="gap-1.5 px-3"
+              ><option.icon class="size-4" />{$t(option.key)}</ToggleGroup.Item
+            >
+          {/each}
+        </ToggleGroup.Root>
+      </div>
     </div>
 
     {#if view === 'people'}
-      {#if departmentOptions.length}
-        <Select.Root type="single" value={departmentId} onValueChange={(value) => (departmentId = value ?? '')}>
-          <Select.Trigger class="w-full sm:w-64" aria-label={$t('learning_stats.departments.filter_label')}
-            ><span class="truncate">{departmentLabel}</span></Select.Trigger
-          >
-          <Select.Content>
-            <Select.Item value="">{$t('learning_stats.departments.all')}</Select.Item>
-            {#each departmentOptions as option (option.departmentId)}
-              <Select.Item value={option.departmentId}>{option.name}</Select.Item>
-            {/each}
-          </Select.Content>
-        </Select.Root>
-      {/if}
-
       {#if isLoading}
-        <div class="grid gap-3 sm:grid-cols-3">
-          {#each [0, 1, 2] as index (index)}<Skeleton class="h-52 w-full rounded-2xl" />{/each}
-        </div>
-        <div class="space-y-2">
-          {#each [0, 1, 2, 3, 4] as index (index)}<Skeleton class="h-14 w-full rounded-lg" />{/each}
-        </div>
+        {@render boardSkeleton(5)}
       {:else if !leaderboard}
         <div
           role="alert"
@@ -198,12 +235,7 @@
         {/if}
       {/if}
     {:else if isDepartmentLoading}
-      <div class="grid gap-3 sm:grid-cols-3">
-        {#each [0, 1, 2] as index (index)}<Skeleton class="h-52 w-full rounded-2xl" />{/each}
-      </div>
-      <div class="space-y-2">
-        {#each [0, 1, 2] as index (index)}<Skeleton class="h-14 w-full rounded-lg" />{/each}
-      </div>
+      {@render boardSkeleton(3)}
     {:else if !departmentLeaderboard}
       <div
         role="alert"
@@ -229,36 +261,35 @@
     {/if}
   </div>
 
-  <aside class="flex flex-col gap-5">
+  <aside class="flex min-w-0 flex-col gap-5">
     <SectionCard
       title={$t(
         view === 'people' ? 'learning_stats.leaderboard.your_rank' : 'learning_stats.departments.your_department'
       )}
     >
       {#if isRankLoading}
-        <Skeleton class="h-12 w-full rounded-lg" />
+        <Skeleton class="h-16 w-full rounded-lg" />
       {:else if view === 'departments'}
         {#if viewerDepartment}
-          <p class="flex items-baseline gap-2">
-            <span class="text-3xl font-semibold tabular-nums">#{viewerDepartment.rank}</span>
-            <span class="ui:text-muted-foreground truncate text-sm">{viewerDepartment.name}</span>
-          </p>
-          <p class="ui:text-muted-foreground mt-1 text-sm">
-            {$t('learning_stats.leaderboard.xp', { count: viewerDepartment.xp.toLocaleString() })} · {$t(
-              'learning_stats.departments.ranked_members',
-              { ranked: viewerDepartment.rankedMembers, total: viewerDepartment.memberCount }
-            )}
-          </p>
+          {@render rankSummary(
+            viewerDepartment.rank,
+            viewerDepartment.xp,
+            `${viewerDepartment.name} · ${$t('learning_stats.departments.ranked_members', {
+              ranked: viewerDepartment.rankedMembers,
+              total: viewerDepartment.memberCount
+            })}`,
+            viewerDepartmentAhead
+          )}
         {:else}
           <p class="ui:text-muted-foreground text-sm">{$t('learning_stats.departments.no_department')}</p>
         {/if}
       {:else if viewer}
-        <p class="flex items-baseline gap-2">
-          <span class="text-3xl font-semibold tabular-nums">#{viewer.rank}</span>
-          <span class="ui:text-muted-foreground text-sm"
-            >{$t('learning_stats.leaderboard.xp', { count: viewer.xp.toLocaleString() })}</span
-          >
-        </p>
+        {@render rankSummary(
+          viewer.rank,
+          viewer.xp,
+          $t(`learning_stats.leaderboard.periods.${period}`),
+          viewerAhead && { name: viewerAhead.fullname, xp: viewerAhead.xp }
+        )}
       {:else}
         <p class="ui:text-muted-foreground text-sm">
           {$t(
@@ -273,16 +304,14 @@
       title={$t('learning_stats.leaderboard.how_title')}
       description={$t('learning_stats.leaderboard.how_description', { coinPercent: COIN_PERCENT })}
     >
-      <ul class="space-y-3">
+      <ul class="-my-1 divide-y">
         {#each XP_RULES as rule (rule.key)}
-          <li class="flex items-start gap-3 text-sm">
-            <span class="ui:bg-info-soft ui:text-info-foreground grid size-8 shrink-0 place-items-center rounded-lg"
-              ><rule.icon class="custom size-4" /></span
-            >
-            <span class="flex-1 leading-relaxed">{$t(rule.key, { cap: PRACTICE_DAILY_CAP })}</span>
-            <span class="shrink-0 font-semibold text-amber-600 tabular-nums dark:text-amber-400"
+          <li class="flex items-start gap-3 py-2.5 text-[13px] leading-snug">
+            <span
+              class="w-[4.5rem] shrink-0 rounded-md bg-amber-500/10 py-0.5 text-center text-xs font-semibold text-amber-700 tabular-nums dark:text-amber-300"
               >{$t('learning_stats.leaderboard.rule_xp', { count: rule.xp })}</span
             >
+            <span class="min-w-0 flex-1">{$t(rule.key, { cap: PRACTICE_DAILY_CAP })}</span>
           </li>
         {/each}
       </ul>

@@ -6412,7 +6412,10 @@
         "course": "Hoàn thành một khóa học (mỗi khóa tính một lần)",
         "live": "Được điểm danh có mặt ở một buổi học trực tiếp"
       },
-      "rule_xp": "+{count} EXP"
+      "rule_xp": "+{count} EXP",
+      "podium_open": "Còn trống",
+      "leading": "Đang dẫn đầu bảng vàng",
+      "next_rank": "Cần thêm {xp} EXP để vượt {name}"
     },
     "departments": {
       "title": "Xếp hạng phòng ban",
