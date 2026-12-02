@@ -118,6 +118,7 @@ async function practiceSkipReason(
   if (source.status !== 'ENDED' || source.score === null) return 'SOURCE_NOT_GRADED';
   if (isBefore(source.endedAt, enabledAt)) return 'BEFORE_ENABLED';
 
+  await lockOfficeProfile(event.organizationId, event.profileId, transaction);
   const callsAlreadyRewarded = await countOfficeAwardedSourcesOnDay(
     {
       organizationId: event.organizationId,
@@ -290,11 +291,19 @@ async function settle(
   if (!learningEvent) return { status: 'SKIPPED', reason: 'UNKNOWN_EVENT' };
 
   const skipReason = await sourceSkipReason(event, learningEvent, enabledAt, rules, transaction);
-  if (skipReason) return { status: 'SKIPPED', reason: skipReason };
+  const isOverDailyCap = skipReason === 'DAILY_CAP';
+  if (skipReason && !isOverDailyCap) return { status: 'SKIPPED', reason: skipReason };
 
   const profile = await lockOfficeProfile(event.organizationId, event.profileId, transaction);
-  const learned = await payAwards(event, officeAwardsForEvent(learningEvent, rules), rules, transaction);
-  if (learned.xp === 0) {
+  const learned = isOverDailyCap
+    ? { xp: 0, coin: 0 }
+    : await payAwards(event, officeAwardsForEvent(learningEvent, rules), rules, transaction);
+  const missions = await completeMissions(event, learningEvent, rules, transaction);
+  const bonus = await payAwards(event, missions.awards, rules, transaction);
+  const paid = { xp: learned.xp + bonus.xp, coin: learned.coin + bonus.coin };
+  if (paid.xp === 0) {
+    if (isOverDailyCap) return { status: 'SKIPPED', reason: 'DAILY_CAP' };
+
     return {
       status: 'PROCESSED',
       result: {
@@ -308,9 +317,6 @@ async function settle(
     };
   }
 
-  const missions = await completeMissions(event, learningEvent, rules, transaction);
-  const bonus = await payAwards(event, missions.awards, rules, transaction);
-  const paid = { xp: learned.xp + bonus.xp, coin: learned.coin + bonus.coin };
   const totalXp = profile.totalXp + paid.xp;
   const levelsReached = officeLevelsReached(profile.totalXp, totalXp);
   const levelUps = await payLevelUps(profile, levelsReached, rules, transaction);

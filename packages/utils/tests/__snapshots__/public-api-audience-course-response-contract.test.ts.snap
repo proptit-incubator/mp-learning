@@ -2881,6 +2881,11 @@ exports[`public API audience and course response contract > ZPublicApiCourseStru
                 "videoUrl": {
                   "type": "string",
                 },
+                "videoWatchThreshold": {
+                  "maximum": 100,
+                  "minimum": 1,
+                  "type": "integer",
+                },
                 "welcomeEmailMessage": {
                   "anyOf": [
                     {

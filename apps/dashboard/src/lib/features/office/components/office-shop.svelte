@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import CheckIcon from '@lucide/svelte/icons/check';
   import CoinsIcon from '@lucide/svelte/icons/coins';
   import LockIcon from '@lucide/svelte/icons/lock';
@@ -40,7 +41,7 @@
   );
 
   $effect(() => {
-    if (open && !officeApi.shop) void officeApi.loadShop();
+    if (open) untrack(() => void officeApi.loadShop());
   });
 
   function askToBuy(item: OfficeShopItem) {
@@ -96,7 +97,12 @@
     </Sheet.Header>
 
     <div class="flex-1 overflow-y-auto px-5 py-4">
-      {#if !officeApi.shop}
+      {#if !officeApi.shop && officeApi.shopState === 'failed'}
+        <div class="flex flex-col items-center gap-3 py-10 text-center" role="alert">
+          <p class="ui:text-muted-foreground text-sm">{$t('office.shop.errors.load_failed')}</p>
+          <Button size="sm" variant="outline" onclick={() => officeApi.loadShop()}>{$t('office.common.retry')}</Button>
+        </div>
+      {:else if !officeApi.shop}
         <div class="grid grid-cols-2 gap-3 sm:grid-cols-3">
           {#each [0, 1, 2, 3, 4, 5] as index (index)}
             <Skeleton class="h-52 rounded-2xl" />

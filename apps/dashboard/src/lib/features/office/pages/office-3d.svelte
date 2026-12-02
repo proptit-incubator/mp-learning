@@ -91,6 +91,7 @@
   let hasCheckedTour = false;
   let hasTourMoved = false;
   let isTravelOpen = $state(false);
+  let isViewOptionsOpen = $state(false);
   let quality = $state<OfficeQuality>('medium');
   let viewpoint = $state<OfficeViewpoint>('first');
   let area = $state<OfficeSpotKey | null>(null);
@@ -116,6 +117,7 @@
       isLeaderboardOpen ||
       isActivityOpen ||
       isTravelOpen ||
+      isViewOptionsOpen ||
       isChatOpen ||
       openTable !== null ||
       overview?.profile.uncelebratedLevel != null
@@ -530,7 +532,7 @@
           <CircleQuestionMarkIcon class="custom size-4.5" aria-hidden="true" />
         </button>
 
-        <DropdownMenu.Root>
+        <DropdownMenu.Root bind:open={isViewOptionsOpen}>
           <DropdownMenu.Trigger>
             {#snippet child({ props })}
               <button

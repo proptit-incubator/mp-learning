@@ -5,7 +5,7 @@ import { emptyOfficeLayout } from '@cio/utils/functions/office-workspace';
 import { assertOfficeEnabled } from './settings';
 import { withOwnedPlacementsOnly } from './utils';
 
-export const OFFICE_COLLEAGUE_LIMIT = 120;
+export const OFFICE_COLLEAGUE_LIMIT = 480;
 
 /**
  * Everyone who shares the office with the signed-in person, in seat order, with the desk each of them decorated.
@@ -14,7 +14,11 @@ export const OFFICE_COLLEAGUE_LIMIT = 120;
 export async function getOfficeColleagues(organizationId: string, viewerProfileId: string) {
   await assertOfficeEnabled(organizationId);
 
-  const members = await listOfficeColleagues(organizationId, OFFICE_COLLEAGUE_LIMIT);
+  const seated = await listOfficeColleagues(organizationId, OFFICE_COLLEAGUE_LIMIT);
+  const isViewerSeated = seated.some((member) => member.profileId === viewerProfileId);
+  const members = isViewerSeated
+    ? seated
+    : [...seated, ...(await listOfficeColleagues(organizationId, 1, viewerProfileId))];
   const inventory = await listOfficeInventoryOfProfiles(
     organizationId,
     members.flatMap((member) => (member.layout?.placements.length ? [member.profileId] : []))

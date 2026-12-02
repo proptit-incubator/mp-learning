@@ -6,7 +6,12 @@ import {
   getEnrolledCourses,
   type TStudentCourse
 } from '@cio/db/queries/course/course';
-import { getLatestOfficeCoachCall, insertOfficeDailyMissions, listOfficeDailyMissions } from '@cio/db/queries/office';
+import {
+  getLatestOfficeCoachCall,
+  insertOfficeDailyMissions,
+  listOfficeDailyMissions,
+  listOfficeRewardedLessonIds
+} from '@cio/db/queries/office';
 import { listRecentLearningDays } from '@cio/db/queries/learning-stats';
 import { ContentType } from '@cio/utils/constants';
 import { flattenNavigableItems } from '@cio/utils/functions/course-progression';
@@ -28,6 +33,11 @@ const LESSON_MINUTES = 10;
 const PRACTICE_MINUTES = 8;
 const DAY_MS = 86_400_000;
 const COACH_CALL_DAYS = 14;
+const EMPTY_PLAN_RETRY_MS = 10 * 60_000;
+const EMPTY_PLAN_MEMORY_LIMIT = 5000;
+
+/** People with nothing to plan today, so a reopened panel does not redo the whole search every time. */
+const emptyPlanUntil = new Map<string, number>();
 
 function byUrgency(left: TStudentCourse, right: TStudentCourse): number {
   const dueOf = (course: TStudentCourse) =>
@@ -38,7 +48,11 @@ function byUrgency(left: TStudentCourse, right: TStudentCourse): number {
 }
 
 /** The first lesson of a course the learner has not completed and is allowed to open, or null. */
-async function nextLessonOf(courseId: string, profileId: string): Promise<{ id: string; title: string } | null> {
+async function nextLessonOf(
+  courseId: string,
+  profileId: string,
+  rewardedLessonIds: ReadonlySet<string>
+): Promise<{ id: string; title: string } | null> {
   const [courseRow, progress, contentRows] = await Promise.all([
     getCourseById(courseId),
     getCourseProgress(courseId, profileId),
@@ -56,19 +70,26 @@ async function nextLessonOf(courseId: string, profileId: string): Promise<{ id: 
     isContentGroupingEnabled: true
   });
   const next = flattenNavigableItems(annotated).find(
-    (item) => item.type === ContentType.Lesson && !item.isComplete && item.accessible !== false
+    (item) =>
+      item.type === ContentType.Lesson &&
+      !item.isComplete &&
+      item.accessible !== false &&
+      !rewardedLessonIds.has(item.id)
   );
 
   return next ? { id: next.id, title: next.title } : null;
 }
 
 async function lessonCandidates(organizationId: string, profileId: string): Promise<OfficeMissionCandidate[]> {
-  const courses = await getEnrolledCourses({ orgId: organizationId, profileId });
+  const [courses, rewardedLessonIds] = await Promise.all([
+    getEnrolledCourses({ orgId: organizationId, profileId }),
+    listOfficeRewardedLessonIds(organizationId, profileId)
+  ]);
   const unfinished = courses
     .filter((course) => course.progressRate < course.lessonCount)
     .sort(byUrgency)
     .slice(0, LESSON_COURSE_LIMIT);
-  const lessons = await Promise.all(unfinished.map((course) => nextLessonOf(course.id, profileId)));
+  const lessons = await Promise.all(unfinished.map((course) => nextLessonOf(course.id, profileId, rewardedLessonIds)));
 
   return lessons.flatMap((lesson, index) =>
     lesson
@@ -130,8 +151,16 @@ async function ensureDailyMissions(organizationId: string, profileId: string, bu
   const stored = await listOfficeDailyMissions(organizationId, profileId, businessDay);
   if (stored.length) return stored;
 
+  const emptyKey = `${organizationId}:${profileId}:${businessDay}`;
+  if ((emptyPlanUntil.get(emptyKey) ?? 0) > Date.now()) return [];
+
   const plan = planOfficeMissions(await missionCandidates(organizationId, profileId));
-  if (!plan.length) return [];
+  if (!plan.length) {
+    if (emptyPlanUntil.size >= EMPTY_PLAN_MEMORY_LIMIT) emptyPlanUntil.clear();
+    emptyPlanUntil.set(emptyKey, Date.now() + EMPTY_PLAN_RETRY_MS);
+
+    return [];
+  }
 
   await insertOfficeDailyMissions(
     plan.map((mission, slot) => ({ ...mission, organizationId, profileId, businessDay, slot }))

@@ -25,6 +25,7 @@ export class OfficeSession {
     if (!organizationId || organizationId === this.loadedOrganizationId) return;
 
     this.loadedOrganizationId = organizationId;
+    officeApi.useOrganization(organizationId);
     void officeApi.loadOverview().then(() => {
       if (officeApi.loadState === 'ready') void officeApi.loadColleagues();
     });

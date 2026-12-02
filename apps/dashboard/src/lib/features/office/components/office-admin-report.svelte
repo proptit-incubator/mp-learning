@@ -27,6 +27,7 @@
   );
 
   onMount(() => {
+    officeApi.adminReport = null;
     void officeApi.loadAdminReport();
   });
 
@@ -35,7 +36,14 @@
   }
 </script>
 
-{#if report}
+{#if !report && officeApi.adminReportState === 'failed'}
+  <div class="flex items-center justify-between gap-2 text-sm" role="alert">
+    <span class="ui:text-muted-foreground">{$t('office.admin.report.load_failed')}</span>
+    <Button size="sm" variant="outline" onclick={() => officeApi.loadAdminReport()}>{$t('office.common.retry')}</Button>
+  </div>
+{:else if !report}
+  <p class="ui:text-muted-foreground text-sm" aria-busy="true">{$t('office.admin.report.loading')}</p>
+{:else}
   <div class="space-y-4" data-testid="office-admin-report">
     <div class="flex items-center justify-between gap-2">
       <h4 class="ui:text-foreground text-sm font-semibold">{$t('office.admin.report.title')}</h4>

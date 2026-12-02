@@ -53,6 +53,29 @@ class OfficeApi extends BaseApiWithErrors {
   adminReport = $state<OfficeAdminReport | null>(null);
   isRetryingEvents = $state(false);
   buyingItemKey = $state<string | null>(null);
+  shopState = $state<'idle' | 'loading' | 'failed'>('idle');
+  adminReportState = $state<'idle' | 'loading' | 'failed'>('idle');
+  private organizationId = '';
+
+  /**
+   * Points the shared state at one organization. Switching organization drops everything loaded for the previous
+   * one, and a state left over from an earlier failure goes back to loading so it cannot redirect anyone.
+   */
+  useOrganization(organizationId: string) {
+    if (organizationId !== this.organizationId) {
+      this.organizationId = organizationId;
+      this.overview = null;
+      this.shop = null;
+      this.colleagues = [];
+      this.today = null;
+      this.adminReport = null;
+      this.loadState = 'loading';
+
+      return;
+    }
+
+    if (this.loadState !== 'ready') this.loadState = 'loading';
+  }
 
   async loadOverview() {
     await this.execute<GetOfficeOverviewRequest>({
@@ -65,7 +88,14 @@ class OfficeApi extends BaseApiWithErrors {
         void this.loadToday();
       },
       onError: (error) => {
-        this.loadState = errorCode(error) === 'OFFICE_DISABLED' ? 'disabled' : 'failed';
+        const isDisabled = errorCode(error) === 'OFFICE_DISABLED';
+        if (this.overview && !isDisabled) {
+          snackbar.error('office.errors.load_title');
+
+          return;
+        }
+
+        this.loadState = isDisabled ? 'disabled' : 'failed';
       }
     });
   }
@@ -91,13 +121,17 @@ class OfficeApi extends BaseApiWithErrors {
   }
 
   async loadShop() {
+    this.shopState = 'loading';
     await this.execute<GetOfficeShopRequest>({
       requestFn: () => classroomio.office.shop.$get(),
       logContext: 'loading MP Shop',
       onSuccess: (response) => {
         this.shop = response.data;
+        this.shopState = 'idle';
       },
-      onError: () => snackbar.error('office.shop.errors.load_failed')
+      onError: () => {
+        this.shopState = 'failed';
+      }
     });
   }
 
@@ -188,11 +222,16 @@ class OfficeApi extends BaseApiWithErrors {
   }
 
   async loadAdminReport() {
+    this.adminReportState = 'loading';
     await this.execute<GetOfficeAdminReportRequest>({
       requestFn: () => classroomio.office.admin.report.$get(),
       logContext: 'loading the MP Office report',
       onSuccess: (response) => {
         this.adminReport = response.data;
+        this.adminReportState = 'idle';
+      },
+      onError: () => {
+        this.adminReportState = 'failed';
       }
     });
   }

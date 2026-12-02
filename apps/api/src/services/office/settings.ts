@@ -6,6 +6,8 @@ import type { TOfficeSettings } from '@cio/utils/validation/office';
 
 import { AppError, ErrorCodes } from '@api/utils/errors';
 
+import { closeOfficeLiveRoom } from './live-hub';
+
 export interface OfficeSettingsView {
   enabled: boolean;
   enabledAt: string | null;
@@ -41,6 +43,7 @@ export async function updateOfficeSettings(
   });
 
   if (input.enabled) void requestOfficeEventProcessing();
+  else closeOfficeLiveRoom(organizationId);
 
   return { enabled: updated?.enabled === true, enabledAt: updated?.enabledAt ?? null };
 }

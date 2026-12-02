@@ -1,5 +1,6 @@
 <script lang="ts">
   import { ScrollToTop } from '@cio/ui/custom/scroll-to-top';
+  import OfficeReturn from '$features/office/components/office-return.svelte';
   import { onMount } from 'svelte';
   import { goto } from '$app/navigation';
   import * as Sidebar from '@cio/ui/base/sidebar';
@@ -307,4 +308,5 @@
     label={$t('common.scroll_to_top')}
     clearance={showContentAskAiBar || showMobileBottomNav ? 'mobile-nav' : 'default'}
   />
+  <OfficeReturn isRaised={showContentAskAiBar || showMobileBottomNav} />
 </Sidebar.Provider>

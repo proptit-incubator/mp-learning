@@ -1,6 +1,7 @@
 import { and, asc, desc, eq, gte, isNotNull, sql } from 'drizzle-orm';
 
 import * as schema from '@db/schema';
+import { businessDayStartSql } from '@db/queries/learning-stats/activity';
 import { db, type DbOrTxClient } from '@db/drizzle';
 import type { TNewOfficeDailyMission, TOfficeDailyMission } from '@db/types';
 
@@ -25,14 +26,47 @@ export async function listOfficeDailyMissions(
     .orderBy(asc(schema.officeDailyMission.slot));
 }
 
-/** Stores a day's plan. Slots that already exist are left as they are, so two requests cannot fork the plan. */
-export async function insertOfficeDailyMissions(
-  missions: TNewOfficeDailyMission[],
-  dbClient: DbOrTxClient = db
-): Promise<void> {
-  if (!missions.length) return;
+/**
+ * Stores one person's plan for one day, unless a plan for that day already exists. Two requests racing to plan the
+ * same day are serialized, so the stored day is always exactly one of the plans and never a mix of both.
+ */
+export async function insertOfficeDailyMissions(missions: TNewOfficeDailyMission[], dbClient: DbOrTxClient = db) {
+  const [first] = missions;
+  if (!first) return;
 
-  await dbClient.insert(schema.officeDailyMission).values(missions).onConflictDoNothing();
+  await dbClient.transaction(async (transaction) => {
+    await transaction.execute(
+      sql`select pg_advisory_xact_lock(hashtext(${`office-plan:${first.organizationId}:${first.profileId}:${first.businessDay}`}))`
+    );
+    const [existing] = await transaction
+      .select({ id: schema.officeDailyMission.id })
+      .from(schema.officeDailyMission)
+      .where(missionsOf(first.organizationId, first.profileId, first.businessDay))
+      .limit(1);
+    if (existing) return;
+
+    await transaction.insert(schema.officeDailyMission).values(missions).onConflictDoNothing();
+  });
+}
+
+/** The lessons for which the person has already been paid a completion reward. */
+export async function listOfficeRewardedLessonIds(
+  organizationId: string,
+  profileId: string,
+  dbClient: DbOrTxClient = db
+): Promise<Set<string>> {
+  const rows = await dbClient
+    .select({ sourceId: schema.officeXpEvent.sourceId })
+    .from(schema.officeXpEvent)
+    .where(
+      and(
+        eq(schema.officeXpEvent.organizationId, organizationId),
+        eq(schema.officeXpEvent.profileId, profileId),
+        eq(schema.officeXpEvent.rule, 'LESSON_COMPLETED')
+      )
+    );
+
+  return new Set(rows.map((row) => row.sourceId));
 }
 
 /** Marks an open mission done. Returns null when it was already done, so its reward is offered only once. */
@@ -104,7 +138,7 @@ export async function getOfficeEconomySummary(organizationId: string, sinceDay: 
     .where(
       and(
         eq(schema.officeCoinTransaction.organizationId, organizationId),
-        gte(schema.officeCoinTransaction.createdAt, sinceDay)
+        sql`${schema.officeCoinTransaction.createdAt} >= ${businessDayStartSql(sinceDay)}`
       )
     );
   const [held] = await dbClient

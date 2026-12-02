@@ -445,6 +445,37 @@
     };
   }
 
+  const CONTEXT_RESTORE_WAIT_MS = 5000;
+  let contextTimer: ReturnType<typeof setTimeout> | null = null;
+
+  /**
+   * Gives a lost graphics context a few seconds of visible time to come back, which it usually does after a GPU reset
+   * or when a phone brings the tab back, before falling back to the 2D page.
+   */
+  function waitForContext() {
+    stopWaitingForContext();
+    if (document.hidden) {
+      document.addEventListener('visibilitychange', waitForContextWhenVisible);
+
+      return;
+    }
+
+    contextTimer = setTimeout(onUnavailable, CONTEXT_RESTORE_WAIT_MS);
+  }
+
+  function waitForContextWhenVisible() {
+    if (document.hidden) return;
+
+    document.removeEventListener('visibilitychange', waitForContextWhenVisible);
+    contextTimer = setTimeout(onUnavailable, CONTEXT_RESTORE_WAIT_MS);
+  }
+
+  function stopWaitingForContext() {
+    document.removeEventListener('visibilitychange', waitForContextWhenVisible);
+    if (contextTimer) clearTimeout(contextTimer);
+    contextTimer = null;
+  }
+
   onMount(() => {
     let created: OfficeScene | null = null;
     let isCancelled = false;
@@ -486,7 +517,8 @@
               onLockUnsupported: () => (isLockBroken = true),
               onMarkerAim: (id) => (aimedMarker = id),
               onMarkerUse: useMarker,
-              onContextLost: () => onUnavailable()
+              onContextLost: waitForContext,
+              onContextRestored: stopWaitingForContext
             }
           });
           scene = created;
@@ -499,6 +531,7 @@
 
     return () => {
       isCancelled = true;
+      stopWaitingForContext();
       created?.dispose();
     };
   });

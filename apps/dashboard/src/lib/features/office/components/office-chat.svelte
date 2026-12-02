@@ -102,6 +102,9 @@
         placeholder={$t('office.chat.placeholder')}
         aria-label={$t('office.chat.placeholder')}
         autocomplete="off"
+        onblur={() => {
+          if (!draft.trim()) onOpenChange(false);
+        }}
         data-testid="office-chat-input"
         onkeydown={handleKeydown}
       />

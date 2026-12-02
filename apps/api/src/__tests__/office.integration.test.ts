@@ -461,6 +461,11 @@ integration('MP Office on an isolated PostgreSQL database', () => {
 
     const listing = await shop.listOfficeShop(organizationId, learner);
 
+    await expect(
+      shop.purchaseOfficeItem(organizationId, learner, { itemKey: 'desk-lamp', idempotencyKey })
+    ).rejects.toMatchObject({ code: 'OFFICE_ITEM_OWNED' });
+    expect((await profileOf(learner))?.coinBalance).toBe(100);
+
     expect(listing.find((item) => item.key === 'pen-cup')?.state).toBe('OWNED');
     expect(listing.find((item) => item.key === 'desk-lamp')).toMatchObject({ state: 'AVAILABLE', coinShort: 20 });
     expect(listing.find((item) => item.key === 'terrarium')?.state).toBe('LOCKED');
@@ -728,6 +733,40 @@ integration('MP Office on an isolated PostgreSQL database', () => {
       .update(database.officeProfile)
       .set({ coinBalance: 10 })
       .where(database.eq(database.officeProfile.profileId, learner));
+  });
+
+  it('still completes the assigned practice mission on a call past the daily practice cap', async () => {
+    const learner = await addPerson('cap-mission');
+    const cap = rules.OFFICE_DEFAULT_REWARD_RULES.practiceDailyCap;
+    for (let index = 0; index < cap; index += 1) {
+      const callId = await addGradedCall(learner, 'medium', { score: 80, passed: true });
+      await recordPracticeGrade(learner, callId, 'MEDIUM', true);
+      await settlePending(learner);
+    }
+
+    await officeQueries.insertOfficeDailyMissions([
+      {
+        organizationId,
+        profileId: learner,
+        businessDay: rules.officeBusinessDay(new Date()),
+        slot: 0,
+        kind: 'ASSIGNED_PRACTICE',
+        targetType: 'practice_scenario',
+        targetId: scenarioIds.hard,
+        title: 'Hard scenario',
+        estimatedMinutes: 8
+      }
+    ]);
+    const callId = await addGradedCall(learner, 'hard', { score: 90, passed: true });
+    await recordPracticeGrade(learner, callId, 'HARD', true);
+    const [outcome] = await settlePending(learner);
+
+    expect(outcome).toMatchObject({
+      status: 'PROCESSED',
+      result: { xp: 15 + 30, missionsCompleted: 1, isDailyPlanCompleted: true }
+    });
+    expect((await today.getOfficeToday(organizationId, learner)).missions).toMatchObject([{ isDone: true }]);
+    await expectLedgersMatchProfile(learner);
   });
 
   it('keeps balances and inventory when switched off, and stops new rewards', async () => {

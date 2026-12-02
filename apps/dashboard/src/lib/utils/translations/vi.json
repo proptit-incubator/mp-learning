@@ -5706,7 +5706,9 @@
         "event_types": {
           "lesson": "Hoàn thành bài học",
           "practice": "Chấm cuộc gọi luyện tập"
-        }
+        },
+        "loading": "Đang tải số liệu…",
+        "load_failed": "Không tải được số liệu vận hành."
       }
     },
     "items": {

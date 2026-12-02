@@ -91,6 +91,11 @@ export async function purchaseOfficeItem(organizationId: string, profileId: stri
       transaction
     );
     if (earlierPurchase) {
+      const earlierItem = await getPublishedOfficeItemByKey(organizationId, input.itemKey, transaction);
+      if (earlierItem?.id !== earlierPurchase.itemId) {
+        throw new AppError('This purchase key was used for another item', ErrorCodes.OFFICE_ITEM_OWNED, 409);
+      }
+
       return {
         purchaseId: earlierPurchase.id,
         itemKey: input.itemKey,

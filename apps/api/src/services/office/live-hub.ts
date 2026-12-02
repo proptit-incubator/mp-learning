@@ -20,7 +20,10 @@ import {
 } from '@cio/utils/validation/office';
 
 export const OFFICE_LIVE_REPLACED_CODE = 4001;
+export const OFFICE_LIVE_CLOSED_CODE = 4002;
 const CHAT_WINDOW_MS = 60_000;
+const GAME_MIN_INTERVAL_MS = 0;
+const GAME_ACTIONS_PER_MINUTE = 60;
 
 export interface OfficeLiveSocket {
   send(data: string): void;
@@ -33,6 +36,7 @@ interface Connection {
   player: OfficeLivePlayer;
   socket: OfficeLiveSocket;
   chatTimes: number[];
+  gameTimes: number[];
 }
 
 /**
@@ -91,6 +95,19 @@ function safeSend(socket: OfficeLiveSocket, data: string): void {
   } catch {
     return;
   }
+}
+
+/**
+ * The action times of the last minute with now added, or null when one more action now would come too soon after
+ * the previous one or go over the per-minute limit.
+ */
+function withinLimit(times: number[], minIntervalMs: number, perMinute: number): number[] | null {
+  const now = Date.now();
+  const recent = times.filter((time) => now - time < CHAT_WINDOW_MS);
+  const isTooSoon = recent.length > 0 && now - recent[recent.length - 1] < minIntervalMs;
+  if (isTooSoon || recent.length >= perMinute) return null;
+
+  return [...recent, now];
 }
 
 function startTicker(): void {
@@ -164,17 +181,33 @@ export class OfficeLiveSession {
       return;
     }
 
+    if (!this.mayPlay()) {
+      this.send({ type: 'refused', reason: 'GAME_NOT_ALLOWED' });
+
+      return;
+    }
+
     this.applyToGame(message);
   }
 
   private mayChat(): boolean {
-    const now = Date.now();
-    const recent = this.connection.chatTimes.filter((time) => now - time < CHAT_WINDOW_MS);
-    const isTooSoon = recent.length > 0 && now - recent[recent.length - 1] < OFFICE_LIVE_CHAT_MIN_INTERVAL_MS;
-    this.connection.chatTimes = recent;
-    if (isTooSoon || recent.length >= OFFICE_LIVE_CHAT_PER_MINUTE) return false;
+    const recent = withinLimit(
+      this.connection.chatTimes,
+      OFFICE_LIVE_CHAT_MIN_INTERVAL_MS,
+      OFFICE_LIVE_CHAT_PER_MINUTE
+    );
+    if (!recent) return false;
 
-    recent.push(now);
+    this.connection.chatTimes = recent;
+
+    return true;
+  }
+
+  private mayPlay(): boolean {
+    const recent = withinLimit(this.connection.gameTimes, GAME_MIN_INTERVAL_MS, GAME_ACTIONS_PER_MINUTE);
+    if (!recent) return false;
+
+    this.connection.gameTimes = recent;
 
     return true;
   }
@@ -235,7 +268,12 @@ export function joinOfficeLive(
   const player: OfficeLivePlayer = previous
     ? { ...previous.player, ...identity }
     : { ...identity, floor: 0, x: 0, z: 0, heading: 0, isSeated: true };
-  const connection: Connection = { player, socket, chatTimes: previous?.chatTimes ?? [] };
+  const connection: Connection = {
+    player,
+    socket,
+    chatTimes: previous?.chatTimes ?? [],
+    gameTimes: previous?.gameTimes ?? []
+  };
   room.connections.set(identity.id, connection);
   if (previous) previous.socket.close(OFFICE_LIVE_REPLACED_CODE, 'replaced');
   else room.broadcast({ type: 'join', player }, identity.id);
@@ -252,6 +290,25 @@ export function joinOfficeLive(
   startTicker();
 
   return new OfficeLiveSession(organizationId, room, connection);
+}
+
+/** Disconnects everyone from an organization's live office, for when the office is switched off. */
+export function closeOfficeLiveRoom(organizationId: string): void {
+  const room = rooms.get(organizationId);
+  if (!room) return;
+
+  rooms.delete(organizationId);
+  const sockets = [...room.connections.values()].map((connection) => connection.socket);
+  room.connections.clear();
+  room.moved.clear();
+  for (const socket of sockets) {
+    try {
+      socket.close(OFFICE_LIVE_CLOSED_CODE, 'office-disabled');
+    } catch {
+      continue;
+    }
+  }
+  stopTickerIfIdle();
 }
 
 /** How many people are in an organization's live office on this process. For tests and diagnostics. */

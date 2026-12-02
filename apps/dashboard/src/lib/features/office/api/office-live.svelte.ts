@@ -24,7 +24,7 @@ export interface OfficeChatLine {
 
 const CHAT_LOG_LIMIT = 60;
 const RECONNECT_DELAYS_MS = [1000, 2000, 4000, 8000, 15000];
-const PERMANENT_CLOSE_CODES = [4000, 4001];
+const PERMANENT_CLOSE_CODES = [4000, 4001, 4002];
 const POSITION_EPSILON = 0.01;
 
 function buildLiveUrl(organizationId: string): string {

@@ -119,7 +119,7 @@
             {/if}
           </Button>
         {/if}
-        <Button size="sm" disabled={is3dUnavailable} testId="office-enter-3d" onclick={enterOffice}>
+        <Button size="sm" testId="office-enter-3d" onclick={enterOffice}>
           <BoxIcon class="size-4" />
           {$t('office.view.enter_office')}
         </Button>

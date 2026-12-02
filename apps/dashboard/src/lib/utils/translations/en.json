@@ -5706,7 +5706,9 @@
         "event_types": {
           "lesson": "Lesson completed",
           "practice": "Practice call graded"
-        }
+        },
+        "loading": "Loading the report…",
+        "load_failed": "Could not load the report."
       }
     },
     "items": {

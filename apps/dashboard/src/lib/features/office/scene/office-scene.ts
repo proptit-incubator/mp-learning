@@ -201,7 +201,9 @@ export interface OfficeSceneCallbacks {
   onMarkerUse(id: OfficeMarkerId): void;
   /** Several frames in a row took too long at the current quality, as on a machine without a GPU. */
   onSlowFrames(): void;
+  /** The graphics context was lost. The browser may give it back; `onContextRestored` follows if it does. */
   onContextLost(): void;
+  onContextRestored(): void;
 }
 
 export interface OfficeSceneOptions {
@@ -481,6 +483,7 @@ export class OfficeScene {
     options.canvas.addEventListener('pointercancel', this.handlePointerUp);
     options.canvas.addEventListener('pointerleave', this.handlePointerLeave);
     options.canvas.addEventListener('webglcontextlost', this.handleContextLost);
+    options.canvas.addEventListener('webglcontextrestored', this.handleContextRestored);
     window.addEventListener('keydown', this.handleKeyDown);
     window.addEventListener('keyup', this.handleKeyUp);
     window.addEventListener('blur', this.handleBlur);
@@ -1047,6 +1050,7 @@ export class OfficeScene {
     canvas.removeEventListener('pointercancel', this.handlePointerUp);
     canvas.removeEventListener('pointerleave', this.handlePointerLeave);
     canvas.removeEventListener('webglcontextlost', this.handleContextLost);
+    canvas.removeEventListener('webglcontextrestored', this.handleContextRestored);
     window.removeEventListener('keydown', this.handleKeyDown);
     window.removeEventListener('keyup', this.handleKeyUp);
     window.removeEventListener('blur', this.handleBlur);
@@ -1807,6 +1811,11 @@ export class OfficeScene {
   private readonly handleContextLost = (event: Event): void => {
     event.preventDefault();
     this.options.callbacks.onContextLost();
+  };
+
+  private readonly handleContextRestored = (): void => {
+    this.invalidate();
+    this.options.callbacks.onContextRestored();
   };
 
   private readonly handleVisibility = (): void => {

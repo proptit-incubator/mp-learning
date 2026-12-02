@@ -7,7 +7,12 @@ import { db, type DbOrTxClient } from '@db/drizzle';
  * Active members of an organization in seat order, each with their office level and saved layout if they have one.
  * The order follows when a person joined the organization, so everyone sees the same person in the same seat.
  */
-export async function listOfficeColleagues(organizationId: string, limit: number, dbClient: DbOrTxClient = db) {
+export async function listOfficeColleagues(
+  organizationId: string,
+  limit: number,
+  onlyProfileId?: string,
+  dbClient: DbOrTxClient = db
+) {
   return dbClient
     .select({
       profileId: schema.profile.id,
@@ -34,7 +39,11 @@ export async function listOfficeColleagues(organizationId: string, limit: number
       )
     )
     .where(
-      and(eq(schema.organizationmember.organizationId, organizationId), eq(schema.organizationmember.status, 'ACTIVE'))
+      and(
+        eq(schema.organizationmember.organizationId, organizationId),
+        eq(schema.organizationmember.status, 'ACTIVE'),
+        onlyProfileId ? eq(schema.organizationmember.profileId, onlyProfileId) : undefined
+      )
     )
     .orderBy(asc(schema.organizationmember.id))
     .limit(limit);

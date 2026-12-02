@@ -8,6 +8,13 @@
 
   import { OFFICE_2D_PATH, OFFICE_3D_PATH, isOnOfficeTrip } from '../utils/view-mode';
 
+  interface Props {
+    /** Sits higher, above a bar fixed to the bottom of the page. */
+    isRaised?: boolean;
+  }
+
+  let { isRaised = false }: Props = $props();
+
   let isOnTrip = $state(false);
 
   const isShown = $derived(
@@ -20,7 +27,7 @@
 </script>
 
 {#if isShown}
-  <a href={OFFICE_3D_PATH} class="office-return" data-testid="office-return">
+  <a href={OFFICE_3D_PATH} class="office-return" class:is-raised={isRaised} data-testid="office-return">
     <DoorOpenIcon class="custom size-4" aria-hidden="true" />
     {$t('office.view.back_to_office')}
   </a>
@@ -49,6 +56,10 @@
     transition:
       transform 160ms ease,
       background-color 160ms ease;
+  }
+
+  .office-return.is-raised {
+    bottom: 6.5rem;
   }
 
   .office-return:hover {

@@ -3,7 +3,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { TOfficeLiveServerMessage } from '@cio/utils/validation/office';
 
 import {
+  OFFICE_LIVE_CLOSED_CODE,
   OFFICE_LIVE_REPLACED_CODE,
+  closeOfficeLiveRoom,
   joinOfficeLive,
   officeLiveHeadcount,
   type OfficeLiveSession,
@@ -178,6 +180,29 @@ describe('office live hub', () => {
       x: 7,
       z: 8
     });
+  });
+
+  it('caps how many game actions one person can send in a minute', () => {
+    const anh = join('anh');
+    for (let index = 0; index < 31; index += 1) {
+      anh.say({ type: 'game.sit', table: 'caro-1' });
+      anh.say({ type: 'game.leave', table: 'caro-1' });
+    }
+
+    expect(anh.socket.ofType('refused')).toHaveLength(2);
+  });
+
+  it('disconnects everyone when the office of their organization is switched off', () => {
+    const anh = join('anh');
+    const binh = join('binh');
+    const other = join('chi', 'org-live-other');
+
+    closeOfficeLiveRoom(ORGANIZATION);
+
+    expect([anh.socket.closedWith, binh.socket.closedWith]).toEqual([OFFICE_LIVE_CLOSED_CODE, OFFICE_LIVE_CLOSED_CODE]);
+    expect(officeLiveHeadcount(ORGANIZATION)).toBe(0);
+    expect(other.socket.closedWith).toBeUndefined();
+    expect(officeLiveHeadcount('org-live-other')).toBe(1);
   });
 
   it('forgets an empty office', () => {

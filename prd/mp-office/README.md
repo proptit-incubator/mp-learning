@@ -19,7 +19,7 @@
 ## Nhiệm vụ ngày và MP Buddy
 
 - Lần mở đầu tiên trong ngày (theo giờ Việt Nam), hệ thống chốt tối đa 3 nhiệm vụ cho ngày đó. Thứ tự ưu tiên: bài luyện được giao, luyện kỹ năng còn thiếu so với vị trí công việc (dùng gợi ý của Practice Home), bài tiếp theo chưa khóa của khóa học được giao hoặc sắp đến hạn, cuối cùng là một cuộc gọi luyện tập bất kỳ.
-- Nhiệm vụ được đánh dấu xong khi worker xử lý chính sự kiện học thật tương ứng. Mỗi nhiệm vụ thưởng thêm 15 EXP, xong cả kế hoạch thưởng thêm 30 EXP. Coin tính theo tỷ lệ chung. Thưởng có khóa duy nhất nên không bao giờ trả hai lần. Việc học không được EXP (ví dụ vượt giới hạn luyện tập trong ngày) không hoàn thành nhiệm vụ.
+- Nhiệm vụ được đánh dấu xong khi worker xử lý chính sự kiện học thật tương ứng. Mỗi nhiệm vụ thưởng thêm 15 EXP, xong cả kế hoạch thưởng thêm 30 EXP. Coin tính theo tỷ lệ chung. Thưởng có khóa duy nhất nên không bao giờ trả hai lần. Cuộc gọi vượt giới hạn luyện tập trong ngày không được EXP của cuộc gọi nhưng vẫn hoàn thành nhiệm vụ và nhận thưởng nhiệm vụ. Bài học đã được thưởng trước đó (ví dụ bỏ tích rồi tích lại) không được chọn làm nhiệm vụ, vì làm lại không sinh sự kiện mới.
 - Chuỗi ngày học tính theo những ngày có EXP. Thứ Bảy và Chủ Nhật được bảo vệ: nghỉ không mất chuỗi, học vẫn được tính.
 - MP Buddy là coach dựa trên dữ liệu, không phải chatbot. Buddy nói theo tình trạng trong ngày và trích góp ý đầu tiên của bộ chấm từ cuộc gọi luyện tập trong 14 ngày gần nhất, kèm nút xem lại hoặc luyện lại.
 
@@ -158,7 +158,7 @@ Cấu hình: `organization.settings.office = { enabled, enabledAt }`, chỉ ghi 
 ### Văn phòng chung và bàn thật của đồng nghiệp
 
 - **Một văn phòng cho cả công ty**: sau phòng họp là một dãy khoang bàn chạy dọc hai bên lối đi. Mỗi khoang là bàn thật của một nhân viên, cùng kích thước và cùng lưới với khoang của chính người xem, và hiển thị đúng bố cục người đó đã lưu: vật trên bàn, trên tường và dưới sàn, đúng ô, đúng hướng xoay, đúng màu.
-- **Chỗ ngồi**: thành viên đang hoạt động của tổ chức được xếp theo thứ tự gia nhập (`organizationmember.id`), nên ai cũng thấy cùng một người ở cùng một khoang. Mỗi tầng có 16 khoang; người xem có khoang riêng ở đầu văn phòng nên không chiếm khoang trên tầng. Tối đa 120 người mỗi lần tải.
+- **Chỗ ngồi**: thành viên đang hoạt động của tổ chức được xếp theo thứ tự gia nhập (`organizationmember.id`), nên ai cũng thấy cùng một người ở cùng một khoang. Mỗi tầng có 16 khoang; người xem có khoang riêng ở đầu văn phòng nên không chiếm khoang trên tầng. Tối đa 480 người mỗi lần tải; người xem luôn có mặt trong danh sách kể cả khi tổ chức đông hơn.
 - **Bảng tên**: mỗi khoang có bảng tên nổi (tên, cấp, hạng). Bấm bảng tên hoặc nút **Ghé bàn** trong danh sách là đi tới đứng trước khoang của người đó; cũng có thể tự đi bộ tới.
 - **Đồng nghiệp (P)**: bảng xếp hạng theo EXP với cấp, hạng, số vật trang trí và tầng; chọn tầng đang hiển thị ở đầu bảng. Ghé bàn một người ở tầng khác sẽ tự chuyển tầng.
 - Vật dùng được (màn hình, tai nghe…) chỉ hoạt động ở khoang của chính mình; khoang của người khác chỉ để xem.
@@ -173,7 +173,7 @@ Văn phòng là một không gian chung theo thời gian thực: ai đang mở `
 - **Một văn phòng duy nhất**: không ai có phòng riêng. Bàn của người dùng là một khoang trong dãy bàn chung, đúng vị trí ghế của họ theo thứ tự gia nhập; mọi client dùng cùng một hệ tọa độ nên đứng cạnh bàn ai thì cả hai bên đều thấy đúng như vậy. Mỗi tầng có 16 khoang; người ở tầng khác không hiện trên tầng đang xem, và các vật dùng được cùng chế độ trang trí chỉ hoạt động ở tầng có bàn của mình (bấm **Bàn của tôi** hoặc **Trang trí** sẽ tự về tầng đó). Đầu văn phòng, cạnh vách kính, là sảnh đón nơi người mới vào xuất hiện trước khi ngồi vào bàn.
 - **Trò chuyện**: khung chat chung của văn phòng (phím Enter), bong bóng thoại trên đầu người nói trong 6 giây, và năm biểu cảm nhanh. Giới hạn 200 ký tự, tối thiểu 0,7 giây giữa hai tin và 20 tin mỗi phút cho mỗi người. Tin nhắn không được lưu ở đâu cả.
 - **Góc giải trí**: hai bàn cờ caro 12×12, năm quân liền nhau thì thắng. Luật nằm ở `@cio/utils/functions/office-live` và server là bên quyết định: client chỉ gửi ô muốn đi. Rời bàn hoặc mất kết nối giữa ván là thua; người đứng ngoài xem được ván đang chơi. Thắng thua không cộng EXP hay Coin, để phần thưởng vẫn chỉ đến từ việc học.
-- **Giới hạn**: trạng thái nằm trong bộ nhớ của một tiến trình API. Chạy nhiều tiến trình API thì người ở tiến trình khác nhau sẽ không thấy nhau; cần Redis pub/sub trước khi scale ngang. Chưa có chat riêng, chặn người dùng hay báo cáo tin nhắn.
+- **Giới hạn**: trạng thái nằm trong bộ nhớ của một tiến trình API. Chạy nhiều tiến trình API thì người ở tiến trình khác nhau sẽ không thấy nhau; cần Redis pub/sub trước khi scale ngang. Mỗi người tối đa 60 thao tác cờ caro mỗi phút. Khi admin tắt MP Office, mọi người đang trong văn phòng bị ngắt kết nối ngay; người bị gỡ khỏi tổ chức vẫn ở lại đến khi tự thoát. Chưa có chat riêng, chặn người dùng hay báo cáo tin nhắn.
 
 ### Đồ trang trí
 
@@ -262,7 +262,7 @@ Kết quả lần chạy ngày 29/11/2026 trên máy dev (Windows, Node 26, Post
 - Admin chưa chỉnh được luật thưởng và catalog trên giao diện; luật đang là hằng số version 1 trong `office-rewards.ts`.
 - Ảnh vật phẩm ở shop và trang 2D được render bằng WebGL; khi không có WebGL sẽ hiện icon theo vùng.
 - Camera góc nhìn thứ ba chưa tránh vật cản.
-- Danh sách đồng nghiệp tải một lần tối đa 120 người kèm bố cục, chưa phân trang phía server và chưa tự cập nhật khi người khác đổi bàn.
+- Danh sách đồng nghiệp tải một lần tối đa 480 người kèm bố cục, chưa phân trang phía server và chưa tự cập nhật khi người khác đổi bàn.
 - Mỗi tầng có 16 khoang; tổ chức đông người phải chuyển tầng bằng bảng Đồng nghiệp, chưa có thang hay cửa giữa các tầng.
 - Hình ảnh đã có ánh sáng và hậu kỳ nhưng mô hình vẫn là low-poly dựng bằng code; ảnh trong thư mục `screenshots/` chụp từ trình duyệt kiểm thử dựng bằng CPU nên ở mức Thấp, không có bóng đổ và hậu kỳ.
 - Giao diện 2D (`/lms/office`) chưa có danh sách đồng nghiệp.
