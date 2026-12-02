@@ -122,6 +122,25 @@ test('a mission is learnt on the desk monitor without leaving the office, and pa
   await expect.poll(() => totalXp(page), { timeout: 30_000 }).toBeGreaterThan(before);
 });
 
+test('a colleague sees the finished course in the feed, and their kudos reach the learner', async ({ page }) => {
+  const feed = await apiCall<{ data: { items: Array<{ key: string; kind: string; fullname: string }> } }>(
+    session,
+    'get',
+    '/office/feed'
+  );
+  const moment = feed.data.items.find((item) => item.kind === 'COURSE_COMPLETED' && item.fullname === EMPLOYEE.name);
+  expect(moment, 'the finished course is in the feed').toBeTruthy();
+  await apiCall(session, 'post', '/office/feed/kudos', { itemKey: moment!.key, emoji: 'clap' });
+
+  await signInEmployee(page);
+  await openOffice(page);
+  await expect(page.getByTestId('office-kudos-badge')).toHaveText('1');
+  await page.getByTestId('office-open-people').click();
+  await expect(page.getByTestId('office-feed')).toBeVisible();
+  await expect(page.getByTestId('office-feed-received').first()).toBeVisible();
+  await expect(page.getByTestId('office-kudos-badge')).toHaveCount(0);
+});
+
 test('the bookshelf offers personal picks', async ({ page }) => {
   await signInEmployee(page);
   await openOffice(page);

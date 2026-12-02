@@ -4519,6 +4519,8 @@ export const officeProfile = pgTable(
     /** The highest level whose level-up the person has already been shown. */
     celebratedLevel: integer('celebrated_level').notNull().default(1),
     viewMode: varchar('view_mode', { length: 10 }).notNull().default('office'),
+    /** Whether the person's learning moments appear in the office feed. */
+    shareActivity: boolean('share_activity').notNull().default(true),
     createdAt: timestamp('created_at', { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'string' }).defaultNow().notNull()
   },
@@ -4698,9 +4700,9 @@ export const officeReviewCard = pgTable(
     profileId: uuid('profile_id')
       .notNull()
       .references(() => profile.id, { onDelete: 'cascade' }),
-    questionId: bigint('question_id', { mode: 'number' })
-      .notNull()
-      .references(() => question.id, { onDelete: 'cascade' }),
+    /** `q:<question id>` for an exercise question, `ai:<set id>:<n>` for a question AI wrote for a lesson. */
+    itemKey: varchar('item_key', { length: 80 }).notNull(),
+    questionId: bigint('question_id', { mode: 'number' }).references(() => question.id, { onDelete: 'cascade' }),
     box: integer().notNull().default(0),
     dueDay: date('due_day').notNull(),
     correctCount: integer('correct_count').notNull().default(0),
@@ -4708,9 +4710,61 @@ export const officeReviewCard = pgTable(
     lastReviewedAt: timestamp('last_reviewed_at', { withTimezone: true, mode: 'string' }).defaultNow().notNull()
   },
   (table) => [
-    unique('office_review_card_owner_question_key').on(table.organizationId, table.profileId, table.questionId),
+    unique('office_review_card_owner_item_key').on(table.organizationId, table.profileId, table.itemKey),
     index('office_review_card_due_idx').on(table.organizationId, table.profileId, table.dueDay),
     check('office_review_card_box_check', sql`${table.box} >= 0`)
+  ]
+);
+
+/** Recognition one colleague gives another for a learning moment in the office feed. It pays no EXP or Coin. */
+export const officeKudos = pgTable(
+  'office_kudos',
+  {
+    id: uuid().defaultRandom().primaryKey(),
+    organizationId: uuid('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    itemKey: varchar('item_key', { length: 80 }).notNull(),
+    fromProfileId: uuid('from_profile_id')
+      .notNull()
+      .references(() => profile.id, { onDelete: 'cascade' }),
+    toProfileId: uuid('to_profile_id')
+      .notNull()
+      .references(() => profile.id, { onDelete: 'cascade' }),
+    emoji: varchar({ length: 16 }).notNull(),
+    isSeen: boolean('is_seen').notNull().default(false),
+    createdAt: timestamp('created_at', { withTimezone: true, mode: 'string' }).defaultNow().notNull()
+  },
+  (table) => [
+    unique('office_kudos_sender_item_key').on(table.organizationId, table.itemKey, table.fromProfileId),
+    index('office_kudos_receiver_idx').on(table.organizationId, table.toProfileId, table.isSeen),
+    check('office_kudos_not_self_check', sql`${table.fromProfileId} <> ${table.toProfileId}`)
+  ]
+);
+
+/** Questions AI wrote once for a lesson, shared by everyone in the organization who completed it. */
+export const officeReviewAiSet = pgTable(
+  'office_review_ai_set',
+  {
+    id: uuid().defaultRandom().primaryKey(),
+    organizationId: uuid('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    lessonId: uuid('lesson_id')
+      .notNull()
+      .references(() => lesson.id, { onDelete: 'cascade' }),
+    status: varchar({ length: 8 }).notNull().default('PENDING'),
+    questions: jsonb()
+      .$type<{ question: string; options: string[]; correctIndex: number }[]>()
+      .notNull()
+      .default(sql`'[]'::jsonb`),
+    model: text(),
+    createdAt: timestamp('created_at', { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'string' }).defaultNow().notNull()
+  },
+  (table) => [
+    unique('office_review_ai_set_lesson_key').on(table.organizationId, table.lessonId),
+    check('office_review_ai_set_status_check', sql`${table.status} IN ('PENDING','READY','EMPTY','FAILED')`)
   ]
 );
 
@@ -4725,7 +4779,7 @@ export const officeReviewSession = pgTable(
       .notNull()
       .references(() => profile.id, { onDelete: 'cascade' }),
     businessDay: date('business_day').notNull(),
-    questionIds: jsonb('question_ids').$type<number[]>().notNull(),
+    itemKeys: jsonb('item_keys').$type<string[]>().notNull(),
     answers: jsonb()
       .$type<Record<string, { optionIds: number[]; isCorrect: boolean }>>()
       .notNull()

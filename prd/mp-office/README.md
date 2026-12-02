@@ -21,7 +21,15 @@
 - Mỗi ngày tối đa 3 câu hỏi rút từ bài tập người học đã từng nộp. Chỉ dùng câu tự chấm được: một đáp án, nhiều đáp án và đúng/sai (đáp án đúng lấy từ `option.is_correct`). Câu hỏi của ngày được chốt lần đầu mở (`office_review_session`).
 - Lặp lại cách quãng theo hộp Leitner (`office_review_card`, `functions/office-review.ts`): đúng thì lên một hộp, câu quay lại sau 1, 2, 4, 7, 14 rồi 30 ngày; sai thì về hộp đầu và hỏi lại ngày mai. Câu đến hạn được hỏi trước (quá hạn lâu và hộp thấp trước), chỗ còn lại lấy câu mới theo thứ tự đổi mỗi ngày.
 - Đáp án đúng chỉ được gửi về sau khi đã trả lời; mỗi câu trả lời một lần (khóa phiên khi chấm). Trả lời câu cuối thì ghi sự kiện `learning.review.completed` trong cùng transaction để worker trả `REVIEW_COMPLETED`.
+- **Câu hỏi do AI soạn từ bài học** (`office_review_ai_set`, `services/office/review-ai.ts`): bài học không có quiz cũng được ôn. Khi một người mở ôn tập mà còn ít câu chưa ôn, API chạy nền (không bắt người học chờ) để AI soạn 3 câu trắc nghiệm 4 lựa chọn cho tối đa 2 bài người đó đã hoàn thành, từ nội dung bài (`lesson_language.content`, nếu không có thì `lesson.note`). Mỗi bài chỉ soạn **một lần cho cả tổ chức** và dùng ngay, không qua duyệt. Bài dưới 200 ký tự được đánh dấu EMPTY và không gọi AI; lỗi được đánh dấu FAILED và thử lại sau 1 ngày; không có model AI cấu hình thì bỏ qua. Model là `adminAssistantModel` trong chính sách AI của tổ chức. Câu AI hiện nhãn "AI soạn từ bài …".
+- Khóa của thẻ ôn là chuỗi: `q:<question id>` cho câu bài tập, `ai:<set id>:<n>` cho câu AI (migration 0062 chuyển dữ liệu cũ sang dạng này).
 - Giao diện: thẻ **Ôn tập nhanh** ở đầu bảng Hôm nay (cả 3D và 2D) mở hộp ôn từng câu, chấm ngay, đánh dấu đáp án đúng, rồi tổng kết và thưởng. Nút Hôm nay trên dock tính cả lượt ôn chưa làm. Bài tập cũ gắn khóa học qua bài học (`exercise.lesson_id`) vẫn được tính.
+
+## Bảng tin và lời khen
+
+- Tab **Bảng tin** trong bảng Đồng nghiệp (3D và 2D) hiện hoạt động học của tổ chức trong 7 ngày: hoàn thành khóa, đạt cuộc gọi luyện tập, xong kế hoạch ngày, lên cấp. Không hiện từng bài học lẻ để bảng tin có ý nghĩa. Nguồn là sổ EXP và giao dịch lên cấp có sẵn, chỉ của thành viên đang hoạt động.
+- **Lời khen** (`office_kudos`): 4 loại 👏 🔥 ❤️ ⭐, mỗi người một lời khen cho mỗi hoạt động (gửi lại thì đổi loại, bấm lại thì rút), không tự khen mình. Lời khen không cộng EXP hay Coin, đúng spec. Người nhận thấy số lời khen chưa xem trên nút Đồng nghiệp; mở bảng tin thì đánh dấu đã xem.
+- **Quyền riêng tư**: mỗi người có công tắc "Hiện hoạt động học của tôi trên bảng tin" (`office_profile.share_activity`); tắt thì hoạt động của họ không hiện với ai.
 
 ## Nhiệm vụ ngày và MP Buddy
 

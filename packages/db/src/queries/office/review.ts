@@ -2,7 +2,10 @@ import { and, asc, eq, inArray, lte, sql } from 'drizzle-orm';
 
 import * as schema from '@db/schema';
 import { db, type DbOrTxClient } from '@db/drizzle';
-import type { TOfficeReviewCard, TOfficeReviewSession } from '@db/types';
+import type { TOfficeReviewAiSet, TOfficeReviewCard, TOfficeReviewSession } from '@db/types';
+
+/** The course of an exercise: its own, or for older exercises the course of the lesson they sit in. */
+const EXERCISE_COURSE_SQL = sql`COALESCE(e.course_id, (SELECT l.course_id FROM ${schema.lesson} l WHERE l.id = e.lesson_id))`;
 
 function sessionOf(organizationId: string, profileId: string, businessDay: string) {
   return and(
@@ -46,7 +49,7 @@ export async function lockOfficeReviewSession(
 
 /** Stores the day's questions unless the day already has them; returns the session the day ends up with. */
 export async function insertOfficeReviewSession(
-  session: { organizationId: string; profileId: string; businessDay: string; questionIds: number[] },
+  session: { organizationId: string; profileId: string; businessDay: string; itemKeys: string[] },
   dbClient: DbOrTxClient = db
 ): Promise<TOfficeReviewSession | null> {
   await dbClient.insert(schema.officeReviewSession).values(session).onConflictDoNothing();
@@ -85,7 +88,7 @@ export async function listDueOfficeReviewCards(
 export async function getOfficeReviewCard(
   organizationId: string,
   profileId: string,
-  questionId: number,
+  itemKey: string,
   dbClient: DbOrTxClient = db
 ): Promise<TOfficeReviewCard | null> {
   const [row] = await dbClient
@@ -95,7 +98,7 @@ export async function getOfficeReviewCard(
       and(
         eq(schema.officeReviewCard.organizationId, organizationId),
         eq(schema.officeReviewCard.profileId, profileId),
-        eq(schema.officeReviewCard.questionId, questionId)
+        eq(schema.officeReviewCard.itemKey, itemKey)
       )
     )
     .limit(1);
@@ -106,11 +109,17 @@ export async function getOfficeReviewCard(
 export async function saveOfficeReviewCard(
   card: Pick<
     TOfficeReviewCard,
-    'organizationId' | 'profileId' | 'questionId' | 'box' | 'dueDay' | 'correctCount' | 'wrongCount'
+    'organizationId' | 'profileId' | 'itemKey' | 'questionId' | 'box' | 'dueDay' | 'correctCount' | 'wrongCount'
   >,
   dbClient: DbOrTxClient = db
 ): Promise<void> {
-  const { organizationId: _organizationId, profileId: _profileId, questionId: _questionId, ...progress } = card;
+  const {
+    organizationId: _organizationId,
+    profileId: _profileId,
+    itemKey: _itemKey,
+    questionId: _questionId,
+    ...progress
+  } = card;
   await dbClient
     .insert(schema.officeReviewCard)
     .values(card)
@@ -118,28 +127,28 @@ export async function saveOfficeReviewCard(
       target: [
         schema.officeReviewCard.organizationId,
         schema.officeReviewCard.profileId,
-        schema.officeReviewCard.questionId
+        schema.officeReviewCard.itemKey
       ],
       set: { ...progress, lastReviewedAt: new Date().toISOString() }
     });
 }
 
 /**
- * Checkable questions the person can review and has never reviewed: those of exercises in the organization's
- * courses that the person has submitted at least once. A question needs at least two options and one correct one.
+ * Checkable questions the person can review and has never reviewed, as `q:<id>` keys: those of exercises in the
+ * organization's courses that the person has submitted at least once. A question needs two options and a right one.
  */
-export async function listNewOfficeReviewQuestionIds(
+export async function listNewOfficeReviewQuestionKeys(
   organizationId: string,
   profileId: string,
   questionTypes: readonly number[],
   limit: number,
   dbClient: DbOrTxClient = db
-): Promise<number[]> {
-  const rows = await dbClient.execute<{ id: number }>(sql`
-    SELECT q.id
+): Promise<string[]> {
+  const rows = await dbClient.execute<{ key: string }>(sql`
+    SELECT 'q:' || q.id AS key
     FROM ${schema.question} q
     JOIN ${schema.exercise} e ON e.id = q.exercise_id
-    JOIN ${schema.course} c ON c.id = COALESCE(e.course_id, (SELECT l.course_id FROM ${schema.lesson} l WHERE l.id = e.lesson_id))
+    JOIN ${schema.course} c ON c.id = ${EXERCISE_COURSE_SQL}
     JOIN ${schema.group} g ON g.id = c.group_id
     WHERE g.organization_id = ${organizationId}
       AND q.question_type_id IN ${questionTypes}
@@ -152,17 +161,120 @@ export async function listNewOfficeReviewQuestionIds(
       AND EXISTS (SELECT 1 FROM ${schema.option} o WHERE o.question_id = q.id AND o.is_correct)
       AND NOT EXISTS (
         SELECT 1 FROM ${schema.officeReviewCard} rc
-        WHERE rc.organization_id = ${organizationId} AND rc.profile_id = ${profileId} AND rc.question_id = q.id
+        WHERE rc.organization_id = ${organizationId} AND rc.profile_id = ${profileId} AND rc.item_key = 'q:' || q.id
       )
     ORDER BY q.id
     LIMIT ${limit}
   `);
 
-  return [...rows].map((row) => Number(row.id));
+  return [...rows].map((row) => row.key);
 }
 
-/** The questions with their options, in the order asked; `isCorrect` must never be sent before an answer. */
-export async function listOfficeReviewQuestions(questionIds: number[], dbClient: DbOrTxClient = db) {
+/**
+ * AI questions the person can review and has never reviewed, as `ai:<set>:<n>` keys: those written for lessons of
+ * the organization that the person has completed.
+ */
+export async function listNewOfficeAiReviewKeys(
+  organizationId: string,
+  profileId: string,
+  limit: number,
+  dbClient: DbOrTxClient = db
+): Promise<string[]> {
+  const rows = await dbClient.execute<{ key: string }>(sql`
+    SELECT 'ai:' || s.id || ':' || (item.ordinality - 1) AS key
+    FROM ${schema.officeReviewAiSet} s
+    CROSS JOIN LATERAL jsonb_array_elements(s.questions) WITH ORDINALITY AS item(value, ordinality)
+    WHERE s.organization_id = ${organizationId}
+      AND s.status = 'READY'
+      AND EXISTS (
+        SELECT 1 FROM ${schema.lessonCompletion} lc
+        WHERE lc.lesson_id = s.lesson_id AND lc.profile_id = ${profileId} AND lc.is_complete
+      )
+      AND NOT EXISTS (
+        SELECT 1 FROM ${schema.officeReviewCard} rc
+        WHERE rc.organization_id = ${organizationId}
+          AND rc.profile_id = ${profileId}
+          AND rc.item_key = 'ai:' || s.id || ':' || (item.ordinality - 1)
+      )
+    ORDER BY s.created_at, item.ordinality
+    LIMIT ${limit}
+  `);
+
+  return [...rows].map((row) => row.key);
+}
+
+/**
+ * Lessons of the organization the person has completed that have no AI questions yet, or whose last attempt failed
+ * more than a day ago, with their text: the longest translation of the lesson, else its note.
+ */
+export async function listOfficeLessonsForAiReview(
+  organizationId: string,
+  profileId: string,
+  limit: number,
+  dbClient: DbOrTxClient = db
+): Promise<{ lessonId: string; title: string; content: string }[]> {
+  const rows = await dbClient.execute<{ lessonId: string; title: string; content: string | null }>(sql`
+    SELECT l.id AS "lessonId", l.title,
+      COALESCE(
+        (SELECT ll.content FROM ${schema.lessonLanguage} ll
+          WHERE ll.lesson_id = l.id AND ll.content IS NOT NULL
+          ORDER BY length(ll.content) DESC LIMIT 1),
+        l.note
+      ) AS content
+    FROM ${schema.lessonCompletion} lc
+    JOIN ${schema.lesson} l ON l.id = lc.lesson_id
+    JOIN ${schema.course} c ON c.id = l.course_id
+    JOIN ${schema.group} g ON g.id = c.group_id
+    WHERE lc.profile_id = ${profileId}
+      AND lc.is_complete
+      AND g.organization_id = ${organizationId}
+      AND NOT EXISTS (
+        SELECT 1 FROM ${schema.officeReviewAiSet} s
+        WHERE s.organization_id = ${organizationId}
+          AND s.lesson_id = l.id
+          AND NOT (s.status = 'FAILED' AND s.updated_at < now() - interval '1 day')
+      )
+    ORDER BY lc.updated_at DESC NULLS LAST
+    LIMIT ${limit}
+  `);
+
+  return [...rows].map((row) => ({ lessonId: row.lessonId, title: row.title, content: row.content ?? '' }));
+}
+
+/**
+ * Claims a lesson for writing its AI questions, so two requests never write them twice. Returns the set's id, or
+ * null when another request already holds it or it is done.
+ */
+export async function claimOfficeReviewAiSet(
+  organizationId: string,
+  lessonId: string,
+  dbClient: DbOrTxClient = db
+): Promise<string | null> {
+  const rows = await dbClient.execute<{ id: string }>(sql`
+    INSERT INTO ${schema.officeReviewAiSet} (organization_id, lesson_id, status)
+    VALUES (${organizationId}, ${lessonId}, 'PENDING')
+    ON CONFLICT (organization_id, lesson_id) DO UPDATE
+      SET status = 'PENDING', updated_at = now()
+      WHERE ${schema.officeReviewAiSet}.status = 'FAILED' AND ${schema.officeReviewAiSet}.updated_at < now() - interval '1 day'
+    RETURNING id
+  `);
+
+  return [...rows][0]?.id ?? null;
+}
+
+export async function finishOfficeReviewAiSet(
+  id: string,
+  data: Pick<TOfficeReviewAiSet, 'status' | 'questions' | 'model'>,
+  dbClient: DbOrTxClient = db
+): Promise<void> {
+  await dbClient
+    .update(schema.officeReviewAiSet)
+    .set({ ...data, updatedAt: new Date().toISOString() })
+    .where(eq(schema.officeReviewAiSet.id, id));
+}
+
+/** The exercise questions with their options and where they come from; `isCorrect` must not be sent before an answer. */
+export async function listOfficeReviewExerciseQuestions(questionIds: number[], dbClient: DbOrTxClient = db) {
   if (!questionIds.length) return [];
 
   const [questions, options] = await Promise.all([
@@ -171,7 +283,6 @@ export async function listOfficeReviewQuestions(questionIds: number[], dbClient:
         id: schema.question.id,
         title: schema.question.title,
         typeId: schema.question.questionTypeId,
-        exerciseTitle: schema.exercise.title,
         courseTitle: schema.course.title
       })
       .from(schema.question)
@@ -194,12 +305,25 @@ export async function listOfficeReviewQuestions(questionIds: number[], dbClient:
       .orderBy(asc(schema.option.id))
   ]);
 
-  return questionIds.flatMap((questionId) => {
-    const question = questions.find((row) => row.id === questionId);
-    if (!question) return [];
+  return questions.map((question) => ({
+    ...question,
+    options: options.filter((option) => option.questionId === question.id)
+  }));
+}
 
-    return [{ ...question, options: options.filter((option) => option.questionId === questionId) }];
-  });
+/** AI question sets with the title of their lesson. */
+export async function listOfficeReviewAiSets(setIds: string[], dbClient: DbOrTxClient = db) {
+  if (!setIds.length) return [];
+
+  return dbClient
+    .select({
+      id: schema.officeReviewAiSet.id,
+      questions: schema.officeReviewAiSet.questions,
+      lessonTitle: schema.lesson.title
+    })
+    .from(schema.officeReviewAiSet)
+    .innerJoin(schema.lesson, eq(schema.lesson.id, schema.officeReviewAiSet.lessonId))
+    .where(and(inArray(schema.officeReviewAiSet.id, setIds), eq(schema.officeReviewAiSet.status, 'READY')));
 }
 
 /** Whether the person finished the quick review of a day, with the organization it belongs to. */

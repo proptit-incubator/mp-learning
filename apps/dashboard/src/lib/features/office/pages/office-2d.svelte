@@ -28,6 +28,8 @@
   import { hotspotHref, templateOf, type OfficeHotspot } from '../utils/office-utils';
   import OfficeRewardToast from '../components/office-reward-toast.svelte';
   import OfficeDiscover from '../components/office-discover.svelte';
+  import OfficePeople from '../components/office-people.svelte';
+  import UsersIcon from '@lucide/svelte/icons/users';
   import OfficeReview from '../components/office-review.svelte';
   import { OFFICE_3D_PATH } from '../utils/view-mode';
 
@@ -37,6 +39,7 @@
 
   let isTodayOpen = $state(false);
   let isDiscoverOpen = $state(false);
+  let isPeopleOpen = $state(false);
   let isReviewOpen = $state(false);
   let isLeaderboardOpen = $state(false);
   let leaderboardView = $state<OfficeLeaderboardView>('people');
@@ -106,6 +109,15 @@
         <Button size="sm" variant="outline" testId="office-open-today" onclick={() => (isTodayOpen = true)}>
           <TargetIcon class="size-4" />
           {$t('office.actions.today')}
+        </Button>
+        <Button size="sm" variant="outline" testId="office-open-people" onclick={() => (isPeopleOpen = true)}>
+          <UsersIcon class="size-4" />
+          {$t('office.actions.people')}
+          {#if officeApi.feed?.unseenKudos}
+            <span class="rounded-full bg-[#d82676] px-1.5 text-[0.68rem] leading-4 font-bold text-white">
+              {officeApi.feed.unseenKudos}
+            </span>
+          {/if}
         </Button>
         <Button size="sm" variant="outline" testId="office-open-shop" onclick={() => (session.isShopOpen = true)}>
           <StoreIcon class="size-4" />
@@ -204,6 +216,16 @@
     open={isReviewOpen}
     onOpenChange={(open) => (isReviewOpen = open)}
     onFinished={() => session.watchForRewards()}
+  />
+  <OfficePeople
+    open={isPeopleOpen}
+    colleagues={officeApi.colleagues}
+    floor={0}
+    floorCount={1}
+    floorOf={() => null}
+    onlineIds={new Set()}
+    onOpenChange={(open) => (isPeopleOpen = open)}
+    onFloorChange={() => undefined}
   />
   <OfficeDiscover open={isDiscoverOpen} onOpenChange={(open) => (isDiscoverOpen = open)} />
   {#if $profile.id}

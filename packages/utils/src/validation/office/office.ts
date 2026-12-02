@@ -1,5 +1,6 @@
 import * as z from 'zod';
 
+import { OFFICE_KUDOS_EMOJIS } from '../../functions/office-feed';
 import { OFFICE_ROTATIONS, OFFICE_ZONE_KEYS } from '../../functions/office-workspace';
 
 export const OFFICE_VIEW_MODES = ['office', 'classic'] as const;
@@ -24,10 +25,19 @@ export const ZOfficePurchase = z.object({
 export type TOfficePurchase = z.infer<typeof ZOfficePurchase>;
 
 export const ZOfficeReviewAnswer = z.object({
-  questionId: z.number().int().positive(),
+  itemKey: z.string().trim().min(3).max(80),
   optionIds: z.array(z.number().int().positive()).min(1).max(20)
 });
 export type TOfficeReviewAnswer = z.infer<typeof ZOfficeReviewAnswer>;
+
+export const ZOfficeKudos = z.object({
+  itemKey: z.string().trim().min(3).max(80),
+  emoji: z.enum(OFFICE_KUDOS_EMOJIS)
+});
+export type TOfficeKudos = z.infer<typeof ZOfficeKudos>;
+
+export const ZOfficeFeedPreferences = z.object({ shareActivity: z.boolean() });
+export type TOfficeFeedPreferences = z.infer<typeof ZOfficeFeedPreferences>;
 
 export const ZOfficePlacement = z.object({
   inventoryId: z.uuid(),

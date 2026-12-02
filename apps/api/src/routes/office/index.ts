@@ -1,7 +1,9 @@
 import { zValidator } from '@hono/zod-validator';
 
 import {
+  ZOfficeFeedPreferences,
   ZOfficeHistoryQuery,
+  ZOfficeKudos,
   ZOfficeLayoutUpdate,
   ZOfficeLiveQuery,
   ZOfficePreferences,
@@ -16,6 +18,13 @@ import { orgMemberMiddleware } from '@api/middlewares/org-member';
 import { trustedSocketOriginMiddleware } from '@api/middlewares/trusted-socket-origin';
 import { getOfficeAdminReport, retryFailedOfficeEvents } from '@api/services/office/admin';
 import { getOfficeDiscover } from '@api/services/office/discover';
+import {
+  getOfficeFeed,
+  giveOfficeKudos,
+  markOfficeKudosAsSeen,
+  takeBackOfficeKudos,
+  updateOfficeFeedPreferences
+} from '@api/services/office/feed';
 import { answerOfficeReview, getOfficeReview } from '@api/services/office/review';
 import { getOfficeColleagues } from '@api/services/office/colleagues';
 import { resolveOfficeLiveIdentity } from '@api/services/office/live';
@@ -128,6 +137,68 @@ export const officeRouter = new Hono()
       return handleError(c, error, 'Failed to check the answer');
     }
   })
+  .get('/feed', authMiddleware, orgMemberMiddleware, async (c) => {
+    try {
+      const data = await getOfficeFeed(c.req.header('cio-org-id')!, c.get('user')!.id);
+
+      return c.json({ success: true as const, data });
+    } catch (error) {
+      return handleError(c, error, 'Failed to load the office feed');
+    }
+  })
+  .post('/feed/kudos', authMiddleware, orgMemberMiddleware, zValidator('json', ZOfficeKudos), async (c) => {
+    try {
+      const data = await giveOfficeKudos(c.req.header('cio-org-id')!, c.get('user')!.id, c.req.valid('json'));
+
+      return c.json({ success: true as const, data });
+    } catch (error) {
+      return handleError(c, error, 'Failed to give kudos');
+    }
+  })
+  .post(
+    '/feed/kudos/remove',
+    authMiddleware,
+    orgMemberMiddleware,
+    zValidator('json', ZOfficeKudos.pick({ itemKey: true })),
+    async (c) => {
+      try {
+        const { itemKey } = c.req.valid('json');
+        const data = await takeBackOfficeKudos(c.req.header('cio-org-id')!, c.get('user')!.id, itemKey);
+
+        return c.json({ success: true as const, data });
+      } catch (error) {
+        return handleError(c, error, 'Failed to take back kudos');
+      }
+    }
+  )
+  .post('/feed/seen', authMiddleware, orgMemberMiddleware, async (c) => {
+    try {
+      const data = await markOfficeKudosAsSeen(c.req.header('cio-org-id')!, c.get('user')!.id);
+
+      return c.json({ success: true as const, data });
+    } catch (error) {
+      return handleError(c, error, 'Failed to update kudos');
+    }
+  })
+  .put(
+    '/feed/preferences',
+    authMiddleware,
+    orgMemberMiddleware,
+    zValidator('json', ZOfficeFeedPreferences),
+    async (c) => {
+      try {
+        const data = await updateOfficeFeedPreferences(
+          c.req.header('cio-org-id')!,
+          c.get('user')!.id,
+          c.req.valid('json')
+        );
+
+        return c.json({ success: true as const, data });
+      } catch (error) {
+        return handleError(c, error, 'Failed to update feed preferences');
+      }
+    }
+  )
   .get('/discover', authMiddleware, orgMemberMiddleware, async (c) => {
     try {
       const orgId = c.req.header('cio-org-id')!;

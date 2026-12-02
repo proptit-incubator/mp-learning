@@ -5817,7 +5817,12 @@
       "floor": "Floor {floor}",
       "floor_label": "Floor on display",
       "online": "Online",
-      "offline": "Not online"
+      "offline": "Not online",
+      "tabs": {
+        "feed": "Feed",
+        "people": "Ranking"
+      },
+      "feed_description": "What colleagues learned this week. Send kudos to cheer each other on."
     },
     "chat": {
       "label": "Office chat",
@@ -6124,8 +6129,33 @@
       "all_right": "Great! These come back in a few days so they stay with you.",
       "some_wrong": "Missed questions come back tomorrow. A little every day is how it sticks.",
       "loading": "Getting your questions ready…",
-      "empty": "Nothing to review yet. Do a multiple-choice exercise and its questions come back here tomorrow.",
-      "check_failed": "Could not check the answer. Please try again."
+      "empty": "Nothing to review yet. Complete a lesson or a multiple-choice exercise and questions arrive from tomorrow.",
+      "check_failed": "Could not check the answer. Please try again.",
+      "ai_written": "AI wrote this from the lesson \"{lesson}\" you completed."
+    },
+    "feed": {
+      "share": "Show my learning in the feed",
+      "empty": "Nothing yet this week. Finish a course or pass a practice call to get things going!",
+      "note": "Kudos are for cheering each other on; they pay no EXP or Coin.",
+      "you": "You",
+      "from": "from {names}",
+      "minutes_ago": "{count} min ago",
+      "hours_ago": "{count} h ago",
+      "days_ago": "{count} d ago",
+      "kinds": {
+        "course_completed": "{name} finished the course \"{detail}\"",
+        "practice_passed": "{name} passed the practice call \"{detail}\"",
+        "daily_plan_completed": "{name} finished today's whole learning plan",
+        "level_up": "{name} reached level {detail}"
+      },
+      "kudos": {
+        "clap": "Applause",
+        "fire": "On fire",
+        "heart": "Love it",
+        "star": "Outstanding"
+      },
+      "kudos_failed": "Could not send kudos. Please try again.",
+      "share_failed": "Could not save your choice. Please try again."
     }
   },
   "onboarding_paths": {

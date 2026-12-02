@@ -1,6 +1,7 @@
 import type { OfficePlacement } from '@cio/utils/functions/office-workspace';
 import type { TOfficeViewMode } from '@cio/utils/validation/office';
 
+import type { OfficeKudosEmoji } from '@cio/utils/functions/office-feed';
 import { snackbar } from '$features/ui/snackbar/store';
 import { t } from '$lib/utils/functions/translations';
 import { BaseApiWithErrors, classroomio } from '$lib/utils/services/api';
@@ -12,7 +13,12 @@ import type {
   GetOfficeColleaguesRequest,
   AnswerOfficeReviewRequest,
   GetOfficeDiscoverRequest,
+  GetOfficeFeedRequest,
   GetOfficeReviewRequest,
+  GiveOfficeKudosRequest,
+  MarkOfficeKudosSeenRequest,
+  TakeBackOfficeKudosRequest,
+  UpdateOfficeFeedPreferencesRequest,
   GetOfficeOverviewRequest,
   GetOfficeSettingsRequest,
   GetOfficeShopRequest,
@@ -21,6 +27,7 @@ import type {
   OfficeAdminReport,
   OfficeColleague,
   OfficeDiscover,
+  OfficeFeed,
   OfficeReview,
   OfficeLoadState,
   OfficeOverview,
@@ -62,6 +69,7 @@ class OfficeApi extends BaseApiWithErrors {
   adminReportState = $state<'idle' | 'loading' | 'failed'>('idle');
   discover = $state<OfficeDiscover | null>(null);
   review = $state<OfficeReview | null>(null);
+  feed = $state<OfficeFeed | null>(null);
   discoverState = $state<'idle' | 'loading' | 'failed'>('idle');
   private organizationId = '';
 
@@ -79,6 +87,7 @@ class OfficeApi extends BaseApiWithErrors {
       this.adminReport = null;
       this.discover = null;
       this.review = null;
+      this.feed = null;
       this.loadState = 'loading';
 
       return;
@@ -97,6 +106,7 @@ class OfficeApi extends BaseApiWithErrors {
         rememberOfficeViewMode(response.data.profile.viewMode);
         void this.loadToday();
         void this.loadReview();
+        void this.loadFeed();
       },
       onError: (error) => {
         const isDisabled = errorCode(error) === 'OFFICE_DISABLED';
@@ -232,6 +242,60 @@ class OfficeApi extends BaseApiWithErrors {
     });
   }
 
+  /** Loads the office feed of colleagues' learning moments, with the kudos given on them. */
+  async loadFeed() {
+    await this.execute<GetOfficeFeedRequest>({
+      requestFn: () => classroomio.office.feed.$get(),
+      logContext: 'loading the office feed',
+      onSuccess: (response) => {
+        this.feed = response.data;
+      }
+    });
+  }
+
+  async giveKudos(itemKey: string, emoji: OfficeKudosEmoji) {
+    await this.execute<GiveOfficeKudosRequest>({
+      requestFn: () => classroomio.office.feed.kudos.$post({ json: { itemKey, emoji } }),
+      logContext: 'giving kudos',
+      onSuccess: (response) => {
+        this.feed = response.data;
+      },
+      onError: () => snackbar.error('office.feed.kudos_failed')
+    });
+  }
+
+  async takeBackKudos(itemKey: string) {
+    await this.execute<TakeBackOfficeKudosRequest>({
+      requestFn: () => classroomio.office.feed.kudos.remove.$post({ json: { itemKey } }),
+      logContext: 'taking back kudos',
+      onSuccess: (response) => {
+        this.feed = response.data;
+      },
+      onError: () => snackbar.error('office.feed.kudos_failed')
+    });
+  }
+
+  async markKudosSeen() {
+    await this.execute<MarkOfficeKudosSeenRequest>({
+      requestFn: () => classroomio.office.feed.seen.$post(),
+      logContext: 'marking kudos as seen',
+      onSuccess: () => {
+        if (this.feed) this.feed.unseenKudos = 0;
+      }
+    });
+  }
+
+  async setShareActivity(shareActivity: boolean) {
+    await this.execute<UpdateOfficeFeedPreferencesRequest>({
+      requestFn: () => classroomio.office.feed.preferences.$put({ json: { shareActivity } }),
+      logContext: 'saving feed sharing',
+      onSuccess: (response) => {
+        this.feed = response.data;
+      },
+      onError: () => snackbar.error('office.feed.share_failed')
+    });
+  }
+
   /** Loads today's quick review; the day's questions are fixed by the server the first time. */
   async loadReview() {
     await this.execute<GetOfficeReviewRequest>({
@@ -244,9 +308,9 @@ class OfficeApi extends BaseApiWithErrors {
   }
 
   /** Checks one answer of today's review; the response says whether it was right and which options were. */
-  async answerReview(questionId: number, optionIds: number[]) {
+  async answerReview(itemKey: string, optionIds: number[]) {
     await this.execute<AnswerOfficeReviewRequest>({
-      requestFn: () => classroomio.office.review.answers.$post({ json: { questionId, optionIds } }),
+      requestFn: () => classroomio.office.review.answers.$post({ json: { itemKey, optionIds } }),
       logContext: 'checking a quick review answer',
       onSuccess: (response) => {
         this.review = response.data;

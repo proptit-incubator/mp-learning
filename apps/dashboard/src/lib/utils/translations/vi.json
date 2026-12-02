@@ -5817,7 +5817,12 @@
       "floor": "Tầng {floor}",
       "floor_label": "Tầng đang hiển thị",
       "online": "Đang online",
-      "offline": "Không online"
+      "offline": "Không online",
+      "tabs": {
+        "feed": "Bảng tin",
+        "people": "Xếp hạng"
+      },
+      "feed_description": "Đồng nghiệp đang học gì tuần này. Gửi lời khen để động viên nhau."
     },
     "chat": {
       "label": "Trò chuyện trong văn phòng",
@@ -6124,8 +6129,33 @@
       "all_right": "Tuyệt vời! Những câu này sẽ được hỏi lại sau vài ngày để bạn nhớ lâu.",
       "some_wrong": "Câu sai sẽ quay lại ngày mai. Ôn đều mỗi ngày là cách nhớ lâu nhất.",
       "loading": "Đang chuẩn bị câu hỏi…",
-      "empty": "Chưa có câu hỏi để ôn. Làm một bài tập trắc nghiệm để có câu ôn tập vào ngày mai.",
-      "check_failed": "Không kiểm tra được câu trả lời. Vui lòng thử lại."
+      "empty": "Chưa có câu hỏi để ôn. Hoàn thành một bài học hoặc làm một bài tập trắc nghiệm, câu ôn tập sẽ có từ ngày mai.",
+      "check_failed": "Không kiểm tra được câu trả lời. Vui lòng thử lại.",
+      "ai_written": "AI soạn câu này từ bài \"{lesson}\" bạn đã học."
+    },
+    "feed": {
+      "share": "Hiện hoạt động học của tôi trên bảng tin",
+      "empty": "Tuần này chưa có hoạt động nào. Hoàn thành một khóa học hoặc đạt một cuộc gọi luyện tập để mở màn!",
+      "note": "Lời khen là để động viên nhau, không cộng EXP hay Coin.",
+      "you": "Bạn",
+      "from": "từ {names}",
+      "minutes_ago": "{count} phút trước",
+      "hours_ago": "{count} giờ trước",
+      "days_ago": "{count} ngày trước",
+      "kinds": {
+        "course_completed": "{name} vừa hoàn thành khóa học \"{detail}\"",
+        "practice_passed": "{name} đã đạt cuộc gọi luyện tập \"{detail}\"",
+        "daily_plan_completed": "{name} đã xong toàn bộ kế hoạch học hôm nay",
+        "level_up": "{name} vừa lên cấp {detail}"
+      },
+      "kudos": {
+        "clap": "Vỗ tay",
+        "fire": "Tuyệt quá",
+        "heart": "Thích",
+        "star": "Xuất sắc"
+      },
+      "kudos_failed": "Không gửi được lời khen. Vui lòng thử lại.",
+      "share_failed": "Không lưu được lựa chọn. Vui lòng thử lại."
     }
   },
   "onboarding_paths": {

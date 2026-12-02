@@ -829,6 +829,9 @@
         >
           <UsersIcon class="custom size-5" aria-hidden="true" />
           <span>{$t('office.actions.people')}</span>
+          {#if officeApi.feed?.unseenKudos}
+            <span class="office-dock-badge" data-testid="office-kudos-badge">{officeApi.feed.unseenKudos}</span>
+          {/if}
           {@render dockKey('P')}
         </button>
 

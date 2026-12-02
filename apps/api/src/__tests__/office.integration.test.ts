@@ -4,6 +4,14 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 const testDatabaseUrl = process.env.EMPLOYEE_TEST_DATABASE_URL;
 const integration = testDatabaseUrl ? describe : describe.skip;
 const enqueueOfficeEventProcessing = vi.fn(async () => 'test-job');
+const generateObject = vi.fn();
+
+vi.mock('ai', async (importOriginal) => ({ ...(await importOriginal<typeof import('ai')>()), generateObject }));
+vi.mock('@api/services/practice/customer-agent', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@api/services/practice/customer-agent')>()),
+  isPracticeModelConfigured: () => true,
+  createPracticeModel: () => ({})
+}));
 
 vi.mock('@cio/jobs', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@cio/jobs')>()),
@@ -24,6 +32,8 @@ integration('MP Office on an isolated PostgreSQL database', () => {
   let today: typeof import('@api/services/office/today');
   let admin: typeof import('@api/services/office/admin');
   let review: typeof import('@api/services/office/review');
+  let reviewAi: typeof import('@api/services/office/review-ai');
+  let feed: typeof import('@api/services/office/feed');
   let rules: typeof import('@cio/utils/functions/office-rewards');
 
   const organizationId = randomUUID();
@@ -163,6 +173,8 @@ integration('MP Office on an isolated PostgreSQL database', () => {
     today = await import('@api/services/office/today');
     admin = await import('@api/services/office/admin');
     review = await import('@api/services/office/review');
+    reviewAi = await import('@api/services/office/review-ai');
+    feed = await import('@api/services/office/feed');
     rules = await import('@cio/utils/functions/office-rewards');
 
     await database.db
@@ -892,11 +904,12 @@ integration('MP Office on an isolated PostgreSQL database', () => {
 
     expect((await review.getOfficeReview(organizationId, stranger)).items).toEqual([]);
 
+    const idOf = (key: string) => Number(key.slice(2));
     const first = await review.getOfficeReview(organizationId, learner);
     const again = await review.getOfficeReview(organizationId, learner);
 
     expect(first.items).toHaveLength(3);
-    expect(again.items.map((item) => item.questionId)).toEqual(first.items.map((item) => item.questionId));
+    expect(again.items.map((item) => idOf(item.key))).toEqual(first.items.map((item) => idOf(item.key)));
     expect(
       first.items.every((item) => item.answer === null && item.options.every((option) => !('isCorrect' in option)))
     ).toBe(true);
@@ -905,30 +918,30 @@ integration('MP Office on an isolated PostgreSQL database', () => {
     const wrongOf = (questionId: number) =>
       one.options.length &&
       first.items
-        .find((item) => item.questionId === questionId)!
+        .find((item) => idOf(item.key) === questionId)!
         .options.find((option) => option.id !== correct.get(questionId))!.id;
     const afterOne = await review.answerOfficeReview(organizationId, learner, {
-      questionId: one.questionId,
-      optionIds: [correct.get(one.questionId)!]
+      itemKey: one.key,
+      optionIds: [correct.get(idOf(one.key))!]
     });
 
     expect(afterOne.items[0].answer).toMatchObject({
       isCorrect: true,
-      correctOptionIds: [correct.get(one.questionId)]
+      correctOptionIds: [correct.get(idOf(one.key))]
     });
     expect(afterOne.items[1].answer).toBeNull();
     await expect(
-      review.answerOfficeReview(organizationId, learner, { questionId: one.questionId, optionIds: [1] })
+      review.answerOfficeReview(organizationId, learner, { itemKey: one.key, optionIds: [1] })
     ).rejects.toMatchObject({ code: 'CONFLICT' });
 
     await review.answerOfficeReview(organizationId, learner, {
-      questionId: two.questionId,
-      optionIds: [wrongOf(two.questionId)]
+      itemKey: two.key,
+      optionIds: [wrongOf(idOf(two.key))]
     });
     expect(await pendingEventIds(learner)).toEqual([]);
     const done = await review.answerOfficeReview(organizationId, learner, {
-      questionId: three.questionId,
-      optionIds: [correct.get(three.questionId)!]
+      itemKey: three.key,
+      optionIds: [correct.get(idOf(three.key))!]
     });
 
     expect(done.isCompleted).toBe(true);
@@ -942,17 +955,132 @@ integration('MP Office on an isolated PostgreSQL database', () => {
     const tomorrow = new Date(Date.parse(`${today}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
 
     expect(cards).toHaveLength(3);
-    expect(cards.find((card) => card.questionId === two.questionId)).toMatchObject({
+    expect(cards.find((card) => card.questionId === idOf(two.key))).toMatchObject({
       box: 0,
       wrongCount: 1,
       dueDay: tomorrow
     });
-    expect(cards.find((card) => card.questionId === one.questionId)).toMatchObject({
+    expect(cards.find((card) => card.questionId === idOf(one.key))).toMatchObject({
       box: 0,
       correctCount: 1,
       dueDay: tomorrow
     });
     await expectLedgersMatchProfile(learner);
+  });
+
+  it('adds questions AI wrote once for a completed lesson, shared by everyone who completed it', async () => {
+    const reader = await addPerson('ai-reader');
+    const other = await addPerson('ai-other');
+    const lessonId = await addLesson();
+    await database.db.insert(database.lessonLanguage).values({
+      lessonId,
+      locale: 'vi',
+      content: `<p>${'Lắng nghe chủ động giúp hiểu đúng nhu cầu của khách hàng. '.repeat(10)}</p>`
+    });
+    for (const profileId of [reader, other]) {
+      await database.db.insert(database.lessonCompletion).values({ lessonId, profileId, isComplete: true });
+    }
+    generateObject.mockResolvedValue({
+      object: {
+        questions: [
+          {
+            question: 'Lắng nghe chủ động giúp gì?',
+            options: ['Hiểu nhu cầu', 'Nói nhanh hơn', 'Bán thêm', 'Kết thúc sớm'],
+            correctIndex: 0
+          },
+          {
+            question: 'Khi nào nên tóm tắt lại?',
+            options: ['Sau khi khách nói xong', 'Không bao giờ', 'Trước khi chào', 'Khi cúp máy'],
+            correctIndex: 0
+          }
+        ]
+      }
+    });
+
+    expect(await reviewAi.writeOfficeReviewAiQuestions(organizationId, reader)).toBe(2);
+    expect(await reviewAi.writeOfficeReviewAiQuestions(organizationId, other)).toBe(0);
+    expect(generateObject).toHaveBeenCalledTimes(1);
+
+    const today = await review.getOfficeReview(organizationId, other);
+
+    expect(today.items).toHaveLength(2);
+    expect(today.items.every((item) => item.isAiWritten && item.key.startsWith('ai:'))).toBe(true);
+    expect(today.items[0].options.every((option) => !('isCorrect' in option))).toBe(true);
+
+    const [first, second] = today.items;
+    const answered = await review.answerOfficeReview(organizationId, other, { itemKey: first.key, optionIds: [1] });
+
+    expect(answered.items[0].answer).toMatchObject({ isCorrect: true, correctOptionIds: [1] });
+    const done = await review.answerOfficeReview(organizationId, other, { itemKey: second.key, optionIds: [2] });
+
+    expect(done.isCompleted).toBe(true);
+    expect(done.items[1].answer).toMatchObject({ isCorrect: false, correctOptionIds: [1] });
+  });
+
+  it('marks a lesson with too little text instead of asking AI about it', async () => {
+    const learner = await addPerson('ai-short');
+    const lessonId = await addLesson();
+    await database.db.insert(database.lessonCompletion).values({ lessonId, profileId: learner, isComplete: true });
+    generateObject.mockClear();
+
+    expect(await reviewAi.writeOfficeReviewAiQuestions(organizationId, learner)).toBe(0);
+    expect(generateObject).not.toHaveBeenCalled();
+    const [set] = await database.db
+      .select()
+      .from(database.officeReviewAiSet)
+      .where(database.eq(database.officeReviewAiSet.lessonId, lessonId));
+
+    expect(set.status).toBe('EMPTY');
+  });
+
+  it('shows a colleague’s finished course in the feed and lets others give kudos, never to themselves', async () => {
+    const achiever = await addPerson('feed-achiever');
+    const cheerer = await addPerson('feed-cheerer');
+    const memberId = await joinCourse(achiever);
+    await database.db.insert(database.courseCompletionRecord).values({
+      courseId,
+      groupMemberId: memberId,
+      profileId: achiever,
+      completedAt: new Date().toISOString()
+    });
+    await events.recordOfficeCourseCompleted({ courseId, profileId: achiever }, database.db);
+    await settlePending(achiever);
+
+    const seen = await feed.getOfficeFeed(organizationId, cheerer);
+    const moment = seen.items.find((item) => item.profileId === achiever && item.kind === 'COURSE_COMPLETED');
+
+    expect(moment).toMatchObject({ detail: 'Office course', isMine: false, kudos: { total: 0, mine: null } });
+    await expect(
+      feed.giveOfficeKudos(organizationId, achiever, { itemKey: moment!.key, emoji: 'clap' })
+    ).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
+
+    await feed.giveOfficeKudos(organizationId, cheerer, { itemKey: moment!.key, emoji: 'clap' });
+    const changed = await feed.giveOfficeKudos(organizationId, cheerer, { itemKey: moment!.key, emoji: 'fire' });
+    const after = changed.items.find((item) => item.key === moment!.key)!;
+
+    expect(after.kudos).toMatchObject({
+      total: 1,
+      mine: 'fire',
+      byEmoji: { fire: 1, clap: 0 },
+      from: ['feed-cheerer']
+    });
+    expect((await feed.getOfficeFeed(organizationId, achiever)).unseenKudos).toBe(1);
+    await feed.markOfficeKudosAsSeen(organizationId, achiever);
+    expect((await feed.getOfficeFeed(organizationId, achiever)).unseenKudos).toBe(0);
+
+    const hidden = await feed.updateOfficeFeedPreferences(organizationId, achiever, { shareActivity: false });
+
+    expect(hidden.shareActivity).toBe(false);
+    expect((await feed.getOfficeFeed(organizationId, cheerer)).items.some((item) => item.profileId === achiever)).toBe(
+      false
+    );
+    await expect(
+      feed.giveOfficeKudos(organizationId, cheerer, {
+        itemKey: 'xp:00000000-0000-0000-0000-000000000000',
+        emoji: 'star'
+      })
+    ).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    await expectLedgersMatchProfile(achiever);
   });
 
   it('keeps balances and inventory when switched off, and stops new rewards', async () => {

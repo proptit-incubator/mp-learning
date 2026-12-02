@@ -3,6 +3,7 @@
   import BrainIcon from '@lucide/svelte/icons/brain';
   import CheckIcon from '@lucide/svelte/icons/check';
   import CoinsIcon from '@lucide/svelte/icons/coins';
+  import SparklesIcon from '@lucide/svelte/icons/sparkles';
   import XIcon from '@lucide/svelte/icons/x';
   import { Button } from '@cio/ui/base/button';
   import * as Dialog from '@cio/ui/base/dialog';
@@ -58,7 +59,7 @@
     if (!current || !selected.length) return;
 
     isChecking = true;
-    await officeApi.answerReview(current.questionId, selected);
+    await officeApi.answerReview(current.key, selected);
     isChecking = false;
   }
 
@@ -128,6 +129,12 @@
     {:else if current}
       <div class="space-y-3">
         <p class="ui:text-foreground text-base font-semibold" data-testid="office-review-question">{current.title}</p>
+        {#if current.isAiWritten}
+          <p class="ui:text-muted-foreground flex items-center gap-1 text-xs" data-testid="office-review-ai">
+            <SparklesIcon class="custom size-3.5" aria-hidden="true" />
+            {$t('office.review.ai_written', { lesson: current.source })}
+          </p>
+        {/if}
         {#if current.isMultiple && !current.answer}
           <p class="ui:text-muted-foreground text-xs">{$t('office.review.pick_all')}</p>
         {/if}

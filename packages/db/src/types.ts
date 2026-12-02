@@ -311,4 +311,5 @@ export type TOfficeWorkspace = typeof schema.officeWorkspace.$inferSelect;
 export type TOfficeDailyMission = typeof schema.officeDailyMission.$inferSelect;
 export type TOfficeReviewCard = typeof schema.officeReviewCard.$inferSelect;
 export type TOfficeReviewSession = typeof schema.officeReviewSession.$inferSelect;
+export type TOfficeReviewAiSet = typeof schema.officeReviewAiSet.$inferSelect;
 export type TNewOfficeDailyMission = typeof schema.officeDailyMission.$inferInsert;

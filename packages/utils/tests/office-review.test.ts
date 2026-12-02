@@ -2,9 +2,13 @@ import { describe, expect, it } from 'vitest';
 import {
   OFFICE_REVIEW_INTERVAL_DAYS,
   officeAddDays,
+  officeLessonPlainText,
   officePickReviewQuestions,
+  officeReviewAiKey,
+  officeReviewExerciseKey,
   officeReviewIsCorrect,
-  officeReviewNextCard
+  officeReviewNextCard,
+  parseOfficeReviewKey
 } from '../src/functions/office-review';
 
 describe('quick review schedule', () => {
@@ -56,17 +60,17 @@ describe('quick review answers', () => {
 describe('quick review picks', () => {
   it('asks due cards first, the most overdue and weakest first, then fills with new questions', () => {
     const due = [
-      { questionId: 7, dueDay: '2026-03-02', box: 2 },
-      { questionId: 8, dueDay: '2026-03-01', box: 3 },
-      { questionId: 9, dueDay: '2026-03-02', box: 0 }
+      { key: 'q:7', dueDay: '2026-03-02', box: 2 },
+      { key: 'q:8', dueDay: '2026-03-01', box: 3 },
+      { key: 'q:9', dueDay: '2026-03-02', box: 0 }
     ];
 
-    expect(officePickReviewQuestions(due, [1, 2], '2026-03-02')).toEqual([8, 9, 7]);
-    expect(officePickReviewQuestions(due.slice(0, 1), [1, 2, 3], '2026-03-02')).toHaveLength(3);
+    expect(officePickReviewQuestions(due, ['q:1', 'q:2'], '2026-03-02')).toEqual(['q:8', 'q:9', 'q:7']);
+    expect(officePickReviewQuestions(due.slice(0, 1), ['q:1', 'q:2', 'q:3'], '2026-03-02')).toHaveLength(3);
   });
 
   it('keeps the same picks all day and varies them between days', () => {
-    const fresh = Array.from({ length: 40 }, (_, index) => index + 1);
+    const fresh = Array.from({ length: 40 }, (_, index) => `q:${index + 1}`);
     const today = officePickReviewQuestions([], fresh, '2026-03-02');
 
     expect(officePickReviewQuestions([], fresh, '2026-03-02')).toEqual(today);
@@ -75,7 +79,27 @@ describe('quick review picks', () => {
   });
 
   it('returns fewer questions when there are not enough', () => {
-    expect(officePickReviewQuestions([], [4], '2026-03-02')).toEqual([4]);
+    expect(officePickReviewQuestions([], ['q:4'], '2026-03-02')).toEqual(['q:4']);
     expect(officePickReviewQuestions([], [], '2026-03-02')).toEqual([]);
+  });
+});
+
+describe('quick review keys', () => {
+  it('round-trips exercise and AI question keys and rejects anything else', () => {
+    const setId = '0f8fad5b-d9cb-469f-a165-70867728950e';
+
+    expect(parseOfficeReviewKey(officeReviewExerciseKey(42))).toEqual({ kind: 'exercise', questionId: 42 });
+    expect(parseOfficeReviewKey(officeReviewAiKey(setId, 2))).toEqual({ kind: 'ai', setId, index: 2 });
+    expect(parseOfficeReviewKey('q:abc')).toBeNull();
+    expect(parseOfficeReviewKey('ai:nope:1')).toBeNull();
+  });
+});
+
+describe('lesson text for AI questions', () => {
+  it('drops markup and collapses whitespace', () => {
+    expect(officeLessonPlainText('<h2>Giá trị</h2><p>Khách&nbsp;hàng <b>luôn</b> đúng</p><script>x()</script>')).toBe(
+      'Giá trị Khách hàng luôn đúng'
+    );
+    expect(officeLessonPlainText('## Tiêu đề\n\n**Đậm** và _nghiêng_')).toBe('Tiêu đề Đậm và nghiêng');
   });
 });
