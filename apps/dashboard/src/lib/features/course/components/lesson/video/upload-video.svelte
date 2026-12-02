@@ -157,34 +157,30 @@
 
         const hlsManifestUrl = `/hls/${result.assetId}/master.m3u8`;
         if (_lessonId) {
-          lessonApi.updateLessonState(
-            'videos',
-            [
-              {
-                type: 'upload',
-                link: hlsManifestUrl,
-                assetId: result.assetId,
+          lessonApi.appendVideos([
+            {
+              type: 'upload',
+              link: hlsManifestUrl,
+              assetId: result.assetId,
+              fileName: videoFile.name,
+              metadata: {
                 fileName: videoFile.name,
-                metadata: {
-                  fileName: videoFile.name,
-                  createdAt: new Date().toISOString(),
-                  hls: true,
-                  sourceWidth: result.sourceWidth,
-                  sourceHeight: result.sourceHeight,
-                  hlsRenditions: result.hlsRenditions,
-                  hls1080Status: result.hls1080Status,
-                  ...(result.thumbnailUrl ? { thumbnailUrl: result.thumbnailUrl } : {})
-                }
-              } as {
-                type: 'upload';
-                link: string;
-                assetId?: string;
-                metadata?: Record<string, unknown>;
-                fileName?: string;
+                createdAt: new Date().toISOString(),
+                hls: true,
+                sourceWidth: result.sourceWidth,
+                sourceHeight: result.sourceHeight,
+                hlsRenditions: result.hlsRenditions,
+                hls1080Status: result.hls1080Status,
+                ...(result.thumbnailUrl ? { thumbnailUrl: result.thumbnailUrl } : {})
               }
-            ],
-            { append: true }
-          );
+            } as {
+              type: 'upload';
+              link: string;
+              assetId?: string;
+              metadata?: Record<string, unknown>;
+              fileName?: string;
+            }
+          ]);
         }
 
         formRes = {
@@ -265,27 +261,23 @@
       const assetId = asset?.id;
 
       if (_lessonId) {
-        lessonApi.updateLessonState(
-          'videos',
-          [
-            {
-              type: 'upload',
-              link: formRes.url!,
-              key: formRes?.fileKey,
-              assetId,
-              fileName: videoFile.name,
-              metadata
-            } as {
-              type: 'upload';
-              link: string;
-              key?: string;
-              assetId?: string;
-              metadata?: Record<string, unknown>;
-              fileName?: string;
-            }
-          ],
-          { append: true }
-        );
+        lessonApi.appendVideos([
+          {
+            type: 'upload',
+            link: formRes.url!,
+            key: formRes?.fileKey,
+            assetId,
+            fileName: videoFile.name,
+            metadata
+          } as {
+            type: 'upload';
+            link: string;
+            key?: string;
+            assetId?: string;
+            metadata?: Record<string, unknown>;
+            fileName?: string;
+          }
+        ]);
       }
 
       if (assetId) {

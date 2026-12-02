@@ -3,6 +3,7 @@ import { BaseApiWithErrors, classroomio } from '$lib/utils/services/api';
 import { courseApi } from './course.svelte';
 import { toggleConfetti } from '$features/ui/confetti/store';
 import { updateLessonCompletionInCourseContent } from '../utils/content-completion';
+import { applyDefaultWatchEnforcement } from '../utils/lesson-video-defaults';
 import type {
   CourseSectionWithLessons,
   CreateCourseSectionRequest,
@@ -951,6 +952,19 @@ export class LessonApi extends BaseApiWithErrors {
       };
     }
     this.markDirty();
+  }
+
+  /**
+   * Appends videos to the lesson; uploaded ones get the default watch enforcement so learners cannot seek ahead.
+   */
+  appendVideos(videos: NonNullable<Lesson['videos']>) {
+    if (!this.lesson) return;
+
+    const defaults = applyDefaultWatchEnforcement(this.lesson.completionPolicy, this.lesson.videos ?? [], videos);
+    if (defaults.completionPolicy !== this.lesson.completionPolicy) {
+      this.updateLessonState('completionPolicy', defaults.completionPolicy);
+    }
+    this.updateLessonState('videos', defaults.videos, { append: true });
   }
 
   /**

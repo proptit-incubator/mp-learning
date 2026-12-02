@@ -93,7 +93,7 @@
         return;
       }
 
-      lessonApi.updateLessonState('videos', [lessonVideo], { append: true });
+      lessonApi.appendVideos([lessonVideo]);
       snackbar.success('snackbar.media_manager.added_to_lesson');
     } finally {
       addingAssetId = null;
