@@ -11,7 +11,7 @@
 <Page.Root class="w-full">
   <Page.Header>
     <Page.HeaderContent>
-      <Page.Eyebrow>{$t('lms_navigation.group_learning')}</Page.Eyebrow>
+      <Page.Eyebrow>{$t('lms_navigation.group_achievements')}</Page.Eyebrow>
       <Page.Title>{$t('learning_stats.leaderboard.card_title')}</Page.Title>
       <Page.Subtitle>{$t('learning_stats.leaderboard.subtitle')}</Page.Subtitle>
     </Page.HeaderContent>

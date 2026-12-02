@@ -11,11 +11,13 @@ MP Learning có hai khu vực: **Không gian học tập** cho việc học và 
 
 Dưới logo có dòng cho biết bạn đang ở khu vực nào: **Không gian học tập** hoặc **Quản trị đào tạo**.
 
-Trong **Không gian học tập**, nhóm **Học tập** gồm:
+Trong **Không gian học tập**, các mục được chia nhóm:
 
-- **Tổng quan**, **Khóa học của tôi**, **Thư viện đào tạo**, **Chứng chỉ**
-- **Bài tập** và **Hỏi đáp**, nếu tổ chức bật hai mục này
-- **Nhân viên**, **Phân tích đào tạo** (hoặc **Báo cáo đội của tôi**) và **Sổ chứng chỉ**, chỉ với HR và quản lý
+- **Tổng quan**, **MP Office** (nếu tổ chức bật văn phòng 3D)
+- **Học tập**: **Khóa học của tôi**, **Lộ trình**, **Thư viện đào tạo**, cùng **Bài tập** và **Hỏi đáp** nếu tổ chức bật hai mục này
+- **Luyện tập**: **Luyện gọi AI**, **Kỹ năng**
+- **Thành tích**: **Chứng chỉ**, **Bảng vàng**
+- **Quản lý**, chỉ với HR và quản lý: **Nhân viên**, **Bản đồ kỹ năng**, **Phân tích đào tạo** (hoặc **Báo cáo đội của tôi**) và **Sổ chứng chỉ**
 
 Trong **Quản trị đào tạo** (Admin và L&D), các mục được chia nhóm:
 

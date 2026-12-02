@@ -28,6 +28,15 @@ export interface NavItem {
   useHashUrl?: boolean;
   nestedRoutes?: NestedRouteConfig[];
   supportsDynamicSegment?: boolean;
+  group?: LmsNavGroupKey;
+}
+
+/** Sidebar section; items without a group sit in the unlabeled top section. */
+export type LmsNavGroupKey = 'learning' | 'practice' | 'achievements';
+
+export interface LmsNavGroup {
+  labelKey: string | null;
+  items: NavItem[];
 }
 
 export interface NestedRouteConfig {
@@ -46,6 +55,7 @@ export interface NavItemConfig {
   useHashUrl?: boolean;
   nestedRoutes?: NestedRouteConfig[];
   supportsDynamicSegment?: boolean;
+  group?: LmsNavGroupKey;
 }
 
 export const baseNavConfig: NavItemConfig[] = [
@@ -66,58 +76,38 @@ export const baseNavConfig: NavItemConfig[] = [
     titleKey: 'lms_navigation.my_learning',
     path: '/mylearning',
     icon: BookMarkedIcon,
+    group: 'learning',
     matchPattern: '^/lms/mylearning(/.*)?$'
   },
   {
     titleKey: 'lms_navigation.onboarding_paths',
     path: '/onboarding-paths',
     icon: RouteIcon,
+    group: 'learning',
     supportsDynamicSegment: true,
     matchPattern: '^/lms/onboarding-paths(/.*)?$'
-  },
-  {
-    titleKey: 'lms_navigation.leaderboard',
-    path: '/leaderboard',
-    icon: TrophyIcon,
-    matchPattern: '^/lms/leaderboard(/.*)?$'
   },
   {
     titleKey: 'lms_navigation.explore',
     path: '/explore',
     supportsDynamicSegment: true,
     icon: LibraryBigIcon,
+    group: 'learning',
     matchPattern: '^/lms/explore(/.*)?$'
-  },
-  {
-    titleKey: 'lms_navigation.practice',
-    path: '/practice',
-    icon: PhoneCallIcon,
-    supportsDynamicSegment: true,
-    matchPattern: '^/lms/practice(/.*)?$'
-  },
-  {
-    titleKey: 'lms_navigation.skills',
-    path: '/skills',
-    icon: TargetIcon,
-    matchPattern: '^/lms/skills(/roles(/.*)?)?/?$'
   },
   {
     titleKey: 'lms_navigation.exercise',
     path: '/exercises',
     icon: ClipboardListIcon,
+    group: 'learning',
     matchPattern: '^/lms/exercises(/.*)?$',
     show: (currentOrg) => currentOrg?.customization?.dashboard?.exercise === true
-  },
-  {
-    titleKey: 'lms_navigation.certificates',
-    path: '/certificates',
-    icon: AwardIcon,
-    matchPattern: '^/lms/certificates(/.*)?$'
   },
   {
     titleKey: 'lms_navigation.community',
     path: '/community',
     icon: MessagesSquareIcon,
+    group: 'learning',
     matchPattern: '^/lms/community(/.*)?$',
     show: (currentOrg) => currentOrg?.customization?.dashboard?.community === true,
     supportsDynamicSegment: true,
@@ -127,6 +117,35 @@ export const baseNavConfig: NavItemConfig[] = [
         titleKey: 'community.ask.ask_the'
       }
     ]
+  },
+  {
+    titleKey: 'lms_navigation.practice',
+    path: '/practice',
+    icon: PhoneCallIcon,
+    group: 'practice',
+    supportsDynamicSegment: true,
+    matchPattern: '^/lms/practice(/.*)?$'
+  },
+  {
+    titleKey: 'lms_navigation.skills',
+    path: '/skills',
+    icon: TargetIcon,
+    group: 'practice',
+    matchPattern: '^/lms/skills(/roles(/.*)?)?/?$'
+  },
+  {
+    titleKey: 'lms_navigation.certificates',
+    path: '/certificates',
+    icon: AwardIcon,
+    group: 'achievements',
+    matchPattern: '^/lms/certificates(/.*)?$'
+  },
+  {
+    titleKey: 'lms_navigation.leaderboard',
+    path: '/leaderboard',
+    icon: TrophyIcon,
+    group: 'achievements',
+    matchPattern: '^/lms/leaderboard(/.*)?$'
   },
   {
     titleKey: 'lms_navigation.settings',
@@ -173,7 +192,8 @@ export function getLmsNavigationItems(
       nestedRoutes: config.nestedRoutes,
       supportsDynamicSegment: config.supportsDynamicSegment,
       hideFromSidebar: config.hideFromSidebar,
-      show: config.show ? () => config.show!(currentOrg) : undefined
+      show: config.show ? () => config.show!(currentOrg) : undefined,
+      group: config.group
     };
 
     // Handle nested items (like settings sub-items)
@@ -189,4 +209,27 @@ export function getLmsNavigationItems(
   }
 
   return items;
+}
+
+const GROUP_ORDER: Array<{ key: LmsNavGroupKey | null; labelKey: string | null }> = [
+  { key: null, labelKey: null },
+  { key: 'learning', labelKey: 'lms_navigation.group_learning' },
+  { key: 'practice', labelKey: 'lms_navigation.group_practice' },
+  { key: 'achievements', labelKey: 'lms_navigation.group_achievements' }
+];
+
+/**
+ * Get LMS sidebar items split into sections; empty sections are dropped
+ */
+export function getLmsNavigationGroups(
+  currentOrg: AccountOrg | null,
+  t: (key: string) => string,
+  pagePathname: string
+): LmsNavGroup[] {
+  const items = getLmsNavigationItems(currentOrg, t, pagePathname).filter((item) => !item.hideFromSidebar);
+
+  return GROUP_ORDER.map(({ key, labelKey }) => ({
+    labelKey,
+    items: items.filter((item) => (item.group ?? null) === key)
+  })).filter((group) => group.items.length > 0);
 }
