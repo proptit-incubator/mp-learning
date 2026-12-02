@@ -141,6 +141,19 @@ test('a colleague sees the finished course in the feed, and their kudos reach th
   await expect(page.getByTestId('office-kudos-badge')).toHaveCount(0);
 });
 
+test('the learner buys a streak protection with the Coin they earned', async ({ page }) => {
+  await signInEmployee(page);
+  await openOffice(page);
+  await page.getByTestId('office-open-today').click();
+  const freezes = page.getByTestId('office-streak-freezes');
+  await expect(freezes).toHaveAttribute('data-monthly-left', '2');
+  await expect(freezes).toHaveAttribute('data-owned', '0');
+  await page.screenshot({ path: test.info().outputPath('streak-freezes.png') });
+
+  await page.getByTestId('office-buy-freeze').click();
+  await expect(freezes).toHaveAttribute('data-owned', '1');
+});
+
 test('the bookshelf offers personal picks', async ({ page }) => {
   await signInEmployee(page);
   await openOffice(page);

@@ -15,8 +15,24 @@ import {
   shiftLearningDay,
   type LearningLeaderboardPeriod
 } from '@cio/utils/functions/learning-leaderboard';
+import { getOrgOfficeSettings, listOfficeStreakProtectionsOf } from '@cio/db/queries/office';
 import { officeStreak } from '@cio/utils/functions/office-journey';
 import { officeBusinessDay } from '@cio/utils/functions/office-rewards';
+
+import { protectOfficeStreak } from '@api/services/office/streak';
+
+/**
+ * The days streak freezes covered for the person. With MP Office on, this first spends a freeze on a missed day
+ * when that keeps the streak alive, so the streak here always matches the one in the office.
+ */
+async function protectedDaysOf(organizationId: string, profileId: string, today: string): Promise<string[]> {
+  const office = await getOrgOfficeSettings(organizationId);
+  if (!office?.enabled) return [];
+
+  const { protections } = await protectOfficeStreak(organizationId, profileId, today);
+
+  return protections.map((protection) => protection.businessDay);
+}
 
 /**
  * The signed-in person's learning in the organization: when they joined, how many days they learned, their streak
@@ -24,13 +40,16 @@ import { officeBusinessDay } from '@cio/utils/functions/office-rewards';
  */
 export async function getLearningActivity(organizationId: string, profileId: string) {
   const today = officeBusinessDay(new Date());
-  const [activityDays, joinedAtInstant] = await Promise.all([
+  const [activityDays, joinedAtInstant, protectedDays] = await Promise.all([
     listLearningActivityDays(organizationId, profileId),
-    getLearningJoinedAt(organizationId, profileId)
+    getLearningJoinedAt(organizationId, profileId),
+    protectedDaysOf(organizationId, profileId, today)
   ]);
   const streak = officeStreak(
     activityDays.map((activity) => activity.day),
-    today
+    today,
+    [0, 6],
+    protectedDays
   );
   const windowStart = shiftLearningDay(today, 1 - LEARNING_ACTIVITY_WINDOW_DAYS);
   const memberSince = joinedAtInstant ? officeBusinessDay(joinedAtInstant) : null;
@@ -66,17 +85,20 @@ export async function getLearningLeaderboard(
   const viewerRanked = ranked.find((learner) => learner.profileId === viewerProfileId) ?? null;
   const shown = viewerRanked && viewerRanked.rank > limit ? [...top, viewerRanked] : top;
   const streakSince = shiftLearningDay(today, -LEARNING_STREAK_HISTORY_DAYS);
-  const recentDays = await listRecentLearningDays(
-    organizationId,
-    shown.map((learner) => learner.profileId),
-    streakSince
-  );
+  const shownIds = shown.map((learner) => learner.profileId);
+  const [recentDays, protections] = await Promise.all([
+    listRecentLearningDays(organizationId, shownIds, streakSince),
+    listOfficeStreakProtectionsOf(organizationId, shownIds, streakSince)
+  ]);
   const daysByProfile = Map.groupBy(recentDays, (row) => row.profileId);
+  const protectedByProfile = Map.groupBy(protections, (row) => row.profileId);
   const toEntry = (learner: (typeof ranked)[number]) => {
     const learnerDays = daysByProfile.get(learner.profileId) ?? [];
     const streak = officeStreak(
       learnerDays.map((row) => row.day),
-      today
+      today,
+      [0, 6],
+      (protectedByProfile.get(learner.profileId) ?? []).map((row) => row.day)
     );
 
     return {

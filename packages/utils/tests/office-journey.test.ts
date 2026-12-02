@@ -3,6 +3,8 @@ import {
   officeBuddyCue,
   officeMissionMatches,
   officeStreak,
+  officeStreakGap,
+  planOfficeStreakFreezes,
   planOfficeMissions,
   type OfficeMissionCandidate
 } from '../src/functions/office-journey';
@@ -155,5 +157,40 @@ describe('learning streak', () => {
 
     expect(officeStreak(['2026-03-04'], '2026-03-04').plantStage).toBe(1);
     expect(officeStreak(fiveDays, '2026-03-04')).toMatchObject({ current: 0, plantStage: 2, totalDays: 5 });
+  });
+});
+
+describe('streak freezes', () => {
+  // 2026-03-02 is a Monday.
+  it('finds the working days missed since the last learning day, skipping weekends and covered days', () => {
+    expect(officeStreakGap(['2026-03-02'], [], '2026-03-05')).toEqual(['2026-03-03', '2026-03-04']);
+    expect(officeStreakGap(['2026-03-06'], [], '2026-03-09')).toEqual([]);
+    expect(officeStreakGap(['2026-03-02'], ['2026-03-03'], '2026-03-05')).toEqual(['2026-03-04']);
+    expect(officeStreakGap(['2026-03-04'], [], '2026-03-05')).toEqual([]);
+    expect(officeStreakGap([], [], '2026-03-05')).toEqual([]);
+  });
+
+  it('uses the free monthly freezes first, then bought ones, and refuses a gap it cannot cover', () => {
+    expect(planOfficeStreakFreezes(['2026-03-03'], {}, 0)).toEqual([{ day: '2026-03-03', source: 'MONTHLY' }]);
+    expect(planOfficeStreakFreezes(['2026-03-03', '2026-03-04'], { '2026-03': 1 }, 1)).toEqual([
+      { day: '2026-03-03', source: 'MONTHLY' },
+      { day: '2026-03-04', source: 'PURCHASED' }
+    ]);
+    expect(planOfficeStreakFreezes(['2026-03-03', '2026-03-04', '2026-03-05'], { '2026-03': 2 }, 2)).toBeNull();
+    expect(planOfficeStreakFreezes([], {}, 0)).toEqual([]);
+  });
+
+  it('counts the free freezes per calendar month', () => {
+    expect(planOfficeStreakFreezes(['2026-03-31', '2026-04-01'], { '2026-03': 2 }, 1)).toEqual([
+      { day: '2026-03-31', source: 'PURCHASED' },
+      { day: '2026-04-01', source: 'MONTHLY' }
+    ]);
+  });
+
+  it('keeps a streak through a covered day without counting the day itself', () => {
+    const days = ['2026-03-02', '2026-03-04'];
+
+    expect(officeStreak(days, '2026-03-04').current).toBe(1);
+    expect(officeStreak(days, '2026-03-04', [0, 6], ['2026-03-03']).current).toBe(2);
   });
 });

@@ -9,7 +9,8 @@ import {
   ZOfficePreferences,
   ZOfficePurchase,
   ZOfficeReviewAnswer,
-  ZOfficeSettings
+  ZOfficeSettings,
+  ZOfficeStreakFreezePurchase
 } from '@cio/utils/validation/office';
 
 import { authMiddleware } from '@api/middlewares/auth';
@@ -18,6 +19,7 @@ import { orgMemberMiddleware } from '@api/middlewares/org-member';
 import { trustedSocketOriginMiddleware } from '@api/middlewares/trusted-socket-origin';
 import { getOfficeAdminReport, retryFailedOfficeEvents } from '@api/services/office/admin';
 import { getOfficeDiscover } from '@api/services/office/discover';
+import { buyOfficeStreakFreeze } from '@api/services/office/streak';
 import {
   getOfficeFeed,
   giveOfficeKudos,
@@ -196,6 +198,21 @@ export const officeRouter = new Hono()
         return c.json({ success: true as const, data });
       } catch (error) {
         return handleError(c, error, 'Failed to update feed preferences');
+      }
+    }
+  )
+  .post(
+    '/streak/freezes',
+    authMiddleware,
+    orgMemberMiddleware,
+    zValidator('json', ZOfficeStreakFreezePurchase),
+    async (c) => {
+      try {
+        const data = await buyOfficeStreakFreeze(c.req.header('cio-org-id')!, c.get('user')!.id, c.req.valid('json'));
+
+        return c.json({ success: true as const, data });
+      } catch (error) {
+        return handleError(c, error, 'Failed to buy a streak freeze');
       }
     }
   )

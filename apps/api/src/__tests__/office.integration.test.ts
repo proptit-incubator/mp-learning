@@ -34,6 +34,8 @@ integration('MP Office on an isolated PostgreSQL database', () => {
   let review: typeof import('@api/services/office/review');
   let reviewAi: typeof import('@api/services/office/review-ai');
   let feed: typeof import('@api/services/office/feed');
+  let streak: typeof import('@api/services/office/streak');
+  let journey: typeof import('@cio/utils/functions/office-journey');
   let rules: typeof import('@cio/utils/functions/office-rewards');
 
   const organizationId = randomUUID();
@@ -175,6 +177,8 @@ integration('MP Office on an isolated PostgreSQL database', () => {
     review = await import('@api/services/office/review');
     reviewAi = await import('@api/services/office/review-ai');
     feed = await import('@api/services/office/feed');
+    streak = await import('@api/services/office/streak');
+    journey = await import('@cio/utils/functions/office-journey');
     rules = await import('@cio/utils/functions/office-rewards');
 
     await database.db
@@ -1081,6 +1085,113 @@ integration('MP Office on an isolated PostgreSQL database', () => {
       })
     ).rejects.toMatchObject({ code: 'NOT_FOUND' });
     await expectLedgersMatchProfile(achiever);
+  });
+
+  /** A day after `today` whose gap since `today` holds exactly `missed` working days, so the test does not depend on weekdays. */
+  function dayWithGap(learnedOn: string, missed: number): string {
+    for (let offset = 2; offset < 14; offset += 1) {
+      const candidate = new Date(Date.parse(`${learnedOn}T12:00:00Z`) + offset * 86_400_000).toISOString().slice(0, 10);
+      if (journey.officeStreakGap([learnedOn], [], candidate).length === missed) return candidate;
+    }
+    throw new Error('no such day');
+  }
+
+  async function protectionsOf(profileId: string) {
+    return database.db
+      .select()
+      .from(database.officeStreakProtection)
+      .where(database.eq(database.officeStreakProtection.profileId, profileId));
+  }
+
+  async function giveCoin(profileId: string, amount: number) {
+    await officeQueries.insertOfficeCoinTransaction({
+      organizationId,
+      profileId,
+      amount,
+      kind: 'CORRECTION',
+      idempotencyKey: `grant:${randomUUID()}`,
+      referenceType: 'test',
+      referenceId: 'test',
+      ruleVersion: 1
+    });
+    await database.db
+      .update(database.officeProfile)
+      .set({ coinBalance: amount })
+      .where(database.eq(database.officeProfile.profileId, profileId));
+  }
+
+  it('covers a missed working day with a free monthly freeze, once, and keeps the streak going', async () => {
+    const learner = await addPerson('freeze-monthly');
+    await completeLessons(learner, 1);
+    const learnedOn = rules.officeBusinessDay(new Date());
+    const later = dayWithGap(learnedOn, 1);
+
+    await streak.protectOfficeStreak(organizationId, learner, later);
+    await streak.protectOfficeStreak(organizationId, learner, later);
+    const covered = await protectionsOf(learner);
+
+    expect(covered).toHaveLength(1);
+    expect(covered[0]).toMatchObject({ source: 'MONTHLY' });
+    expect(
+      journey.officeStreak(
+        [learnedOn],
+        later,
+        [0, 6],
+        covered.map((row) => row.businessDay)
+      ).current
+    ).toBe(1);
+  });
+
+  it('spends no freeze when the gap is longer than the freezes left', async () => {
+    const learner = await addPerson('freeze-too-long');
+    await completeLessons(learner, 1);
+    const later = dayWithGap(rules.officeBusinessDay(new Date()), 3);
+
+    await streak.protectOfficeStreak(organizationId, learner, later);
+
+    expect(await protectionsOf(learner)).toEqual([]);
+  });
+
+  it('sells freezes for Coin once per request, up to the limit, and uses them after the free ones', async () => {
+    const learner = await addPerson('freeze-buyer');
+    await completeLessons(learner, 1);
+    await database.db.transaction((transaction) =>
+      officeQueries.lockOfficeProfile(organizationId, learner, transaction)
+    );
+    await giveCoin(learner, 250);
+    const key = randomUUID();
+
+    expect(await streak.buyOfficeStreakFreeze(organizationId, learner, { idempotencyKey: key })).toMatchObject({
+      owned: 1,
+      coinBalance: 150,
+      isReplay: false
+    });
+    expect(await streak.buyOfficeStreakFreeze(organizationId, learner, { idempotencyKey: key })).toMatchObject({
+      owned: 1,
+      isReplay: true
+    });
+    await streak.buyOfficeStreakFreeze(organizationId, learner, { idempotencyKey: randomUUID() });
+    await expect(
+      streak.buyOfficeStreakFreeze(organizationId, learner, { idempotencyKey: randomUUID() })
+    ).rejects.toMatchObject({ code: 'CONFLICT' });
+    expect(await profileOf(learner)).toMatchObject({ coinBalance: 50, streakFreezes: 2 });
+
+    const learnedOn = rules.officeBusinessDay(new Date());
+    const later = dayWithGap(learnedOn, 1);
+    const month = later.slice(0, 7);
+    const otherDays = Array.from({ length: 28 }, (_, index) => `${month}-${String(index + 1).padStart(2, '0')}`)
+      .filter((day) => day < learnedOn || day > later)
+      .slice(0, 2);
+    await officeQueries.insertOfficeStreakProtections(
+      otherDays.map((businessDay) => ({ organizationId, profileId: learner, businessDay, source: 'MONTHLY' }))
+    );
+
+    await streak.protectOfficeStreak(organizationId, learner, later);
+    const bought = (await protectionsOf(learner)).filter((row) => row.source === 'PURCHASED');
+
+    expect(bought).toHaveLength(1);
+    expect((await profileOf(learner))?.streakFreezes).toBe(1);
+    await expectLedgersMatchProfile(learner);
   });
 
   it('keeps balances and inventory when switched off, and stops new rewards', async () => {

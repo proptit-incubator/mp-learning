@@ -124,18 +124,20 @@ function weekdayOf(dayNumber: number): number {
 }
 
 /**
- * The learning streak from the business days on which a person earned EXP. A streak counts days of real learning
- * only. The rest days given (0 is Sunday, 6 is Saturday) are protected: missing one never breaks a streak, and
- * learning on one still counts. A streak that has not been continued today is kept until a working day is missed.
+ * The learning streak from the business days on which a person learned. A streak counts days of real learning
+ * only. The rest days given (0 is Sunday, 6 is Saturday) and the `protectedDays` a streak freeze covered never break
+ * a streak, and learning on one still counts. A streak not yet continued today is kept until a working day is missed.
  */
 export function officeStreak(
   learningDays: Iterable<string>,
   today: string,
-  restWeekdays: readonly number[] = [0, 6]
+  restWeekdays: readonly number[] = [0, 6],
+  protectedDays: Iterable<string> = []
 ): OfficeStreak {
   const days = new Set([...learningDays].map(toDayNumber));
   const todayNumber = toDayNumber(today);
-  const isRest = (dayNumber: number) => restWeekdays.includes(weekdayOf(dayNumber));
+  const covered = new Set([...protectedDays].map(toDayNumber));
+  const isRest = (dayNumber: number) => restWeekdays.includes(weekdayOf(dayNumber)) || covered.has(dayNumber);
   const sorted = [...days].sort((a, b) => a - b);
   let longest = 0;
   let run = 0;
@@ -172,4 +174,68 @@ export function officeStreak(
     hasLearnedToday: days.has(todayNumber),
     plantStage: PLANT_STAGE_DAYS.filter((threshold) => sorted.length >= threshold).length
   };
+}
+
+/** Free streak freezes every calendar month, used by themselves on a missed working day. */
+export const OFFICE_STREAK_MONTHLY_FREEZES = 2;
+/** What one extra freeze costs, and how many extra freezes a person can hold at once. */
+export const OFFICE_STREAK_FREEZE_PRICE = 100;
+export const OFFICE_STREAK_FREEZE_MAX_OWNED = 2;
+
+export type OfficeStreakFreezeSource = 'MONTHLY' | 'PURCHASED';
+
+function toDay(dayNumber: number): string {
+  return new Date(dayNumber * DAY_MS).toISOString().slice(0, 10);
+}
+
+/**
+ * The working days missed since the person last learned before today, oldest first, leaving out rest days and days
+ * a freeze already covers. These are the days that would break the streak; empty when nothing is at stake.
+ */
+export function officeStreakGap(
+  learningDays: Iterable<string>,
+  protectedDays: Iterable<string>,
+  today: string,
+  restWeekdays: readonly number[] = [0, 6]
+): string[] {
+  const todayNumber = toDayNumber(today);
+  const before = [...learningDays].map(toDayNumber).filter((day) => day < todayNumber);
+  if (!before.length) return [];
+
+  const covered = new Set([...protectedDays].map(toDayNumber));
+  const gap: string[] = [];
+  for (let day = Math.max(...before) + 1; day < todayNumber; day += 1) {
+    if (!restWeekdays.includes(weekdayOf(day)) && !covered.has(day)) gap.push(toDay(day));
+  }
+
+  return gap;
+}
+
+/**
+ * Which freeze covers each day of `gap`: this month's free ones first, then the ones the person bought. Returns null
+ * when there are not enough to cover the whole gap, since a freeze that cannot save the streak would be wasted.
+ */
+export function planOfficeStreakFreezes(
+  gap: readonly string[],
+  monthlyUsed: Readonly<Record<string, number>>,
+  owned: number,
+  monthlyAllowance: number = OFFICE_STREAK_MONTHLY_FREEZES
+): { day: string; source: OfficeStreakFreezeSource }[] | null {
+  const used = { ...monthlyUsed };
+  let left = owned;
+  const plan: { day: string; source: OfficeStreakFreezeSource }[] = [];
+  for (const day of [...gap].sort()) {
+    const month = day.slice(0, 7);
+    if ((used[month] ?? 0) < monthlyAllowance) {
+      used[month] = (used[month] ?? 0) + 1;
+      plan.push({ day, source: 'MONTHLY' });
+    } else if (left > 0) {
+      left -= 1;
+      plan.push({ day, source: 'PURCHASED' });
+    } else {
+      return null;
+    }
+  }
+
+  return plan;
 }

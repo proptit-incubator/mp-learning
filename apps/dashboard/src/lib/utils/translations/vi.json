@@ -5901,6 +5901,20 @@
         "focus": "Nên tập trung:",
         "review": "Xem lại cuộc gọi",
         "retry": "Luyện lại"
+      },
+      "freezes": {
+        "label": "Bảo vệ chuỗi ngày học",
+        "status": "Còn {monthly}/{allowance} lượt miễn phí tháng này · Đã mua {owned}/{max}",
+        "buy": "Mua · {price} Coin",
+        "full": "Bạn đang giữ tối đa số lượt bảo vệ.",
+        "short": "Còn thiếu {coin} Coin.",
+        "how": "Lỡ một ngày làm việc, một lượt bảo vệ tự giữ chuỗi cho bạn. Lượt miễn phí dùng trước; nếu nghỉ dài hơn số lượt đang có thì không tốn lượt nào.",
+        "protected": "Chuỗi của bạn đã được bảo vệ ngày {days}. Học hôm nay để chuỗi tiếp tục tăng nhé!",
+        "bought": "Đã mua thêm một lượt bảo vệ chuỗi.",
+        "errors": {
+          "coins": "Bạn chưa đủ Coin để mua lượt bảo vệ.",
+          "failed": "Không mua được lượt bảo vệ. Vui lòng thử lại."
+        }
       }
     },
     "leaderboard": {

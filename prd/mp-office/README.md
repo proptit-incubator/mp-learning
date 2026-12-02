@@ -36,6 +36,10 @@
 - Lần mở đầu tiên trong ngày (theo giờ Việt Nam), hệ thống chốt tối đa 3 nhiệm vụ cho ngày đó. Thứ tự ưu tiên: bài luyện được giao, luyện kỹ năng còn thiếu so với vị trí công việc (dùng gợi ý của Practice Home), bài tiếp theo chưa khóa của khóa học được giao hoặc sắp đến hạn, cuối cùng là một cuộc gọi luyện tập bất kỳ.
 - Nhiệm vụ được đánh dấu xong khi worker xử lý chính sự kiện học thật tương ứng. Mỗi nhiệm vụ thưởng thêm 20 EXP, xong cả kế hoạch thưởng thêm 30 EXP. Coin tính theo tỷ lệ chung. Thưởng có khóa duy nhất nên không bao giờ trả hai lần. Cuộc gọi vượt giới hạn luyện tập trong ngày không được EXP của cuộc gọi nhưng vẫn hoàn thành nhiệm vụ và nhận thưởng nhiệm vụ. Bài học đã được thưởng trước đó (ví dụ bỏ tích rồi tích lại) không được chọn làm nhiệm vụ, vì làm lại không sinh sự kiện mới.
 - Chuỗi ngày học tính theo những ngày có EXP. Thứ Bảy và Chủ Nhật được bảo vệ: nghỉ không mất chuỗi, học vẫn được tính.
+- **Bảo vệ chuỗi** (`office_streak_protection`, `services/office/streak.ts`): mỗi tháng có 2 lượt miễn phí, tự dùng khi lỡ một ngày làm việc. Ngày được bảo vệ tính như ngày nghỉ: không đứt chuỗi, không cộng thêm ngày. Có thể mua thêm bằng Coin (100 Coin/lượt, giữ tối đa 2, giao dịch `STREAK_FREEZE` trong sổ Coin, gửi lại cùng yêu cầu không trừ tiền hai lần); lượt mua chỉ dùng khi đã hết lượt miễn phí của tháng.
+  - Chỉ xét khoảng nghỉ gần nhất (từ lần học cuối đến hôm qua). Nếu khoảng nghỉ dài hơn số lượt đang có thì chuỗi đứt và **không tốn lượt nào**; các lần đứt chuỗi cũ không bao giờ được vá lại.
+  - Lượt được dùng khi người học mở văn phòng hoặc trang hoạt động học tập (có khóa hồ sơ nên không dùng trùng); bảng Hôm nay, bảng hoạt động trên tường và bảng xếp hạng đều tính chuỗi với các ngày được bảo vệ, nên luôn hiện cùng một con số.
+  - Bảng Hôm nay hiện số lượt miễn phí còn lại trong tháng, số lượt đã mua, nút mua, và thông báo "Chuỗi của bạn đã được bảo vệ ngày …" trong 3 ngày sau khi dùng.
 - MP Buddy là coach dựa trên dữ liệu, không phải chatbot. Buddy nói theo tình trạng trong ngày và trích góp ý đầu tiên của bộ chấm từ cuộc gọi luyện tập trong 14 ngày gần nhất, kèm nút xem lại hoặc luyện lại.
 
 ## MP Office là gì

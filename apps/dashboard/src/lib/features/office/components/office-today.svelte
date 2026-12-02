@@ -4,6 +4,7 @@
   import BrainIcon from '@lucide/svelte/icons/brain';
   import FlameIcon from '@lucide/svelte/icons/flame';
   import HeadsetIcon from '@lucide/svelte/icons/headset';
+  import ShieldCheckIcon from '@lucide/svelte/icons/shield-check';
   import { Button } from '@cio/ui/base/button';
   import * as Sheet from '@cio/ui/base/sheet';
 
@@ -11,6 +12,7 @@
 
   import type { OfficeMission, OfficeReview, OfficeToday } from '../utils/types';
   import { missionHref } from '../utils/office-utils';
+  import { officeApi } from '../api/office.svelte';
 
   interface Props {
     open: boolean;
@@ -25,6 +27,17 @@
   }
 
   let { open, today, onOpenChange, onStart, showStreak = true, review = null, onReview }: Props = $props();
+
+  const coinBalance = $derived(officeApi.overview?.profile.coinBalance ?? 0);
+  const canBuyFreeze = $derived(
+    Boolean(today) && today!.freezes.owned < today!.freezes.maxOwned && coinBalance >= today!.freezes.price
+  );
+
+  function shortDate(day: string): string {
+    const [, month, date] = day.split('-');
+
+    return `${date}/${month}`;
+  }
 
   const reviewLeft = $derived(review ? review.items.filter((item) => !item.answer).length : 0);
 
@@ -176,6 +189,60 @@
             </div>
           </section>
         {/if}
+
+        <section
+          class="ui:border-border space-y-2 rounded-2xl border px-4 py-3"
+          aria-label={$t('office.today.freezes.label')}
+          data-testid="office-streak-freezes"
+          data-monthly-left={today.freezes.monthlyLeft}
+          data-owned={today.freezes.owned}
+        >
+          {#if today.freezes.recentlyProtected.length}
+            <p
+              class="rounded-xl bg-sky-50 px-3 py-2 text-sm text-sky-900 dark:bg-sky-950 dark:text-sky-100"
+              role="status"
+              data-testid="office-streak-protected"
+            >
+              {$t('office.today.freezes.protected', {
+                days: today.freezes.recentlyProtected.map(shortDate).join(', ')
+              })}
+            </p>
+          {/if}
+          <div class="flex items-center gap-3">
+            <span
+              class="flex size-10 flex-none items-center justify-center rounded-full bg-sky-100 text-sky-700 dark:bg-sky-950 dark:text-sky-300"
+            >
+              <ShieldCheckIcon class="custom size-5" aria-hidden="true" />
+            </span>
+            <div class="min-w-0 flex-1">
+              <p class="ui:text-foreground text-sm font-semibold">{$t('office.today.freezes.label')}</p>
+              <p class="ui:text-muted-foreground text-xs">
+                {$t('office.today.freezes.status', {
+                  monthly: today.freezes.monthlyLeft,
+                  allowance: today.freezes.monthlyAllowance,
+                  owned: today.freezes.owned,
+                  max: today.freezes.maxOwned
+                })}
+              </p>
+            </div>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={!canBuyFreeze}
+              loading={officeApi.isBuyingFreeze}
+              title={today.freezes.owned >= today.freezes.maxOwned
+                ? $t('office.today.freezes.full')
+                : coinBalance < today.freezes.price
+                  ? $t('office.today.freezes.short', { coin: today.freezes.price - coinBalance })
+                  : ''}
+              testId="office-buy-freeze"
+              onclick={() => officeApi.buyStreakFreeze()}
+            >
+              {$t('office.today.freezes.buy', { price: today.freezes.price })}
+            </Button>
+          </div>
+          <p class="ui:text-muted-foreground text-[0.7rem]">{$t('office.today.freezes.how')}</p>
+        </section>
 
         <section>
           <div class="mb-2 flex items-baseline justify-between">

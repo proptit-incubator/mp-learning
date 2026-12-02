@@ -4521,6 +4521,8 @@ export const officeProfile = pgTable(
     viewMode: varchar('view_mode', { length: 10 }).notNull().default('office'),
     /** Whether the person's learning moments appear in the office feed. */
     shareActivity: boolean('share_activity').notNull().default(true),
+    /** Streak freezes bought with Coin and not used yet. */
+    streakFreezes: integer('streak_freezes').notNull().default(0),
     createdAt: timestamp('created_at', { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'string' }).defaultNow().notNull()
   },
@@ -4529,7 +4531,8 @@ export const officeProfile = pgTable(
     check('office_profile_xp_check', sql`${table.totalXp} >= 0`),
     check('office_profile_level_check', sql`${table.level} >= 1`),
     check('office_profile_coin_check', sql`${table.coinBalance} >= 0`),
-    check('office_profile_view_mode_check', sql`${table.viewMode} IN ('office','classic')`)
+    check('office_profile_view_mode_check', sql`${table.viewMode} IN ('office','classic')`),
+    check('office_profile_streak_freezes_check', sql`${table.streakFreezes} >= 0`)
   ]
 );
 
@@ -4583,7 +4586,10 @@ export const officeCoinTransaction = pgTable(
     unique('office_coin_transaction_idempotency_key').on(table.organizationId, table.profileId, table.idempotencyKey),
     index('office_coin_transaction_profile_created_idx').on(table.organizationId, table.profileId, table.createdAt),
     check('office_coin_transaction_amount_check', sql`${table.amount} <> 0`),
-    check('office_coin_transaction_kind_check', sql`${table.kind} IN ('EARN','LEVEL_UP','PURCHASE','CORRECTION')`)
+    check(
+      'office_coin_transaction_kind_check',
+      sql`${table.kind} IN ('EARN','LEVEL_UP','PURCHASE','CORRECTION','STREAK_FREEZE')`
+    )
   ]
 );
 
@@ -4713,6 +4719,27 @@ export const officeReviewCard = pgTable(
     unique('office_review_card_owner_item_key').on(table.organizationId, table.profileId, table.itemKey),
     index('office_review_card_due_idx').on(table.organizationId, table.profileId, table.dueDay),
     check('office_review_card_box_check', sql`${table.box} >= 0`)
+  ]
+);
+
+/** A missed working day a streak freeze covered, so the person's learning streak carried on through it. */
+export const officeStreakProtection = pgTable(
+  'office_streak_protection',
+  {
+    id: uuid().defaultRandom().primaryKey(),
+    organizationId: uuid('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    profileId: uuid('profile_id')
+      .notNull()
+      .references(() => profile.id, { onDelete: 'cascade' }),
+    businessDay: date('business_day').notNull(),
+    source: varchar({ length: 10 }).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true, mode: 'string' }).defaultNow().notNull()
+  },
+  (table) => [
+    unique('office_streak_protection_day_key').on(table.organizationId, table.profileId, table.businessDay),
+    check('office_streak_protection_source_check', sql`${table.source} IN ('MONTHLY','PURCHASED')`)
   ]
 );
 

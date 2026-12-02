@@ -8,25 +8,20 @@ import {
 } from '@cio/db/queries/course/course';
 import {
   getLatestOfficeCoachCall,
+  getOfficeProfile,
   insertOfficeDailyMissions,
   listOfficeDailyMissions,
   listOfficeRewardedLessonIds
 } from '@cio/db/queries/office';
-import { listRecentLearningDays } from '@cio/db/queries/learning-stats';
 import { ContentType } from '@cio/utils/constants';
 import { flattenNavigableItems } from '@cio/utils/functions/course-progression';
-import {
-  OFFICE_STREAK_HISTORY_DAYS,
-  officeBuddyCue,
-  officeStreak,
-  planOfficeMissions,
-  type OfficeMissionCandidate
-} from '@cio/utils/functions/office-journey';
+import { officeBuddyCue, planOfficeMissions, type OfficeMissionCandidate } from '@cio/utils/functions/office-journey';
 import { OFFICE_DEFAULT_REWARD_RULES, officeBusinessDay, officeCoinForXp } from '@cio/utils/functions/office-rewards';
 
 import { getPracticeHome } from '@api/services/practice/home';
 
 import { assertOfficeEnabled } from './settings';
+import { getOfficeStreakState } from './streak';
 
 const LESSON_COURSE_LIMIT = 3;
 const LESSON_MINUTES = 10;
@@ -182,23 +177,21 @@ export async function getOfficeToday(organizationId: string, profileId: string) 
 
   const now = new Date();
   const businessDay = officeBusinessDay(now);
-  const sinceDay = officeBusinessDay(new Date(now.getTime() - OFFICE_STREAK_HISTORY_DAYS * DAY_MS));
   const coachSince = new Date(now.getTime() - COACH_CALL_DAYS * DAY_MS).toISOString();
-  const [missions, recentLearningDays, lastCall] = await Promise.all([
+  const profile = await getOfficeProfile(organizationId, profileId);
+  const [missions, streakState, lastCall] = await Promise.all([
     ensureDailyMissions(organizationId, profileId, businessDay),
-    listRecentLearningDays(organizationId, [profileId], sinceDay),
+    getOfficeStreakState(organizationId, profileId, profile?.streakFreezes ?? 0),
     getLatestOfficeCoachCall(organizationId, profileId, coachSince)
   ]);
-  const streak = officeStreak(
-    recentLearningDays.map((row) => row.day),
-    businessDay
-  );
+  const { streak, freezes } = streakState;
   const isPlanDone = missions.length > 0 && missions.every((mission) => mission.status === 'DONE');
 
   return {
     businessDay,
     cue: officeBuddyCue(missions, streak),
     streak,
+    freezes,
     lastCall: lastCall
       ? {
           callId: lastCall.callId,

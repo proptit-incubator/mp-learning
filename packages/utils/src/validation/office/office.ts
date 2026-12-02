@@ -30,6 +30,9 @@ export const ZOfficeReviewAnswer = z.object({
 });
 export type TOfficeReviewAnswer = z.infer<typeof ZOfficeReviewAnswer>;
 
+export const ZOfficeStreakFreezePurchase = z.object({ idempotencyKey: z.uuid() });
+export type TOfficeStreakFreezePurchase = z.infer<typeof ZOfficeStreakFreezePurchase>;
+
 export const ZOfficeKudos = z.object({
   itemKey: z.string().trim().min(3).max(80),
   emoji: z.enum(OFFICE_KUDOS_EMOJIS)

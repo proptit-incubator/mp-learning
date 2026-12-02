@@ -9,6 +9,7 @@ export type GetOfficeTodayRequest = typeof classroomio.office.today.$get;
 export type GetOfficeDiscoverRequest = typeof classroomio.office.discover.$get;
 export type GetOfficeReviewRequest = typeof classroomio.office.review.$get;
 export type GetOfficeFeedRequest = typeof classroomio.office.feed.$get;
+export type BuyOfficeStreakFreezeRequest = typeof classroomio.office.streak.freezes.$post;
 export type GiveOfficeKudosRequest = typeof classroomio.office.feed.kudos.$post;
 export type TakeBackOfficeKudosRequest = typeof classroomio.office.feed.kudos.remove.$post;
 export type MarkOfficeKudosSeenRequest = typeof classroomio.office.feed.seen.$post;

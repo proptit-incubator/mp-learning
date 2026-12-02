@@ -5901,6 +5901,20 @@
         "focus": "Focus on:",
         "review": "Review the call",
         "retry": "Try again"
+      },
+      "freezes": {
+        "label": "Streak protection",
+        "status": "Free this month: {monthly}/{allowance} · Bought: {owned}/{max}",
+        "buy": "Buy · {price} Coin",
+        "full": "You already hold the most protections allowed.",
+        "short": "You need {coin} more Coin.",
+        "how": "Miss a working day and a protection keeps your streak for you. Free ones go first; if you are away longer than you have protections for, none are used.",
+        "protected": "Your streak was protected on {days}. Learn today to keep it growing!",
+        "bought": "One more streak protection bought.",
+        "errors": {
+          "coins": "You do not have enough Coin for a protection yet.",
+          "failed": "Could not buy a protection. Please try again."
+        }
       }
     },
     "leaderboard": {

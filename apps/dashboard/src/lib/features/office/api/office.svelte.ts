@@ -13,6 +13,7 @@ import type {
   GetOfficeColleaguesRequest,
   AnswerOfficeReviewRequest,
   GetOfficeDiscoverRequest,
+  BuyOfficeStreakFreezeRequest,
   GetOfficeFeedRequest,
   GetOfficeReviewRequest,
   GiveOfficeKudosRequest,
@@ -70,6 +71,7 @@ class OfficeApi extends BaseApiWithErrors {
   discover = $state<OfficeDiscover | null>(null);
   review = $state<OfficeReview | null>(null);
   feed = $state<OfficeFeed | null>(null);
+  isBuyingFreeze = $state(false);
   discoverState = $state<'idle' | 'loading' | 'failed'>('idle');
   private organizationId = '';
 
@@ -240,6 +242,28 @@ class OfficeApi extends BaseApiWithErrors {
         this.settings = response.data;
       }
     });
+  }
+
+  /** Buys one streak freeze with Coin, then refreshes the balance and today's freezes. */
+  async buyStreakFreeze() {
+    this.isBuyingFreeze = true;
+    const result = await this.execute<BuyOfficeStreakFreezeRequest>({
+      requestFn: () => classroomio.office.streak.freezes.$post({ json: { idempotencyKey: crypto.randomUUID() } }),
+      logContext: 'buying a streak freeze',
+      onError: (error) =>
+        snackbar.error(
+          errorCode(error) === 'OFFICE_INSUFFICIENT_COINS'
+            ? 'office.today.freezes.errors.coins'
+            : errorCode(error) === 'CONFLICT'
+              ? 'office.today.freezes.full'
+              : 'office.today.freezes.errors.failed'
+        )
+    });
+    this.isBuyingFreeze = false;
+    if (!result) return;
+
+    await Promise.all([this.loadOverview(), this.loadToday()]);
+    snackbar.success('office.today.freezes.bought');
   }
 
   /** Loads the office feed of colleagues' learning moments, with the kudos given on them. */

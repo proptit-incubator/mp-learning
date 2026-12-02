@@ -45,7 +45,10 @@ export async function lockOfficeProfile(
 export async function updateOfficeProfile(
   id: string,
   data: Partial<
-    Pick<TOfficeProfile, 'totalXp' | 'level' | 'coinBalance' | 'celebratedLevel' | 'viewMode' | 'shareActivity'>
+    Pick<
+      TOfficeProfile,
+      'totalXp' | 'level' | 'coinBalance' | 'celebratedLevel' | 'viewMode' | 'shareActivity' | 'streakFreezes'
+    >
   >,
   dbClient: DbOrTxClient = db
 ): Promise<TOfficeProfile | null> {
