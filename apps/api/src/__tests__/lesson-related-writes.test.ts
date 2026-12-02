@@ -12,7 +12,10 @@ vi.mock('@cio/db/queries/lesson', () => ({
   createLessons: mocks.createLessons,
   updateLesson: mocks.updateLesson
 }));
-vi.mock('@cio/db/queries/course', () => ({ touchCourseUpdatedAt: mocks.touchCourseUpdatedAt }));
+vi.mock('@cio/db/queries/course', () => ({
+  getCourseById: vi.fn().mockResolvedValue([{ id: 'course-1', metadata: {} }]),
+  touchCourseUpdatedAt: mocks.touchCourseUpdatedAt
+}));
 vi.mock('@cio/core/services/course/slug', () => ({ resolveItemSlug: vi.fn().mockResolvedValue('intro') }));
 vi.mock('@cio/core/services/course/root-order', () => ({ claimItemOrder: vi.fn().mockResolvedValue(1) }));
 

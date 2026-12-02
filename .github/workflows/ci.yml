@@ -138,10 +138,11 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
-      - name: Build API and dashboard
+      - name: Build API, jobs worker and dashboard
         run: |
           cp apps/dashboard/.env.example apps/dashboard/.env
           pnpm --filter @cio/api^... build && pnpm --filter @cio/api build
+          pnpm --filter @cio/jobs-worker^... build && pnpm --filter @cio/jobs-worker build
           pnpm --filter @cio/dashboard^... build && pnpm --filter @cio/dashboard build
         env:
           NODE_OPTIONS: '--max-old-space-size=6144'
@@ -151,12 +152,13 @@ jobs:
           psql postgresql://postgres:postgres@localhost:5432/postgres -c 'CREATE DATABASE mp_learning_e2e'
           DATABASE_URL=$E2E_DATABASE_URL pnpm --filter @cio/db db:setup
 
-      - name: Start API and dashboard
+      - name: Start API, jobs worker and dashboard
         run: |
           (cd apps/api && PORT=3081 nohup node dist/index.js > ../../api.log 2>&1 &)
           (cd apps/dashboard && PORT=3082 nohup node build > ../../dashboard.log 2>&1 &)
+          (nohup node apps/jobs/dist/index.js > jobs.log 2>&1 &)
           for i in $(seq 1 60); do curl -sf http://localhost:3081/ > /dev/null && curl -sf -o /dev/null http://localhost:3082/login && exit 0; sleep 2; done
-          cat api.log dashboard.log
+          cat api.log dashboard.log jobs.log
           exit 1
         env:
           NODE_ENV: production
@@ -185,6 +187,7 @@ jobs:
             e2e/test-results
             api.log
             dashboard.log
+            jobs.log
 
   docker:
     name: Build Docker images

@@ -243,7 +243,8 @@
   $effect(() => {
     const organizationId = $currentOrg.id;
     const profileId = $profile.id;
-    if (hasCheckedTour || !stage || !me || !organizationId || !profileId || !hasReadDevice) return;
+    const isCelebrating = overview?.profile.uncelebratedLevel != null;
+    if (hasCheckedTour || !stage || !me || !organizationId || !profileId || !hasReadDevice || isCelebrating) return;
 
     hasCheckedTour = true;
     const hasSeenTour =

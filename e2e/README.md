@@ -28,7 +28,11 @@ the administrator and issuing an activation link, go straight to the database th
 Never select by CSS class or translated copy. State that a test checks (for example a certificate being valid) goes in
 a `data-*` attribute such as `data-state`.
 
-## MP Office spec
+## MP Office on an empty database
+
+`mp/office-loop.spec.ts` runs in CI like the learning journey: it switches MP Office on, assigns a course to a new employee, opens the office, learns the day's mission on the desk monitor without leaving the office, waits for the reward and checks the administrator's report. Rewards are paid by the jobs worker, so CI starts `apps/jobs` next to the API and dashboard; run it locally too (`node apps/jobs/dist/index.js` with the same `DATABASE_URL` and `REDIS_URL`). Sign-in allows only a few attempts per address within ten seconds, so the spec signs the employee in once and waits the window out if it is hit.
+
+## MP Office spec on a seeded database
 
 `mp/office.spec.ts` runs against a seeded development database instead of an empty `_e2e` one, so it is skipped unless `E2E_OFFICE_LESSON_PATHS` is set. It needs the API, the jobs worker and the dashboard running, MP Office switched on, and a learner (`E2E_OFFICE_EMAIL`, default `student@test.com`) who is an activated employee enrolled in the courses of the listed lessons, at least five of which are unlocked and not yet completed.
 

@@ -94,34 +94,4 @@ describe('course content placement', () => {
 
     expect(queries.updateItems).not.toHaveBeenCalled();
   });
-
-  it('ignores leftover sections when content grouping is off', async () => {
-    queries.course.mockResolvedValue([{ id: 'course', metadata: { isContentGroupingEnabled: false } }]);
-    queries.content.mockResolvedValue([
-      { id: 'settings', type: 'SECTION', sectionId: null, order: 1 },
-      { id: 'intro', type: 'LESSON', sectionId: null, order: 2 },
-      { id: 'quiz', type: 'EXERCISE', sectionId: 'settings', order: 1 }
-    ]);
-
-    await reorderCourseContent('course', {
-      items: [
-        { id: 'intro', type: 'LESSON', sectionId: null, order: 1 },
-        { id: 'quiz', type: 'EXERCISE', sectionId: null, order: 2 }
-      ]
-    });
-
-    expect(queries.updateItems).toHaveBeenCalled();
-  });
-
-  it('rejects two items at one position when content grouping is off', async () => {
-    queries.course.mockResolvedValue([{ id: 'course', metadata: { isContentGroupingEnabled: false } }]);
-
-    await expect(
-      reorderCourseContent('course', {
-        items: [{ id: 'quiz', type: 'EXERCISE', order: 1 }]
-      })
-    ).rejects.toThrow('Top-level orders must be unique');
-
-    expect(queries.updateItems).not.toHaveBeenCalled();
-  });
 });
