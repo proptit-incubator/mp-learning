@@ -164,7 +164,12 @@ export async function getCourse(courseId?: string, slug?: string, profileId?: st
       ? (course.group?.members?.find((member) => member.profileId === profileId)?.roleId ?? null)
       : null;
 
-    if (roleId === ROLE.STUDENT && !course.isPublished) {
+    // Org ADMIN/L&D pass the course middleware without a team role; a student row of their own must not hide a draft.
+    if (
+      roleId === ROLE.STUDENT &&
+      !course.isPublished &&
+      !(profileId && (await getCourseOrgAdminAccess(course.id, profileId)))
+    ) {
       throw new AppError('Course not found', ErrorCodes.COURSE_NOT_FOUND, 404);
     }
 
