@@ -631,7 +631,7 @@ integration('MP Office on an isolated PostgreSQL database', () => {
 
     expect(outcome).toMatchObject({
       status: 'PROCESSED',
-      result: { xp: 60 + 15 + 30, missionsCompleted: 1, isDailyPlanCompleted: true }
+      result: { xp: 60 + 20 + 30, missionsCompleted: 1, isDailyPlanCompleted: true }
     });
 
     const secondCallId = await addGradedCall(learner, 'medium', { score: 80, passed: true });
@@ -666,7 +666,7 @@ integration('MP Office on an isolated PostgreSQL database', () => {
     const after = await today.getOfficeToday(organizationId, learner);
 
     expect(unrelated).toMatchObject({ result: { xp: 20, missionsCompleted: 0 } });
-    expect(matching).toMatchObject({ result: { xp: 35, missionsCompleted: 1, isDailyPlanCompleted: false } });
+    expect(matching).toMatchObject({ result: { xp: 40, missionsCompleted: 1, isDailyPlanCompleted: false } });
     expect(after.missions.map((item) => item.isDone)).toEqual([true, false]);
     expect(after.cue).toBe('KEEP_GOING');
     await expectLedgersMatchProfile(learner);
@@ -763,10 +763,101 @@ integration('MP Office on an isolated PostgreSQL database', () => {
 
     expect(outcome).toMatchObject({
       status: 'PROCESSED',
-      result: { xp: 15 + 30, missionsCompleted: 1, isDailyPlanCompleted: true }
+      result: { xp: 20 + 30, missionsCompleted: 1, isDailyPlanCompleted: true }
     });
     expect((await today.getOfficeToday(organizationId, learner)).missions).toMatchObject([{ isDone: true }]);
     await expectLedgersMatchProfile(learner);
+  });
+
+  async function joinCourse(profileId: string): Promise<string> {
+    const [member] = await database.db
+      .insert(database.groupmember)
+      .values({ groupId, profileId, roleId: 3, email: `${profileId}@example.com` })
+      .returning({ id: database.groupmember.id });
+
+    return member.id;
+  }
+
+  async function addExercise(policy: 'submitted' | 'passed'): Promise<string> {
+    await database.db.insert(database.questionType).values({ id: 1, label: 'Single answer' }).onConflictDoNothing();
+    const [exercise] = await database.db
+      .insert(database.exercise)
+      .values({
+        courseId,
+        title: 'Quiz',
+        order: 1,
+        slug: `quiz-${randomUUID()}`,
+        completionPolicy: policy,
+        passThreshold: 70
+      })
+      .returning({ id: database.exercise.id });
+    await database.db
+      .insert(database.question)
+      .values({ exerciseId: exercise.id, questionTypeId: 1, title: 'Q', points: 100 });
+
+    return exercise.id;
+  }
+
+  async function submit(exerciseId: string, memberId: string, total: number) {
+    await database.db
+      .insert(database.submission)
+      .values({ exerciseId, courseId, submittedBy: memberId, total, gradingState: 'completed' });
+  }
+
+  it('pays a passed exercise once, with the high-score bonus only from 90%', async () => {
+    const strong = await addPerson('quiz-strong');
+    const average = await addPerson('quiz-average');
+    const failing = await addPerson('quiz-failing');
+    const exerciseId = await addExercise('passed');
+    const record = (profileId: string) =>
+      events.recordOfficeExerciseCompleted({ exerciseId, courseId, profileId }, database.db);
+
+    await submit(exerciseId, await joinCourse(strong), 95);
+    await submit(exerciseId, await joinCourse(average), 80);
+    await submit(exerciseId, await joinCourse(failing), 40);
+    await Promise.all([record(strong), record(average), record(failing)]);
+
+    expect(await record(strong)).toBe(false);
+    expect(await settlePending(strong)).toMatchObject([{ status: 'PROCESSED', result: { xp: 40 } }]);
+    expect(await settlePending(average)).toMatchObject([{ status: 'PROCESSED', result: { xp: 30 } }]);
+    expect(await settlePending(failing)).toEqual([{ status: 'SKIPPED', reason: 'SOURCE_MISSING' }]);
+    await expectLedgersMatchProfile(strong);
+  });
+
+  it('pays a completed course once, however many completion cycles follow', async () => {
+    const learner = await addPerson('course-done');
+    const memberId = await joinCourse(learner);
+    await database.db.insert(database.courseCompletionRecord).values({
+      courseId,
+      groupMemberId: memberId,
+      profileId: learner,
+      completedAt: new Date().toISOString()
+    });
+
+    expect(await events.recordOfficeCourseCompleted({ courseId, profileId: learner }, database.db)).toBe(true);
+    expect(await events.recordOfficeCourseCompleted({ courseId, profileId: learner }, database.db)).toBe(false);
+    expect(await settlePending(learner)).toMatchObject([{ status: 'PROCESSED', result: { xp: 300 } }]);
+
+    const stranger = await addPerson('course-not-done');
+    await events.recordOfficeCourseCompleted({ courseId, profileId: stranger }, database.db);
+
+    expect(await settlePending(stranger)).toEqual([{ status: 'SKIPPED', reason: 'SOURCE_MISSING' }]);
+    await expectLedgersMatchProfile(learner);
+  });
+
+  it('pays live attendance only for someone marked present', async () => {
+    const present = await addPerson('live-present');
+    const absent = await addPerson('live-absent');
+    const lessonId = await addLesson();
+    await database.db.insert(database.groupAttendance).values([
+      { courseId, lessonId, studentId: await joinCourse(present), isPresent: true },
+      { courseId, lessonId, studentId: await joinCourse(absent), isPresent: false }
+    ]);
+    await events.recordOfficeLiveAttended({ lessonId, courseId, profileId: present }, database.db);
+    await events.recordOfficeLiveAttended({ lessonId, courseId, profileId: absent }, database.db);
+
+    expect(await settlePending(present)).toMatchObject([{ status: 'PROCESSED', result: { xp: 50 } }]);
+    expect(await settlePending(absent)).toEqual([{ status: 'SKIPPED', reason: 'SOURCE_MISSING' }]);
   });
 
   it('keeps balances and inventory when switched off, and stops new rewards', async () => {

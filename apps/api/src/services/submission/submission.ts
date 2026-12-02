@@ -53,6 +53,7 @@ import { QUESTION_TYPE_ID_TO_KEY } from '@cio/question-types';
 
 import { getDashboardBaseUrl } from '@cio/core/config/dashboard-url';
 import { emitCourseWebhookEvent } from '@cio/core/services/webhook/emit';
+import { recordOfficeEventAfterWrite, recordOfficeExerciseCompleted } from '@cio/core/services/office/events';
 import { generateDocumentDownloadPresignedUrls, generateVideoDownloadPresignedUrls } from '@cio/core/utils/s3';
 import { evaluateCourseCertification } from '@api/services/course/completion';
 import { isExerciseCompletedForMember } from '@cio/db/queries/course/progression';
@@ -774,6 +775,13 @@ async function emitExerciseCompletionIfReached(submission: TSubmission, wasCompl
   if (!isCompleteNow) return;
 
   const profile = await getProfileByGroupMemberId(submission.submittedBy);
+  const { courseId, exerciseId } = submission;
+  if (profile?.id) {
+    const profileId = profile.id;
+    await recordOfficeEventAfterWrite((dbClient) =>
+      recordOfficeExerciseCompleted({ exerciseId, courseId, profileId }, dbClient)
+    );
+  }
 
   await emitCourseWebhookEvent(submission.courseId, 'exercise.completion.updated', {
     exerciseId: submission.exerciseId,

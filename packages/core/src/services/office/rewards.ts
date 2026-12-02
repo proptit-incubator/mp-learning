@@ -3,6 +3,9 @@ import {
   claimPendingOfficeEvent,
   completeOfficeDailyMission,
   countOfficeAwardedSourcesOnDay,
+  getOfficeAttendanceSource,
+  getOfficeCourseCompletionSource,
+  getOfficeExerciseSource,
   getOfficeLessonSource,
   getOfficePracticeCallSource,
   getOrgOfficeSettings,
@@ -58,12 +61,35 @@ export type OfficeEventOutcome =
   | { status: 'NOT_CLAIMED' }
   | { status: 'FAILED'; message: string };
 
+function stringField(payload: Record<string, unknown>, key: string): string | null {
+  const value = payload[key];
+
+  return typeof value === 'string' ? value : null;
+}
+
 function toLearningEvent(event: TOfficeEventOutbox): OfficeLearningEvent | null {
   const payload = event.payload;
+  const courseId = stringField(payload, 'courseId');
+
+  if (event.eventType === 'learning.exercise.completed') {
+    const exerciseId = stringField(payload, 'exerciseId');
+
+    return exerciseId && courseId
+      ? { type: 'learning.exercise.completed', payload: { exerciseId, courseId, scorePercent: null } }
+      : null;
+  }
+
+  if (event.eventType === 'learning.course.completed') {
+    return courseId ? { type: 'learning.course.completed', payload: { courseId } } : null;
+  }
+
+  if (event.eventType === 'learning.live.attended') {
+    const lessonId = stringField(payload, 'lessonId');
+
+    return lessonId && courseId ? { type: 'learning.live.attended', payload: { lessonId, courseId } } : null;
+  }
 
   if (event.eventType === 'learning.lesson.completed' && typeof payload.lessonId === 'string') {
-    const courseId = typeof payload.courseId === 'string' ? payload.courseId : null;
-
     return { type: 'learning.lesson.completed', payload: { lessonId: payload.lessonId, courseId } };
   }
 
@@ -133,6 +159,49 @@ async function practiceSkipReason(
   return callsAlreadyRewarded >= rules.practiceDailyCap ? 'DAILY_CAP' : null;
 }
 
+/**
+ * Checks an exercise reward against the stored submissions and fills in the best graded score, which decides the
+ * high-score bonus. The exercise must still count as complete when the event is settled.
+ */
+async function exerciseSkipReason(
+  event: TOfficeEventOutbox,
+  learningEvent: Extract<OfficeLearningEvent, { type: 'learning.exercise.completed' }>,
+  transaction: DbOrTxClient
+): Promise<OfficeSkipReason | null> {
+  const source = await getOfficeExerciseSource(learningEvent.payload.exerciseId, event.profileId, transaction);
+  if (!source) return 'SOURCE_MISSING';
+  if (source.organizationId !== event.organizationId || source.courseId !== learningEvent.payload.courseId) {
+    return 'SOURCE_MISMATCH';
+  }
+  if (!source.isComplete) return 'SOURCE_MISSING';
+
+  learningEvent.payload.scorePercent = source.bestPercent;
+
+  return null;
+}
+
+async function courseSkipReason(
+  event: TOfficeEventOutbox,
+  courseId: string,
+  transaction: DbOrTxClient
+): Promise<OfficeSkipReason | null> {
+  const source = await getOfficeCourseCompletionSource(courseId, event.profileId, transaction);
+  if (!source) return 'SOURCE_MISSING';
+
+  return source.organizationId === event.organizationId ? null : 'SOURCE_MISMATCH';
+}
+
+async function attendanceSkipReason(
+  event: TOfficeEventOutbox,
+  lessonId: string,
+  transaction: DbOrTxClient
+): Promise<OfficeSkipReason | null> {
+  const source = await getOfficeAttendanceSource(lessonId, event.profileId, transaction);
+  if (!source) return 'SOURCE_MISSING';
+
+  return source.organizationId === event.organizationId ? null : 'SOURCE_MISMATCH';
+}
+
 async function sourceSkipReason(
   event: TOfficeEventOutbox,
   learningEvent: OfficeLearningEvent,
@@ -142,6 +211,15 @@ async function sourceSkipReason(
 ): Promise<OfficeSkipReason | null> {
   if (learningEvent.type === 'learning.lesson.completed') {
     return lessonSkipReason(event, learningEvent.payload.lessonId, enabledAt, transaction);
+  }
+
+  if (learningEvent.type === 'learning.exercise.completed')
+    return exerciseSkipReason(event, learningEvent, transaction);
+  if (learningEvent.type === 'learning.course.completed') {
+    return courseSkipReason(event, learningEvent.payload.courseId, transaction);
+  }
+  if (learningEvent.type === 'learning.live.attended') {
+    return attendanceSkipReason(event, learningEvent.payload.lessonId, transaction);
   }
 
   return practiceSkipReason(event, learningEvent.payload.callId, enabledAt, rules, transaction);
@@ -214,7 +292,10 @@ async function completeMissions(
   const done =
     learningEvent.type === 'learning.lesson.completed'
       ? ({ type: 'lesson', lessonId: learningEvent.payload.lessonId } as const)
-      : ({ type: 'practice', scenarioId: learningEvent.payload.scenarioId } as const);
+      : learningEvent.type === 'practice.call.graded'
+        ? ({ type: 'practice', scenarioId: learningEvent.payload.scenarioId } as const)
+        : null;
+  if (!done) return { awards: [], missionsCompleted: 0, isDailyPlanCompleted: false };
   const awards: OfficeRewardAward[] = [];
   let openLeft = 0;
 

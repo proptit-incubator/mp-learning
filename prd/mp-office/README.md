@@ -19,7 +19,7 @@
 ## Nhiệm vụ ngày và MP Buddy
 
 - Lần mở đầu tiên trong ngày (theo giờ Việt Nam), hệ thống chốt tối đa 3 nhiệm vụ cho ngày đó. Thứ tự ưu tiên: bài luyện được giao, luyện kỹ năng còn thiếu so với vị trí công việc (dùng gợi ý của Practice Home), bài tiếp theo chưa khóa của khóa học được giao hoặc sắp đến hạn, cuối cùng là một cuộc gọi luyện tập bất kỳ.
-- Nhiệm vụ được đánh dấu xong khi worker xử lý chính sự kiện học thật tương ứng. Mỗi nhiệm vụ thưởng thêm 15 EXP, xong cả kế hoạch thưởng thêm 30 EXP. Coin tính theo tỷ lệ chung. Thưởng có khóa duy nhất nên không bao giờ trả hai lần. Cuộc gọi vượt giới hạn luyện tập trong ngày không được EXP của cuộc gọi nhưng vẫn hoàn thành nhiệm vụ và nhận thưởng nhiệm vụ. Bài học đã được thưởng trước đó (ví dụ bỏ tích rồi tích lại) không được chọn làm nhiệm vụ, vì làm lại không sinh sự kiện mới.
+- Nhiệm vụ được đánh dấu xong khi worker xử lý chính sự kiện học thật tương ứng. Mỗi nhiệm vụ thưởng thêm 20 EXP, xong cả kế hoạch thưởng thêm 30 EXP. Coin tính theo tỷ lệ chung. Thưởng có khóa duy nhất nên không bao giờ trả hai lần. Cuộc gọi vượt giới hạn luyện tập trong ngày không được EXP của cuộc gọi nhưng vẫn hoàn thành nhiệm vụ và nhận thưởng nhiệm vụ. Bài học đã được thưởng trước đó (ví dụ bỏ tích rồi tích lại) không được chọn làm nhiệm vụ, vì làm lại không sinh sự kiện mới.
 - Chuỗi ngày học tính theo những ngày có EXP. Thứ Bảy và Chủ Nhật được bảo vệ: nghỉ không mất chuỗi, học vẫn được tính.
 - MP Buddy là coach dựa trên dữ liệu, không phải chatbot. Buddy nói theo tình trạng trong ngày và trích góp ý đầu tiên của bộ chấm từ cuộc gọi luyện tập trong 14 ngày gần nhất, kèm nút xem lại hoặc luyện lại.
 
@@ -99,16 +99,36 @@ Chống trùng ba lớp:
 
 Lý do bỏ qua một sự kiện (`SKIPPED`): `OFFICE_DISABLED`, `BEFORE_ENABLED`, `SOURCE_MISSING`, `SOURCE_MISMATCH`, `SOURCE_NOT_GRADED`, `DAILY_CAP`, `UNKNOWN_EVENT`.
 
-### Luật thưởng (version 1)
+### Luật thưởng (version 2)
 
 | Luật | EXP | Điều kiện |
 | --- | ---: | --- |
 | `LESSON_COMPLETED` | 20 | Mỗi bài một lần; bài được ghi nhận lần đầu sau `enabledAt`. |
+| `EXERCISE_PASSED` | 30 | Lần đầu bài tập/quiz được tính là hoàn thành theo chính sách của nó (`submitted` hoặc `passed` với ngưỡng đạt). Khi trả thưởng, bài vẫn phải đang hoàn thành. |
+| `EXERCISE_HIGH_SCORE` | 10 | Cộng thêm nếu điểm chấm cao nhất lúc trả thưởng từ 90%. Chỉ xét một lần cùng với lần đạt. |
 | `PRACTICE_COMPLETED` | 40 | Cuộc gọi đã kết thúc và có điểm AI; tối đa 3 cuộc mỗi ngày. |
 | `PRACTICE_PASSED` | 20 | Cuộc gọi đạt ở lần chấm đầu tiên. |
 | `PRACTICE_HARD_PASSED` | 40 | Đạt trên kịch bản độ khó HARD. |
+| `LIVE_ATTENDED` | 50 | Giảng viên điểm danh có mặt ở buổi học trực tiếp; mỗi buổi một lần. |
+| `COURSE_COMPLETED` | 300 | Lần đầu hoàn thành một khóa (có bản ghi `course_completion_record`); các chu kỳ tái chứng nhận sau không thưởng lại. |
+| `MISSION_COMPLETED` | 20 | Mỗi nhiệm vụ ngày. |
+| `DAILY_PLAN_COMPLETED` | 30 | Xong cả kế hoạch ngày. |
+
+Version 2 thêm bài tập, khóa học, buổi live và nâng thưởng nhiệm vụ từ 15 lên 20 theo spec. Sự kiện đã trả theo version 1 giữ nguyên, không tính lại hồi tố. Cố ý không thưởng riêng cho chứng chỉ, vì chứng chỉ được cấp ngay sau khi hoàn thành khóa nên sẽ thưởng hai lần cho cùng một việc. Cũng chưa có thưởng "reviewer xác nhận đạt", vì hệ thống chưa có định nghĩa đạt của reviewer.
 
 Coin = 50% EXP, làm tròn xuống theo từng award. Lên cấp thưởng `50 × cấp mới` Coin. Chấm lại một cuộc gọi không thay đổi phần thưởng. Không có luật nào cho đăng nhập, xem trang, thời gian mở, mua sắm hay tương tác xã hội.
+
+### Cân bằng economy
+
+`packages/utils/src/functions/office-economy.ts` mô phỏng ba kiểu người học qua luật thưởng hiện hành; `tests/office-economy.test.ts` khóa các mục tiêu cân bằng của spec, nên đổi giá hoặc luật mà phá cân bằng thì test đỏ. Kết quả hiện tại (ngày làm việc, chưa tiêu Coin):
+
+| Kiểu | 1 ngày | 1 tuần | 1 tháng | 3 tháng |
+| --- | --- | --- | --- | --- |
+| Nhẹ: 1 bài/ngày, quiz cách ngày | L1 · 20 Coin | L2 · 230 | L4 · 1.055 | L7 · 3.165 |
+| Đều đặn: 2 bài, 1 quiz, 1 cuộc gọi, xong kế hoạch | L2 · 210 | L4 · 1.010 | L9 · 4.975 | L14 · 13.525 |
+| Rất tích cực | L3 · 485 | L6 · 2.225 | L11 · 8.595 | L19 · 25.610 |
+
+Mục tiêu đang được test giữ: một phiên học ngắn đủ mua món rẻ nhất; người học thưa vẫn lên L2 trong tuần đầu; sau tuần đầu người học đều đặn mua được ít nhất 5 món; đồ huyền thoại (từ L22) vẫn ngoài tầm 3 tháng của người tích cực nhất; 3 tháng học không mua hết catalog đã mở khóa; một ngày rất tích cực không quá 800 EXP.
 
 ### Mua vật phẩm
 
@@ -259,7 +279,7 @@ Kết quả lần chạy ngày 29/11/2026 trên máy dev (Windows, Node 26, Post
 
 - Chưa đo FPS, bộ nhớ hay kích thước bundle trên máy agent thật.
 - Chưa có job đối soát tự động cho trường hợp ghi outbox thất bại trong savepoint.
-- Admin chưa chỉnh được luật thưởng và catalog trên giao diện; luật đang là hằng số version 1 trong `office-rewards.ts`.
+- Admin chưa chỉnh được luật thưởng và catalog trên giao diện; luật đang là hằng số version 2 trong `office-rewards.ts`.
 - Ảnh vật phẩm ở shop và trang 2D được render bằng WebGL; khi không có WebGL sẽ hiện icon theo vùng.
 - Camera góc nhìn thứ ba chưa tránh vật cản.
 - Danh sách đồng nghiệp tải một lần tối đa 480 người kèm bố cục, chưa phân trang phía server và chưa tự cập nhật khi người khác đổi bàn.

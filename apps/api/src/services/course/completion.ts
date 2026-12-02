@@ -13,6 +13,11 @@ import { recordCourseCompletion } from '@cio/db/queries/course/enrollment';
 import { captureServerEvent } from '@cio/core/services/posthog';
 import { getCourseOrganizationId } from '@cio/db/queries/tag';
 import { emitWebhookEvent } from '@cio/core/services/webhook/emit';
+import {
+  recordOfficeCourseCompleted,
+  recordOfficeEventSafely,
+  requestOfficeEventProcessing
+} from '@cio/core/services/office/events';
 import { invalidateOrgStats } from '@cio/core/utils/redis/org-stats-cache';
 import { trackServerEvent, SERVER_EVENTS } from '@cio/analytics';
 import { assertCertificatesEnabled, orgHasCertificatesEnabled } from '@api/services/course/certificate-plan';
@@ -139,12 +144,18 @@ export async function evaluateCourseCertification(
       recertificationMonths: courseRow.recertificationMonths
     };
     const recorded = await recordCourseCompletion(cycleInput, transaction);
-    if (recorded) await claimMemberCompleted(groupMemberId, completedAt, transaction);
+    if (recorded) {
+      await claimMemberCompleted(groupMemberId, completedAt, transaction);
+      await recordOfficeEventSafely(transaction, (savepoint) =>
+        recordOfficeCourseCompleted({ courseId, profileId }, savepoint)
+      );
+    }
 
     return recorded;
   });
 
   if (newCycle) {
+    void requestOfficeEventProcessing();
     await invalidateOrgStats(courseRow.orgId);
     await emitWebhookEvent(courseRow.orgId, 'course.completed', { courseId, ...completionEventData, completedAt });
 

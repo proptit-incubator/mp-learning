@@ -63,6 +63,31 @@ describe('office reward rules', () => {
     expect(award).toMatchObject({ xp: 35, coin: 35 });
   });
 
+  it('pays a passed exercise, and its high-score bonus only from 90%', () => {
+    const exercise = (scorePercent: number | null) =>
+      officeAwardsForEvent(
+        { type: 'learning.exercise.completed', payload: { exerciseId: 'quiz-1', courseId: 'course-1', scorePercent } },
+        rules
+      ).map((award) => award.rule);
+
+    expect(exercise(95)).toEqual(['EXERCISE_PASSED', 'EXERCISE_HIGH_SCORE']);
+    expect(exercise(90)).toEqual(['EXERCISE_PASSED', 'EXERCISE_HIGH_SCORE']);
+    expect(exercise(89)).toEqual(['EXERCISE_PASSED']);
+    expect(exercise(null)).toEqual(['EXERCISE_PASSED']);
+  });
+
+  it('pays a completed course and an attended live class once per source', () => {
+    const [course] = officeAwardsForEvent({ type: 'learning.course.completed', payload: { courseId: 'c-1' } }, rules);
+    const [live] = officeAwardsForEvent(
+      { type: 'learning.live.attended', payload: { lessonId: 'l-1', courseId: 'c-1' } },
+      rules
+    );
+
+    expect(course).toMatchObject({ rule: 'COURSE_COMPLETED', sourceType: 'course', xp: 300, coin: 150 });
+    expect(live).toMatchObject({ rule: 'LIVE_ATTENDED', sourceType: 'live_lesson', xp: 50, coin: 25 });
+    expect(officeAwardKey(course)).toBe('COURSE_COMPLETED:course:c-1');
+  });
+
   it('builds one stable key per rule and source', () => {
     const [first, second] = officeAwardsForEvent(practiceEvent('EASY', true), rules);
 

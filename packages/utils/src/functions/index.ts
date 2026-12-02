@@ -30,3 +30,4 @@ export * from './office-live';
 export * from './office-journey';
 export * from './learning-leaderboard';
 export * from './seeded-shuffle';
+export * from './office-economy';

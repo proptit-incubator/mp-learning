@@ -31,8 +31,16 @@
     void officeApi.loadAdminReport();
   });
 
+  const EVENT_TYPE_KEYS: Record<string, string> = {
+    'learning.lesson.completed': 'lesson',
+    'practice.call.graded': 'practice',
+    'learning.exercise.completed': 'exercise',
+    'learning.course.completed': 'course',
+    'learning.live.attended': 'live'
+  };
+
   function eventTypeKey(eventType: string): string {
-    return eventType === 'learning.lesson.completed' ? 'lesson' : 'practice';
+    return EVENT_TYPE_KEYS[eventType] ?? 'lesson';
   }
 </script>
 

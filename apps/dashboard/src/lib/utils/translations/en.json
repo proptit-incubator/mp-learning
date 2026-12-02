@@ -5705,7 +5705,10 @@
         "mismatch_row": "{name}: EXP {storedXp} (ledger {ledgerXp}) · Coin {storedCoin} (ledger {ledgerCoin})",
         "event_types": {
           "lesson": "Lesson completed",
-          "practice": "Practice call graded"
+          "practice": "Practice call graded",
+          "exercise": "Exercise completed",
+          "course": "Course completed",
+          "live": "Live class attended"
         },
         "loading": "Loading the report…",
         "load_failed": "Could not load the report."
@@ -6292,7 +6295,11 @@
         "practice_passed": "Pass a practice call on its first grading",
         "practice_hard": "Pass a Hard practice scenario (extra)",
         "mission": "Complete a daily mission",
-        "daily_plan": "Complete the whole daily plan"
+        "daily_plan": "Complete the whole daily plan",
+        "exercise": "Pass an exercise or quiz (first pass)",
+        "exercise_high": "Pass an exercise or quiz with 90% or more (bonus)",
+        "course": "Complete a course (once per course)",
+        "live": "Be marked present at a live class"
       },
       "rule_xp": "+{count} EXP"
     },

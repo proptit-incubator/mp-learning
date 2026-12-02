@@ -12,10 +12,13 @@
   import BookOpenIcon from '@lucide/svelte/icons/book-open';
   import Building2Icon from '@lucide/svelte/icons/building-2';
   import CalendarCheckIcon from '@lucide/svelte/icons/calendar-check';
+  import ClipboardCheckIcon from '@lucide/svelte/icons/clipboard-check';
+  import GraduationCapIcon from '@lucide/svelte/icons/graduation-cap';
   import PhoneCallIcon from '@lucide/svelte/icons/phone-call';
   import TargetIcon from '@lucide/svelte/icons/target';
   import TrophyIcon from '@lucide/svelte/icons/trophy';
   import UserIcon from '@lucide/svelte/icons/user';
+  import VideoIcon from '@lucide/svelte/icons/video';
   import ZapIcon from '@lucide/svelte/icons/zap';
   import SectionCard from '$features/ui/section-card.svelte';
   import { t } from '$lib/utils/functions/translations';
@@ -39,6 +42,10 @@
   const REWARD_XP = OFFICE_DEFAULT_REWARD_RULES.xp;
   const XP_RULES = [
     { key: 'learning_stats.leaderboard.rules.lesson', xp: REWARD_XP.LESSON_COMPLETED, icon: BookOpenIcon },
+    { key: 'learning_stats.leaderboard.rules.exercise', xp: REWARD_XP.EXERCISE_PASSED, icon: ClipboardCheckIcon },
+    { key: 'learning_stats.leaderboard.rules.exercise_high', xp: REWARD_XP.EXERCISE_HIGH_SCORE, icon: BadgeCheckIcon },
+    { key: 'learning_stats.leaderboard.rules.course', xp: REWARD_XP.COURSE_COMPLETED, icon: GraduationCapIcon },
+    { key: 'learning_stats.leaderboard.rules.live', xp: REWARD_XP.LIVE_ATTENDED, icon: VideoIcon },
     { key: 'learning_stats.leaderboard.rules.practice', xp: REWARD_XP.PRACTICE_COMPLETED, icon: PhoneCallIcon },
     { key: 'learning_stats.leaderboard.rules.practice_passed', xp: REWARD_XP.PRACTICE_PASSED, icon: BadgeCheckIcon },
     { key: 'learning_stats.leaderboard.rules.practice_hard', xp: REWARD_XP.PRACTICE_HARD_PASSED, icon: ZapIcon },

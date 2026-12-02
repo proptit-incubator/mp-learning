@@ -5705,7 +5705,10 @@
         "mismatch_row": "{name}: EXP {storedXp} (sổ cái {ledgerXp}) · Coin {storedCoin} (sổ cái {ledgerCoin})",
         "event_types": {
           "lesson": "Hoàn thành bài học",
-          "practice": "Chấm cuộc gọi luyện tập"
+          "practice": "Chấm cuộc gọi luyện tập",
+          "exercise": "Hoàn thành bài tập",
+          "course": "Hoàn thành khóa học",
+          "live": "Tham dự buổi học trực tiếp"
         },
         "loading": "Đang tải số liệu…",
         "load_failed": "Không tải được số liệu vận hành."
@@ -6292,7 +6295,11 @@
         "practice_passed": "Đạt cuộc gọi luyện tập ở lần chấm đầu tiên",
         "practice_hard": "Đạt cuộc gọi ở tình huống độ khó Khó (cộng thêm)",
         "mission": "Hoàn thành một nhiệm vụ ngày",
-        "daily_plan": "Hoàn thành cả kế hoạch trong ngày"
+        "daily_plan": "Hoàn thành cả kế hoạch trong ngày",
+        "exercise": "Đạt một bài tập hoặc quiz (lần đạt đầu tiên)",
+        "exercise_high": "Đạt bài tập hoặc quiz từ 90% điểm (cộng thêm)",
+        "course": "Hoàn thành một khóa học (mỗi khóa tính một lần)",
+        "live": "Được điểm danh có mặt ở một buổi học trực tiếp"
       },
       "rule_xp": "+{count} EXP"
     },

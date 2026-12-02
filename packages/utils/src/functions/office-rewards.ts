@@ -1,8 +1,14 @@
-export const OFFICE_REWARD_RULE_VERSION = 1;
+export const OFFICE_REWARD_RULE_VERSION = 2;
 export const OFFICE_BUSINESS_TIME_ZONE = 'Asia/Ho_Chi_Minh';
 export const OFFICE_EVENT_SCHEMA_VERSION = 1;
 
-export const OFFICE_EVENT_TYPES = ['learning.lesson.completed', 'practice.call.graded'] as const;
+export const OFFICE_EVENT_TYPES = [
+  'learning.lesson.completed',
+  'practice.call.graded',
+  'learning.exercise.completed',
+  'learning.course.completed',
+  'learning.live.attended'
+] as const;
 export type OfficeEventType = (typeof OFFICE_EVENT_TYPES)[number];
 
 export const OFFICE_REWARD_RULE_KEYS = [
@@ -11,7 +17,11 @@ export const OFFICE_REWARD_RULE_KEYS = [
   'PRACTICE_PASSED',
   'PRACTICE_HARD_PASSED',
   'MISSION_COMPLETED',
-  'DAILY_PLAN_COMPLETED'
+  'DAILY_PLAN_COMPLETED',
+  'EXERCISE_PASSED',
+  'EXERCISE_HIGH_SCORE',
+  'COURSE_COMPLETED',
+  'LIVE_ATTENDED'
 ] as const;
 export type OfficeRewardRuleKey = (typeof OFFICE_REWARD_RULE_KEYS)[number];
 
@@ -32,8 +42,12 @@ export const OFFICE_DEFAULT_REWARD_RULES: OfficeRewardRules = {
     PRACTICE_COMPLETED: 40,
     PRACTICE_PASSED: 20,
     PRACTICE_HARD_PASSED: 40,
-    MISSION_COMPLETED: 15,
-    DAILY_PLAN_COMPLETED: 30
+    MISSION_COMPLETED: 20,
+    DAILY_PLAN_COMPLETED: 30,
+    EXERCISE_PASSED: 30,
+    EXERCISE_HIGH_SCORE: 10,
+    COURSE_COMPLETED: 300,
+    LIVE_ATTENDED: 50
   },
   coinRate: 0.5,
   practiceDailyCap: 3,
@@ -52,13 +66,35 @@ export interface OfficePracticeGradedPayload {
   passed: boolean;
 }
 
+export interface OfficeExerciseCompletedPayload {
+  exerciseId: string;
+  courseId: string;
+  /** The best graded score in percent, filled in from the stored submissions when the event is settled. */
+  scorePercent: number | null;
+}
+
+export interface OfficeCourseCompletedPayload {
+  courseId: string;
+}
+
+export interface OfficeLiveAttendedPayload {
+  lessonId: string;
+  courseId: string;
+}
+
+/** The score, in percent, from which a passed exercise also earns the high-score bonus. */
+export const OFFICE_EXERCISE_HIGH_SCORE_PERCENT = 90;
+
 export type OfficeLearningEvent =
   | { type: 'learning.lesson.completed'; payload: OfficeLessonCompletedPayload }
-  | { type: 'practice.call.graded'; payload: OfficePracticeGradedPayload };
+  | { type: 'practice.call.graded'; payload: OfficePracticeGradedPayload }
+  | { type: 'learning.exercise.completed'; payload: OfficeExerciseCompletedPayload }
+  | { type: 'learning.course.completed'; payload: OfficeCourseCompletedPayload }
+  | { type: 'learning.live.attended'; payload: OfficeLiveAttendedPayload };
 
 export interface OfficeRewardAward {
   rule: OfficeRewardRuleKey;
-  sourceType: 'lesson' | 'practice_call' | 'mission' | 'daily_plan';
+  sourceType: 'lesson' | 'practice_call' | 'mission' | 'daily_plan' | 'exercise' | 'course' | 'live_lesson';
   sourceId: string;
   xp: number;
   coin: number;
@@ -86,6 +122,24 @@ function award(
 export function officeAwardsForEvent(event: OfficeLearningEvent, rules: OfficeRewardRules): OfficeRewardAward[] {
   if (event.type === 'learning.lesson.completed') {
     return [award('LESSON_COMPLETED', 'lesson', event.payload.lessonId, rules)];
+  }
+
+  if (event.type === 'learning.exercise.completed') {
+    const awards = [award('EXERCISE_PASSED', 'exercise', event.payload.exerciseId, rules)];
+    const score = event.payload.scorePercent;
+    if (score !== null && score >= OFFICE_EXERCISE_HIGH_SCORE_PERCENT) {
+      awards.push(award('EXERCISE_HIGH_SCORE', 'exercise', event.payload.exerciseId, rules));
+    }
+
+    return awards;
+  }
+
+  if (event.type === 'learning.course.completed') {
+    return [award('COURSE_COMPLETED', 'course', event.payload.courseId, rules)];
+  }
+
+  if (event.type === 'learning.live.attended') {
+    return [award('LIVE_ATTENDED', 'live_lesson', event.payload.lessonId, rules)];
   }
 
   const awards = [award('PRACTICE_COMPLETED', 'practice_call', event.payload.callId, rules)];
