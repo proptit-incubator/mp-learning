@@ -58,6 +58,7 @@
 
   const profile = $derived(skillsApi.myProfile);
   const requestedTab = $derived(page.url.searchParams.get('tab'));
+  const focusSkillId = $derived(page.url.searchParams.get('skill'));
   const tab = $derived<Tab>(TABS.find((candidate) => candidate === requestedTab) ?? 'skills');
   const tabCount = $derived<Record<Tab, number | null>>({
     skills: profile?.skills.length ?? null,
@@ -105,6 +106,7 @@
             <SkillProfileView
               {profile}
               showRolePaths={false}
+              {focusSkillId}
               onPickTarget={() => pickTarget(profile.jobRole?.id ?? null)}
               onChanged={reload}
             />

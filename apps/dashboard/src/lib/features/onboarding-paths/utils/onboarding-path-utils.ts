@@ -1,6 +1,8 @@
 import type { TOnboardingPathStructure } from '@cio/utils/validation/onboarding-path';
 
+import { getStudentCourseContinuePath } from '$features/course/utils/student-course-navigation';
 import type {
+  MyOnboardingPathItem,
   OnboardingItemDraft,
   OnboardingPathStage,
   OnboardingPathStatus,
@@ -25,6 +27,14 @@ export const STAGE_STATUS_VARIANT: Record<OnboardingStageStatus, BadgeVariant> =
 /** Translation key of the label a stage shows when its title is empty. */
 export function stageKindKey(kind: string): string {
   return `onboarding_paths.stage_kinds.${kind}`;
+}
+
+/** Where a learner's path item leads: the course to continue, or the skill opened on My skills. */
+export function learnerItemHref(item: MyOnboardingPathItem): string | null {
+  if (item.course) return item.course.state ? getStudentCourseContinuePath(item.course.id) : null;
+  if (item.skill) return `/lms/skills?skill=${item.skill.id}`;
+
+  return null;
 }
 
 /** The stage's own title, or the translated label of its kind for default stages. */

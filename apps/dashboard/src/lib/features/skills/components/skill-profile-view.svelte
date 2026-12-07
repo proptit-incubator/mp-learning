@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tick } from 'svelte';
   import { Badge } from '@cio/ui/base/badge';
   import { Button } from '@cio/ui/base/button';
   import { Progress } from '@cio/ui/base/progress';
@@ -43,14 +44,29 @@
     /** Lets the person set their own target job role; the profile then reads as theirs, not as an HR assignment. */
     onPickTarget?: () => void;
     onChanged: () => void;
+    /** A skill to open and scroll to, e.g. from a link on an onboarding path. */
+    focusSkillId?: string | null;
   }
 
-  let { profile, showRolePaths = true, onPickTarget, onChanged }: Props = $props();
+  let { profile, showRolePaths = true, onPickTarget, onChanged, focusSkillId = null }: Props = $props();
 
   let expanded = $state<string | null>(null);
   let showAllHistory = $state(false);
   let rating = $state<SkillProfileEntry | null>(null);
   let rateOpen = $state(false);
+  let focusedSkillId: string | null = null;
+
+  $effect(() => {
+    const skillId = focusSkillId;
+    if (!skillId || skillId === focusedSkillId) return;
+    if (!profile.skills.some((entry) => entry.skill.id === skillId)) return;
+
+    focusedSkillId = skillId;
+    expanded = skillId;
+    void tick().then(() =>
+      document.getElementById(`skill-${skillId}`)?.scrollIntoView({ block: 'start', behavior: 'smooth' })
+    );
+  });
 
   const HISTORY_PREVIEW = 3;
 
@@ -295,7 +311,7 @@
     {@const neededFor = rolesBySkill[entry.skill.id] ?? []}
     {@const ratedSources = SKILL_RATING_SOURCES.filter((source) => entry.bySource[source])}
     {@const history = historyFor(entry.skill.id)}
-    <li class="border-t first:border-t-0">
+    <li id="skill-{entry.skill.id}" class="scroll-mt-20 border-t first:border-t-0">
       <button
         type="button"
         class="ui:hover:bg-muted/40 relative flex w-full flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 text-left transition-colors"

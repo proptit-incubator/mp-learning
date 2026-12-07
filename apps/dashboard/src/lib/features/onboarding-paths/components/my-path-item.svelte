@@ -6,12 +6,12 @@
   import ChevronRightIcon from '@lucide/svelte/icons/chevron-right';
 
   import CourseCover from '$features/course/components/course-cover.svelte';
-  import { getStudentCourseContinuePath } from '$features/course/utils/student-course-navigation';
   import { EnrollmentStateBadge } from '$features/enrollment';
   import SkillIcon from '$features/skills/components/skill-icon.svelte';
   import SkillLevelMeter from '$features/skills/components/skill-level-meter.svelte';
   import { JOURNEY_STATUS_KEY, JOURNEY_STATUS_TEXT } from '$features/skills/utils/role-journey-utils';
   import { t } from '$lib/utils/functions/translations';
+  import { learnerItemHref } from '../utils/onboarding-path-utils';
   import type { MyOnboardingPathItem } from '../utils/types';
 
   interface Props {
@@ -22,13 +22,7 @@
 
   let { item, isNext = false, class: className = '' }: Props = $props();
 
-  const SKILLS_HREF = '/lms/skills';
-
-  const href = $derived.by(() => {
-    if (item.course) return item.course.state ? getStudentCourseContinuePath(item.course.id) : null;
-
-    return SKILLS_HREF;
-  });
+  const href = $derived(learnerItemHref(item));
 </script>
 
 {#snippet body()}

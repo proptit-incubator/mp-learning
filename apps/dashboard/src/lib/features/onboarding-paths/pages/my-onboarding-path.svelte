@@ -13,11 +13,16 @@
   import FlagTriangleRightIcon from '@lucide/svelte/icons/flag-triangle-right';
   import RouteIcon from '@lucide/svelte/icons/route';
 
-  import { getStudentCourseContinuePath } from '$features/course/utils/student-course-navigation';
   import { currentOrg } from '$lib/utils/store/org';
   import { t } from '$lib/utils/functions/translations';
   import { onboardingPathsApi } from '../api/onboarding-paths.svelte';
-  import { formatDueDay, stageDisplayTitle, stageKindKey, STAGE_STATUS_VARIANT } from '../utils/onboarding-path-utils';
+  import {
+    formatDueDay,
+    learnerItemHref,
+    stageDisplayTitle,
+    stageKindKey,
+    STAGE_STATUS_VARIANT
+  } from '../utils/onboarding-path-utils';
   import type { MyOnboardingPath, OnboardingStageStatus } from '../utils/types';
   import MyPathItem from '../components/my-path-item.svelte';
 
@@ -26,8 +31,6 @@
   }
 
   let { pathId }: Props = $props();
-
-  const SKILLS_HREF = '/lms/skills';
 
   const STAGE_MARKER: Record<OnboardingStageStatus, string> = {
     DONE: 'border-emerald-500 bg-emerald-500 text-white',
@@ -42,12 +45,7 @@
   const nextItem = $derived(
     path?.nextItemId ? path.stages.flatMap((stage) => stage.items).find((item) => item.id === path?.nextItemId) : null
   );
-  const nextHref = $derived.by(() => {
-    if (!nextItem) return null;
-    if (nextItem.course) return nextItem.course.state ? getStudentCourseContinuePath(nextItem.course.id) : null;
-
-    return SKILLS_HREF;
-  });
+  const nextHref = $derived(nextItem ? learnerItemHref(nextItem) : null);
 
   $effect(() => {
     const organizationId = $currentOrg.id;
