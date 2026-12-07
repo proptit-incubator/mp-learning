@@ -6246,7 +6246,10 @@
       "stage_kind": "Stage type",
       "stage_title": "Stage name",
       "stage_description": "What this stage covers (optional)",
-      "stage_empty": "No courses or skills in this stage yet.",
+      "courses_heading": "Courses",
+      "courses_empty": "No courses in this stage yet.",
+      "skills_heading": "Skills to reach",
+      "skills_empty": "No target skills in this stage yet.",
       "add_stage": "Add stage",
       "remove_stage": "Delete stage",
       "move_up": "Move up",
@@ -6262,7 +6265,6 @@
       "required": "Required",
       "remove_item": "Remove from path",
       "target_level": "Target level",
-      "target_short": "Target: {level}",
       "item_limit": "A path holds at most {max} courses and skills."
     },
     "members": {
@@ -6316,6 +6318,8 @@
       "next_badge": "Up next",
       "next_course_cta": "Continue course",
       "next_skill_cta": "Practice skill",
+      "courses_heading": "Courses",
+      "skills_heading": "Skills to reach",
       "optional": "Optional",
       "not_enrolled": "Not assigned to you yet",
       "no_items_title": "This path has no content yet",

@@ -24,7 +24,13 @@
   import type { Skill } from '$features/skills/utils/types';
   import { t } from '$lib/utils/functions/translations';
   import { moveEntry, stageKindKey } from '../utils/onboarding-path-utils';
-  import type { OnboardingItemDraft, OnboardingPathCourseOption, OnboardingStageDraft } from '../utils/types';
+  import type {
+    OnboardingCourseItemDraft,
+    OnboardingItemDraft,
+    OnboardingPathCourseOption,
+    OnboardingSkillItemDraft,
+    OnboardingStageDraft
+  } from '../utils/types';
   import CourseItemPicker from './course-item-picker.svelte';
   import SkillItemPicker from './skill-item-picker.svelte';
 
@@ -85,11 +91,26 @@
   function removeItem(stage: OnboardingStageDraft, key: string) {
     stage.items = stage.items.filter((item) => item.key !== key);
   }
+
+  function courseItems(stage: OnboardingStageDraft): OnboardingCourseItemDraft[] {
+    return stage.items.filter((item): item is OnboardingCourseItemDraft => item.kind === 'COURSE');
+  }
+
+  function skillItems(stage: OnboardingStageDraft): OnboardingSkillItemDraft[] {
+    return stage.items.filter((item): item is OnboardingSkillItemDraft => item.kind === 'SKILL');
+  }
+
+  /** Moves a course among the stage's courses; the stage keeps its courses ahead of its skills. */
+  function moveCourse(stage: OnboardingStageDraft, index: number, offset: number) {
+    stage.items = [...moveEntry(courseItems(stage), index, offset), ...skillItems(stage)];
+  }
 </script>
 
 <div class="space-y-4">
   <ol class="space-y-4">
     {#each stages as stage, stageIndex (stage.key)}
+      {@const courses = courseItems(stage)}
+      {@const stageSkills = skillItems(stage)}
       <li class="ui:bg-card rounded-2xl border p-4 sm:p-5">
         <div class="flex items-start gap-3">
           <span
@@ -160,101 +181,151 @@
           </div>
         </div>
 
-        <div class="mt-4 sm:pl-11">
-          {#if stage.items.length === 0}
-            <p class="ui:text-muted-foreground rounded-md border border-dashed px-3 py-4 text-center text-sm">
-              {$t('onboarding_paths.structure.stage_empty')}
-            </p>
-          {:else}
-            <ul class="divide-y rounded-md border">
-              {#each stage.items as item, itemIndex (item.key)}
-                <li class="flex flex-wrap items-center gap-3 px-3 py-2">
-                  <span class="flex min-w-0 flex-1 basis-56 items-center gap-2">
-                    {#if item.kind === 'COURSE'}
+        <div class="@container mt-4 space-y-5 sm:pl-11">
+          <section class="space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <h4 class="text-sm font-medium">
+                {$t('onboarding_paths.structure.courses_heading')}
+                <span class="ui:text-muted-foreground font-normal tabular-nums">· {courses.length}</span>
+              </h4>
+              <CourseItemPicker
+                {usedCourseIds}
+                disabled={disabled || atItemLimit}
+                onpick={(course) => addCourse(stage, course)}
+              />
+            </div>
+            {#if courses.length === 0}
+              <p class="ui:text-muted-foreground rounded-md border border-dashed px-3 py-3 text-center text-sm">
+                {$t('onboarding_paths.structure.courses_empty')}
+              </p>
+            {:else}
+              <ul class="divide-y rounded-md border">
+                {#each courses as item, itemIndex (item.key)}
+                  <li class="flex flex-wrap items-center gap-3 px-3 py-2">
+                    <span class="flex min-w-0 flex-1 basis-56 items-center gap-2">
                       <CourseCover title={item.title} src={item.image} class="h-8 w-12 shrink-0 rounded" />
-                      <span class="min-w-0 truncate text-sm">{item.title}</span>
-                    {:else}
+                      <span class="min-w-0 truncate text-sm" title={item.title}>{item.title}</span>
+                      {#if !item.isAvailable}
+                        <Badge variant="warning">
+                          <TriangleAlertIcon />
+                          {$t('onboarding_paths.structure.unavailable')}
+                        </Badge>
+                      {/if}
+                    </span>
+
+                    <label class="flex items-center gap-2 text-xs">
+                      <Switch bind:checked={item.isRequired} {disabled} />
+                      {$t('onboarding_paths.structure.required')}
+                    </label>
+
+                    <span class="flex gap-1">
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label={$t('onboarding_paths.structure.move_up')}
+                        disabled={disabled || itemIndex === 0}
+                        onclick={() => moveCourse(stage, itemIndex, -1)}
+                      >
+                        <ArrowUpIcon size={14} />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label={$t('onboarding_paths.structure.move_down')}
+                        disabled={disabled || itemIndex === courses.length - 1}
+                        onclick={() => moveCourse(stage, itemIndex, 1)}
+                      >
+                        <ArrowDownIcon size={14} />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label={$t('onboarding_paths.structure.remove_item')}
+                        {disabled}
+                        onclick={() => removeItem(stage, item.key)}
+                      >
+                        <XIcon size={14} />
+                      </Button>
+                    </span>
+                  </li>
+                {/each}
+              </ul>
+            {/if}
+          </section>
+
+          <section class="space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <h4 class="text-sm font-medium">
+                {$t('onboarding_paths.structure.skills_heading')}
+                <span class="ui:text-muted-foreground font-normal tabular-nums">· {stageSkills.length}</span>
+              </h4>
+              <SkillItemPicker
+                {skills}
+                {usedSkillIds}
+                disabled={disabled || atItemLimit}
+                onpick={(skill) => addSkill(stage, skill)}
+              />
+            </div>
+            {#if stageSkills.length === 0}
+              <p class="ui:text-muted-foreground rounded-md border border-dashed px-3 py-3 text-center text-sm">
+                {$t('onboarding_paths.structure.skills_empty')}
+              </p>
+            {:else}
+              <ul class="grid gap-2 @xl:grid-cols-2">
+                {#each stageSkills as item (item.key)}
+                  <li class="ui:bg-muted/40 flex min-w-0 flex-col gap-2 rounded-lg px-3 py-2.5">
+                    <div class="flex items-start gap-2">
                       <SkillIcon icon={item.icon} badge size={14} />
-                      <span class="min-w-0 truncate text-sm">{item.name}</span>
-                    {/if}
+                      <span class="line-clamp-2 min-w-0 flex-1 pt-0.5 text-sm leading-snug" title={item.name}>
+                        {item.name}
+                      </span>
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        class="-mt-1 -mr-1 shrink-0"
+                        aria-label={$t('onboarding_paths.structure.remove_item')}
+                        {disabled}
+                        onclick={() => removeItem(stage, item.key)}
+                      >
+                        <XIcon size={14} />
+                      </Button>
+                    </div>
                     {#if !item.isAvailable}
-                      <Badge variant="warning">
+                      <Badge variant="warning" class="self-start">
                         <TriangleAlertIcon />
                         {$t('onboarding_paths.structure.unavailable')}
                       </Badge>
                     {/if}
-                  </span>
-
-                  {#if item.kind === 'SKILL'}
-                    <Select.Root
-                      type="single"
-                      value={String(item.targetLevel)}
-                      onValueChange={(value) => (item.targetLevel = Number(value))}
-                      {disabled}
-                    >
-                      <Select.Trigger class="w-48" aria-label={$t('onboarding_paths.structure.target_level')}>
-                        {$t('onboarding_paths.structure.target_short', { level: $t(skillLevelKey(item.targetLevel)) })}
-                      </Select.Trigger>
-                      <Select.Content>
-                        {#each SKILL_LEVEL_VALUES as level (level)}
-                          <Select.Item value={String(level)}>{level}. {$t(skillLevelKey(level))}</Select.Item>
-                        {/each}
-                      </Select.Content>
-                    </Select.Root>
-                  {/if}
-
-                  <label class="flex items-center gap-2 text-xs">
-                    <Switch bind:checked={item.isRequired} {disabled} />
-                    {$t('onboarding_paths.structure.required')}
-                  </label>
-
-                  <span class="flex gap-1">
-                    <Button
-                      variant="ghost"
-                      size="icon-sm"
-                      aria-label={$t('onboarding_paths.structure.move_up')}
-                      disabled={disabled || itemIndex === 0}
-                      onclick={() => (stage.items = moveEntry(stage.items, itemIndex, -1))}
-                    >
-                      <ArrowUpIcon size={14} />
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="icon-sm"
-                      aria-label={$t('onboarding_paths.structure.move_down')}
-                      disabled={disabled || itemIndex === stage.items.length - 1}
-                      onclick={() => (stage.items = moveEntry(stage.items, itemIndex, 1))}
-                    >
-                      <ArrowDownIcon size={14} />
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="icon-sm"
-                      aria-label={$t('onboarding_paths.structure.remove_item')}
-                      {disabled}
-                      onclick={() => removeItem(stage, item.key)}
-                    >
-                      <XIcon size={14} />
-                    </Button>
-                  </span>
-                </li>
-              {/each}
-            </ul>
-          {/if}
-
-          <div class="mt-3 flex flex-wrap gap-2">
-            <CourseItemPicker
-              {usedCourseIds}
-              disabled={disabled || atItemLimit}
-              onpick={(course) => addCourse(stage, course)}
-            />
-            <SkillItemPicker
-              {skills}
-              {usedSkillIds}
-              disabled={disabled || atItemLimit}
-              onpick={(skill) => addSkill(stage, skill)}
-            />
-          </div>
+                    <div class="flex items-center gap-3">
+                      <Select.Root
+                        type="single"
+                        value={String(item.targetLevel)}
+                        onValueChange={(value) => (item.targetLevel = Number(value))}
+                        {disabled}
+                      >
+                        <Select.Trigger
+                          size="sm"
+                          class="min-w-0 flex-1"
+                          aria-label={$t('onboarding_paths.structure.target_level')}
+                        >
+                          {item.targetLevel}. {$t(skillLevelKey(item.targetLevel))}
+                        </Select.Trigger>
+                        <Select.Content>
+                          {#each SKILL_LEVEL_VALUES as level (level)}
+                            <Select.Item value={String(level)}>{level}. {$t(skillLevelKey(level))}</Select.Item>
+                          {/each}
+                        </Select.Content>
+                      </Select.Root>
+                      <label class="flex shrink-0 items-center gap-2 text-xs">
+                        <Switch bind:checked={item.isRequired} {disabled} />
+                        {$t('onboarding_paths.structure.required')}
+                      </label>
+                    </div>
+                  </li>
+                {/each}
+              </ul>
+            {/if}
+          </section>
         </div>
       </li>
     {/each}

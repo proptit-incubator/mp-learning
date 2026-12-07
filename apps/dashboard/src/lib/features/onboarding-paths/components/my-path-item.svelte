@@ -17,9 +17,10 @@
   interface Props {
     item: MyOnboardingPathItem;
     isNext?: boolean;
+    class?: string;
   }
 
-  let { item, isNext = false }: Props = $props();
+  let { item, isNext = false, class: className = '' }: Props = $props();
 
   const SKILLS_HREF = '/lms/skills';
 
@@ -47,7 +48,7 @@
 
   <span class="min-w-0 flex-1">
     <span class="flex flex-wrap items-center gap-2">
-      <span class="font-medium">{item.course?.title ?? item.skill?.name}</span>
+      <span class="font-medium {item.skill ? 'line-clamp-2' : ''}">{item.course?.title ?? item.skill?.name}</span>
       {#if !item.isRequired}
         <Badge variant="secondary">{$t('onboarding_paths.learner.optional')}</Badge>
       {/if}
@@ -90,12 +91,12 @@
     {href}
     class="ui:hover:bg-muted/60 flex items-start gap-3 rounded-lg px-3 py-3 text-sm transition-colors {isNext
       ? 'ui:bg-primary/5 ui:ring-primary/30 ring-1'
-      : ''}"
+      : ''} {className}"
   >
     {@render body()}
   </a>
 {:else}
-  <div class="flex items-start gap-3 rounded-lg px-3 py-3 text-sm">
+  <div class="flex items-start gap-3 rounded-lg px-3 py-3 text-sm {className}">
     {@render body()}
   </div>
 {/if}

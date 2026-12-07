@@ -6246,7 +6246,10 @@
       "stage_kind": "Phân loại giai đoạn",
       "stage_title": "Tên giai đoạn",
       "stage_description": "Giai đoạn này gồm những gì (không bắt buộc)",
-      "stage_empty": "Giai đoạn này chưa có khóa học hay kỹ năng nào.",
+      "courses_heading": "Khóa học",
+      "courses_empty": "Giai đoạn này chưa có khóa học nào.",
+      "skills_heading": "Kỹ năng cần đạt",
+      "skills_empty": "Giai đoạn này chưa đặt mục tiêu kỹ năng nào.",
       "add_stage": "Thêm giai đoạn",
       "remove_stage": "Xóa giai đoạn",
       "move_up": "Lên trên",
@@ -6262,7 +6265,6 @@
       "required": "Bắt buộc",
       "remove_item": "Bỏ khỏi lộ trình",
       "target_level": "Mức mục tiêu",
-      "target_short": "Mục tiêu: {level}",
       "item_limit": "Mỗi lộ trình có tối đa {max} khóa học và kỹ năng."
     },
     "members": {
@@ -6316,6 +6318,8 @@
       "next_badge": "Tiếp theo",
       "next_course_cta": "Học tiếp",
       "next_skill_cta": "Luyện kỹ năng",
+      "courses_heading": "Khóa học",
+      "skills_heading": "Kỹ năng cần đạt",
       "optional": "Không bắt buộc",
       "not_enrolled": "Bạn chưa được giao khóa này",
       "no_items_title": "Lộ trình chưa có nội dung",

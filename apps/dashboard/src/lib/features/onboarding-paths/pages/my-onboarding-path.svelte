@@ -170,6 +170,8 @@
           <ol class="relative space-y-6">
             {#each path.stages as stage, stageIndex (stage.id)}
               {@const status = stage.status as OnboardingStageStatus}
+              {@const courses = stage.items.filter((item) => item.course)}
+              {@const stageSkills = stage.items.filter((item) => item.skill)}
               <li class="relative flex gap-4">
                 {#if stageIndex < path.stages.length - 1}
                   <span class="ui:bg-border absolute top-9 bottom-[-1.5rem] left-4 w-px" aria-hidden="true"></span>
@@ -207,11 +209,44 @@
                       </Badge>
                     </span>
                   </div>
-                  <ul class="mt-3 space-y-1">
-                    {#each stage.items as item (item.id)}
-                      <li><MyPathItem {item} isNext={item.id === path.nextItemId} /></li>
-                    {/each}
-                  </ul>
+                  <div class="@container mt-4 space-y-5">
+                    {#if courses.length}
+                      <section class="space-y-1">
+                        <h3 class="flex items-baseline gap-2 px-3 text-sm font-medium">
+                          {$t('onboarding_paths.learner.courses_heading')}
+                          <span class="ui:text-muted-foreground text-xs font-normal tabular-nums">
+                            {courses.filter((item) => item.isDone).length}/{courses.length}
+                          </span>
+                        </h3>
+                        <ul class="space-y-1">
+                          {#each courses as item (item.id)}
+                            <li><MyPathItem {item} isNext={item.id === path.nextItemId} /></li>
+                          {/each}
+                        </ul>
+                      </section>
+                    {/if}
+                    {#if stageSkills.length}
+                      <section class="space-y-2">
+                        <h3 class="flex items-baseline gap-2 px-3 text-sm font-medium">
+                          {$t('onboarding_paths.learner.skills_heading')}
+                          <span class="ui:text-muted-foreground text-xs font-normal tabular-nums">
+                            {stageSkills.filter((item) => item.isDone).length}/{stageSkills.length}
+                          </span>
+                        </h3>
+                        <ul class="grid gap-2 @xl:grid-cols-2">
+                          {#each stageSkills as item (item.id)}
+                            <li class="min-w-0">
+                              <MyPathItem
+                                {item}
+                                isNext={item.id === path.nextItemId}
+                                class={item.id === path.nextItemId ? 'h-full' : 'ui:bg-muted/40 h-full'}
+                              />
+                            </li>
+                          {/each}
+                        </ul>
+                      </section>
+                    {/if}
+                  </div>
                 </div>
               </li>
             {/each}
