@@ -8,6 +8,7 @@ import {
   listSkillRatings,
   listSkills
 } from '@cio/db/queries/skills';
+import { listEmployeeOnboardingPaths, listOnboardingPathItems } from '@cio/db/queries/onboarding-path';
 import { listOpenPracticeAssignments, listUnreviewedPracticeCalls } from '@cio/db/queries/practice';
 import type { TSkill } from '@cio/db/types';
 import { summarizeSkillRatings, type SkillLevelSummary } from '@cio/utils/functions/skill-level';
@@ -55,12 +56,43 @@ function gapOf(level: number | null, targetLevel: number | null): number | null 
   return Math.max(0, targetLevel - (level ?? 0));
 }
 
+interface PathTarget {
+  targetLevel: number;
+  pathNames: string[];
+}
+
+/** The skill targets of a person's active onboarding paths: the highest level any path asks for, and which paths. */
+async function collectPathTargets(
+  paths: { id: string; title: string }[],
+  skillById: Map<string, TSkill>
+): Promise<Map<string, PathTarget>> {
+  const titleById = new Map(paths.map((path) => [path.id, path.title]));
+  const items = await listOnboardingPathItems([...titleById.keys()]);
+  const targets = new Map<string, PathTarget>();
+
+  for (const item of items) {
+    if (item.kind !== 'SKILL' || !item.skillId || item.targetLevel === null || !skillById.has(item.skillId)) continue;
+
+    const pathName = titleById.get(item.pathId)!;
+    const target = targets.get(item.skillId);
+    if (!target) {
+      targets.set(item.skillId, { targetLevel: item.targetLevel, pathNames: [pathName] });
+      continue;
+    }
+    target.targetLevel = Math.max(target.targetLevel, item.targetLevel);
+    if (!target.pathNames.includes(pathName)) target.pathNames.push(pathName);
+  }
+
+  return targets;
+}
+
 /**
- * One person's skill profile: every skill of their job role with its target, then every other active skill of the
- * organization, each with the level from the strongest source, the level from every source, the rating history, and
- * practice scenarios and courses for skills still below target. `rolePaths` says how close the person is to every
- * job role of the organization: `missingSkillIds` are below target from any source, `provenSkillIds` are at target
- * from a verified source.
+ * One person's skill profile: every skill of their job role, then every other skill their active onboarding paths
+ * set a target for, then every other active skill of the organization. Each carries the higher of its role and path
+ * targets, the level from the strongest source, the level from every source, the rating history, and practice
+ * scenarios and courses for skills still below target. `rolePaths` says how close the person is to every job role of
+ * the organization: `missingSkillIds` are below target from any source, `provenSkillIds` are at target from a
+ * verified source.
  */
 export async function getSkillProfile(orgId: string, actorId: string, profileId: string) {
   const { employee, isSelf, canRateAsManager, canManageCourses } = await resolveProfileAccess(
@@ -68,19 +100,22 @@ export async function getSkillProfile(orgId: string, actorId: string, profileId:
     actorId,
     profileId
   );
-  const [role, roles, skills, ratings, assignments] = await Promise.all([
+  const [role, roles, skills, ratings, assignments, onboardingPaths] = await Promise.all([
     employee.jobRoleId ? getJobRole(orgId, employee.jobRoleId) : Promise.resolve(null),
     listJobRoles(orgId),
     listSkills(orgId),
     listSkillRatings(orgId, [profileId]),
-    listOpenPracticeAssignments(orgId, [profileId])
+    listOpenPracticeAssignments(orgId, [profileId]),
+    listEmployeeOnboardingPaths(orgId, employee.employeeId)
   ]);
 
   const skillById = new Map(skills.map((skill) => [skill.id, skill]));
   const roleSkills = new Map((role?.skills ?? []).map((roleSkill) => [roleSkill.skillId, roleSkill]));
+  const pathTargets = await collectPathTargets(onboardingPaths, skillById);
   const roleSkillIds = [...roleSkills.keys()].filter((id) => skillById.has(id));
-  const otherSkillIds = skills.map((skill) => skill.id).filter((id) => !roleSkills.has(id));
-  const skillIds = [...roleSkillIds, ...otherSkillIds];
+  const onboardingSkillIds = [...pathTargets.keys()].filter((id) => !roleSkills.has(id));
+  const otherSkillIds = skills.map((skill) => skill.id).filter((id) => !roleSkills.has(id) && !pathTargets.has(id));
+  const skillIds = [...roleSkillIds, ...onboardingSkillIds, ...otherSkillIds];
 
   const summaryBySkill = new Map(
     skills.map((skill) => [skill.id, summarizeRatingRows(ratings.filter((rating) => rating.skillId === skill.id))])
@@ -132,13 +167,16 @@ export async function getSkillProfile(orgId: string, actorId: string, profileId:
 
   const entries = skillIds.map((skillId) => {
     const roleSkill = roleSkills.get(skillId) ?? null;
+    const pathTarget = pathTargets.get(skillId) ?? null;
     const summary = summaryBySkill.get(skillId)!;
-    const targetLevel = roleSkill?.targetLevel ?? null;
+    const targetLevel =
+      Math.max(roleSkill?.targetLevel ?? 0, pathTarget?.targetLevel ?? 0) || null;
 
     return {
       skill: publicSkill(skillById.get(skillId)!),
       inRole: Boolean(roleSkill),
       isCore: roleSkill?.isCore ?? false,
+      pathNames: pathTarget?.pathNames ?? [],
       targetLevel,
       level: summary.level,
       source: summary.source,

@@ -15,6 +15,7 @@
   import LockOpenIcon from '@lucide/svelte/icons/lock-open';
   import TargetIcon from '@lucide/svelte/icons/target';
   import TrendingUpIcon from '@lucide/svelte/icons/trending-up';
+  import RouteIcon from '@lucide/svelte/icons/route';
   import { isSkillProven, skillJourneyStatus, type SkillJourneyStatus } from '@cio/utils/functions/skill-journey';
   import { SKILL_RATING_SOURCES } from '@cio/utils/validation/skills';
 
@@ -77,7 +78,12 @@
       .filter((entry) => entry.inRole)
       .sort((first, second) => workRank(first) - workRank(second) || (second.gap ?? 0) - (first.gap ?? 0))
   );
-  const otherEntries = $derived(profile.skills.filter((entry) => !entry.inRole));
+  const pathEntries = $derived(
+    profile.skills
+      .filter((entry) => !entry.inRole && entry.pathNames.length > 0)
+      .sort((first, second) => workRank(first) - workRank(second) || (second.gap ?? 0) - (first.gap ?? 0))
+  );
+  const otherEntries = $derived(profile.skills.filter((entry) => !entry.inRole && entry.pathNames.length === 0));
   const statusCounts = $derived.by(() => {
     const tally: Record<SkillJourneyStatus, number> = { PROVEN: 0, EXPIRING: 0, UNVERIFIED: 0, BELOW: 0, NONE: 0 };
     for (const entry of roleEntries) {
@@ -492,17 +498,31 @@
             </section>
           </div>
 
-          {#if neededFor.length || canRate}
+          {#if neededFor.length || entry.pathNames.length || canRate}
             <div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-t pt-4">
-              {#if neededFor.length}
-                <p class="flex flex-wrap items-center gap-1.5 text-xs" data-testid="skill-roles">
-                  <span class="ui:text-muted-foreground mr-1">{$t('skills.profile.needed_for')}</span>
-                  {#each neededFor as roleName (roleName)}
-                    <span class="ui:bg-card inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1">
-                      <BriefcaseIcon size={12} class="ui:text-muted-foreground" />{roleName}
-                    </span>
-                  {/each}
-                </p>
+              {#if neededFor.length || entry.pathNames.length}
+                <div class="space-y-1.5">
+                  {#if neededFor.length}
+                    <p class="flex flex-wrap items-center gap-1.5 text-xs" data-testid="skill-roles">
+                      <span class="ui:text-muted-foreground mr-1">{$t('skills.profile.needed_for')}</span>
+                      {#each neededFor as roleName (roleName)}
+                        <span class="ui:bg-card inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1">
+                          <BriefcaseIcon size={12} class="ui:text-muted-foreground" />{roleName}
+                        </span>
+                      {/each}
+                    </p>
+                  {/if}
+                  {#if entry.pathNames.length}
+                    <p class="flex flex-wrap items-center gap-1.5 text-xs" data-testid="skill-paths">
+                      <span class="ui:text-muted-foreground mr-1">{$t('skills.profile.needed_for_paths')}</span>
+                      {#each entry.pathNames as pathName (pathName)}
+                        <span class="ui:bg-card inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1">
+                          <RouteIcon size={12} class="ui:text-muted-foreground" />{pathName}
+                        </span>
+                      {/each}
+                    </p>
+                  {/if}
+                </div>
               {/if}
               {#if canRate}
                 <Button variant="outline" size="sm" class="ml-auto" onclick={() => openRating(entry)}>
@@ -536,10 +556,25 @@
         </ul>
       </section>
     {/if}
+    {#if pathEntries.length}
+      <section>
+        <h2 class="mb-2 flex items-center gap-2 text-sm font-semibold">
+          {$t('skills.profile.path_skills')}
+          <Badge variant="secondary">{pathEntries.length}</Badge>
+        </h2>
+        <ul class="ui:bg-card overflow-hidden rounded-2xl border">
+          {#each pathEntries as entry (entry.skill.id)}
+            {@render skillRow(entry)}
+          {/each}
+        </ul>
+      </section>
+    {/if}
     {#if otherEntries.length}
       <section>
         <h2 class="mb-2 flex items-center gap-2 text-sm font-semibold">
-          {$t(roleEntries.length ? 'skills.profile.other_skills' : 'skills.target.all_skills')}
+          {$t(
+            roleEntries.length || pathEntries.length ? 'skills.profile.other_skills' : 'skills.target.all_skills'
+          )}
           <Badge variant="secondary">{otherEntries.length}</Badge>
         </h2>
         <ul class="ui:bg-card overflow-hidden rounded-2xl border">

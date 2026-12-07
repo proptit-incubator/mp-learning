@@ -313,6 +313,54 @@ integration('skills layer on an isolated PostgreSQL database', () => {
     expect(recommendation?.scenarios.map((item) => item.id)).toContain(scenario.id);
   });
 
+  it('takes targets from active onboarding paths for skills outside the job role', async () => {
+    const { listening } = await skillAndRole();
+    const productKnowledge = await library.createOrganizationSkill(organizationId, people.lnd, {
+      name: `Kiến thức sản phẩm ${randomUUID().slice(0, 6)}`,
+      category: 'Sản phẩm',
+      icon: 'package',
+      description: 'Nắm nghiệp vụ phần mềm của khách hàng.',
+      levelDescriptors: ['một', 'hai', 'ba', 'bốn']
+    });
+
+    async function addPath(title: string, status: 'ACTIVE' | 'DRAFT', targets: [string, number][]) {
+      const [path] = await database.db
+        .insert(database.onboardingPath)
+        .values({ organizationId, title, status })
+        .returning();
+      const [stage] = await database.db
+        .insert(database.onboardingPathStage)
+        .values({ pathId: path.id, kind: 'PROJECT', position: 0 })
+        .returning();
+      await database.db.insert(database.onboardingPathItem).values(
+        targets.map(([skillId, targetLevel], position) => ({
+          stageId: stage.id,
+          kind: 'SKILL',
+          skillId,
+          targetLevel,
+          position
+        }))
+      );
+      await database.db
+        .insert(database.onboardingPathMember)
+        .values({ pathId: path.id, employeeId: employeeIds.agent });
+    }
+
+    await addPath('KiotViet', 'ACTIVE', [
+      [productKnowledge.id, 2],
+      [listening.id, 4]
+    ]);
+    await addPath('Dự án nháp', 'DRAFT', [[productKnowledge.id, 4]]);
+
+    const view = await profile.getSkillProfile(organizationId, people.agent, people.agent);
+    const product = view.skills.find((item) => item.skill.id === productKnowledge.id)!;
+    expect(product).toMatchObject({ inRole: false, pathNames: ['KiotViet'], targetLevel: 2, gap: 2 });
+    expect(view.recommendations.some((item) => item.skillId === productKnowledge.id)).toBe(true);
+
+    const roleSkill = view.skills.find((item) => item.skill.id === listening.id)!;
+    expect(roleSkill).toMatchObject({ inRole: true, pathNames: ['KiotViet'], targetLevel: 4 });
+  });
+
   it('lets a manager assign practice to reports only, shows it on the learner home and closes it on a pass', async () => {
     const { listening } = await skillAndRole();
     const [scenario] = await database.db
