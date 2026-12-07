@@ -71,29 +71,102 @@ export const PRACTICE_SAMPLE_SKILLS: SampleSkill[] = [
     ]
   },
   {
-    name: 'Mở đầu và vượt qua từ chối',
-    category: 'Bán hàng',
-    icon: 'door-open',
-    description: 'Giành được sự chú ý trong những giây đầu của cuộc gọi bán hàng và đi tiếp sau lời từ chối đầu tiên.',
+    name: 'Chào hỏi và kết thúc cuộc gọi chuyên nghiệp',
+    category: 'Giao tiếp',
+    icon: 'headset',
+    description:
+      'Chào và xưng danh đúng chuẩn, xưng hô phù hợp với từng khách, tóm tắt lại kết quả và chào kết thúc chu đáo.',
     levelDescriptors: [
-      'Đọc kịch bản một mạch; bỏ cuộc hoặc cố nói tiếp khi khách từ chối.',
-      'Giới thiệu rõ mình là ai, nhưng chưa nêu được lợi ích cụ thể nên khách từ chối lần hai.',
-      'Ghi nhận lời từ chối, nêu một lợi ích cụ thể cho đúng khách này và xin phép trước khi nói tiếp; khách đồng ý nghe.',
-      'Biến lời từ chối thành câu hỏi khai thác nhu cầu, khách tự kể vấn đề và chủ động hỏi thêm về sản phẩm.'
+      'Bỏ qua lời chào hoặc xưng danh, xưng hô thiếu phù hợp; kết thúc đột ngột, không tóm tắt.',
+      'Chào và xưng danh đúng nhưng rập khuôn; có kết thúc nhưng không tóm tắt lại hoặc không hỏi khách còn cần gì.',
+      'Chào, xưng danh và xưng hô đúng với khách; cuối cuộc gọi tóm tắt bước tiếp theo, hỏi khách còn cần hỗ trợ gì và chào kết thúc.',
+      'Mở đầu tạo thiện cảm ngay, điều chỉnh giọng và nhịp nói theo từng khách (người vội, người lớn tuổi); kết thúc ấm áp, khách nắm rõ mọi việc tiếp theo.'
+    ]
+  },
+  {
+    name: 'Tuân thủ chính sách và bảo mật thông tin',
+    category: 'Quy trình và tuân thủ',
+    icon: 'shield-check',
+    description:
+      'Xác minh khách đúng quy định, giữ bí mật thông tin nhạy cảm, nói đúng chính sách và không hứa vượt quyền hạn.',
+    levelDescriptors: [
+      'Bỏ qua bước xác minh, hỏi hoặc để khách đọc mã PIN, OTP; hứa điều chính sách không cho phép.',
+      'Có xác minh nhưng thiếu bước, hoặc nói đúng chính sách nhưng vẫn buông lời hứa thiếu căn cứ khi khách gây áp lực.',
+      'Xác minh đủ, chủ động ngăn khách tiết lộ thông tin nhạy cảm, chỉ cam kết trong quyền hạn và nêu đúng thời hạn quy định.',
+      'Giữ vững quy định ngay cả khi khách giận dữ hoặc dọa dẫm, giải thích lý do khiến khách thông cảm và vẫn tìm được hỗ trợ tối đa trong phạm vi được phép.'
+    ]
+  },
+  {
+    name: 'Từ chối khéo và báo tin không mong muốn',
+    category: 'Giao tiếp',
+    icon: 'scale',
+    description:
+      'Nói "không" hoặc báo tin xấu một cách tôn trọng, có lý do rõ ràng, và luôn kèm điều khách vẫn có thể nhận được.',
+    levelDescriptors: [
+      'Từ chối cộc lốc, đọc chính sách máy móc hoặc đổ lỗi cho khách ("chị đã ký rồi").',
+      'Có giải thích lý do nhưng chưa đồng cảm, chưa đưa phương án thay thế nên khách vẫn thấy bị bỏ rơi.',
+      'Đồng cảm trước, giải thích lý do bằng lời đời thường, rồi nêu ngay quyền lợi hoặc phương án thay thế khách vẫn có.',
+      'Biến lời từ chối thành phương án khách thấy có lợi, giữ được lòng tin; khách chấp nhận và cảm ơn dù không nhận được điều ban đầu yêu cầu.'
     ]
   }
 ];
 
 /** The skills each sample scenario is graded on, by scenario title and skill name. */
 export const PRACTICE_SAMPLE_SCENARIO_SKILLS: Record<string, string[]> = {
-  'Khách bức xúc vì cước phát sinh ngoài dự kiến': [
-    'Xử lý khách bức xúc',
+  'Khách hỏi cách kích hoạt thẻ ATM mới': [
+    'Chào hỏi và kết thúc cuộc gọi chuyên nghiệp',
+    'Giải thích rõ ràng, dễ hiểu',
+    'Tuân thủ chính sách và bảo mật thông tin'
+  ],
+  'Đơn hàng quá ngày giao dự kiến': [
+    'Chào hỏi và kết thúc cuộc gọi chuyên nghiệp',
     'Lắng nghe và làm rõ nhu cầu',
     'Đưa giải pháp và cam kết cụ thể'
   ],
-  'Khách đòi hủy dịch vụ ngay lập tức': ['Giữ chân khách muốn hủy', 'Lắng nghe và làm rõ nhu cầu'],
-  'Khách phân vân chưa biết chọn gói cước nào': ['Lắng nghe và làm rõ nhu cầu', 'Giải thích rõ ràng, dễ hiểu'],
-  'Telesale: khách từ chối ngay câu đầu tiên': ['Mở đầu và vượt qua từ chối', 'Lắng nghe và làm rõ nhu cầu'],
-  'Khách lớn tuổi không rành thao tác trên ứng dụng': ['Giải thích rõ ràng, dễ hiểu', 'Lắng nghe và làm rõ nhu cầu'],
-  'Khiếu nại lần hai – đã hứa nhưng chưa xử lý': ['Xử lý khách bức xúc', 'Đưa giải pháp và cam kết cụ thể']
+  'Khách muốn dời ngày nhận phòng': [
+    'Chào hỏi và kết thúc cuộc gọi chuyên nghiệp',
+    'Lắng nghe và làm rõ nhu cầu',
+    'Giải thích rõ ràng, dễ hiểu'
+  ],
+  'Chủ cửa hàng lớn tuổi không in được hóa đơn': [
+    'Lắng nghe và làm rõ nhu cầu',
+    'Giải thích rõ ràng, dễ hiểu',
+    'Xử lý khách bức xúc',
+    'Đưa giải pháp và cam kết cụ thể'
+  ],
+  'Hóa đơn tiền điện tăng gấp đôi': [
+    'Lắng nghe và làm rõ nhu cầu',
+    'Giải thích rõ ràng, dễ hiểu',
+    'Đưa giải pháp và cam kết cụ thể'
+  ],
+  'Chuyến bay bị hoãn 4 tiếng, khách có lịch họp gấp': [
+    'Xử lý khách bức xúc',
+    'Đưa giải pháp và cam kết cụ thể',
+    'Tuân thủ chính sách và bảo mật thông tin'
+  ],
+  'Máy giặt hỏng lần 2, khách đòi đổi máy mới': [
+    'Lắng nghe và làm rõ nhu cầu',
+    'Xử lý khách bức xúc',
+    'Từ chối khéo và báo tin không mong muốn',
+    'Đưa giải pháp và cam kết cụ thể'
+  ],
+  'Chuyển khoản 85 triệu bị trừ tiền nhưng người nhận chưa nhận': [
+    'Xử lý khách bức xúc',
+    'Giải thích rõ ràng, dễ hiểu',
+    'Tuân thủ chính sách và bảo mật thông tin',
+    'Đưa giải pháp và cam kết cụ thể'
+  ],
+  'Mất mạng 3 ngày, kỹ thuật lỡ hẹn, khách dọa hủy hợp đồng': [
+    'Xử lý khách bức xúc',
+    'Lắng nghe và làm rõ nhu cầu',
+    'Đưa giải pháp và cam kết cụ thể',
+    'Tuân thủ chính sách và bảo mật thông tin',
+    'Giữ chân khách muốn hủy'
+  ],
+  'Khách lớn tuổi bị từ chối bồi thường bảo hiểm sức khỏe': [
+    'Chào hỏi và kết thúc cuộc gọi chuyên nghiệp',
+    'Lắng nghe và làm rõ nhu cầu',
+    'Giải thích rõ ràng, dễ hiểu',
+    'Từ chối khéo và báo tin không mong muốn'
+  ]
 };
