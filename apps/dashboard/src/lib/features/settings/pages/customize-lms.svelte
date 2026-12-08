@@ -128,7 +128,10 @@
           </Select.Root>
         </Field.Field>
         <Field.Field orientation="horizontal">
-          <Switch bind:checked={languageEnforced} />
+          <Switch
+            bind:checked={languageEnforced}
+            aria-label={$t('components.settings.customize_lms.language.enforce')}
+          />
           <Field.Label>{$t('components.settings.customize_lms.language.enforce')}</Field.Label>
         </Field.Field>
       </Field.Group>
@@ -142,7 +145,7 @@
     <Field.Description>{$t('office.admin.description')}</Field.Description>
     <Field.Group>
       <Field.Field orientation="horizontal">
-        <Switch bind:checked={officeEnabled} data-testid="office-admin-toggle" />
+        <Switch bind:checked={officeEnabled} data-testid="office-admin-toggle" aria-label={$t('office.admin.toggle')} />
         <Field.Label>{$t('office.admin.toggle')}</Field.Label>
       </Field.Field>
       {#if $currentOrg.settings?.office?.enabled}
@@ -158,7 +161,10 @@
     <Field.Group>
       <Field.Field orientation="horizontal">
         <Field.Label>{$t('components.settings.customize_lms.dashboard.community')}</Field.Label>
-        <Switch bind:checked={customization.dashboard.community} />
+        <Switch
+          bind:checked={customization.dashboard.community}
+          aria-label={$t('components.settings.customize_lms.dashboard.community')}
+        />
         <Field.Description class="text-sm">
           {customization.dashboard.community
             ? $t('components.settings.customize_lms.enabled')
@@ -168,7 +174,10 @@
 
       <Field.Field orientation="horizontal">
         <Field.Label>{$t('components.settings.customize_lms.dashboard.exercises')}</Field.Label>
-        <Switch bind:checked={customization.dashboard.exercise} />
+        <Switch
+          bind:checked={customization.dashboard.exercise}
+          aria-label={$t('components.settings.customize_lms.dashboard.exercises')}
+        />
         <Field.Description class="text-sm">
           {customization.dashboard.exercise
             ? $t('components.settings.customize_lms.enabled')
@@ -210,7 +219,10 @@
     <Field.Group>
       <Field.Field orientation="horizontal">
         <Field.Label>{$t('components.settings.customize_lms.course.newsfeed')}</Field.Label>
-        <Switch bind:checked={customization.course.newsfeed} />
+        <Switch
+          bind:checked={customization.course.newsfeed}
+          aria-label={$t('components.settings.customize_lms.course.newsfeed')}
+        />
         <Field.Description class="text-gray-600">
           {customization.course.newsfeed
             ? $t('components.settings.customize_lms.enabled')
@@ -220,7 +232,10 @@
 
       <Field.Field orientation="horizontal">
         <Field.Label>{$t('components.settings.customize_lms.course.grading')}</Field.Label>
-        <Switch bind:checked={customization.course.grading} />
+        <Switch
+          bind:checked={customization.course.grading}
+          aria-label={$t('components.settings.customize_lms.course.grading')}
+        />
         <Field.Description class="text-gray-600">
           {customization.course.grading
             ? $t('components.settings.customize_lms.enabled')
@@ -237,7 +252,7 @@
     <Field.Group>
       <Field.Field orientation="horizontal">
         <Field.Label>{$t('components.settings.customize_lms.apps.poll')}</Field.Label>
-        <Switch bind:checked={customization.apps.poll} />
+        <Switch bind:checked={customization.apps.poll} aria-label={$t('components.settings.customize_lms.apps.poll')} />
         <Field.Description class="text-gray-600">
           {customization.apps.poll
             ? $t('components.settings.customize_lms.enabled')
@@ -246,7 +261,10 @@
       </Field.Field>
       <Field.Field orientation="horizontal">
         <Field.Label>{$t('components.settings.customize_lms.apps.live_comment')}</Field.Label>
-        <Switch bind:checked={customization.apps.comments} />
+        <Switch
+          bind:checked={customization.apps.comments}
+          aria-label={$t('components.settings.customize_lms.apps.live_comment')}
+        />
         <Field.Description class="text-gray-600">
           {customization.apps.comments
             ? $t('components.settings.customize_lms.enabled')

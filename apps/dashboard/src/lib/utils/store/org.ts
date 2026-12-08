@@ -1,5 +1,5 @@
 import { browser } from '$app/environment';
-import { derived, writable } from 'svelte/store';
+import { derived, readable, writable } from 'svelte/store';
 import merge from 'lodash/merge';
 
 import type { AccountOrg, PublicOrg } from '$features/app/types';
@@ -115,7 +115,8 @@ export const isOrgTeamMember = derived(effectiveOrgRoleId, ($roleId) => {
 export const currentOrgPlan = derived(currentOrg, ($currentOrg) => getActiveOrgPlan($currentOrg.plans));
 
 /** Prefix for admin links. MP Learning has one organization, so its pages need none; `#` until it loads. */
-export const currentOrgPath = derived(currentOrg, ($currentOrg) => ($currentOrg.siteName ? '' : '#'));
+/** Prefix for org-scoped dashboard routes. Admin URLs carry no organization, so it is always empty. */
+export const currentOrgPath = readable('');
 
 type OrgPublicOrigin = Pick<AccountOrg, 'customDomain' | 'isCustomDomainVerified' | 'siteName'>;
 

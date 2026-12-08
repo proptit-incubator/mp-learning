@@ -100,7 +100,12 @@
   </div>
 
   <Field.Field orientation="horizontal">
-    <Switch bind:checked={draft.isOpen} {disabled} data-testid="onboarding-path-open" />
+    <Switch
+      bind:checked={draft.isOpen}
+      {disabled}
+      data-testid="onboarding-path-open"
+      aria-label={$t('onboarding_paths.form.is_open')}
+    />
     <Field.Content>
       <Field.Label>{$t('onboarding_paths.form.is_open')}</Field.Label>
       <Field.Description>{$t('onboarding_paths.form.is_open_hint')}</Field.Description>

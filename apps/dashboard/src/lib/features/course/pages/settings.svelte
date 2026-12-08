@@ -745,6 +745,7 @@
           </Field.Content>
           <Switch
             id="course-comments"
+            aria-label={$t('course.navItem.settings.comments.title')}
             checked={$settings.commentsEnabled}
             onCheckedChange={(checked) => {
               $settings.commentsEnabled = checked;

@@ -99,7 +99,7 @@
               <Field.Description>{$t('aiTutor.section.inheritance_description')}</Field.Description>
 
               <Field.Field orientation="horizontal">
-                <Switch bind:checked={inheritFromOrg} />
+                <Switch bind:checked={inheritFromOrg} aria-label={$t('aiTutor.field.inheritFromOrg')} />
                 <Label>{$t('aiTutor.field.inheritFromOrg')}</Label>
               </Field.Field>
             </Field.Set>

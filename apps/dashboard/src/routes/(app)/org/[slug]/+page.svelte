@@ -46,7 +46,7 @@
   $effect(() => {
     if ($aiEnabled !== false) return;
 
-    if ($currentOrgPath !== '#') {
+    if ($currentOrg.siteName) {
       goto(`${$currentOrgPath}/dash`);
     }
   });

@@ -1,6 +1,6 @@
 import dayjs from 'dayjs';
-import { get } from 'svelte/store';
-import { locale, supportedLocale } from '$lib/utils/functions/translations';
+import { supportedLocale } from '$lib/utils/functions/translations';
+import { getIntlLocale } from '$lib/utils/functions/intl-locale';
 import utc from 'dayjs/plugin/utc';
 import timezone from 'dayjs/plugin/timezone';
 
@@ -50,7 +50,7 @@ const RELATIVE_UNITS: [Intl.RelativeTimeFormatUnit, number][] = [
 /** How long ago `date` was, in the interface language ("3 ngày trước", "3 days ago"). */
 export const calDateDiff = (date: string | number | Date): string => {
   const seconds = Math.max(0, (Date.now() - new Date(date).getTime()) / 1000);
-  const format = new Intl.RelativeTimeFormat(supportedLocale(get(locale)), { numeric: 'auto' });
+  const format = new Intl.RelativeTimeFormat(supportedLocale(getIntlLocale()), { numeric: 'auto' });
   const [unit, size] = RELATIVE_UNITS.find(([, length]) => seconds >= length) ?? ['second', 1];
 
   return format.format(-Math.floor(seconds / size), unit);

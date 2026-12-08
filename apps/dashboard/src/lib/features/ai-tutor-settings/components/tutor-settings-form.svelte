@@ -74,7 +74,7 @@
     <Field.Description>{$t('aiTutor.section.availability_description')}</Field.Description>
 
     <Field.Field orientation="horizontal">
-      <Switch bind:checked={$store.enabled} {disabled} />
+      <Switch bind:checked={$store.enabled} {disabled} aria-label={$t('aiTutor.field.enabled')} />
       <Field.Label>{$t('aiTutor.field.enabled')}</Field.Label>
     </Field.Field>
   </Field.Set>
@@ -173,12 +173,12 @@
       </Field.Field>
 
       <Field.Field orientation="horizontal">
-        <Switch bind:checked={$store.blockOffTopic} {disabled} />
+        <Switch bind:checked={$store.blockOffTopic} {disabled} aria-label={$t('aiTutor.field.blockOffTopic')} />
         <Label>{$t('aiTutor.field.blockOffTopic')}</Label>
       </Field.Field>
 
       <Field.Field orientation="horizontal">
-        <Switch bind:checked={$store.profanityFilter} {disabled} />
+        <Switch bind:checked={$store.profanityFilter} {disabled} aria-label={$t('aiTutor.field.profanityFilter')} />
         <Label>{$t('aiTutor.field.profanityFilter')}</Label>
       </Field.Field>
     </Field.Group>
@@ -257,7 +257,7 @@
       </Field.Field>
 
       <Field.Field orientation="horizontal">
-        <Switch bind:checked={$store.requireCitations} {disabled} />
+        <Switch bind:checked={$store.requireCitations} {disabled} aria-label={$t('aiTutor.field.requireCitations')} />
         <Label>{$t('aiTutor.field.requireCitations')}</Label>
       </Field.Field>
     </Field.Group>
@@ -271,7 +271,11 @@
 
     <Field.Group>
       <Field.Field orientation="horizontal">
-        <Switch bind:checked={$store.escalation.enabled} {disabled} />
+        <Switch
+          bind:checked={$store.escalation.enabled}
+          {disabled}
+          aria-label={$t('aiTutor.field.escalationEnabled')}
+        />
         <Label>{$t('aiTutor.field.escalationEnabled')}</Label>
       </Field.Field>
 

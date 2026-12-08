@@ -23,7 +23,7 @@
   let { entry, scenarios, courses }: Props = $props();
 
   const STEP_LIMIT = 3;
-  const intlLocale = getIntlLocale();
+  const intlLocale = $derived(getIntlLocale());
 
   let compare = $state(false);
 

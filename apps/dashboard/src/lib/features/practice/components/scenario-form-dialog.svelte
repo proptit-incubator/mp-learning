@@ -127,7 +127,7 @@
             </Field.Field>
           </div>
           <Field.Field orientation="horizontal">
-            <Switch bind:checked={draft.isPublished} />
+            <Switch bind:checked={draft.isPublished} aria-label={$t('practice.admin.form.published')} />
             <Field.Label>{$t('practice.admin.form.published')}</Field.Label>
           </Field.Field>
         </Field.Group>

@@ -12,12 +12,14 @@
   import { currentOrg } from '$lib/utils/store/org';
   import { OFFICE_3D_PATH, shouldLandInOffice } from '$features/office/utils/view-mode';
 
-  const todayLabel = new Intl.DateTimeFormat(getIntlLocale(), {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric'
-  }).format(new Date());
+  const todayLabel = $derived(
+    new Intl.DateTimeFormat(getIntlLocale(), {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric'
+    }).format(new Date())
+  );
   const isOfficeEnabled = $derived($currentOrg.settings?.office?.enabled === true);
 
   $effect(() => {

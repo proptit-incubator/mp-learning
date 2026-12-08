@@ -15,7 +15,7 @@
   import TableOfContentsIcon from '@lucide/svelte/icons/table-of-contents';
   import { t } from '$lib/utils/functions/translations';
   import { resolve } from '$app/paths';
-  import { currentOrgPath, isFreePlan, isOrgAdmin } from '$lib/utils/store/org';
+  import { currentOrg, currentOrgPath, isFreePlan, isOrgAdmin } from '$lib/utils/store/org';
   import { openUpgradeModal } from '$lib/utils/store/upgrade-modal';
   import { ModelPicker } from '@cio/ui/custom/model-picker';
   import type { AgentModelId } from '@cio/utils/agent-models';
@@ -210,7 +210,7 @@
         <span role="status">
           {exhausted === 'user' ? $t('ai_assistant.user_limit_reached') : $t('ai_assistant.tokens_exhausted')}
         </span>
-        {#if $isOrgAdmin && $currentOrgPath !== '#'}
+        {#if $isOrgAdmin && $currentOrg.siteName}
           <Button
             variant="outline"
             size="sm"

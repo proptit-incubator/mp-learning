@@ -117,7 +117,11 @@
     <Field.Group>
       <Field.Set>
         <Field.Field orientation="horizontal">
-          <Switch bind:checked={certificateEditorStore.draft.signatories[0].enabled} {disabled} />
+          <Switch
+            bind:checked={certificateEditorStore.draft.signatories[0].enabled}
+            {disabled}
+            aria-label={$t('course.navItem.certificates.editor.signatory_one_toggle')}
+          />
           <Field.Label>{$t('course.navItem.certificates.editor.signatory_one_toggle')}</Field.Label>
         </Field.Field>
 
@@ -160,7 +164,11 @@
 
       <Field.Set>
         <Field.Field orientation="horizontal">
-          <Switch bind:checked={certificateEditorStore.draft.signatories[1].enabled} {disabled} />
+          <Switch
+            bind:checked={certificateEditorStore.draft.signatories[1].enabled}
+            {disabled}
+            aria-label={$t('course.navItem.certificates.editor.signatory_two_toggle')}
+          />
           <Field.Label>{$t('course.navItem.certificates.editor.signatory_two_toggle')}</Field.Label>
         </Field.Field>
 

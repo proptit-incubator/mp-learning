@@ -37,12 +37,14 @@
   const topCourses = $derived(stats?.topCourses || []);
   const firstName = $derived($profile.fullname?.trim().split(/\s+/).at(-1) ?? '');
 
-  const todayLabel = new Intl.DateTimeFormat(getIntlLocale(), {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric'
-  }).format(new Date());
+  const todayLabel = $derived(
+    new Intl.DateTimeFormat(getIntlLocale(), {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric'
+    }).format(new Date())
+  );
 
   const quickActions = $derived(
     [

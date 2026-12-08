@@ -227,7 +227,11 @@
           <div class="mt-4 space-y-4">
             {#each section.keys as key (key)}
               <Field.Field orientation="horizontal">
-                <Switch bind:checked={personalToggles[key]} disabled={isSavingPersonal || isLoadingPersonal} />
+                <Switch
+                  bind:checked={personalToggles[key]}
+                  disabled={isSavingPersonal || isLoadingPersonal}
+                  aria-label={$t(`settings.notifications.toggles.${key}.label`)}
+                />
                 <div class="space-y-0.5">
                   <Field.Label>{$t(`settings.notifications.toggles.${key}.label`)}</Field.Label>
                   <Field.Description>
@@ -269,7 +273,11 @@
             <div class="mt-4 space-y-4">
               {#each section.keys as key (key)}
                 <Field.Field orientation="horizontal">
-                  <Switch bind:checked={orgToggles[key]} disabled={isSavingOrg} />
+                  <Switch
+                    bind:checked={orgToggles[key]}
+                    disabled={isSavingOrg}
+                    aria-label={$t(`settings.notifications.toggles.${key}.label`)}
+                  />
                   <div class="space-y-0.5">
                     <Field.Label>{$t(`settings.notifications.toggles.${key}.label`)}</Field.Label>
                     <Field.Description>

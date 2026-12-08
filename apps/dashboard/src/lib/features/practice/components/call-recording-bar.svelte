@@ -14,7 +14,7 @@
 
   let { call, currentTime = $bindable(0), paused = $bindable(true) }: Props = $props();
 
-  const intlLocale = getIntlLocale();
+  const intlLocale = $derived(getIntlLocale());
 </script>
 
 <div

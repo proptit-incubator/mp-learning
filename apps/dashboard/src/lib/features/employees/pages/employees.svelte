@@ -1073,6 +1073,22 @@
     font-size: 13px;
     line-height: 1.6;
   }
+  @media (max-width: 1279px) {
+    .employee-directory :global(th:nth-child(4)),
+    .employee-directory :global(td:nth-child(4)),
+    .employee-directory :global(th:nth-child(6)),
+    .employee-directory :global(td:nth-child(6)) {
+      display: none;
+    }
+    .employee-directory :global(th),
+    .employee-directory :global(td) {
+      padding-left: 14px;
+      padding-right: 14px;
+    }
+    .employee-identity {
+      min-width: 180px;
+    }
+  }
   @media (max-width: 767px) {
     .employee-directory :global(th:nth-child(n + 2):not(:last-child)),
     .employee-directory :global(td:nth-child(n + 2):not(:last-child)) {
