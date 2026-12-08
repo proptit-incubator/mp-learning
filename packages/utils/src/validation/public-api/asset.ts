@@ -46,17 +46,58 @@ export const ZPublicApiVideoTranscript = z
   );
 export type TPublicApiVideoTranscript = z.infer<typeof ZPublicApiVideoTranscript>;
 
-export const ZPublicApiCreateAsset = z.object({
-  kind: z.enum(['video']).describe('Only video uploads are supported today.'),
-  fileName: z.string().min(1).max(255).describe('Original file name, used as the asset title.'),
-  mimeType: z.enum(ALLOWED_CONTENT_TYPES).describe('Content type the upload will be sent with.'),
-  byteSize: z
-    .number()
-    .int()
-    .positive()
-    .describe('Size of the file in bytes. Checked against the organization upload limit.'),
-  transcript: ZPublicApiVideoTranscript.optional()
-});
+export const PUBLIC_API_DOCUMENT_MIME_TYPES = {
+  pdf: 'application/pdf',
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  doc: 'application/msword'
+} as const;
+
+export const PUBLIC_API_SLIDE_MIME_TYPES = {
+  pdf: 'application/pdf',
+  pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation'
+} as const;
+
+export const PUBLIC_API_ASSET_KINDS = ['video', 'document', 'slide'] as const;
+export type TPublicApiAssetKind = (typeof PUBLIC_API_ASSET_KINDS)[number];
+
+const MIME_TYPES_BY_KIND: Record<TPublicApiAssetKind, readonly string[]> = {
+  video: ALLOWED_CONTENT_TYPES,
+  document: Object.values(PUBLIC_API_DOCUMENT_MIME_TYPES),
+  slide: Object.values(PUBLIC_API_SLIDE_MIME_TYPES)
+};
+
+const ALL_ASSET_MIME_TYPES = [
+  ...ALLOWED_CONTENT_TYPES,
+  PUBLIC_API_DOCUMENT_MIME_TYPES.pdf,
+  PUBLIC_API_DOCUMENT_MIME_TYPES.docx,
+  PUBLIC_API_DOCUMENT_MIME_TYPES.doc,
+  PUBLIC_API_SLIDE_MIME_TYPES.pptx
+] as const;
+
+export const ZPublicApiCreateAsset = z
+  .object({
+    kind: z
+      .enum(PUBLIC_API_ASSET_KINDS)
+      .describe(
+        'video (mp4, mov, avi, mkv) for lesson videos, document (pdf, docx, doc) for lesson documents, slide (pdf, pptx) for lesson slide files.'
+      ),
+    fileName: z.string().min(1).max(255).describe('Original file name with its extension, used as the asset title.'),
+    mimeType: z.enum(ALL_ASSET_MIME_TYPES).describe('Content type the upload will be sent with; must suit the kind.'),
+    byteSize: z
+      .number()
+      .int()
+      .positive()
+      .describe('Size of the file in bytes. Checked against the organization upload limit.'),
+    transcript: ZPublicApiVideoTranscript.optional().describe('Videos only.')
+  })
+  .refine((asset) => MIME_TYPES_BY_KIND[asset.kind].includes(asset.mimeType), {
+    message: 'mimeType does not suit kind',
+    path: ['mimeType']
+  })
+  .refine((asset) => asset.kind === 'video' || !asset.transcript, {
+    message: 'Only a video takes a transcript',
+    path: ['transcript']
+  });
 export type TPublicApiCreateAsset = z.infer<typeof ZPublicApiCreateAsset>;
 
 export const ZPublicApiAssetUploadResponse = z.object({

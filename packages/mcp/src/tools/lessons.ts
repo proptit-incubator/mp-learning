@@ -47,6 +47,12 @@ export const ZUpdateLessonToolInput = z.object({
     .optional()
     .describe(`${VIDEOS_DESCRIPTION} Supplying this replaces the lesson's videos entirely.`),
   slideUrls: ZPublicApiUpdateLesson.shape.slideUrls,
+  slideFiles: ZPublicApiUpdateLesson.shape.slideFiles.describe(
+    'Replaces the uploaded PDF or PPTX slide files with these, as [{ "assetId": "..." }] from upload_slide; linked decks stay.'
+  ),
+  documents: ZPublicApiUpdateLesson.shape.documents.describe(
+    'Replaces the lesson documents with these, as [{ "assetId": "..." }] from upload_document.'
+  ),
   completionPolicy: ZPublicApiUpdateLesson.shape.completionPolicy,
   videoWatchThreshold: ZPublicApiUpdateLesson.shape.videoWatchThreshold,
   practiceScenarioId: ZPublicApiUpdateLesson.shape.practiceScenarioId.describe(
@@ -73,7 +79,7 @@ export function registerLessonTools(server: McpServer, apiClient: ClassroomIoApi
 
   server.tool(
     'update_lesson',
-    'Update a lesson, leaving omitted fields unchanged: title, order, visibility, videos, linked slide decks, and how the lesson is completed, including passing a practice call. Supplying videos or slideUrls replaces that list.',
+    'Update a lesson, leaving omitted fields unchanged: title, order, visibility, videos, linked slide decks, uploaded slide files, documents, and how the lesson is completed, including passing a practice call. Supplying videos, slideUrls, slideFiles or documents replaces that list.',
     updateLessonShape,
     async (args) => {
       const { courseId, lessonId, ...payload } = ZUpdateLessonToolInput.parse(args);

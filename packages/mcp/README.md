@@ -54,6 +54,8 @@ Current tools:
 - `tag_courses`
 - `clone_course`
 - `upload_video`
+- `upload_document`
+- `upload_slide`
 - `create_lesson`
 - `update_lesson`
 - `list_course_members`
@@ -134,6 +136,21 @@ Practice and skill tools:
 - `list_practice_scenarios` lists published practice call scenarios; link one to a lesson with `update_lesson`, `completionPolicy: "practice_pass"` and a `practicePassScore`
 - `list_skills` lists active skills with their level descriptors
 
+Learning path tools:
+
+- `list_learning_paths`, `get_learning_path`, `create_learning_path`, `update_learning_path`, `delete_learning_path`
+- `save_learning_path_structure` replaces a path's stages and their course and skill items; send back the whole tree from `get_learning_path`
+- `list_learning_path_members`, `update_learning_path_members` (by employee id), `list_employees`
+
+They call `/public-api/v1/organization/{learning-paths,employees}` with the `organization:read` and `organization:write` scopes. The key creator needs the same rights as in the dashboard: managing courses to build paths, assigning training to change members; a manager sees only their reporting line. Activating a path, or adding members to an active one, enrolls them in its courses and notifies them.
+
+MP Office tools:
+
+- `get_office_settings`, `update_office_settings` switch MP Office on or off for the organization
+- `get_office_report` shows the coin economy for the last 30 days, the reward queue, failed events and ledger mismatches; `retry_office_events` requeues failed events
+
+They call `/public-api/v1/organization/office/*` and need the key creator to be an org admin.
+
 Course certificate tools:
 
 - `get_course_certificate`
@@ -175,6 +192,7 @@ They call `/public-api/v1/courses/:id/{sections,lessons,content}` with the key's
 - `reorder_course_content`, `set_course_content_unlocked` and `delete_course_content` are all or nothing: one id outside the course fails the whole call with 404.
 - Comments are posted as the key creator. Only the author can edit a comment; the author or the course team can delete it.
 - Creating and editing lessons and uploading videos use `create_lesson`, `update_lesson` and `upload_video`. Restoring a lesson version is not covered.
+- `upload_document` (pdf, docx, doc) and `upload_slide` (pdf, pptx) upload a local file and return an `assetId`. Attach it with `update_lesson` in `documents` or `slideFiles` as `[{ "assetId": "..." }]`; each list replaces the lesson's current one, and `slideFiles` leaves linked decks in `slideUrls` alone. They need the `media:write` scope, which MCP keys have by default.
 
 Course copy and landing page tools:
 

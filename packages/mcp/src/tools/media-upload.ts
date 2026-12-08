@@ -5,23 +5,44 @@ import { extname } from 'node:path';
 import type { ClassroomIoApiClient } from '../api-client';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { ZodRawShapeCompat } from '@modelcontextprotocol/sdk/server/zod-compat.js';
-import { ZPublicApiVideoTranscript, type TPublicApiCreateAsset } from '@cio/utils/validation/public-api';
+import {
+  PUBLIC_API_DOCUMENT_MIME_TYPES,
+  PUBLIC_API_SLIDE_MIME_TYPES,
+  ZPublicApiVideoTranscript,
+  type TPublicApiAssetKind,
+  type TPublicApiCreateAsset,
+  type TPublicApiVideoTranscript
+} from '@cio/utils/validation/public-api';
 import * as z from 'zod';
 
-const MIME_TYPE_BY_EXTENSION: Record<string, TPublicApiCreateAsset['mimeType']> = {
-  '.mp4': 'video/mp4',
-  '.mov': 'video/quicktime',
-  '.avi': 'video/x-msvideo',
-  '.mkv': 'video/x-matroska'
+type AssetMimeType = TPublicApiCreateAsset['mimeType'];
+
+const MIME_TYPE_BY_EXTENSION: Record<TPublicApiAssetKind, Record<string, AssetMimeType>> = {
+  video: {
+    '.mp4': 'video/mp4',
+    '.mov': 'video/quicktime',
+    '.avi': 'video/x-msvideo',
+    '.mkv': 'video/x-matroska'
+  },
+  document: {
+    '.pdf': PUBLIC_API_DOCUMENT_MIME_TYPES.pdf,
+    '.docx': PUBLIC_API_DOCUMENT_MIME_TYPES.docx,
+    '.doc': PUBLIC_API_DOCUMENT_MIME_TYPES.doc
+  },
+  slide: {
+    '.pdf': PUBLIC_API_SLIDE_MIME_TYPES.pdf,
+    '.pptx': PUBLIC_API_SLIDE_MIME_TYPES.pptx
+  }
 };
 
-function resolveMimeType(filePath: string): TPublicApiCreateAsset['mimeType'] {
+function resolveMimeType(filePath: string, kind: TPublicApiAssetKind): AssetMimeType {
   const extension = extname(filePath).toLowerCase();
-  const mimeType = MIME_TYPE_BY_EXTENSION[extension];
+  const supported = MIME_TYPE_BY_EXTENSION[kind];
+  const mimeType = supported[extension];
 
   if (!mimeType) {
     throw new Error(
-      `Unsupported video extension "${extension || '(none)'}". Supported: ${Object.keys(MIME_TYPE_BY_EXTENSION).join(', ')}`
+      `Unsupported ${kind} extension "${extension || '(none)'}". Supported: ${Object.keys(supported).join(', ')}`
     );
   }
 
@@ -39,7 +60,40 @@ export const ZUploadVideoToolInput = z.object({
   )
 });
 
+const ZUploadFileToolInput = z.object({
+  filePath: z.string().min(1).describe('Absolute local path to the file to upload.')
+});
+
 const uploadVideoShape = ZUploadVideoToolInput.shape as unknown as ZodRawShapeCompat;
+const uploadFileShape = ZUploadFileToolInput.shape as unknown as ZodRawShapeCompat;
+
+async function uploadFile(
+  apiClient: ClassroomIoApiClient,
+  filePath: string,
+  kind: TPublicApiAssetKind,
+  transcript?: TPublicApiVideoTranscript
+) {
+  const mimeType = resolveMimeType(filePath, kind);
+  const fileName = fileNameFromPath(filePath);
+
+  // Reserve before reading: the API validates the declared size against the
+  // organization's limit, so an oversized file is refused before it is
+  // pulled into this process.
+  const byteSize = (await stat(filePath)).size;
+  const { assetId, uploadUrl } = await apiClient.createAssetUpload({
+    kind,
+    fileName,
+    mimeType,
+    byteSize,
+    transcript
+  });
+
+  // Streamed rather than read into a Buffer: a large video would otherwise
+  // sit in this process in full, and concurrent uploads would multiply that.
+  await apiClient.putToPresignedUrl(uploadUrl, createReadStream(filePath), mimeType, byteSize);
+
+  return jsonContent({ assetId, fileName, mimeType, byteSize });
+}
 
 export function registerMediaUploadTools(server: McpServer, apiClient: ClassroomIoApiClient) {
   server.tool(
@@ -48,26 +102,30 @@ export function registerMediaUploadTools(server: McpServer, apiClient: Classroom
     uploadVideoShape,
     async (args) => {
       const { filePath, transcript } = ZUploadVideoToolInput.parse(args);
-      const mimeType = resolveMimeType(filePath);
-      const fileName = fileNameFromPath(filePath);
 
-      // Reserve before reading: the API validates the declared size against the
-      // organization's limit, so an oversized file is refused before it is
-      // pulled into this process.
-      const byteSize = (await stat(filePath)).size;
-      const { assetId, uploadUrl } = await apiClient.createAssetUpload({
-        kind: 'video',
-        fileName,
-        mimeType,
-        byteSize,
-        transcript
-      });
+      return uploadFile(apiClient, filePath, 'video', transcript);
+    }
+  );
 
-      // Streamed rather than read into a Buffer: a large video would otherwise
-      // sit in this process in full, and concurrent uploads would multiply that.
-      await apiClient.putToPresignedUrl(uploadUrl, createReadStream(filePath), mimeType, byteSize);
+  server.tool(
+    'upload_document',
+    'Upload a local document (pdf, docx, doc) and return its assetId. Attach it with update_lesson as { "assetId": "..." } in documents[]; learners download it from the lesson.',
+    uploadFileShape,
+    async (args) => {
+      const { filePath } = ZUploadFileToolInput.parse(args);
 
-      return jsonContent({ assetId, fileName, mimeType, byteSize });
+      return uploadFile(apiClient, filePath, 'document');
+    }
+  );
+
+  server.tool(
+    'upload_slide',
+    'Upload a local slide file (pdf, pptx) and return its assetId. Attach it with update_lesson as { "assetId": "..." } in slideFiles[]; learners see it in the lesson slide viewer. For Google Slides, Canva or similar links use slideUrls instead.',
+    uploadFileShape,
+    async (args) => {
+      const { filePath } = ZUploadFileToolInput.parse(args);
+
+      return uploadFile(apiClient, filePath, 'slide');
     }
   );
 }

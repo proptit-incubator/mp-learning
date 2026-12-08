@@ -25,6 +25,10 @@ export type TPublicApiLessonVideo = z.infer<typeof ZPublicApiLessonVideo>;
 const VIDEOS_DESCRIPTION =
   'Attach an uploaded video with { "type": "upload", "assetId": "…" }; attaching it completes the upload and queues thumbnailing and adaptive-bitrate encoding, plus transcription when the server has an OpenAI key. External videos use { "type": "youtube" | "vimeo" | "generic", "link": "…" } and are embedded rather than fetched.';
 
+const ZPublicApiUploadedFile = z.object({
+  assetId: z.string().uuid()
+});
+
 export const ZPublicApiLessonParam = ZPublicApiCourseParam.extend({
   lessonId: z.string().uuid()
 });
@@ -59,7 +63,21 @@ export const ZPublicApiUpdateLesson = z
       .max(20)
       .optional()
       .describe(
-        'Replaces the slide decks linked from Google Slides, Canva, PowerPoint Online, Keynote, Figma, Prezi, Pitch, Gamma, SlideShare or Beautiful.ai; slide files uploaded in the app stay. An empty array removes the linked decks.'
+        'Replaces the slide decks linked from Google Slides, Canva, PowerPoint Online, Keynote, Figma, Prezi, Pitch, Gamma, SlideShare or Beautiful.ai; uploaded slide files stay. An empty array removes the linked decks.'
+      ),
+    slideFiles: z
+      .array(ZPublicApiUploadedFile)
+      .max(20)
+      .optional()
+      .describe(
+        'Replaces the uploaded PDF or PPTX slide files, each from POST /assets with kind slide after its bytes were uploaded; linked decks stay. An empty array removes the uploaded slide files.'
+      ),
+    documents: z
+      .array(ZPublicApiUploadedFile)
+      .max(20)
+      .optional()
+      .describe(
+        'Replaces the lesson documents (PDF, DOCX, DOC), each from POST /assets with kind document after its bytes were uploaded. An empty array removes them.'
       ),
     completionPolicy: z
       .enum(['manual', 'video_watch', 'none', 'practice_pass'])
@@ -73,7 +91,9 @@ export const ZPublicApiUpdateLesson = z
       .uuid()
       .nullable()
       .optional()
-      .describe('A published practice scenario id from GET /practice/scenarios; needed with practice_pass.'),
+      .describe(
+        'A published practice scenario id from GET /organization/practice-scenarios; needed with practice_pass.'
+      ),
     practicePassScore: z.number().int().min(0).max(100).nullable().optional()
   })
   .describe('Send only the fields to change.');

@@ -13,12 +13,14 @@ import {
   createSlideEmbed,
   isUploadedSlide,
   resolveLessonSlides,
-  type LessonSlide
+  type LessonSlide,
+  type UploadedSlide
 } from '@cio/utils/functions/slide-embed';
 import { getCourseOrganizationId } from '@cio/db/queries/tag';
 import { assertAutomationActor } from '@api/services/v1/shared';
 import { AppError, ErrorCodes } from '@api/utils/errors';
 import { resolveLessonVideos, type ResolvedLessonVideo } from './videos';
+import { resolveLessonDocuments, resolveLessonSlideFiles, type ResolvedLessonDocument } from './files';
 
 async function assertCourseBelongsToOrganization(orgId: string, courseId: string): Promise<void> {
   const courseOrganizationId = await getCourseOrganizationId(courseId);
@@ -35,27 +37,28 @@ async function assertLessonBelongsToCourse(courseId: string, lessonId: string): 
   }
 }
 
-const LESSON_VIDEO_SLOT = 'lesson_video';
+type LessonAssetSlot = 'lesson_video' | 'lesson_document' | 'lesson_slide';
 
-async function recordLessonVideoUsage(
+async function recordLessonAssetUsage(
   orgId: string,
   actorId: string,
   lessonId: string,
-  videos: ResolvedLessonVideo[],
+  slotType: LessonAssetSlot,
+  entries: { assetId?: string }[],
   client: DbOrTxClient
 ): Promise<void> {
-  await deleteAssetUsagesByTargetSlots('lesson', lessonId, [LESSON_VIDEO_SLOT], client);
+  await deleteAssetUsagesByTargetSlots('lesson', lessonId, [slotType], client);
 
-  for (const [position, video] of videos.entries()) {
-    if (!video.assetId) continue;
+  for (const [position, entry] of entries.entries()) {
+    if (!entry.assetId) continue;
 
     await createAssetUsage(
       {
         organizationId: orgId,
-        assetId: video.assetId,
+        assetId: entry.assetId,
         targetType: 'lesson',
         targetId: lessonId,
-        slotType: LESSON_VIDEO_SLOT,
+        slotType,
         slotKey: null,
         position,
         createdByProfileId: actorId
@@ -65,15 +68,26 @@ async function recordLessonVideoUsage(
   }
 }
 
-function lessonWriteOptions(
-  orgId: string,
-  actorId: string,
-  videos: ResolvedLessonVideo[] | undefined
-): LessonWriteOptions {
-  if (!videos) return { actorProfileId: actorId };
+interface LessonAssetChanges {
+  videos?: ResolvedLessonVideo[];
+  documents?: ResolvedLessonDocument[];
+  uploadedSlides?: UploadedSlide[];
+}
 
-  const persistRelated: LessonWriteOptions['persistRelated'] = (lesson, client) =>
-    recordLessonVideoUsage(orgId, actorId, lesson.id, videos, client);
+function lessonWriteOptions(orgId: string, actorId: string, changes: LessonAssetChanges): LessonWriteOptions {
+  const slots: [LessonAssetSlot, { assetId?: string }[] | undefined][] = [
+    ['lesson_video', changes.videos],
+    ['lesson_document', changes.documents],
+    ['lesson_slide', changes.uploadedSlides]
+  ];
+  const changed = slots.filter((slot): slot is [LessonAssetSlot, { assetId?: string }[]] => Boolean(slot[1]));
+  if (changed.length === 0) return { actorProfileId: actorId };
+
+  const persistRelated: LessonWriteOptions['persistRelated'] = async (lesson, client) => {
+    for (const [slotType, entries] of changed) {
+      await recordLessonAssetUsage(orgId, actorId, lesson.id, slotType, entries, client);
+    }
+  };
 
   return { actorProfileId: actorId, persistRelated };
 }
@@ -89,7 +103,7 @@ export async function createPublicApiLessonService(
 
   const videos = payload.videos?.length ? await resolveLessonVideos(orgId, actorId, payload.videos) : undefined;
 
-  const writeOptions = lessonWriteOptions(orgId, actorId, videos);
+  const writeOptions = lessonWriteOptions(orgId, actorId, { videos });
   const lesson = await createLesson(
     params.courseId,
     {
@@ -107,7 +121,7 @@ export async function createPublicApiLessonService(
   return lesson;
 }
 
-async function resolveLessonSlideLinks(lessonId: string, slideUrls: string[]): Promise<LessonSlide[]> {
+function resolveSlideLinks(slideUrls: string[]): LessonSlide[] {
   const linked = slideUrls.map((url) => ({ url, slide: createSlideEmbed(url) }));
   const unsupported = linked.filter((item) => !item.slide).map((item) => item.url);
   if (unsupported.length > 0) {
@@ -119,10 +133,28 @@ async function resolveLessonSlideLinks(lessonId: string, slideUrls: string[]): P
     );
   }
 
-  const lesson = await getLessonById(lessonId);
-  const uploaded = resolveLessonSlides(lesson?.slides, lesson?.slideUrl).filter(isUploadedSlide);
+  return linked.flatMap((item) => (item.slide ? [item.slide] : []));
+}
 
-  return [...uploaded, ...linked.flatMap((item) => (item.slide ? [item.slide] : []))];
+/** Replaces the uploaded files, the linked decks, or both, keeping whichever the payload leaves out. */
+async function resolvePublicApiLessonSlides(
+  orgId: string,
+  lessonId: string,
+  payload: Pick<TPublicApiUpdateLesson, 'slideUrls' | 'slideFiles'>
+): Promise<{ slides: LessonSlide[]; uploadedSlides?: UploadedSlide[] } | undefined> {
+  if (!payload.slideUrls && !payload.slideFiles) return undefined;
+
+  const lesson = await getLessonById(lessonId);
+  const current = resolveLessonSlides(lesson?.slides, lesson?.slideUrl);
+  const uploadedSlides = payload.slideFiles ? await resolveLessonSlideFiles(orgId, payload.slideFiles) : undefined;
+  const linked = payload.slideUrls
+    ? resolveSlideLinks(payload.slideUrls)
+    : current.filter((slide) => !isUploadedSlide(slide));
+
+  return {
+    slides: [...(uploadedSlides ?? current.filter(isUploadedSlide)), ...linked],
+    uploadedSlides
+  };
 }
 
 export async function updatePublicApiLessonService(
@@ -137,9 +169,14 @@ export async function updatePublicApiLessonService(
 
   const videos = payload.videos ? await resolveLessonVideos(orgId, actorId, payload.videos) : undefined;
 
-  const slides = payload.slideUrls ? await resolveLessonSlideLinks(params.lessonId, payload.slideUrls) : undefined;
+  const documents = payload.documents ? await resolveLessonDocuments(orgId, payload.documents) : undefined;
+  const slideChange = await resolvePublicApiLessonSlides(orgId, params.lessonId, payload);
 
-  const writeOptions = lessonWriteOptions(orgId, actorId, videos);
+  const writeOptions = lessonWriteOptions(orgId, actorId, {
+    videos,
+    documents,
+    uploadedSlides: slideChange?.uploadedSlides
+  });
   const lesson = await updateLessonService(
     params.lessonId,
     {
@@ -152,7 +189,8 @@ export async function updatePublicApiLessonService(
       practiceScenarioId: payload.practiceScenarioId,
       practicePassScore: payload.practicePassScore,
       ...(videos ? { videos } : {}),
-      ...(slides ? { slides } : {})
+      ...(documents ? { documents } : {}),
+      ...(slideChange ? { slides: slideChange.slides } : {})
     },
     writeOptions
   );

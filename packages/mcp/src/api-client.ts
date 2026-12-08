@@ -67,8 +67,15 @@ import type {
   TPublicApiUpdateCourseCertificate,
   TPublicApiUpdateCourseMember,
   TPublicApiUpdateLesson,
-  TPublicApiUpdateTeamMember
+  TPublicApiUpdateTeamMember,
+  TPublicApiEmployeesQuery
 } from '@cio/utils/validation/public-api';
+import type {
+  TOnboardingPathCreate,
+  TOnboardingPathMembersUpdate,
+  TOnboardingPathStructure,
+  TOnboardingPathUpdate
+} from '@cio/utils/validation/onboarding-path';
 
 type ApiSuccess<T> = {
   success: true;
@@ -607,6 +614,71 @@ export class ClassroomIoApiClient {
 
   async listSkills() {
     return this.request('/public-api/v1/organization/skills', { method: 'GET' });
+  }
+
+  async listLearningPaths() {
+    return this.request('/public-api/v1/organization/learning-paths', { method: 'GET' });
+  }
+
+  async getLearningPath(pathId: string) {
+    return this.request(`/public-api/v1/organization/learning-paths/${encodeURIComponent(pathId)}`, { method: 'GET' });
+  }
+
+  async createLearningPath(payload: Partial<TOnboardingPathCreate> & Pick<TOnboardingPathCreate, 'title'>) {
+    return this.request('/public-api/v1/organization/learning-paths', { method: 'POST', body: payload });
+  }
+
+  async updateLearningPath(pathId: string, payload: TOnboardingPathUpdate) {
+    return this.request(`/public-api/v1/organization/learning-paths/${encodeURIComponent(pathId)}`, {
+      method: 'PATCH',
+      body: payload
+    });
+  }
+
+  async deleteLearningPath(pathId: string) {
+    return this.request(`/public-api/v1/organization/learning-paths/${encodeURIComponent(pathId)}`, {
+      method: 'DELETE'
+    });
+  }
+
+  async saveLearningPathStructure(pathId: string, payload: TOnboardingPathStructure) {
+    return this.request(`/public-api/v1/organization/learning-paths/${encodeURIComponent(pathId)}/structure`, {
+      method: 'PUT',
+      body: payload
+    });
+  }
+
+  async listLearningPathMembers(pathId: string) {
+    return this.request(`/public-api/v1/organization/learning-paths/${encodeURIComponent(pathId)}/members`, {
+      method: 'GET'
+    });
+  }
+
+  async updateLearningPathMembers(pathId: string, payload: Partial<TOnboardingPathMembersUpdate>) {
+    return this.request(`/public-api/v1/organization/learning-paths/${encodeURIComponent(pathId)}/members`, {
+      method: 'POST',
+      body: payload
+    });
+  }
+
+  async listEmployees(query: Partial<TPublicApiEmployeesQuery> = {}) {
+    return this.requestPaginated(`/public-api/v1/organization/employees${toQuerySuffix(query)}`, { method: 'GET' });
+  }
+
+  async getOfficeSettings() {
+    return this.request('/public-api/v1/organization/office/settings', { method: 'GET' });
+  }
+
+  async updateOfficeSettings(payload: { enabled: boolean }) {
+    return this.request('/public-api/v1/organization/office/settings', { method: 'PUT', body: payload });
+  }
+
+  async getOfficeReport() {
+    return this.request('/public-api/v1/organization/office/report', { method: 'GET' });
+  }
+
+  async retryOfficeEvents() {
+    return this.request('/public-api/v1/organization/office/events/retry', { method: 'POST', body: {} });
   }
 
   async listEmailTemplates(query: Partial<TPublicApiEmailTemplateQuery> = {}) {

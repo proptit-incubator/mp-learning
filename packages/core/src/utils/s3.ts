@@ -154,12 +154,11 @@ function isObjectNotFoundError(error: unknown): boolean {
  * before an asset is treated as uploaded. Returns its size so a zero-byte PUT
  * is not mistaken for a successful upload.
  */
-export async function headVideoObject(key: string): Promise<{ exists: boolean; byteSize: number }> {
-  const config = getStorageConfig();
+async function headObject(bucket: string, key: string): Promise<{ exists: boolean; byteSize: number }> {
   const client = getS3Client();
 
   try {
-    const head = await client.send(new HeadObjectCommand({ Bucket: config.bucketVideos, Key: key }));
+    const head = await client.send(new HeadObjectCommand({ Bucket: bucket, Key: key }));
 
     return { exists: true, byteSize: head.ContentLength ?? 0 };
   } catch (error) {
@@ -167,9 +166,17 @@ export async function headVideoObject(key: string): Promise<{ exists: boolean; b
       return { exists: false, byteSize: 0 };
     }
 
-    console.error('headVideoObject error:', error);
+    console.error('headObject error:', error);
     throw error;
   }
+}
+
+export async function headVideoObject(key: string): Promise<{ exists: boolean; byteSize: number }> {
+  return headObject(getStorageConfig().bucketVideos, key);
+}
+
+export async function headDocumentObject(key: string): Promise<{ exists: boolean; byteSize: number }> {
+  return headObject(getStorageConfig().bucketDocuments, key);
 }
 
 export async function generateUploadPresignedUrl(
@@ -261,7 +268,11 @@ export async function deleteVideoObject(key: string): Promise<void> {
  * @param contentType MIME type of the document file
  * @returns Presigned URL for upload
  */
-export async function generateDocumentUploadPresignedUrl(fileKey: string, contentType: string): Promise<string> {
+export async function generateDocumentUploadPresignedUrl(
+  fileKey: string,
+  contentType: string,
+  contentLength?: number
+): Promise<string> {
   const config = getStorageConfig();
-  return generateUploadPresignedUrl(fileKey, config.bucketDocuments, contentType);
+  return generateUploadPresignedUrl(fileKey, config.bucketDocuments, contentType, contentLength);
 }

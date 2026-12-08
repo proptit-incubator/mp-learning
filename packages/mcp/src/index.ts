@@ -20,6 +20,7 @@ import { registerCourseTemplateTools } from './tools/course-templates';
 import { registerEmailTemplateTools } from './tools/email-templates';
 import { registerTeamTools } from './tools/team';
 import { registerPracticeTools } from './tools/practice';
+import { registerLearningPathTools, registerOfficeTools } from './tools/learning-paths';
 
 async function main() {
   const config = getConfig();
@@ -46,6 +47,8 @@ async function main() {
   registerTeamTools(server, apiClient);
   registerEmailTemplateTools(server, apiClient);
   registerPracticeTools(server, apiClient);
+  registerLearningPathTools(server, apiClient);
+  registerOfficeTools(server, apiClient);
 
   const transport = new StdioServerTransport();
   await server.connect(transport);

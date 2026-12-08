@@ -28,6 +28,7 @@ export * from './email-template-responses';
 export * from './landing-page';
 export * from './landing-page-responses';
 export * from './exercise-template';
+export * from './learning-path';
 export * from './lesson';
 export * from './pagination';
 export * from './practice';
