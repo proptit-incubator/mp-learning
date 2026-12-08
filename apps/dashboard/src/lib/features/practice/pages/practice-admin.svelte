@@ -64,6 +64,11 @@
     if (!practiceApi.capabilities) void practiceApi.loadCapabilities();
   });
 
+  async function addSamples() {
+    await practiceApi.addSampleScenarios();
+    await skillsApi.listSkills();
+  }
+
   sidePanel.register(practiceAssistantPanelDefinition);
 
   onMount(() => {
@@ -136,7 +141,7 @@
         <Button
           variant="outline"
           loading={practiceApi.isSaving}
-          onclick={() => practiceApi.addSampleScenarios()}
+          onclick={addSamples}
           testId="practice-scenario-add-samples"
         >
           {$t('practice.admin.add_samples')}
@@ -166,11 +171,7 @@
               variant="page"
             >
               <div class="flex flex-wrap justify-center gap-2">
-                <Button
-                  variant="outline"
-                  loading={practiceApi.isSaving}
-                  onclick={() => practiceApi.addSampleScenarios()}
-                >
+                <Button variant="outline" loading={practiceApi.isSaving} onclick={addSamples}>
                   {$t('practice.admin.add_samples')}
                 </Button>
                 <Button onclick={() => openForm(null)}>{$t('practice.admin.add')}</Button>

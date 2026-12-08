@@ -129,7 +129,7 @@
         {#if searching && candidates.length === 0}
           <Skeleton class="h-40 w-full" />
         {:else if addable.length === 0}
-          <p class="ui:text-muted-foreground px-3 py-8 text-center text-sm">{$t('skills.roles.members.no_results')}</p>
+          <p class="ui:text-muted-foreground px-3 py-8 text-center text-sm">{$t(candidates.length > 0 ? 'skills.roles.members.all_assigned' : 'skills.roles.members.no_results')}</p>
         {:else}
           <ul class="max-h-72 divide-y overflow-y-auto rounded-md border">
             {#each addable as candidate (candidate.id)}

@@ -46,7 +46,12 @@
             <Badge variant="secondary" class="shrink-0">{$t('skills.target.badge')}</Badge>
           {/if}
         </div>
-        <h2 class="text-base leading-snug font-semibold text-balance">{path.name}</h2>
+        <div class="space-y-1">
+          <h2 class="text-base leading-snug font-semibold text-balance">{path.name}</h2>
+          {#if path.description}
+            <p class="ui:text-muted-foreground line-clamp-2 text-sm">{path.description}</p>
+          {/if}
+        </div>
         <JobRoleFacts
           salaryMin={path.salaryMin}
           salaryMax={path.salaryMax}

@@ -5371,6 +5371,7 @@
         "add_title": "Thêm nhân viên",
         "search": "Tìm theo tên, mã nhân viên…",
         "no_results": "Không có nhân viên phù hợp.",
+        "all_assigned": "Mọi nhân viên tìm được đã giữ vị trí này.",
         "add": "Thêm",
         "add_all": "Thêm cả {count} người trong danh sách"
       },

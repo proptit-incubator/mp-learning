@@ -74,3 +74,35 @@ export function sortByWorkNeeded(skills: RoleJourneySkill[]): RoleJourneySkill[]
     (a, b) => JOURNEY_STATUS_ORDER[a.status] - JOURNEY_STATUS_ORDER[b.status] || levelsToTarget(b) - levelsToTarget(a)
   );
 }
+
+/**
+ * Practice calls that move one skill up to its target, as a ladder: one scenario for each level still to climb,
+ * ending at the first that can prove the target, then the rest with those able to prove the target first. Unpassed
+ * scenarios come before passed ones on every rung.
+ */
+export function targetLadder<T extends { id: string; maxLevel: number; passed: boolean }>(
+  entry: Pick<RoleJourneySkill, 'level' | 'targetLevel' | 'status'>,
+  scenarios: T[]
+): T[] {
+  const needsTargetProof = entry.status === 'UNVERIFIED' || entry.status === 'EXPIRING';
+  const fromLevel = Math.min(needsTargetProof ? entry.targetLevel : (entry.level ?? 0) + 1, entry.targetLevel);
+  const ordered = [...scenarios].sort(
+    (a, b) =>
+      Number(a.maxLevel < fromLevel) - Number(b.maxLevel < fromLevel) ||
+      Number(a.passed) - Number(b.passed) ||
+      a.maxLevel - b.maxLevel
+  );
+
+  const rungs: T[] = [];
+  for (const scenario of ordered) {
+    if (scenario.maxLevel < fromLevel || rungs.some((rung) => rung.maxLevel === scenario.maxLevel)) continue;
+    rungs.push(scenario);
+    if (scenario.maxLevel >= entry.targetLevel) break;
+  }
+
+  const rest = ordered
+    .filter((scenario) => !rungs.includes(scenario))
+    .sort((a, b) => Number(a.maxLevel < entry.targetLevel) - Number(b.maxLevel < entry.targetLevel));
+
+  return [...rungs, ...rest];
+}

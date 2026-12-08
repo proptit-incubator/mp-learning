@@ -327,7 +327,7 @@
         <span class="flex min-w-0 flex-1 basis-56 items-center gap-3 pr-7 sm:pr-0">
           <SkillIcon icon={entry.skill.icon} badge />
           <span class="min-w-0">
-            <span class="block truncate font-medium">{entry.skill.name}</span>
+            <span class="line-clamp-2 leading-snug font-medium">{entry.skill.name}</span>
             <span class="ui:text-muted-foreground block truncate text-xs">
               {entry.skill.category}{entry.isCore ? ` · ${$t('skills.profile.core')}` : ''}
             </span>

@@ -20,7 +20,7 @@
   import RolePracticeList from '../components/role-practice-list.svelte';
   import RoleSkillDetail from '../components/role-skill-detail.svelte';
   import TargetRoleDialog from '../components/target-role-dialog.svelte';
-  import { provenSkillCount, sortByWorkNeeded } from '../utils/role-journey-utils';
+  import { provenSkillCount, sortByWorkNeeded, targetLadder } from '../utils/role-journey-utils';
   import type { RoleJourney } from '../utils/types';
 
   interface Props {
@@ -82,7 +82,12 @@
   const profile = $derived(skillsApi.myProfile);
   const selected = $derived(journey?.skills.find((entry) => entry.skill.id === selectedSkillId) ?? null);
   const selectedScenarios = $derived(
-    journey && selected ? journey.scenarios.filter((scenario) => scenario.skillIds.includes(selected.skill.id)) : []
+    journey && selected
+      ? targetLadder(
+          selected,
+          journey.scenarios.filter((scenario) => scenario.skillIds.includes(selected.skill.id))
+        )
+      : []
   );
   const selectedCourses = $derived(
     journey && selected ? journey.courses.filter((course) => course.skillId === selected.skill.id) : []

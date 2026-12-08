@@ -5371,6 +5371,7 @@
         "add_title": "Add employees",
         "search": "Search by name or code…",
         "no_results": "No matching employees.",
+        "all_assigned": "Everyone found already holds this role.",
         "add": "Add",
         "add_all": "Add all {count} in the list"
       },

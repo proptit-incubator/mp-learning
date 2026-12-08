@@ -35,21 +35,21 @@
 </script>
 
 <Breadcrumb.Root>
-  <Breadcrumb.List class="flex-nowrap!">
-    <Breadcrumb.Item>
+  <Breadcrumb.List class="flex-nowrap! overflow-hidden">
+    <Breadcrumb.Item class="min-w-0">
       {#if breadcrumbs.length > 0}
-        <Breadcrumb.Link href="/lms" class="ui:text-muted-foreground whitespace-nowrap">
+        <Breadcrumb.Link href="/lms" class="ui:text-muted-foreground truncate">
           {$t('mp_learning.context_learner')}
         </Breadcrumb.Link>
       {:else}
-        <Breadcrumb.Page class="whitespace-nowrap">{$t('mp_learning.context_learner')}</Breadcrumb.Page>
+        <Breadcrumb.Page class="truncate">{$t('mp_learning.context_learner')}</Breadcrumb.Page>
       {/if}
     </Breadcrumb.Item>
     {#if breadcrumbs.length > 0}
       <Breadcrumb.Separator />
       {#if breadcrumbs.length > ITEMS_TO_DISPLAY}
         <!-- Show ellipsis for hidden items -->
-        <Breadcrumb.Item>
+        <Breadcrumb.Item class="min-w-0">
           {#if isDesktop.current}
             <DropdownMenu.Root bind:open>
               <DropdownMenu.Trigger class="flex items-center gap-1" aria-label={$t('ui_shell.breadcrumbs.toggle_menu')}>
@@ -94,7 +94,7 @@
 
       <!-- Show last ITEMS_TO_DISPLAY items (or all if <= ITEMS_TO_DISPLAY) -->
       {#each breadcrumbs.slice(-ITEMS_TO_DISPLAY) as breadcrumb, index (breadcrumb.label)}
-        <Breadcrumb.Item>
+        <Breadcrumb.Item class="min-w-0">
           {@const isLast = index === breadcrumbs.slice(-ITEMS_TO_DISPLAY).length - 1}
           {#if !isLast}
             <Breadcrumb.Link href={breadcrumb.href} class="max-w-20 truncate md:max-w-none">

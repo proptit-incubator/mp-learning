@@ -139,6 +139,7 @@ export async function getSkillProfile(orgId: string, actorId: string, profileId:
       return {
         id: candidate.id,
         name: candidate.name,
+        description: candidate.description,
         imageUrl: candidate.imageUrl,
         salaryMin: candidate.salaryMin,
         salaryMax: candidate.salaryMax,
