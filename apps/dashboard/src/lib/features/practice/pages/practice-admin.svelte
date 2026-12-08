@@ -122,7 +122,7 @@
 </script>
 
 <svelte:head>
-  <title>{$t('practice.admin.title')}</title>
+  <title>{$t('practice.admin.title')} · MP Learning</title>
 </svelte:head>
 
 <Page.Root class="w-full">

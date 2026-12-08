@@ -64,6 +64,18 @@ describe('notificationMessage', () => {
     expect(keyFor(7)).toBe('notification_center.messages.ASSIGNMENT_DUE_before');
   });
 
+  it('mentions the certificate of a completed course only when it can be downloaded', () => {
+    const keyFor = (data: NotificationItem['data']) =>
+      notificationMessage(makeItem({ type: 'COURSE_COMPLETED', data }), 'en', FALLBACKS).key;
+
+    expect(keyFor({ certificate: true })).toBe('notification_center.messages.COURSE_COMPLETED');
+    expect(keyFor({})).toBe('notification_center.messages.COURSE_COMPLETED');
+    expect(keyFor({ certificate: false })).toBe('notification_center.messages.COURSE_COMPLETED_plain');
+    expect(notificationHref(makeItem({ type: 'COURSE_COMPLETED', data: { certificate: false } }))).toBe(
+      '/courses/course-1'
+    );
+  });
+
   it('uses fallbacks for a deleted course, subject and actor', () => {
     const message = notificationMessage(
       makeItem({ type: 'SUBMISSION_RECEIVED', courseTitle: null, subjectTitle: '  ', actorName: null }),

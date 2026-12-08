@@ -182,6 +182,13 @@
         <CircleCheckIcon size={14} filled={isLessonComplete || showVideoWatchCompleteState} />
         <span class="text-xs">{$t('course.navItem.lessons.mark_as')} {$t('course.navItem.lessons.complete')}</span>
       </Button>
+    {:else if showPrevNext && showMarkComplete && $isCourseLearnerView && (isLessonComplete || showVideoWatchCompleteState)}
+      <span
+        class="ui:text-primary ui:bg-primary/10 inline-flex h-8 items-center gap-1.5 rounded-md px-3 text-xs font-medium"
+        data-testid="lesson-completed-badge"
+      >
+        <CircleCheckIcon size={14} filled />{$t('course.navItem.lessons.completed_badge')}
+      </span>
     {/if}
 
     {#if showPrevNext}

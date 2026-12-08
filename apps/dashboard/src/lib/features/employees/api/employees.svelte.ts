@@ -127,17 +127,31 @@ export class EmployeesApi extends BaseApiWithErrors {
   }
 
   async view(staff: EmployeeRow) {
-    const param = { id: staff.id };
+    const details = await this.#fetchDetails(staff.id);
+    if (!details) return;
+
+    this.details = details;
+    this.detailOpen = true;
+  }
+
+  /** Reloads the open profile, e.g. after courses were assigned from it. */
+  async reloadDetails() {
+    const employeeId = this.details?.employee.id;
+    if (!employeeId) return;
+
+    const details = await this.#fetchDetails(employeeId);
+    if (details && this.details?.employee.id === employeeId) this.details = details;
+  }
+
+  async #fetchDetails(id: string) {
     const response = await this.execute<EmployeeDetailsRequest>({
-      requestFn: () => classroomio.employees[':id'].$get({ param }),
+      requestFn: () => classroomio.employees[':id'].$get({ param: { id } }),
       onError: (error) => {
         this.message = employeeErrorKey(error);
       }
     });
-    if (!response) return;
 
-    this.details = response.data;
-    this.detailOpen = true;
+    return response?.data ?? null;
   }
 
   async openEdit(staff: EmployeeRow) {

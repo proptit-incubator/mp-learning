@@ -38,7 +38,8 @@
   import * as Tabs from '@cio/ui/base/tabs';
   import DepartmentsPanel from '../components/departments-panel.svelte';
   import { DepartmentsApi } from '../api/departments.svelte';
-  import { EnrollmentStateBadge } from '$features/enrollment';
+  import { AssignCoursesModal, EnrollmentStateBadge } from '$features/enrollment';
+  import BookPlusIcon from '@lucide/svelte/icons/book-plus';
 
   const api = new EmployeesApi();
   const departmentsApi = new DepartmentsApi();
@@ -60,6 +61,8 @@
   });
   const canGrantRoles = $derived(api.roster?.access.canGrantRoles ?? false);
   const canManagePeople = $derived(api.roster?.access.canManagePeople ?? false);
+  const canAssignTraining = $derived(api.roster?.access.canAssignTraining ?? false);
+  let assignOpen = $state(false);
   const departmentNames = $derived(
     [
       ...new Set([
@@ -679,7 +682,9 @@
   <Sheet.Content side="right" class="employee-profile w-full overflow-y-auto p-6 sm:max-w-3xl sm:p-8">
     <Sheet.Header
       ><Sheet.Title>{api.details?.employee.fullname}</Sheet.Title><Sheet.Description
-        >{api.details?.employee.employeeCode} · {api.details?.employee.department}</Sheet.Description
+        >{[api.details?.employee.employeeCode, api.details?.employee.department]
+          .filter(Boolean)
+          .join(' · ')}</Sheet.Description
       ></Sheet.Header
     >
     {#if api.details}
@@ -707,6 +712,11 @@
     {/if}
     <div class="ui:border-border mt-6 flex items-center justify-between gap-3 border-b pb-3">
       <h3 class="text-base font-semibold">{$t('enrollment.employee_courses')}</h3>
+      {#if canAssignTraining && api.details?.employee.status !== 'LEFT'}
+        <Button size="sm" variant="outline" onclick={() => (assignOpen = true)} data-testid="employee-assign-courses">
+          <BookPlusIcon class="size-4" />{$t('enrollment.assign_button')}
+        </Button>
+      {/if}
     </div>
     <Table.Root
       ><Table.Header
@@ -737,11 +747,11 @@
       </h3>
       <ul class="space-y-2 text-sm">
         {#each api.details?.audit ?? [] as event (event.id)}<li>
-            <span class="ui:text-muted-foreground">{new Date(event.createdAt).toLocaleString()}</span> · {$t(
+            <span class="ui:text-muted-foreground">{new Date(event.createdAt).toLocaleString($locale)}</span> · {$t(
               `employees.audit.${event.action}`
             )} · {event.actorName ?? ''}{#if event.reason}
               · {event.reason}{/if}
-          </li>{/each}
+          </li>{:else}<li class="ui:text-muted-foreground">{$t('employees.history_empty')}</li>{/each}
       </ul>{/if}
     <Sheet.Footer
       ><Button
@@ -754,6 +764,18 @@
     >
   </Sheet.Content>
 </Sheet.Root>
+
+{#if api.details}
+  <AssignCoursesModal
+    bind:open={assignOpen}
+    employeeIds={[api.details.employee.id]}
+    employeeLabel={api.details.employee.fullname}
+    assignedCourseIds={api.details.enrollments
+      .filter((enrollment) => enrollment.kind === 'ASSIGNED')
+      .map((enrollment) => enrollment.courseId)}
+    onAssigned={() => api.reloadDetails()}
+  />
+{/if}
 
 <Dialog.Root
   open={!!api.statusTarget}
@@ -802,6 +824,9 @@
   :global(.employee-profile[data-slot='sheet-content']) {
     width: min(100%, 768px);
     max-width: 768px;
+  }
+  :global(.employee-profile [data-slot='table-container']) {
+    flex-shrink: 0;
   }
   :global(.employee-page-tabs[data-slot='tabs-list']) {
     height: 44px;

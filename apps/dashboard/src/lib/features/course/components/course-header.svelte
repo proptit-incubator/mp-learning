@@ -22,7 +22,7 @@
   import CourseContextMenuContent from './course-context-menu-content.svelte';
   import ViewAsStudentModal from './view-as-student-modal.svelte';
 
-  const showCoursePublishBadge = $derived(!$isStudentExperience);
+  const showCoursePublishBadge = $derived(Boolean(courseApi.course?.id) && !$isStudentExperience);
   const activeNavKey = $derived(getActiveCourseNavKey(page.url.pathname, courseApi.course?.id ?? ''));
   const isPublished = $derived(courseApi.course?.isPublished ?? false);
   const lessonId = $derived(page.params.lessonId as string | undefined);
@@ -49,12 +49,14 @@
     <div class="flex min-w-0 flex-1 flex-col justify-center">
       <div class="flex min-w-0 items-center gap-2 text-sm">
         {#if courseApi.course?.title}
-          <span class="ui:text-muted-foreground hidden max-w-[16rem] truncate md:inline">{courseApi.course.title}</span>
+          <span class="ui:text-muted-foreground hidden max-w-[16rem] min-w-0 truncate md:inline"
+            >{courseApi.course.title}</span
+          >
           {#if activeNavKey}
             <ChevronRightIcon class="ui:text-muted-foreground/70 hidden size-3.5 shrink-0 md:inline" />
           {/if}
         {/if}
-        <p class="truncate font-medium">
+        <p class="max-w-[12rem] shrink-0 truncate font-medium">
           {activeNavKey ? $t(activeNavKey) : ''}
         </p>
 

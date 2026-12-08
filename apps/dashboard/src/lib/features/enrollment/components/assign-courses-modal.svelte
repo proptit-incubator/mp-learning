@@ -27,6 +27,7 @@
     courseTitle?: string;
     employeeIds?: string[];
     employeeLabel?: string;
+    assignedCourseIds?: string[];
     onAssigned?: () => void;
   };
 
@@ -39,6 +40,7 @@
     courseTitle,
     employeeIds: fixedEmployeeIds,
     employeeLabel,
+    assignedCourseIds = [],
     onAssigned
   }: Props = $props();
 
@@ -63,6 +65,7 @@
   const pickEmployees = $derived(!fixedEmployeeIds?.length);
   const courseIds = $derived(pickCourses ? [...selectedCourseIds] : (fixedCourseIds ?? []));
   const assignedIds = $derived(new Set(api.preview?.assignedEmployeeIds ?? []));
+  const alreadyAssignedCourseIds = $derived(new Set(assignedCourseIds));
   const visibleSelectable = $derived(api.employees.filter((employee) => !assignedIds.has(employee.id)));
   const allVisibleSelected = $derived(
     visibleSelectable.length > 0 && visibleSelectable.every((employee) => selectedEmployeeIds.has(employee.id))
@@ -237,14 +240,21 @@
           </div>
           <ul class="min-h-0 flex-1 space-y-1 overflow-y-auto px-4 pb-4" aria-busy={api.isSearchingCourses}>
             {#each api.courses as course (course.id)}
+              {@const assigned = alreadyAssignedCourseIds.has(course.id)}
               {@const selected = selectedCourseIds.has(course.id)}
               <li>
                 <label
-                  class="flex cursor-pointer items-center gap-3 rounded-lg px-2 py-2.5 {selected
-                    ? 'ui:bg-primary/5'
-                    : 'ui:hover:bg-muted'}"
+                  class="flex items-center gap-3 rounded-lg px-2 py-2.5 {assigned
+                    ? 'opacity-60'
+                    : selected
+                      ? 'ui:bg-primary/5 cursor-pointer'
+                      : 'ui:hover:bg-muted cursor-pointer'}"
                 >
-                  <Checkbox checked={selected} onCheckedChange={() => toggle(selectedCourseIds, course.id)} />
+                  <Checkbox
+                    checked={selected || assigned}
+                    disabled={assigned}
+                    onCheckedChange={() => toggle(selectedCourseIds, course.id)}
+                  />
                   <span class="ui:bg-muted grid size-9 shrink-0 place-items-center rounded-md"
                     ><BookOpenIcon class="ui:text-muted-foreground size-4" /></span
                   >
@@ -254,6 +264,11 @@
                         >{course.description}</span
                       >{/if}
                   </span>
+                  {#if assigned}
+                    <span class="ui:bg-muted ui:text-muted-foreground shrink-0 rounded-md px-2 py-0.5 text-xs"
+                      >{$t('enrollment.already_assigned')}</span
+                    >
+                  {/if}
                 </label>
               </li>
             {:else}

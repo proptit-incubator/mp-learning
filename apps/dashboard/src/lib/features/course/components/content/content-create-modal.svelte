@@ -3,6 +3,7 @@
   import * as Select from '@cio/ui/base/select';
   import { Button } from '@cio/ui/base/button';
   import { Label } from '@cio/ui/base/label';
+  import { InputField } from '@cio/ui/custom/input-field';
   import { RadioOptionCardGroup } from '@cio/ui/custom/radio-option-card';
   import { contentCreateStore, contentCreateStoreUtils } from './store';
   import { openAddContentModal } from './open-content-create';
@@ -12,7 +13,8 @@
     calculateNextContentOrder,
     UNGROUPED_SECTION_KEY
   } from '@cio/utils/functions/course-content';
-  import { courseApi } from '$features/course/api';
+  import { courseApi, lessonApi } from '$features/course/api';
+  import { profile } from '$lib/utils/store/user';
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
   import ExerciseCreateStepper from './exercise-create-stepper.svelte';
@@ -40,6 +42,8 @@
   let initialSelectedType = ContentType.Lesson;
   let selectedType = $state<ContentType>(initialSelectedType);
   let sectionId = $state('');
+  let firstSectionTitle = $state('');
+  let isCreatingFirstSection = $state(false);
   let primarySuccessButton: HTMLButtonElement | null = $state(null);
   let dialogContent: HTMLElement | null = $state(null);
 
@@ -98,7 +102,10 @@
   );
   const requiresSection = $derived(selectedType !== ContentType.Section);
   const hasSections = $derived(sections.length > 0 || sectionFromContext);
-  const canCreateLessonOrExercise = $derived(hasSections && !!sectionId);
+  const needsFirstSection = $derived(requiresSection && !hasSections);
+  const canCreateLessonOrExercise = $derived(
+    needsFirstSection ? firstSectionTitle.trim().length > 0 : hasSections && !!sectionId
+  );
   const sectionLessons = $derived(
     (courseApi.course?.content?.sections.find((section) => section.id === sectionId)?.items ?? [])
       .filter((item) => item.type === ContentType.Lesson)
@@ -147,6 +154,7 @@
     phase = 'form';
     createdContent = null;
     lockedSection = null;
+    firstSectionTitle = '';
     reservedSectionOrders = [];
     reservedContentOrders = {};
   }
@@ -253,10 +261,21 @@
     });
   }
 
-  function startSectionFirst() {
-    selectedType = ContentType.Section;
-    sectionStepper?.actions.reset();
-    void tick().then(focusModalEntry);
+  /** Creates the course's first chapter from the inline title and locks the form to it. Resolves false on failure. */
+  async function createFirstSection(): Promise<boolean> {
+    const title = firstSectionTitle.trim();
+    isCreatingFirstSection = true;
+    const createdSection = await lessonApi.createSection(courseId, { title, courseId, order: getNextSectionOrder() });
+    isCreatingFirstSection = false;
+    if (!createdSection) return false;
+
+    lockedSection = { id: createdSection.id, title: createdSection.title ?? title };
+    sectionId = createdSection.id;
+    const profileId = $profile?.id;
+    if (profileId) void courseApi.refreshCourse(courseId, profileId);
+    await tick();
+
+    return true;
   }
 
   function focusModalEntry() {
@@ -280,7 +299,8 @@
   }
 
   async function handleUnifiedNext() {
-    if (!stepperState.canProceed || stepperState.isSubmitting) return;
+    if (!stepperState.canProceed || stepperState.isSubmitting || isCreatingFirstSection) return;
+    if (needsFirstSection && !(await createFirstSection())) return;
 
     await activeStepper?.actions.next();
   }
@@ -401,14 +421,17 @@
                   </strong>
                 </p>
               {:else if !hasSections}
-                <Alert.Root>
-                  <Alert.Description class="flex flex-col items-start gap-3">
-                    {$t('course.navItem.lessons.add_content_no_sections')}
-                    <Button type="button" size="sm" variant="secondary" onclick={startSectionFirst}>
-                      {$t('course.navItem.lessons.add_content_create_section')}
-                    </Button>
-                  </Alert.Description>
-                </Alert.Root>
+                <p class="ui:text-muted-foreground mb-2 text-sm">
+                  {$t('course.navItem.lessons.add_content_no_sections')}
+                </p>
+                <InputField
+                  label={$t('course.navItem.lessons.add_content_first_section_title')}
+                  bind:value={firstSectionTitle}
+                  className="w-full"
+                  isRequired={true}
+                  placeholder={$t('course.navItem.lessons.add_content_section_title_placeholder')}
+                  testId="add-content-first-section-title"
+                />
               {:else}
                 <Select.Root
                   type="single"
@@ -473,7 +496,12 @@
             <Button type="button" variant="outline" size="sm" onclick={closeModal}>
               {$t('course.navItem.lessons.add_lesson.cancel')}
             </Button>
-            <Button type="submit" size="sm" loading={stepperState.isSubmitting} disabled={!stepperState.canProceed}>
+            <Button
+              type="submit"
+              size="sm"
+              loading={stepperState.isSubmitting || isCreatingFirstSection}
+              disabled={!stepperState.canProceed}
+            >
               {stepperState.primaryActionLabel}
             </Button>
           </Dialog.Footer>

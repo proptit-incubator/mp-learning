@@ -1028,7 +1028,7 @@
       "nav_attendance": "Điểm danh",
       "nav_submissions": "Bài nộp",
       "nav_marks": "Điểm",
-      "nav_people": "Người học",
+      "nav_people": "Học viên",
       "nav_analytics": "Phân tích",
       "nav_certificates": "Chứng chỉ",
       "nav_landing_page": "Giới thiệu khóa học",
@@ -1296,14 +1296,15 @@
           "exercise_description": "Đánh giá học viên bằng câu hỏi và nhiệm vụ."
         },
         "add_content_section_title_placeholder": "Ví dụ: Chương 1: Giới thiệu",
-        "add_content_lesson_title_placeholder": "Ví dụ: Làm quen với biến",
+        "add_content_lesson_title_placeholder": "Ví dụ: Chào hỏi và xác nhận thông tin khách hàng",
         "add_content_section_order": "Số thứ tự",
         "add_content_section_order_help": "Chương được chèn vào vị trí này, các mục phía sau tự lùi xuống.",
-        "add_content_no_sections": "Khóa học chưa có chương nào. Hãy tạo chương trước rồi thêm bài học vào chương.",
+        "add_content_no_sections": "Khóa học chưa có chương nào. Đặt tên chương đầu tiên, chương sẽ được tạo cùng nội dung này.",
+        "add_content_first_section_title": "Tên chương đầu tiên",
         "add_content_lesson_label": "Bài học (không bắt buộc)",
         "add_content_no_lesson": "Không gắn với bài học",
         "body_header": "Chưa có bài học nào",
-        "body_content": "Chia sẻ kiến thức qua những bài học hấp dẫn. Nhấn nút Thêm để bắt đầu.",
+        "body_content": "Nhấn Thêm nội dung để tạo chương và bài học đầu tiên.",
         "student_body_content": "Khóa học này chưa có bài học nào. Vui lòng quay lại sau.",
         "saving": "Đang lưu…",
         "saved": "Đã lưu",
@@ -1312,6 +1313,7 @@
         "mark_as": "Đánh dấu",
         "incomplete": "Chưa hoàn thành",
         "complete": "Hoàn thành",
+        "completed_badge": "Đã hoàn thành",
         "next": "Tiếp",
         "prev": "Trước",
         "prev_shortcut": "Trước (←)",
@@ -2326,7 +2328,7 @@
         "no_student": "Chưa có học viên nào"
       },
       "people": {
-        "title": "Người học",
+        "title": "Học viên",
         "add": "Giao đào tạo",
         "search": "Tìm thành viên",
         "you": "Bạn",
@@ -2742,9 +2744,9 @@
     }
   },
   "community": {
-    "title": "Cộng đồng",
+    "title": "Hỏi đáp",
     "page_subtitle": "Hỏi đáp được chia sẻ giữa các khóa học trong tổ chức.",
-    "ask_button": "Hỏi cộng đồng",
+    "ask_button": "Đặt câu hỏi",
     "question": {
       "page_subtitle": "Theo dõi câu trả lời, bình chọn và tham gia thảo luận."
     },
@@ -2766,7 +2768,7 @@
     "asked": "đã hỏi",
     "answers": "câu trả lời",
     "no_question": "Chưa có câu hỏi nào",
-    "ask_a_question": "Đặt câu hỏi cho cộng đồng",
+    "ask_a_question": "Hỏi đồng nghiệp về khóa học, quy trình hay công cụ.",
     "delete": {
       "title": "Xóa",
       "question": "câu hỏi",
@@ -4062,7 +4064,7 @@
   "page_titles": {
     "ask_community": "Đặt câu hỏi",
     "question": "Câu hỏi",
-    "community": "Cộng đồng",
+    "community": "Hỏi đáp",
     "my_learning": "Khóa học của tôi",
     "explore": "Thư viện đào tạo",
     "exercises": "Bài tập",
@@ -4270,6 +4272,7 @@
     "completed": "Ngày hoàn thành",
     "no_learning": "Chưa được giao khóa học nào.",
     "history": "Lịch sử tài khoản",
+    "history_empty": "Chưa có thay đổi nào với tài khoản này.",
     "close": "Đóng",
     "status_hint": "Tạm khóa hoặc nghỉ việc sẽ thu hồi phiên đăng nhập hiện có. Lịch sử học được giữ lại.",
     "reason": "Lý do",
@@ -4393,8 +4396,8 @@
     "batch_label": "Đợt đào tạo",
     "batch_placeholder": "VD: Hội nhập 11/2026",
     "batch": "Đợt",
-    "message": "Lời nhắn cho người học",
-    "notify": "Gửi email cho người học",
+    "message": "Lời nhắn cho nhân viên",
+    "notify": "Gửi email cho nhân viên",
     "submit": "Giao",
     "assigned_result": "Đã giao {assigned}, đã có từ trước {existing}",
     "failed": "Chưa lưu được việc giao khóa học. Vui lòng thử lại.",
@@ -4722,6 +4725,7 @@
       "grade_failed": "Chưa chấm được cuộc gọi. Vui lòng thử lại."
     },
     "not_configured": "Hệ thống chưa có khóa API cho model luyện gọi (GOOGLE_API_KEY với Gemini, OPENAI_API_KEY với GPT) nên chưa thể luyện gọi.",
+    "not_configured_learner": "Luyện gọi AI tạm thời chưa sẵn sàng. Vui lòng liên hệ L&D.",
     "admin": {
       "title": "Luyện gọi AI",
       "subtitle": "Tạo tình huống để nhân viên luyện xử lý cuộc gọi với khách hàng AI.",
@@ -5694,7 +5698,7 @@
       "report": {
         "title": "Vận hành 30 ngày qua",
         "refresh": "Làm mới",
-        "active_learners": "Người học có EXP",
+        "active_learners": "Học viên có EXP",
         "xp_earned": "EXP đã cấp",
         "coin_earned": "Coin đã cấp",
         "coin_spent": "Coin đã tiêu",
@@ -6377,7 +6381,7 @@
       "recommended": "Gợi ý cho bạn",
       "course_count": "{count} khóa học",
       "skill_count": "{count} kỹ năng",
-      "member_count": "{count} người đang học",
+      "member_count": "{count, plural, =0 {Chưa có ai tham gia} other {# nhân viên đang học}}",
       "join": "Tham gia"
     }
   },
@@ -6515,6 +6519,7 @@
       "SUBMISSION_GRADED_plain": "Bài nộp {subject} đã được chấm",
       "SUBMISSION_RECEIVED": "{actor} vừa nộp bài tập {subject} trong {course}",
       "COURSE_COMPLETED": "Bạn đã hoàn thành {course}. Xem chứng chỉ của bạn",
+      "COURSE_COMPLETED_plain": "Bạn đã hoàn thành {course}",
       "NEWSFEED_POST": "{actor} đăng tin mới trong {course}",
       "NEWSFEED_COMMENT": "{actor} bình luận bài đăng của bạn trong {course}",
       "LIVE_SESSION_REMINDER": "Buổi học trực tuyến {subject} bắt đầu lúc {date}",

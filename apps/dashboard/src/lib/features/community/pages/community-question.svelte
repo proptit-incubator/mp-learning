@@ -72,7 +72,7 @@
 </script>
 
 <svelte:head>
-  <title>{communityApi.question?.title || $t('community.ask.question')}</title>
+  <title>{communityApi.question?.title || $t('community.ask.question')} · MP Learning</title>
 </svelte:head>
 
 <CommunityDeleteModal

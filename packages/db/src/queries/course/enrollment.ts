@@ -337,6 +337,7 @@ function enrollmentProgressPercentSql() {
   return sql<number>`case when ${totalItems} > 0 then least(100, round(${completedItems} * 100.0 / ${totalItems}))::int else 0 end`;
 }
 
+/** Live enrollments of an employee, one per course: an assignment hides a self-enrollment in the same course. */
 export async function listEmployeeEnrollments(employeeId: string, client: DbOrTxClient = db) {
   const profile = employeeProfileIdSql(sql`ce.employee_id`);
   const rows = await client.execute<EmployeeEnrollmentRow>(sql`select ${enrollmentRowSelect},
@@ -349,7 +350,13 @@ export async function listEmployeeEnrollments(employeeId: string, client: DbOrTx
       where ccr.course_id = ce.course_id and ccr.profile_id = ${profile} order by ccr.cycle_number desc limit 1) latest on true
     where ce.employee_id = ${employeeId} and ce.status <> 'REVOKED' and co.status = 'ACTIVE'
     order by case ce.kind when 'ASSIGNED' then 0 else 1 end, ce.due_date nulls last, co.title`);
-  return rows.map((row) => ({
+  const seenCourseIds = new Set<string>();
+  const oneRowPerCourse = rows.filter((row) => {
+    if (seenCourseIds.has(row.courseId)) return false;
+    seenCourseIds.add(row.courseId);
+    return true;
+  });
+  return oneRowPerCourse.map((row) => ({
     ...normalizeEnrollmentRow(row),
     completedAt: row.completedAt ? new Date(row.completedAt).toISOString() : null
   }));

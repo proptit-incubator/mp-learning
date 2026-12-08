@@ -38,7 +38,7 @@
 </script>
 
 <svelte:head>
-  <title>{$t('onboarding_paths.admin.title')}</title>
+  <title>{$t('onboarding_paths.admin.title')} · MP Learning</title>
 </svelte:head>
 
 <Page.Root class="w-full">

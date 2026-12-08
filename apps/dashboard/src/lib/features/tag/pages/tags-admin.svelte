@@ -63,7 +63,7 @@
 </script>
 
 <svelte:head>
-  <title>{$t('tags_admin.page_title')}</title>
+  <title>{$t('tags_admin.page_title')} · MP Learning</title>
 </svelte:head>
 
 <Page.Root class="w-full">

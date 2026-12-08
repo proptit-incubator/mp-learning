@@ -13,7 +13,8 @@
 
   const earnedCertificates = $derived.by(() => {
     const courses = coursesApi.enrolledCourses.filter(
-      (course) => course.certificateEarnedAt != null && !course.certificateRevoked
+      (course) =>
+        course.certificateEarnedAt != null && !course.certificateRevoked && course.certificate?.isDownloadable === true
     );
 
     return [...courses].sort((leftCourse, rightCourse) => {

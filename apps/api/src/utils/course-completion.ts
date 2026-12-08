@@ -53,6 +53,7 @@ export function scheduleCertificationCompletionWork(params: {
           profileId,
           type: 'COURSE_COMPLETED',
           courseId,
+          data: { certificate: Boolean(courseRow.certificate?.isDownloadable) },
           dedupeKey: `course-completed:${groupMemberId}`
         }
       ]);

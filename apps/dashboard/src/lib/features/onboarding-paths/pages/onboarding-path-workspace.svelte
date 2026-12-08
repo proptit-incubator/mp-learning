@@ -121,7 +121,7 @@
 </script>
 
 <svelte:head>
-  <title>{detail?.title ?? $t('onboarding_paths.admin.title')}</title>
+  <title>{detail?.title ?? $t('onboarding_paths.admin.title')} · MP Learning</title>
 </svelte:head>
 
 <Page.Root class="w-full">

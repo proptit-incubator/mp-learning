@@ -9,6 +9,7 @@
   import { setConfetti } from '$features/ui/confetti/store';
   import { courseCompletionModal, closeCourseCompletionModal } from '$features/course/store/course-completion-modal';
   import { formatBlockerMessage } from '$features/course/utils/certificate-utils';
+  import { courseApi } from '$features/course/api';
   import { isFreePlan } from '$lib/utils/store/org';
   import { t } from '$lib/utils/functions/translations';
 
@@ -16,6 +17,10 @@
   let activeCourseId = $state('');
   let activeStep = $state<'checking' | 'eligible' | 'not-eligible'>('checking');
   let activeEvaluation = $state<Record<string, unknown> | null>(null);
+
+  const certificateAvailable = $derived(
+    !$isFreePlan && courseApi.course?.id === activeCourseId && courseApi.course?.certificate?.isDownloadable === true
+  );
 
   onMount(() => {
     return courseCompletionModal.subscribe((v) => {
@@ -73,12 +78,14 @@
       <Dialog.Header>
         <Dialog.Title>{$t('course.completion.modal.title')}</Dialog.Title>
         <Dialog.Description>
-          {$isFreePlan ? $t('course.completion.modal.subtitle_no_certificate') : $t('course.completion.modal.subtitle')}
+          {certificateAvailable
+            ? $t('course.completion.modal.subtitle')
+            : $t('course.completion.modal.subtitle_no_certificate')}
         </Dialog.Description>
       </Dialog.Header>
       <Dialog.Footer class="gap-2">
         <Button variant="outline" onclick={() => onOpenChange(false)}>{$t('course.completion.modal.later')}</Button>
-        {#if !$isFreePlan}
+        {#if certificateAvailable}
           <Button onclick={goToCertificate}>{$t('course.completion.modal.view_certificate')}</Button>
         {/if}
       </Dialog.Footer>

@@ -3,7 +3,9 @@ import type { NotificationItem, NotificationMessage } from './types';
 type Fallbacks = { someone: string; aCourse: string; anItem: string };
 
 /** Where a notification leads in the dashboard. */
-export function notificationHref(item: Pick<NotificationItem, 'type' | 'courseId' | 'subjectId'>): string | null {
+export function notificationHref(
+  item: Pick<NotificationItem, 'type' | 'courseId' | 'subjectId' | 'data'>
+): string | null {
   if (item.type === 'PATH_ASSIGNED') return item.subjectId ? `/lms/onboarding-paths/${item.subjectId}` : null;
   if (!item.courseId) return null;
 
@@ -15,7 +17,7 @@ export function notificationHref(item: Pick<NotificationItem, 'type' | 'courseId
     case 'SUBMISSION_RECEIVED':
       return `${course}/submissions`;
     case 'COURSE_COMPLETED':
-      return `${course}/certificates`;
+      return item.data.certificate === false ? course : `${course}/certificates`;
     case 'NEWSFEED_POST':
     case 'NEWSFEED_COMMENT':
       return item.subjectId ? `${course}?feedId=${item.subjectId}` : course;
@@ -40,6 +42,8 @@ function messageKey(item: NotificationItem): string {
     }
     case 'SUBMISSION_GRADED':
       return item.data.score ? base : `${base}_plain`;
+    case 'COURSE_COMPLETED':
+      return item.data.certificate === false ? `${base}_plain` : base;
     default:
       return base;
   }

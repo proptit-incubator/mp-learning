@@ -164,7 +164,7 @@
 </script>
 
 <svelte:head>
-  <title>{$t('skills.admin.title')}</title>
+  <title>{$t('skills.admin.title')} · MP Learning</title>
 </svelte:head>
 
 <Page.Root class="w-full">

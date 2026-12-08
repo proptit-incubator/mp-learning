@@ -5,7 +5,7 @@
   import { Empty } from '@cio/ui/custom/empty';
   import PhoneCallIcon from '@lucide/svelte/icons/phone-call';
 
-  import { currentOrg } from '$lib/utils/store/org';
+  import { currentOrg, isOrgAdmin } from '$lib/utils/store/org';
   import { t } from '$lib/utils/functions/translations';
   import { practiceApi } from '$features/practice/api/practice.svelte';
   import { PracticeHistoryCard, ScenarioCard } from '$features/practice/components';
@@ -129,7 +129,9 @@
       <p class="ui:text-muted-foreground mt-1 text-sm">{$t('practice.catalog.subtitle')}</p>
       {#if aiUnavailable}
         <Alert.Root variant="warning" class="mt-4">
-          <Alert.Description>{$t('practice.not_configured')}</Alert.Description>
+          <Alert.Description
+            >{$t($isOrgAdmin ? 'practice.not_configured' : 'practice.not_configured_learner')}</Alert.Description
+          >
         </Alert.Root>
       {/if}
     </header>

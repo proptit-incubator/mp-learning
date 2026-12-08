@@ -34,7 +34,7 @@
 </script>
 
 <svelte:head>
-  <title>{profile?.employee.fullname ?? $t('skills.member.title')}</title>
+  <title>{profile?.employee.fullname ?? $t('skills.member.title')} · MP Learning</title>
 </svelte:head>
 
 <Page.Root class="w-full">

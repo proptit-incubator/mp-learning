@@ -23,6 +23,8 @@ export type NotificationData = {
   daysUntilDue?: number;
   lessonAt?: string;
   score?: string;
+  /** COURSE_COMPLETED only: whether the course lets learners download a certificate. */
+  certificate?: boolean;
 };
 
 export const NOTIFICATION_PAGE_MAX = 50;
