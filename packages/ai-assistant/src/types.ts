@@ -219,6 +219,19 @@ export const DOCUMENT_REDIS_TTL = 3600;
 /** Maximum steps per streamText() round; each step re-bills the full prompt. */
 export const MAX_STEPS_PER_ROUND = 8;
 
+/**
+ * Tools whose output later turns read back verbatim (plans, fetched documents, structure, playlist
+ * video ids), so neither persisted history nor the model context window may truncate it.
+ */
+export const TOOLS_WITH_FULL_OUTPUT: ReadonlySet<string> = new Set([
+  ToolName.GENERATE_COURSE_PLAN,
+  ToolName.ASK_TEMPLATE_QUESTIONS,
+  ToolName.FETCH_DOCUMENTATION_URL,
+  ToolName.GET_COURSE_STRUCTURE,
+  ToolName.GET_EXERCISE_DETAILS,
+  'list_youtube_playlist_videos'
+]);
+
 /** Supported MIME types for document upload */
 export const SUPPORTED_DOCUMENT_TYPES = [
   'application/pdf',

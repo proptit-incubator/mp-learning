@@ -9,6 +9,7 @@
   import ChatSessionSidebar from '$features/ai-assistant/chat-session-sidebar.svelte';
   import type { ChatSessionItem } from '$features/ai-assistant/utils/types';
   import { closeAiAssistant } from '$features/ai-assistant/utils/store';
+  import { isDefaultConversationTitle } from '$features/ai-assistant/utils/conversation-title';
   import { t } from '$lib/utils/functions/translations';
   import { IconButton } from '@cio/ui/custom/icon-button';
 
@@ -18,15 +19,9 @@
     remaining: number;
   }
 
-  interface StudentMessageUsage {
-    used: number;
-    cap: number;
-  }
-
   interface Props {
     tokenUsage: TokenUsage | null;
     isStudent: boolean;
-    studentMessageUsage: StudentMessageUsage | null;
     conversations: ChatSessionItem[];
     activeConversationId: string | null;
     conversationTitle: string | null;
@@ -41,7 +36,6 @@
   let {
     tokenUsage,
     isStudent,
-    studentMessageUsage,
     conversations,
     activeConversationId,
     conversationTitle,
@@ -67,9 +61,11 @@
   let renameCommitInFlight = $state(false);
   let snapshotConversationIdForRename = $state<string | null>(null);
 
-  const canRenameConversation = $derived(
-    Boolean(activeConversationId && conversationTitle && conversationTitle !== 'New conversation')
+  const isUntitledConversation = $derived(isDefaultConversationTitle(conversationTitle));
+  const displayConversationTitle = $derived(
+    isUntitledConversation ? $t('ai_assistant.untitled') : (conversationTitle ?? '')
   );
+  const canRenameConversation = $derived(Boolean(activeConversationId));
 
   function cancelRenameConversation() {
     if (renameCommitInFlight) {
@@ -82,7 +78,7 @@
 
     editingConversationTitle = false;
     renameConversationError = null;
-    draftConversationTitle = conversationTitle ?? '';
+    draftConversationTitle = isUntitledConversation ? '' : (conversationTitle ?? '');
     snapshotConversationIdForRename = null;
   }
 
@@ -97,12 +93,12 @@
   });
 
   async function startRenameConversation() {
-    if (!canRenameConversation || !activeConversationId || !conversationTitle) {
+    if (!canRenameConversation || !activeConversationId) {
       return;
     }
 
     renameConversationError = null;
-    draftConversationTitle = conversationTitle;
+    draftConversationTitle = isUntitledConversation ? '' : (conversationTitle ?? '');
     snapshotConversationIdForRename = activeConversationId;
     editingConversationTitle = true;
 
@@ -168,7 +164,7 @@
       <SparklesIcon size={18} class="ui:text-primary shrink-0" />
       <div class="min-w-0">
         <h3 class="text-sm font-semibold">{$t('course.navItems.nav_ai_assistant')}</h3>
-        {#if conversationTitle && conversationTitle !== 'New conversation'}
+        {#if activeConversationId}
           {#if editingConversationTitle}
             <div class="min-w-0">
               <Input
@@ -192,7 +188,7 @@
               disabled={!canRenameConversation}
               onclick={startRenameConversation}
             >
-              {conversationTitle}
+              {displayConversationTitle}
             </button>
           {/if}
         {/if}
@@ -240,28 +236,7 @@
       </IconButton>
     </div>
   </div>
-  {#if isStudent && studentMessageUsage}
-    {@const usagePercent = Math.min(100, Math.round((studentMessageUsage.used / studentMessageUsage.cap) * 100))}
-    <div class="mt-2">
-      <div class="ui:text-muted-foreground flex justify-between text-[10px]">
-        <span
-          >{studentMessageUsage.used.toLocaleString()} / {studentMessageUsage.cap.toLocaleString()}
-          {$t('ai_assistant.messages_used_label')}</span
-        >
-        <span>{usagePercent}%</span>
-      </div>
-      <div class="ui:bg-muted mt-0.5 h-1 w-full rounded-full">
-        <div
-          class="h-1 rounded-full transition-all {usagePercent > 90
-            ? 'bg-red-500'
-            : usagePercent > 70
-              ? 'bg-amber-500'
-              : 'ui:bg-primary'}"
-          style="width: {usagePercent}%"
-        ></div>
-      </div>
-    </div>
-  {:else if !isStudent && tokenUsage && tokenUsage.used + tokenUsage.remaining > 0}
+  {#if !isStudent && tokenUsage && tokenUsage.used + tokenUsage.remaining > 0}
     {@const totalBudget = tokenUsage.used + tokenUsage.remaining}
     {@const usagePercent = Math.min(100, Math.round((tokenUsage.used / totalBudget) * 100))}
     <div class="mt-2">

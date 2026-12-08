@@ -19,6 +19,7 @@ import { authMiddleware } from '@api/middlewares/auth';
 import { handleError } from '@api/utils/errors';
 import { orgMemberMiddleware } from '@api/middlewares/org-member';
 import { orgTeamMemberMiddleware } from '@api/middlewares/org-team-member';
+import { aiEnabledMiddleware } from '@api/middlewares/ai-enabled';
 import { zValidator } from '@hono/zod-validator';
 
 export const practiceScenariosRouter = new Hono()
@@ -46,12 +47,14 @@ export const practiceScenariosRouter = new Hono()
     '/assistant',
     authMiddleware,
     orgTeamMemberMiddleware,
+    aiEnabledMiddleware,
     zValidator('json', ZPracticeScenarioAssistantRequest),
     async (c) => {
       try {
         const orgId = c.req.header('cio-org-id')!;
+        const user = c.get('user')!;
         const request = c.req.valid('json');
-        const result = await runScenarioAssistant(orgId, request);
+        const result = await runScenarioAssistant(orgId, user.id, request);
 
         return c.json({ success: true, data: result }, 200);
       } catch (error) {

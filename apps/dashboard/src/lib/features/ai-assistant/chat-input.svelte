@@ -20,6 +20,7 @@
   import { ModelPicker } from '@cio/ui/custom/model-picker';
   import type { AgentModelId } from '@cio/utils/agent-models';
   import { AI_AGENT_RUNNING_WARNING_DISMISSED_KEY } from '$features/ai-assistant/utils/constants';
+  import { getAiErrorMessage } from '$features/ai-assistant/utils/error-messages';
 
   interface UploadedDocument {
     id: string;
@@ -147,42 +148,7 @@
     return t.get('ai_assistant.mention_lesson');
   }
 
-  const AI_ERROR_KEYS: Record<string, string> = {
-    USER_AI_LIMIT_REACHED: 'ai_assistant.user_limit_reached',
-    TOKEN_LIMIT_REACHED: 'ai_assistant.tokens_exhausted',
-    AI_DISABLED: 'ai_assistant.error_ai_disabled',
-    AI_NOT_CONFIGURED: 'ai_assistant.error_ai_not_configured',
-    COURSE_ACCESS_DENIED: 'ai_assistant.error_course_access',
-    'Content is locked': 'ai_assistant.error_content_locked'
-  };
-
-  function getUserFriendlyErrorMessage(errorMessage: string): string {
-    const lowerMessage = errorMessage.toLowerCase();
-
-    const code = Object.keys(AI_ERROR_KEYS).find((key) => errorMessage.includes(key));
-    if (code) return t.get(AI_ERROR_KEYS[code]);
-
-    if (lowerMessage.includes('quota exceeded') || lowerMessage.includes('rate limit')) {
-      const retryMatch = errorMessage.match(/retry in (\d+(?:\.\d+)?)/i);
-      const waitSeconds = retryMatch ? Math.ceil(parseFloat(retryMatch[1])) : null;
-
-      return waitSeconds
-        ? t.get('ai_assistant.error_rate_limit_with_wait', { seconds: waitSeconds })
-        : t.get('ai_assistant.error_rate_limit');
-    }
-
-    if (lowerMessage.includes('context length') || lowerMessage.includes('too long')) {
-      return t.get('ai_assistant.error_context_too_long');
-    }
-
-    if (lowerMessage.includes('network') || lowerMessage.includes('connection')) {
-      return t.get('ai_assistant.error_network');
-    }
-
-    return errorMessage;
-  }
-
-  const displayErrorMessage = $derived(error ? getUserFriendlyErrorMessage(error.message) : null);
+  const displayErrorMessage = $derived(error ? getAiErrorMessage(error.message) : null);
 </script>
 
 <input

@@ -10,6 +10,7 @@
   import SparklesIcon from '@lucide/svelte/icons/sparkles';
 
   import { t } from '$lib/utils/functions/translations';
+  import { aiEnabled } from '$lib/utils/store/ai';
   import { skillsApi } from '../api/skills.svelte';
   import { SKILL_LEVEL_VALUES, skillLevelKey } from '../utils/skill-levels';
   import type { Skill, SkillDraft } from '../utils/types';
@@ -69,11 +70,16 @@
       return;
     }
 
+    const hasEmptyLevel = draft.levelDescriptors.some((descriptor) => !descriptor?.trim());
+    if (!hasEmptyLevel && !window.confirm($t('skills.library.form.ai_draft_replace_confirm'))) return;
+
     const result = await skillsApi.draftSkill(draft, jobContext);
     if (!result) return;
 
     draft.description = draft.description.trim() ? draft.description : result.description;
-    draft.levelDescriptors = result.levelDescriptors.slice(0, 4);
+    draft.levelDescriptors = result.levelDescriptors
+      .slice(0, 4)
+      .map((suggested, index) => (hasEmptyLevel && draft.levelDescriptors[index]?.trim()) || suggested);
   }
 
   async function handleSubmit() {
@@ -162,10 +168,12 @@
           <p class="text-sm font-medium">{$t('skills.library.form.levels')}</p>
           <p class="ui:text-muted-foreground text-xs">{$t('skills.library.form.levels_hint')}</p>
         </div>
-        <Button variant="outline" size="sm" loading={skillsApi.isDrafting} onclick={draftWithAi}>
-          <SparklesIcon size={14} />
-          {$t('skills.library.form.ai_draft')}
-        </Button>
+        {#if $aiEnabled}
+          <Button variant="outline" size="sm" loading={skillsApi.isDrafting} onclick={draftWithAi}>
+            <SparklesIcon size={14} />
+            {$t('skills.library.form.ai_draft')}
+          </Button>
+        {/if}
       </div>
       <InputField
         label={$t('skills.library.form.job_context')}

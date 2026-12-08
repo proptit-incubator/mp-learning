@@ -10,7 +10,7 @@ import { env } from '@cio/core/config/env';
 import type { VoiceCallModelId } from '@cio/utils/agent-models';
 import { updatePracticeCall } from '@cio/db/queries/practice';
 
-import { streamCustomerReply } from './customer-agent';
+import { streamCustomerReply, type PracticeUsageListener } from './customer-agent';
 import { CallRecording } from './voice/call-recording';
 import { SentenceChunker } from './voice/sentence-chunker';
 import { createSpeechToTextStream, isSpeechToTextConfigured, type SpeechToTextStream } from './voice/speech-to-text';
@@ -20,6 +20,9 @@ export const MAX_CALL_DURATION_MS = 20 * 60_000;
 const MAX_TURNS = 200;
 const SOCKET_OPEN = 1;
 const SOCKET_REPLACED_CODE = 4001;
+const FINAL_UTTERANCE_WAIT_MS = 1_500;
+const STT_MAX_DROPS = 3;
+const STT_RETRY_BASE_MS = 1_000;
 
 export interface PracticeSocket {
   send(data: string | Uint8Array<ArrayBuffer>): void;
@@ -30,6 +33,8 @@ export interface PracticeSocket {
 export interface PracticeVoiceSettings {
   model: VoiceCallModelId;
   voiceId: string;
+  /** Receives the tokens of every customer reply, so they count against the organization's AI budget. */
+  onUsage?: PracticeUsageListener;
 }
 
 interface CustomerReply {
@@ -63,12 +68,14 @@ function recordingFor(call: TPracticeCall): CallRecording {
   return recording;
 }
 
-/** Hands over the call's recording so it can be saved; later calls for the same id get nothing. */
-export function takeCallRecording(callId: string): CallRecording | undefined {
-  const recording = callRecordings.get(callId);
-  callRecordings.delete(callId);
+/** The call's recording kept in memory, until `discardCallRecording` or its retention runs out. */
+export function getCallRecording(callId: string): CallRecording | undefined {
+  return callRecordings.get(callId);
+}
 
-  return recording;
+/** Drops the call's in-memory recording once it is saved. */
+export function discardCallRecording(callId: string) {
+  callRecordings.delete(callId);
 }
 
 export function getActivePracticeSession(callId: string): PracticeCallSession | undefined {
@@ -126,6 +133,11 @@ export class PracticeCallSession {
   private readonly recording: CallRecording;
   private stt: SpeechToTextStream | null = null;
   private sttBlocked = false;
+  private sttDrops = 0;
+  private sttRetryAtMs = 0;
+  private timeLimitReached = false;
+  private finishing = false;
+  private onSttSettled: (() => void) | null = null;
   private currentReply: CustomerReply | null = null;
   private replyCounter = 0;
   private persistQueue: Promise<unknown> = Promise.resolve();
@@ -185,7 +197,7 @@ export class PracticeCallSession {
     }
 
     if (message.on) {
-      this.sttBlocked = false;
+      if (!this.timeLimitReached && this.sttDrops < STT_MAX_DROPS) this.sttBlocked = false;
 
       return;
     }
@@ -193,8 +205,12 @@ export class PracticeCallSession {
     this.stopListening();
   }
 
-  /** Stops every stream, tells the browser the call ended and returns the saved transcript. */
+  /**
+   * Lets speech-to-text report what the learner was still saying, then stops every stream, tells the browser the
+   * call ended and returns the saved transcript.
+   */
   async finish(): Promise<TPracticeTurn[]> {
+    await this.takeFinalUtterance();
     this.shutdown();
     this.send({ type: 'ended' });
     this.socket.close(1000, 'ended');
@@ -205,6 +221,24 @@ export class PracticeCallSession {
 
   dispose() {
     this.shutdown();
+  }
+
+  private async takeFinalUtterance() {
+    const stream = this.stt;
+    if (!stream || this.closed) return;
+
+    this.finishing = true;
+    this.interruptReply();
+
+    await new Promise<void>((resolve) => {
+      const timer = setTimeout(resolve, FINAL_UTTERANCE_WAIT_MS);
+      this.onSttSettled = () => {
+        clearTimeout(timer);
+        resolve();
+      };
+      stream.finish();
+    });
+    this.onSttSettled = null;
   }
 
   private replace() {
@@ -231,7 +265,8 @@ export class PracticeCallSession {
   private handleAudio(data: ArrayBuffer) {
     this.recording.addAgentAudio(new Uint8Array(data), PRACTICE_STT_SAMPLE_RATE, Date.now());
 
-    if (!isSpeechToTextConfigured() || this.sttBlocked) return;
+    if (!isSpeechToTextConfigured() || this.sttBlocked || this.finishing) return;
+    if (!this.stt && Date.now() < this.sttRetryAtMs) return;
 
     if (!this.stt) this.startListening();
 
@@ -242,17 +277,36 @@ export class PracticeCallSession {
     const contextText = [this.scenario.topic, this.scenario.title].filter(Boolean).join('. ');
 
     const stream = createSpeechToTextStream(contextText, {
-      onPartial: (text) => this.handleAgentPartial(text),
-      onUtterance: (text) => this.commitAgentTurn(text),
+      onPartial: (text) => {
+        this.sttDrops = 0;
+        this.handleAgentPartial(text);
+      },
+      onUtterance: (text) => {
+        this.sttDrops = 0;
+        this.commitAgentTurn(text);
+        if (this.finishing) this.onSttSettled?.();
+      },
       onError: (message) => {
         console.error('practice call speech-to-text failed:', message);
         if (this.stt === stream) this.stt = null;
-        this.sttBlocked = true;
-        this.send({ type: 'notice', code: 'STT_FAILED' });
+        this.onSttSettled?.();
+        this.reportSttFailure();
       },
       onDisconnect: (reason) => {
-        console.warn('practice call speech-to-text stream dropped, reopening on next audio:', reason);
         if (this.stt === stream) this.stt = null;
+        this.onSttSettled?.();
+        if (this.finishing || this.closed) return;
+
+        this.sttDrops += 1;
+        if (this.sttDrops >= STT_MAX_DROPS) {
+          console.error('practice call speech-to-text keeps dropping, giving up:', reason);
+          this.reportSttFailure();
+
+          return;
+        }
+
+        console.warn('practice call speech-to-text stream dropped, reopening on next audio:', reason);
+        this.sttRetryAtMs = Date.now() + STT_RETRY_BASE_MS * this.sttDrops;
       }
     });
 
@@ -260,6 +314,14 @@ export class PracticeCallSession {
 
     this.stt = stream;
     stream.start();
+  }
+
+  private reportSttFailure() {
+    if (this.sttBlocked && this.sttDrops >= STT_MAX_DROPS) return;
+
+    this.sttBlocked = true;
+    this.sttDrops = STT_MAX_DROPS;
+    this.send({ type: 'notice', code: 'STT_FAILED' });
   }
 
   private stopListening() {
@@ -270,6 +332,7 @@ export class PracticeCallSession {
   private handleTimeLimit() {
     this.stopListening();
     this.sttBlocked = true;
+    this.timeLimitReached = true;
     this.send({ type: 'notice', code: 'TIME_LIMIT' });
   }
 
@@ -292,7 +355,7 @@ export class PracticeCallSession {
     if (this.closed) return;
 
     const spoken = text.trim();
-    if (!spoken) return;
+    if (!spoken || this.timeLimitReached) return;
 
     if (this.transcript.length >= MAX_TURNS) {
       this.handleTimeLimit();
@@ -307,8 +370,12 @@ export class PracticeCallSession {
     this.send({ type: 'turn', turn });
     this.persist();
 
+    if (this.finishing) return;
+
     const history = [...this.transcript];
-    this.startReply((signal) => streamCustomerReply(this.scenario, history, signal, this.voice.model));
+    this.startReply((signal) =>
+      streamCustomerReply(this.scenario, history, signal, this.voice.model, this.voice.onUsage)
+    );
   }
 
   private startOpening() {
@@ -320,7 +387,7 @@ export class PracticeCallSession {
       return;
     }
 
-    this.startReply((signal) => streamCustomerReply(this.scenario, [], signal, this.voice.model));
+    this.startReply((signal) => streamCustomerReply(this.scenario, [], signal, this.voice.model, this.voice.onUsage));
   }
 
   private startReply(createStream: (signal: AbortSignal) => AsyncIterable<string>) {

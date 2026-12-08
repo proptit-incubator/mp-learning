@@ -74,8 +74,9 @@ export const skillsRouter = new Hono()
   .post('/draft', aiEnabledMiddleware, zValidator('json', ZSkillDraftRequest), async (c) => {
     try {
       const orgId = c.req.header('cio-org-id')!;
-      await assertSkillManager(orgId, c.get('user')!.id);
-      const draft = await draftSkillDescriptors(orgId, c.req.valid('json'));
+      const userId = c.get('user')!.id;
+      await assertSkillManager(orgId, userId);
+      const draft = await draftSkillDescriptors(orgId, userId, c.req.valid('json'));
 
       return c.json({ success: true, data: draft }, 200);
     } catch (error) {

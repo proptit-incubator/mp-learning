@@ -24,7 +24,9 @@ class AiAssistantApi extends BaseApiWithErrors {
   runs: AgentRunSummary[] = $state([]);
   currentRun: AgentRunDetail | null = $state(null);
 
-  async fetchStatus(courseId: string) {
+  async fetchStatus(courseId: string): Promise<AgentStatusData | null> {
+    let fetchedStatus: AgentStatusData | null = null;
+
     await this.execute<typeof classroomio.agent.status.$get>({
       requestFn: () =>
         classroomio.agent.status.$get({
@@ -32,9 +34,12 @@ class AiAssistantApi extends BaseApiWithErrors {
         }),
       logContext: 'fetching agent status',
       onSuccess: (result) => {
+        fetchedStatus = result.data;
         this.status = result.data;
       }
     });
+
+    return fetchedStatus;
   }
 
   async listConversations(courseId: string) {

@@ -22,4 +22,23 @@ describe('teacher system prompt language', () => {
   it('follows an organization that enforces English', () => {
     expect(buildSystemPrompt({ ...context, locale: 'en' } as never)).toContain('written in English (locale "en")');
   });
+
+  it('titles the references block in the content language', () => {
+    expect(buildSystemPrompt({ ...context, locale: 'vi' } as never)).toContain('<h3>Tài liệu tham khảo</h3>');
+    expect(buildSystemPrompt({ ...context, locale: 'en' } as never)).toContain('<h3>References</h3>');
+  });
+});
+
+describe('learner tutor prompt language', () => {
+  const learnerContext = { ...context, role: AgentRole.STUDENT };
+
+  it('replies in the content language and localizes the default disclaimer', () => {
+    const englishPrompt = buildSystemPrompt({ ...learnerContext, locale: 'en' } as never);
+    const vietnamesePrompt = buildSystemPrompt({ ...learnerContext, locale: 'vi' } as never);
+
+    expect(englishPrompt).toContain('Reply in English.');
+    expect(englishPrompt).toContain("I'm an AI tutor and don't replace the training team.");
+    expect(vietnamesePrompt).toContain('Reply in Vietnamese.');
+    expect(vietnamesePrompt).toContain('Mình là trợ giảng AI');
+  });
 });

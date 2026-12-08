@@ -14,6 +14,9 @@
   import { courseApi } from '$features/course/api';
   import HomeTemplateSection from '$features/course/components/home-template-section.svelte';
   import {
+    clearInitialChatModel,
+    clearInitialChatPrompt,
+    clearInitialChatTemplateId,
     initialChatFiles,
     rememberActiveConversation,
     setInitialChatModel,
@@ -220,9 +223,21 @@
       setInitialChatTemplateId(selectedTemplateId);
     }
 
+    let isCourseCreated = false;
+
     await courseApi.create({ title, description }, (courseId) => {
+      isCourseCreated = true;
       goto(resolve(`/courses/${courseId}/lessons`, {}));
     });
+
+    if (isCourseCreated) return;
+
+    clearInitialChatPrompt();
+    clearInitialChatModel();
+    clearInitialChatTemplateId();
+    initialChatFiles.set([]);
+    creatingState = 'idle';
+    snackbar.error('snackbar.course_api.course_create_failed');
   }
 
   onMount(() => {

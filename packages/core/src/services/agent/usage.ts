@@ -173,6 +173,40 @@ export async function recordTokenUsage(
   });
 }
 
+/** Token counts as the AI SDK reports them on a finished call. */
+export interface ModelCallUsage {
+  inputTokens?: number;
+  outputTokens?: number;
+}
+
+/**
+ * Records an AI SDK call's tokens against the org's budget. Never throws: a failed write is logged so the
+ * answer already produced still reaches the person.
+ */
+export async function recordModelUsage(
+  orgId: string,
+  userId: string,
+  courseId: string | null,
+  usage: ModelCallUsage | undefined,
+  model: string
+): Promise<void> {
+  const promptTokens = usage?.inputTokens ?? 0;
+  const completionTokens = usage?.outputTokens ?? 0;
+  if (promptTokens + completionTokens <= 0) return;
+
+  try {
+    await recordTokenUsage(
+      orgId,
+      userId,
+      courseId,
+      { promptTokens, completionTokens, totalTokens: promptTokens + completionTokens },
+      model
+    );
+  } catch (error) {
+    console.error('AI token usage could not be recorded:', error);
+  }
+}
+
 /**
  * Record a flat, non-token charge (a paid provider call) against the org's AI
  * budget, draining purchased credits once the plan allowance is spent.

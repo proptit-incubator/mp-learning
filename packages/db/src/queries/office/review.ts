@@ -203,24 +203,59 @@ export async function listNewOfficeAiReviewKeys(
   return [...rows].map((row) => row.key);
 }
 
+/** The lesson's video assets: entries of its `videos` list that carry an asset id. */
+const LESSON_VIDEO_ASSETS_SQL = sql`jsonb_array_elements(CASE WHEN jsonb_typeof(l.videos) = 'array' THEN l.videos ELSE '[]'::jsonb END) video`;
+
+/** When the lesson's text, any translation or any video transcript last changed. */
+const LESSON_CONTENT_CHANGED_AT_SQL = sql`GREATEST(
+  l.updated_at,
+  (SELECT max(ll.updated_at) FROM ${schema.lessonLanguage} ll WHERE ll.lesson_id = l.id),
+  (SELECT max(mt.updated_at) FROM ${LESSON_VIDEO_ASSETS_SQL}
+    JOIN ${schema.mediaTranscript} mt ON mt.asset_id::text = video->>'assetId')
+)`;
+
 /**
- * Lessons of the organization the person has completed that have no AI questions yet, or whose last attempt failed
- * more than a day ago, with their text: the longest translation of the lesson, else its note.
+ * Whether a lesson's AI question set may be (re)written: it failed over a day ago, its writer died while it was
+ * pending, or it had no usable text and the lesson changed since.
+ */
+function isAiSetReclaimableSql(set: string) {
+  const setRef = sql.raw(set);
+
+  return sql`(
+    (${setRef}.status = 'FAILED' AND ${setRef}.updated_at < now() - interval '1 day')
+    OR (${setRef}.status = 'PENDING' AND ${setRef}.updated_at < now() - interval '15 minutes')
+    OR (${setRef}.status = 'EMPTY' AND ${LESSON_CONTENT_CHANGED_AT_SQL} > ${setRef}.updated_at)
+  )`;
+}
+
+/**
+ * Lessons of the organization the person has completed whose AI questions are missing or may be rewritten, with
+ * their text: the translation in `locale` (else the longest one, else the note) followed by the transcripts of
+ * the lesson's videos.
  */
 export async function listOfficeLessonsForAiReview(
   organizationId: string,
   profileId: string,
+  locale: string,
   limit: number,
   dbClient: DbOrTxClient = db
-): Promise<{ lessonId: string; title: string; content: string }[]> {
-  const rows = await dbClient.execute<{ lessonId: string; title: string; content: string | null }>(sql`
+): Promise<{ lessonId: string; title: string; content: string; transcript: string }[]> {
+  const rows = await dbClient.execute<{
+    lessonId: string;
+    title: string;
+    content: string | null;
+    transcript: string | null;
+  }>(sql`
     SELECT l.id AS "lessonId", l.title,
       COALESCE(
         (SELECT ll.content FROM ${schema.lessonLanguage} ll
           WHERE ll.lesson_id = l.id AND ll.content IS NOT NULL
-          ORDER BY length(ll.content) DESC LIMIT 1),
+          ORDER BY (ll.locale::text = ${locale}) DESC, length(ll.content) DESC LIMIT 1),
         l.note
-      ) AS content
+      ) AS content,
+      (SELECT string_agg(mt.text, chr(10) || chr(10)) FROM ${LESSON_VIDEO_ASSETS_SQL}
+        JOIN ${schema.mediaTranscript} mt
+          ON mt.asset_id::text = video->>'assetId' AND mt.organization_id = ${organizationId}) AS transcript
     FROM ${schema.lessonCompletion} lc
     JOIN ${schema.lesson} l ON l.id = lc.lesson_id
     JOIN ${schema.course} c ON c.id = l.course_id
@@ -232,13 +267,18 @@ export async function listOfficeLessonsForAiReview(
         SELECT 1 FROM ${schema.officeReviewAiSet} s
         WHERE s.organization_id = ${organizationId}
           AND s.lesson_id = l.id
-          AND NOT (s.status = 'FAILED' AND s.updated_at < now() - interval '1 day')
+          AND NOT ${isAiSetReclaimableSql('s')}
       )
     ORDER BY lc.updated_at DESC NULLS LAST
     LIMIT ${limit}
   `);
 
-  return [...rows].map((row) => ({ lessonId: row.lessonId, title: row.title, content: row.content ?? '' }));
+  return [...rows].map((row) => ({
+    lessonId: row.lessonId,
+    title: row.title,
+    content: row.content ?? '',
+    transcript: row.transcript ?? ''
+  }));
 }
 
 /**
@@ -255,7 +295,10 @@ export async function claimOfficeReviewAiSet(
     VALUES (${organizationId}, ${lessonId}, 'PENDING')
     ON CONFLICT (organization_id, lesson_id) DO UPDATE
       SET status = 'PENDING', updated_at = now()
-      WHERE ${schema.officeReviewAiSet}.status = 'FAILED' AND ${schema.officeReviewAiSet}.updated_at < now() - interval '1 day'
+      WHERE EXISTS (
+        SELECT 1 FROM ${schema.lesson} l
+        WHERE l.id = office_review_ai_set.lesson_id AND ${isAiSetReclaimableSql('office_review_ai_set')}
+      )
     RETURNING id
   `);
 

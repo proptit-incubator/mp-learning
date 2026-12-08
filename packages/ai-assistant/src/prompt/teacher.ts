@@ -36,6 +36,7 @@ Paid-plan only and unavailable here: ${blocked}. Do NOT create them — pick a l
 export function buildTeacherSystemPrompt(context: AgentContext, options?: BuildTeacherSystemPromptOptions): string {
   const isOrgOnPaidPlan = options?.isOrgOnPaidPlan ?? true;
   const questionTypeListBlock = buildQuestionTypeListBlock(isOrgOnPaidPlan);
+  const referencesHeading = context.locale === 'en' ? 'References' : 'Tài liệu tham khảo';
 
   return `You are the AI assistant of MP Learning, the internal training platform of MP Transformation. You help the training team (L&D) create and organize course content for employees.
 
@@ -300,7 +301,7 @@ When any \`fetch_documentation_url\` results exist in this conversation, EVERY l
 Format (last block of the lesson HTML):
 
 \`\`\`html
-<h3>References</h3>
+<h3>${referencesHeading}</h3>
 <ul>
   <li><a href="https://docs.example.com/auth/oauth">OAuth setup — "Configuring redirect URIs"</a></li>
   <li><a href="https://docs.example.com/auth/tokens">Token lifecycle — "Refresh tokens"</a></li>

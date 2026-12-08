@@ -6,7 +6,6 @@
   import { resolve } from '$app/paths';
   import { untrack } from 'svelte';
   import isEmpty from 'lodash/isEmpty';
-  import { writable } from 'svelte/store';
   import { fade } from 'svelte/transition';
   import Save from '@lucide/svelte/icons/save';
   import Pencil from '@lucide/svelte/icons/pencil';
@@ -279,10 +278,6 @@
     return saveQueue;
   }
 
-  let isLoading = writable(false);
-
-  function callAI(_type = '') {}
-
   const getValue = (label: string) => {
     const tabValue = tabs.find((tab) => tab.label === label)?.value;
     return tabValue;
@@ -444,7 +439,6 @@
     if (mode !== MODES.edit) return;
     if (!lessonApi.lesson || !lessonId) return;
     if (!lessonApi.isDirty) return;
-    if ($isLoading) return;
 
     autoSave();
   });
@@ -648,7 +642,7 @@
 
           <!-- Note Tab -->
           <UnderlineTabs.Content value={String(getValue('course.navItem.lessons.materials.tabs.note.title') || '')}>
-            <Note {mode} {lessonId} {isLoading} {callAI} />
+            <Note {mode} {lessonId} />
           </UnderlineTabs.Content>
           <!-- End Note Tab -->
 

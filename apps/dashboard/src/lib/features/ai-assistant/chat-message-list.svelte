@@ -11,7 +11,6 @@
 
   interface QuickActionOption {
     key: string;
-    prompt: string;
   }
 
   interface PlanExecutionState {
@@ -34,7 +33,7 @@
     planShouldCollapse?: boolean;
     quickActions: QuickActionOption[];
     onQuickAction: (action: string) => void;
-    onImplementPlan: (editedPlan: unknown) => void;
+    onImplementPlan: (editedPlan: unknown) => Promise<boolean>;
     onAskPlanChanges: (message: string) => void;
     onSubmitTemplateAnswers: (payload: {
       templateId: CourseTemplateId;
@@ -84,6 +83,13 @@
   }
 
   const isEmpty = $derived(messages.length === 0);
+
+  function getMessageText(message: AiAssistantMessage): string {
+    return (message.parts ?? [])
+      .map((part) => ((part as { type?: string }).type === 'text' ? ((part as { text?: string }).text ?? '') : ''))
+      .join('\n')
+      .trim();
+  }
 
   // Total text length of the most recent assistant message — grows as tokens stream in.
   // Used to keep the view pinned to the latest text while the AI is typing.
@@ -172,7 +178,7 @@
       <div class="flex flex-wrap justify-center gap-2">
         {#each quickActions as option (option.key)}
           <button
-            onclick={() => onQuickAction(option.prompt)}
+            onclick={() => onQuickAction(t.get(option.key))}
             class="ui:text-muted-foreground ui:hover:bg-muted cursor-pointer rounded-full border px-3 py-1.5 text-xs transition-colors"
           >
             {$t(option.key)}
@@ -188,24 +194,27 @@
         {@const isLast = messageIndex === messages.length - 1}
 
         {#if compaction}
-          <p class="ui:text-muted-foreground mx-1 px-2 text-[11px] leading-snug">
-            {$t('ai_assistant.context_compacted_badge', { count: compaction.originalMessageCount })}
-          </p>
+          <details class="ui:text-muted-foreground mx-1 px-2 text-[11px] leading-snug">
+            <summary class="cursor-pointer">
+              {$t('ai_assistant.context_compacted_badge', { count: compaction.originalMessageCount })}
+            </summary>
+            <p class="mt-1 whitespace-pre-wrap">{getMessageText(message)}</p>
+          </details>
+        {:else}
+          <MessageBubble
+            {message}
+            {messages}
+            {courseId}
+            {isStreaming}
+            {isLast}
+            {planShouldCollapse}
+            {onImplementPlan}
+            {onAskPlanChanges}
+            {onSubmitTemplateAnswers}
+            {onSkipTemplateForm}
+            {onMentionClick}
+          />
         {/if}
-
-        <MessageBubble
-          {message}
-          {messages}
-          {courseId}
-          {isStreaming}
-          {isLast}
-          {planShouldCollapse}
-          {onImplementPlan}
-          {onAskPlanChanges}
-          {onSubmitTemplateAnswers}
-          {onSkipTemplateForm}
-          {onMentionClick}
-        />
       {/each}
 
       {#if isStreaming && (isStudent || !planExecutionState)}

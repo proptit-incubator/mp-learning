@@ -45,17 +45,19 @@ import type {
   UpdatePracticeScenarioRequest
 } from '../utils/types';
 
+const AI_ERROR_KEYS: Record<string, string> = {
+  PRACTICE_AI_NOT_CONFIGURED: 'practice.errors.ai_not_configured',
+  AI_NOT_CONFIGURED: 'practice.errors.ai_not_configured',
+  AI_DISABLED: 'practice.errors.ai_disabled',
+  TOKEN_LIMIT_REACHED: 'practice.errors.ai_limit_reached',
+  USER_AI_LIMIT_REACHED: 'practice.errors.ai_limit_reached'
+};
+
 function reportError(result: unknown, fallbackKey: string) {
-  if (typeof result === 'object' && result !== null && 'code' in result) {
-    const code = String((result as { code: unknown }).code);
-    if (code === 'PRACTICE_AI_NOT_CONFIGURED') {
-      snackbar.error('practice.errors.ai_not_configured');
+  const code =
+    typeof result === 'object' && result !== null && 'code' in result ? String((result as { code: unknown }).code) : '';
 
-      return;
-    }
-  }
-
-  snackbar.error(fallbackKey);
+  snackbar.error(AI_ERROR_KEYS[code] ?? fallbackKey);
 }
 
 class PracticeApi extends BaseApiWithErrors {

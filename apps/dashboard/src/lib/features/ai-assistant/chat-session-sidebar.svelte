@@ -5,6 +5,7 @@
   import { cn } from '@cio/ui/tools';
   import { selectedLocale, t } from '$lib/utils/functions/translations';
   import type { ChatSessionItem } from './utils/types';
+  import { isDefaultConversationTitle } from './utils/conversation-title';
 
   interface Props {
     heading: string;
@@ -61,7 +62,9 @@
           >
             <MessageSquareIcon size={14} class="custom mt-0.5 shrink-0 opacity-60" />
             <span class="min-w-0">
-              <span class="block truncate text-xs font-medium">{session.title || $t('ai_assistant.untitled')}</span>
+              <span class="block truncate text-xs font-medium"
+                >{isDefaultConversationTitle(session.title) ? $t('ai_assistant.untitled') : session.title}</span
+              >
               <span class="ui:text-muted-foreground block truncate text-[10px]">
                 {session.subtitle ? `${session.subtitle} · ` : ''}{formatUpdatedAt(session.updatedAt, $selectedLocale)}
               </span>

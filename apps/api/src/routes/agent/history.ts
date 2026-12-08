@@ -12,7 +12,7 @@ import {
   ZAgentGenerateTitleParam,
   ZAgentGenerateTitleBody
 } from '@cio/utils/validation/agent';
-import { handleError, AppError } from '@api/utils/errors';
+import { handleError } from '@api/utils/errors';
 import {
   listChatConversations,
   listRecentChatConversations,
@@ -23,8 +23,7 @@ import {
   updateConversationTitle
 } from '@api/services/agent/chat-history';
 import { compactConversation } from '@api/services/agent/compact';
-import { generateConversationTitle } from '@api/services/agent/title-generation';
-import { pickAnyConfiguredProvider } from '@cio/ai-assistant/providers';
+import { titleConversation } from '@api/services/agent/title-generation';
 
 export const agentHistoryRouter = new Hono()
   /**
@@ -196,8 +195,9 @@ export const agentHistoryRouter = new Hono()
     async (c) => {
       try {
         const user = c.get('user')!;
+        const orgId = c.get('orgId')!;
         const { conversationId } = c.req.valid('param');
-        const data = await compactConversation(conversationId, user.id);
+        const data = await compactConversation(conversationId, user.id, orgId);
 
         return c.json({ success: true as const, data });
       } catch (error) {
@@ -219,22 +219,11 @@ export const agentHistoryRouter = new Hono()
     async (c) => {
       try {
         const user = c.get('user')!;
+        const orgId = c.get('orgId')!;
         const { conversationId } = c.req.valid('param');
         const { firstMessageText } = c.req.valid('json');
 
-        const providerConfig = pickAnyConfiguredProvider();
-        if (!providerConfig) {
-          throw new AppError('AI assistant is not configured', 'AI_NOT_CONFIGURED', 503);
-        }
-
-        let title: string;
-        try {
-          title = await generateConversationTitle(firstMessageText, providerConfig);
-        } catch {
-          title = firstMessageText.slice(0, 60).trim();
-        }
-
-        await updateConversationTitle(conversationId, user.id, title);
+        const title = await titleConversation({ conversationId, userId: user.id, orgId, firstMessageText });
 
         return c.json({ success: true as const, data: { title } });
       } catch (error) {

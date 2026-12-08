@@ -2,7 +2,9 @@ import { randomUUID } from 'node:crypto';
 
 import { getChatModelContext, upsertChatModelContext } from '@cio/db/queries/agent';
 import { trimMessageHistory } from './context-window';
+import type { AgentRole } from '@cio/ai-assistant';
 import { summarizeConversationDelta, type SummarizeOptions } from './summarize';
+import { recordModelUsage } from './usage';
 
 const KEEP_RECENT_MESSAGES = 16;
 const MIN_MESSAGES_BEFORE_SUMMARY = KEEP_RECENT_MESSAGES + 4;
@@ -14,8 +16,10 @@ type AgentMessage = SummarizeOptions['messages'][number] & {
 
 export interface BuildModelContextMessagesOptions {
   conversationId?: string;
+  orgId: string;
   courseId: string;
   userId: string;
+  role: AgentRole;
   messages: AgentMessage[];
 }
 
@@ -50,7 +54,7 @@ function buildSummarySeed(summary: string, compactedThroughMessageId?: string | 
 export async function buildModelContextMessages(
   options: BuildModelContextMessagesOptions
 ): Promise<BuildModelContextMessagesResult> {
-  const { conversationId, courseId, userId, messages } = options;
+  const { conversationId, orgId, courseId, userId, role, messages } = options;
 
   if (!conversationId || messages.length <= MIN_MESSAGES_BEFORE_SUMMARY) {
     return { messages: trimMessageHistory(messages) as AgentMessage[], summarized: false };
@@ -77,10 +81,14 @@ export async function buildModelContextMessages(
     const deltaMessages = messagesToRepresent.slice(deltaStartIndex);
 
     if (deltaMessages.length > 0) {
-      modelSummary = await summarizeConversationDelta({
+      const summary = await summarizeConversationDelta({
         existingSummary: modelSummary,
-        messages: deltaMessages
+        messages: deltaMessages,
+        role
       });
+
+      await recordModelUsage(orgId, userId, courseId, summary.usage, summary.modelName);
+      modelSummary = summary.text;
       summarized = true;
     }
 

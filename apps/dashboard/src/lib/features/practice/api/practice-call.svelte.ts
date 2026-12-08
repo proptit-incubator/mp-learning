@@ -125,14 +125,16 @@ export class PracticeCallController {
     if (!this.call || this.phase === 'ending' || this.phase === 'ended') return;
 
     const callId = this.call.id;
-    const previousPhase = this.phase;
     this.phase = 'ending';
+    this.wantsMic = false;
     this.stopMic();
+    this.sendJson({ type: 'mic', on: false });
     this.player?.stop();
 
     const ended = await practiceApi.endCall(callId);
     if (!ended) {
-      this.phase = previousPhase;
+      this.closeSocket();
+      this.fail('end_failed');
 
       return;
     }

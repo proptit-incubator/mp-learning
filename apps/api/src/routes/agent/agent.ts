@@ -27,7 +27,9 @@ import {
   getTokenBalance,
   isAiConfigured,
   isOrgOnPaidPlan,
-  recordTokenUsage
+  recordModelUsage,
+  recordTokenUsage,
+  type ModelCallUsage
 } from '@cio/core/services/agent/usage';
 import {
   enforceStudentTutorPolicy,
@@ -391,9 +393,11 @@ const agentCoreRouter = new Hono()
       }
 
       await enforceTokenBalance(orgId, user.id);
-      const summary = await summarizeConversation({ messages });
+      const summary = await summarizeConversation({ messages, role: AgentRole.TEACHER });
 
-      return c.json({ success: true as const, data: { summary } });
+      await recordModelUsage(orgId, user.id, courseId, summary.usage, summary.modelName);
+
+      return c.json({ success: true as const, data: { summary: summary.text } });
     } catch (error) {
       return handleError(c, error, 'Failed to summarize conversation');
     }
@@ -514,7 +518,9 @@ const agentCoreRouter = new Hono()
       }
 
       const studentAgentTools =
-        role === AgentRole.STUDENT ? buildStudentAgentTools(orgId, user.id, courseId, studentPolicy!.settings) : null;
+        role === AgentRole.STUDENT
+          ? buildStudentAgentTools(orgId, user.id, courseId, studentPolicy!.settings, contentLocale)
+          : null;
       let studentSubmission: unknown;
       if (role === AgentRole.STUDENT && context?.exerciseId) {
         try {
@@ -590,8 +596,10 @@ const agentCoreRouter = new Hono()
 
       const contextManaged = await buildModelContextMessages({
         conversationId,
+        orgId,
         courseId,
         userId: user.id,
+        role,
         messages
       });
       const convertedMessages = sanitizeDanglingToolCalls(await convertToModelMessages(contextManaged.messages as any));
@@ -645,6 +653,16 @@ const agentCoreRouter = new Hono()
         };
       }
 
+      const modelName = providerConfig.model || providerConfig.provider;
+      const finishedStepsUsage = { inputTokens: 0, outputTokens: 0 };
+      let isUsageRecorded = false;
+      const recordStreamUsage = async (usage: ModelCallUsage | undefined) => {
+        if (isUsageRecorded) return;
+
+        isUsageRecorded = true;
+        await recordModelUsage(orgId, user.id, courseId, usage, modelName);
+      };
+
       const result = streamText({
         model,
         maxRetries: 2,
@@ -653,8 +671,18 @@ const agentCoreRouter = new Hono()
         tools: agentTools,
         providerOptions: moonshotProviderOptions,
         stopWhen: stepCountIs(MAX_STEPS_PER_ROUND),
-        onStepFinish: () => {
+        abortSignal: c.req.raw.signal,
+        onStepFinish: ({ usage }) => {
           completedStepCount += 1;
+          finishedStepsUsage.inputTokens += usage?.inputTokens ?? 0;
+          finishedStepsUsage.outputTokens += usage?.outputTokens ?? 0;
+        },
+        onAbort: async () => {
+          await recordStreamUsage(finishedStepsUsage);
+        },
+        onError: async ({ error }) => {
+          console.error('Agent chat stream error:', error);
+          await recordStreamUsage(finishedStepsUsage);
         },
         onFinish: async ({ totalUsage, finishReason: resultFinishReason, steps }) => {
           completedStepCount = steps.length;
@@ -678,19 +706,7 @@ const agentCoreRouter = new Hono()
             );
           }
 
-          if (totalUsage) {
-            await recordTokenUsage(
-              orgId,
-              user.id,
-              courseId,
-              {
-                promptTokens: inputTokens,
-                completionTokens: outputTokens,
-                totalTokens: inputTokens + outputTokens
-              },
-              providerConfig.model || providerConfig.provider
-            );
-          }
+          await recordStreamUsage(totalUsage);
 
           if (role === AgentRole.STUDENT) {
             await incrementStudentTutorCount(orgId, user.id, courseId);
@@ -702,7 +718,7 @@ const agentCoreRouter = new Hono()
             courseId,
             inputTokens,
             outputTokens,
-            model: providerConfig.model || providerConfig.provider,
+            model: modelName,
             durationMs
           });
         }

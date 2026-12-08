@@ -21,7 +21,8 @@
 
   interface Props {
     plan: CoursePlan;
-    onImplement: (editedPlan: CoursePlan) => void;
+    /** Resolves true once implementation started; false keeps the plan editable so the author can try again. */
+    onImplement: (editedPlan: CoursePlan) => Promise<boolean>;
     onAskChanges: (message: string) => void;
     /** When true, disables the inline change-request composer (agent is already working). */
     isBusy?: boolean;
@@ -59,6 +60,13 @@
   $effect(() => {
     if (isBusy) isImplementing = false;
   });
+
+  async function handleImplementClick() {
+    isImplementing = true;
+    const hasStarted = await onImplement(editablePlan);
+
+    if (!hasStarted) isImplementing = false;
+  }
 
   let changeRequest = $state('');
   const canSendChange = $derived(!isBusy && changeRequest.trim().length > 0);
@@ -312,15 +320,7 @@
       {/if}
 
       <div class="flex flex-col gap-2">
-        <Button
-          size="sm"
-          disabled={isImplementing || isBusy}
-          onclick={() => {
-            isImplementing = true;
-            onImplement(editablePlan);
-          }}
-          class="w-full"
-        >
+        <Button size="sm" disabled={isImplementing || isBusy} onclick={handleImplementClick} class="w-full">
           {#if isImplementing || isBusy}
             <LoaderIcon size={14} class="animate-spin" />
           {/if}

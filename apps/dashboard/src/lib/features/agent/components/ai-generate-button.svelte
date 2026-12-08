@@ -10,13 +10,16 @@
     align?: 'start' | 'center' | 'end';
   }
 
-  let { onInsert, context, format = 'plain', courseId, align = 'right' }: Props = $props();
+  let { onInsert, context, format = 'plain', courseId, align = 'end' }: Props = $props();
 </script>
 
 <AIGeneratePopover
   {align}
   onGenerate={async (prompt, tone) => {
     const text = await textGenerationApi.generate(prompt, tone, format, context, courseId);
-    if (text) onInsert(text);
+    if (!text) return false;
+
+    onInsert(text);
+    return true;
   }}
 />

@@ -129,6 +129,24 @@ async function removeQueuedBullmqJob(run: TAiAgentRun): Promise<void> {
   }
 }
 
+const PENDING_BULLMQ_STATES = new Set(['waiting', 'waiting-children', 'delayed', 'prioritized', 'active']);
+
+async function hasPendingBullmqJob(run: TAiAgentRun): Promise<boolean> {
+  if (!isRedisConfigured()) return false;
+
+  const jobId = getBullmqJobId(run);
+
+  if (!jobId) return false;
+
+  const job = await getQueue(QUEUE_NAMES.agentCourseGeneration).getJob(jobId);
+
+  if (!job) return false;
+
+  const state = await job.getState();
+
+  return PENDING_BULLMQ_STATES.has(state);
+}
+
 async function enqueueAgentRun(run: TAiAgentRun, reason: 'created' | 'resumed' | 'retried'): Promise<TAiAgentRun> {
   if (!isRedisConfigured()) {
     await createAgentRunEvent({
@@ -291,6 +309,12 @@ export async function resumeAgentRunState(runId: string, userId: string, orgId: 
   }
 
   if (run.status === 'queued') {
+    const isAlreadyPending = await hasPendingBullmqJob(run);
+
+    if (isAlreadyPending) {
+      return buildAgentRunDetail(run);
+    }
+
     const enqueuedRun = await enqueueAgentRun(run, 'resumed');
 
     return buildAgentRunDetail(enqueuedRun);

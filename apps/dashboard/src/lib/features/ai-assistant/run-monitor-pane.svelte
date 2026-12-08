@@ -20,6 +20,7 @@
     canCancel: boolean;
     canRetry: boolean;
     canResume: boolean;
+    canDismiss: boolean;
   }
 
   /** Queued for longer than this with no worker pickup = surface "worker not responding". */
@@ -28,9 +29,9 @@
   interface Props {
     state: RunMonitorState;
     courseId: string;
-    /** Underlying run status; used to enable Dismiss only on canceled runs. */
+    /** Underlying run status; flags a run stuck in `queued`. */
     runStatus?: string | null;
-    /** When run is `queued`, the ISO timestamp it was enqueued. Lets us flag stuck-queued runs. */
+    /** ISO time the run was last handed to the worker. Lets us flag stuck-queued runs. */
     queuedSince?: string | null;
     onCancel: () => void;
     onResume: () => void;
@@ -53,8 +54,6 @@
     onMentionClick
   }: Props = $props();
 
-  const isCanceled = $derived(runStatus === 'canceled');
-
   // `now` ticks every 5s so the stuck-queued detector keeps re-evaluating even
   // when the run row itself isn't changing (which is exactly the symptom we're
   // trying to catch — the worker isn't moving the row past `queued`).
@@ -71,8 +70,6 @@
     return now - queuedAt > STUCK_QUEUED_THRESHOLD_MS;
   });
 
-  // Two-step Dismiss: first click reveals a confirm/cancel pair so the user
-  // can't accidentally walk away from a canceled run and lose the Resume button.
   let isConfirmingDismiss = $state(false);
 
   function requestDismiss() {
@@ -158,14 +155,14 @@
         {$t('ai_assistant.resume')}
       </Button>
     {/if}
-    {#if isCanceled && !isConfirmingDismiss}
+    {#if runState.canDismiss && !isConfirmingDismiss}
       <Button size="sm" variant="ghost" onclick={requestDismiss} class="flex-1">
         {$t('ai_assistant.run_monitor.dismiss')}
       </Button>
     {/if}
   </div>
 
-  {#if isCanceled && isConfirmingDismiss}
+  {#if runState.canDismiss && isConfirmingDismiss}
     <div class="ui:bg-muted/30 flex flex-col gap-2 rounded border px-3 py-2 text-xs">
       <p class="ui:text-foreground">{$t('ai_assistant.run_monitor.dismiss_confirm_body')}</p>
       <div class="flex gap-2">

@@ -1,6 +1,10 @@
-import { generateText, generateObject } from 'ai';
+import { generateText, generateObject, type LanguageModelUsage } from 'ai';
 import { z } from 'zod';
 import { AIProvider, type AIProviderConfig, type TokenUsage, createModel } from '@cio/ai-assistant';
+import { pickAnyConfiguredProvider } from '@cio/ai-assistant/providers';
+import { enforceTokenBalance, recordModelUsage } from '@cio/core/services/agent/usage';
+import { AppError } from '@api/utils/errors';
+import { getChatConversation, updateConversationTitle } from '@api/services/agent/chat-history';
 
 /**
  * Cheap models used specifically for title generation to minimize token cost.
@@ -16,14 +20,20 @@ function createTitleModel(config: AIProviderConfig) {
   return createModel({ ...config, model: TITLE_MODELS[config.provider] });
 }
 
+export interface ConversationTitleResult {
+  title: string;
+  usage: LanguageModelUsage;
+  modelName: string;
+}
+
 /**
- * Generates a short conversational title from the user's first message.
- * Uses the cheapest available model to minimize token cost.
+ * Generates a short title from the user's first message with the provider's cheapest model.
+ * The caller meters `usage`.
  */
 export async function generateConversationTitle(
   firstMessageText: string,
   providerConfig: AIProviderConfig
-): Promise<string> {
+): Promise<ConversationTitleResult> {
   const model = createTitleModel(providerConfig);
 
   const systemPrompt =
@@ -32,7 +42,7 @@ export async function generateConversationTitle(
   const truncatedMessage = firstMessageText.slice(0, 1000);
 
   // Gemini 3.x counts thinking toward maxOutputTokens; disable thinking and allow headroom for the title text.
-  const { text } = await generateText(
+  const { text, usage } = await generateText(
     providerConfig.provider === AIProvider.GOOGLE
       ? {
           model,
@@ -53,7 +63,47 @@ export async function generateConversationTitle(
         }
   );
 
-  return text.trim().slice(0, 80);
+  return { title: text.trim().slice(0, 80), usage, modelName: TITLE_MODELS[providerConfig.provider] };
+}
+
+function buildFallbackTitle(firstMessageText: string): string {
+  return firstMessageText.slice(0, 60).trim();
+}
+
+/**
+ * Titles a conversation from its first message and saves the title. Uses the first message itself, unmetered,
+ * when AI is not configured, the org pool is spent, or the model call fails. Throws if the conversation is not the user's.
+ */
+export async function titleConversation(input: {
+  conversationId: string;
+  userId: string;
+  orgId: string;
+  firstMessageText: string;
+}): Promise<string> {
+  const conversation = await getChatConversation(input.conversationId, input.userId);
+
+  if (!conversation) {
+    throw new AppError('Conversation not found', 'CONVERSATION_NOT_FOUND', 404);
+  }
+
+  const providerConfig = pickAnyConfiguredProvider();
+  let title = buildFallbackTitle(input.firstMessageText);
+
+  if (providerConfig) {
+    try {
+      await enforceTokenBalance(input.orgId);
+      const generated = await generateConversationTitle(input.firstMessageText, providerConfig);
+
+      await recordModelUsage(input.orgId, input.userId, conversation.courseId, generated.usage, generated.modelName);
+      title = generated.title || title;
+    } catch {
+      title = buildFallbackTitle(input.firstMessageText);
+    }
+  }
+
+  await updateConversationTitle(input.conversationId, input.userId, title);
+
+  return title;
 }
 
 const CourseMeta = z.object({

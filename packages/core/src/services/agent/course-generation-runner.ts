@@ -177,7 +177,8 @@ export async function runAgentCourseGenerationJob(input: RunAgentCourseGeneratio
     const approvedPlan = initialRun.approvedPlan ?? getLatestImplementationPlan(visibleMessages);
     const activeTemplateId = getActiveCourseTemplateId(visibleMessages);
     const activeTemplate = activeTemplateId ? getCourseTemplate(activeTemplateId) : undefined;
-    const systemPrompt = buildSystemPrompt(agentContext);
+    const isOrgPaid = await isOrgOnPaidPlan(initialRun.orgId);
+    const systemPrompt = buildSystemPrompt(agentContext, { isOrgOnPaidPlan: isOrgPaid });
     const contextMessageText = buildContextMessage(agentContext, {
       template: activeTemplate,
       approvedPlan
@@ -192,8 +193,10 @@ export async function runAgentCourseGenerationJob(input: RunAgentCourseGeneratio
 
     const contextManaged = await buildModelContextMessages({
       conversationId: initialRun.conversationId ?? undefined,
+      orgId: initialRun.orgId,
       courseId: initialRun.courseId,
       userId: initialRun.userId,
+      role: AgentRole.TEACHER,
       messages: visibleMessages as any
     });
     const convertedMessages = sanitizeDanglingToolCalls(await convertToModelMessages(contextManaged.messages as any));
@@ -211,7 +214,6 @@ export async function runAgentCourseGenerationJob(input: RunAgentCourseGeneratio
     });
 
     const model = createModel(providerConfig);
-    const isOrgPaid = await isOrgOnPaidPlan(initialRun.orgId);
     const agentTools = buildAgentTools(initialRun.orgId, initialRun.userId, initialRun.courseId, visibleMessages, {
       runId: initialRun.id,
       isOrgOnPaidPlan: isOrgPaid,

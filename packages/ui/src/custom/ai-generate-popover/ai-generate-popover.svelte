@@ -10,7 +10,8 @@
   type Tone = 'professional' | 'casual' | 'expert' | 'friendly';
 
   interface Props {
-    onGenerate: (prompt: string, tone: Tone) => Promise<void>;
+    /** Resolves true when text was produced; false keeps the popover open with the prompt for another try. */
+    onGenerate: (prompt: string, tone: Tone) => Promise<boolean>;
     align?: 'start' | 'center' | 'end';
     class?: string;
   }
@@ -57,7 +58,10 @@
 
     loading = true;
     try {
-      await onGenerate(prompt.trim(), tone);
+      const isGenerated = await onGenerate(prompt.trim(), tone);
+
+      if (!isGenerated) return;
+
       open = false;
       prompt = '';
     } finally {

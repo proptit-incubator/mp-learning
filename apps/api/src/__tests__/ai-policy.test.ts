@@ -13,6 +13,8 @@ vi.mock('@cio/db/queries/agent', () => ({
   getLearnerDailyUsage: vi.fn(),
   getLearnerLeaderboard: vi.fn(),
   getMonthlyTutorCount: vi.fn(),
+  getTutorCountInRange: vi.fn(),
+  markMonthlyTutorCapHit: vi.fn(),
   getOrgAiPolicy: vi.fn(),
   getOrgAiTutorSettings: vi.fn(),
   getOrgCreditBalance: vi.fn(),
@@ -37,6 +39,9 @@ import {
   getMonthlyTokenUsage,
   getMonthlyTutorCount,
   getOrgAiPolicy,
+  getOrgAiTutorSettings,
+  getCourseAiTutorOverride,
+  markMonthlyTutorCapHit,
   recordCapEvent,
   getOrgCreditBalance,
   getUserMonthlyTokenUsage,
@@ -44,7 +49,7 @@ import {
 } from '@cio/db/queries/agent';
 import { DEFAULT_AI_POLICY, resolveAiPolicy } from '@cio/utils/validation/agent';
 import { aiEnabledMiddleware } from '@api/middlewares/ai-enabled';
-import { enforceStudentTutorPolicy, getStudentTutorStatus } from '@api/services/agent/tutor-usage';
+import { enforceStudentTutorPolicy, getStudentTutorStatus, resolveTutorPeriod } from '@api/services/agent/tutor-usage';
 
 const ORG_ID = 'org-1';
 const USER_ID = 'user-1';
@@ -189,11 +194,46 @@ describe('learner tutor messages', () => {
 
   it('stops a learner at the monthly message count the organization set', async () => {
     vi.mocked(getMonthlyTutorCount).mockResolvedValue({ messageCount: 5, capHitAt: null } as never);
+    vi.mocked(markMonthlyTutorCapHit).mockResolvedValue(true);
 
     await expect(enforceStudentTutorPolicy(ORG_ID, 'course-1', USER_ID)).rejects.toMatchObject({
       code: 'LEARNER_CAP_REACHED'
     });
     expect(recordCapEvent).toHaveBeenCalledWith(expect.objectContaining({ eventType: 'cap_reached' }));
+  });
+
+  it('logs the cap only once per month', async () => {
+    vi.mocked(recordCapEvent).mockClear();
+    vi.mocked(getMonthlyTutorCount).mockResolvedValue({ messageCount: 5, capHitAt: '2026-12-01' } as never);
+    vi.mocked(markMonthlyTutorCapHit).mockResolvedValue(false);
+
+    await expect(enforceStudentTutorPolicy(ORG_ID, 'course-1', USER_ID)).rejects.toMatchObject({
+      code: 'LEARNER_CAP_REACHED'
+    });
+    expect(recordCapEvent).not.toHaveBeenCalled();
+  });
+
+  it('treats a zero allowance as the tutor being off', async () => {
+    vi.mocked(recordCapEvent).mockClear();
+    vi.mocked(getOrgAiPolicy).mockResolvedValue({ monthlyLimit: 1_000, learnerMonthlyMessages: 0 });
+    vi.mocked(getMonthlyTutorCount).mockResolvedValue({ messageCount: 0, capHitAt: null } as never);
+
+    await expect(enforceStudentTutorPolicy(ORG_ID, 'course-1', USER_ID)).rejects.toMatchObject({
+      code: 'AI_TUTOR_DISABLED'
+    });
+    await expect(getStudentTutorStatus(ORG_ID, 'course-1', USER_ID)).resolves.toMatchObject({ enabled: false });
+    expect(recordCapEvent).not.toHaveBeenCalled();
+  });
+
+  it('keeps the tutor off for a course override when the workspace switched it off', async () => {
+    vi.mocked(getMonthlyTutorCount).mockResolvedValue({ messageCount: 0, capHitAt: null } as never);
+    vi.mocked(getOrgAiTutorSettings).mockResolvedValue({ enabled: false } as never);
+    vi.mocked(getCourseAiTutorOverride).mockResolvedValue({ inheritFromOrg: false, enabled: true } as never);
+
+    await expect(getStudentTutorStatus(ORG_ID, 'course-1', USER_ID)).resolves.toMatchObject({ enabled: false });
+
+    vi.mocked(getOrgAiTutorSettings).mockResolvedValue(null as never);
+    vi.mocked(getCourseAiTutorOverride).mockResolvedValue(null as never);
   });
 
   it('reports the remaining messages to the learner', async () => {
@@ -204,5 +244,24 @@ describe('learner tutor messages', () => {
       capRemaining: 3,
       enforced: true
     });
+  });
+});
+
+describe('tutor usage periods', () => {
+  const now = new Date('2026-12-08T10:00:00Z');
+
+  it('ends the previous month where the current one starts', () => {
+    expect(resolveTutorPeriod('previous', now)).toEqual({
+      start: new Date('2026-11-01T00:00:00Z'),
+      end: new Date('2026-12-01T00:00:00Z')
+    });
+  });
+
+  it('covers the last 90 days up to now', () => {
+    expect(resolveTutorPeriod('last90', now)).toEqual({ start: new Date('2026-09-09T10:00:00Z') });
+  });
+
+  it('starts the current period at the first of the month', () => {
+    expect(resolveTutorPeriod('current', now)).toEqual({ start: new Date('2026-12-01T00:00:00Z') });
   });
 });

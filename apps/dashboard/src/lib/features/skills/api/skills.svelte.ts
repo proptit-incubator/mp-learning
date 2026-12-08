@@ -38,6 +38,14 @@ import type {
   UpdateSkillRequest
 } from '../utils/types';
 
+const DRAFT_ERROR_KEYS: Record<string, string> = {
+  AI_DISABLED: 'skills.errors.ai_disabled',
+  AI_NOT_CONFIGURED: 'skills.errors.ai_not_configured',
+  PRACTICE_AI_NOT_CONFIGURED: 'skills.errors.ai_not_configured',
+  TOKEN_LIMIT_REACHED: 'skills.errors.ai_limit_reached',
+  USER_AI_LIMIT_REACHED: 'skills.errors.ai_limit_reached'
+};
+
 function errorCode(result: unknown): string | null {
   if (typeof result === 'object' && result !== null && 'code' in result) {
     return String((result as { code: unknown }).code);
@@ -171,8 +179,7 @@ class SkillsApi extends BaseApiWithErrors {
     const result = await this.execute<DraftSkillRequest>({
       requestFn: () => classroomio.skills.draft.$post({ json: { ...draft, jobContext } }),
       logContext: 'drafting skill',
-      onError: (error) =>
-        snackbar.error(errorCode(error) === 'AI_DISABLED' ? 'skills.errors.ai_disabled' : 'skills.errors.draft_failed')
+      onError: (error) => snackbar.error(DRAFT_ERROR_KEYS[errorCode(error) ?? ''] ?? 'skills.errors.draft_failed')
     });
     this.isDrafting = false;
 

@@ -101,7 +101,7 @@
       "title": "Trợ giảng AI đang tạm nghỉ",
       "learnerCap": "Bạn đã dùng hết số tin nhắn với trợ giảng trong tháng này. Hạn mức sẽ được đặt lại vào ngày 1 tháng sau.",
       "poolExhausted": "Tổ chức đã dùng hết hạn mức trợ giảng AI của tháng này. Vui lòng quay lại sau hoặc liên hệ bộ phận đào tạo.",
-      "disabled": "Trợ giảng AI chưa được bật cho không gian làm việc này."
+      "disabled": "Trợ giảng AI hiện chưa mở cho khóa học này."
     }
   },
   "verify_email_modal": {
@@ -3689,7 +3689,7 @@
       "dismiss": "Bỏ qua",
       "dismiss_confirm": "Rời đi",
       "dismiss_cancel": "Ở lại",
-      "dismiss_confirm_body": "Rời khỏi lượt tạo khóa học đã hủy này? Nút Tiếp tục sẽ biến mất — tin nhắn tiếp theo sẽ bắt đầu lại từ đầu, không tiếp tục kế hoạch cũ.",
+      "dismiss_confirm_body": "Rời khỏi lượt tạo khóa học này? Tin nhắn tiếp theo sẽ bắt đầu lại từ đầu, không tiếp tục kế hoạch cũ.",
       "now_doing": "Đang làm",
       "input_disabled_hint": "Tạm khóa trò chuyện trong lúc trợ lý AI hoàn tất khóa học. Bạn có thể hủy hoặc chờ quá trình kết thúc.",
       "stuck_queued": {
@@ -3758,7 +3758,8 @@
         "fetch_documentation_url_with_url": "Đang đọc {url}",
         "list_youtube_playlist_videos": "Đang lấy danh sách video",
         "get_lesson_transcript": "Đang đọc bản chép lời video",
-        "add_youtube_video_to_lesson": "Đang nhúng video YouTube"
+        "add_youtube_video_to_lesson": "Đang nhúng video YouTube",
+        "attach_document_to_lesson": "Đang đính kèm tài liệu vào bài học"
       },
       "meta": {
         "lesson_char_count": "({count, plural, one {# ký tự} other {# ký tự}})",
@@ -3826,6 +3827,12 @@
     "error_ai_not_configured": "Máy chủ chưa được cấu hình AI.",
     "error_course_access": "Bạn chưa được giao khóa học này nên chưa dùng được trợ giảng AI.",
     "error_content_locked": "Nội dung này chưa được mở cho bạn, nên trợ giảng AI chưa thể đọc.",
+    "error_generic": "Trợ lý AI chưa xử lý được yêu cầu. Vui lòng thử lại.",
+    "error_upgrade_required": "Cần nâng cấp gói để dùng mô hình AI này.",
+    "error_run_retry_limit": "Lượt tạo khóa học này đã thử lại quá số lần cho phép. Hãy bắt đầu một kế hoạch mới.",
+    "error_run_canceled": "Lượt tạo khóa học này đã bị hủy nên không thể tiếp tục.",
+    "error_run_completed": "Lượt tạo khóa học này đã hoàn tất.",
+    "error_run_enqueue_failed": "Không bắt đầu được việc tạo khóa học. Vui lòng thử lại.",
     "remove_document": "Bỏ tệp {name}",
     "too_many_documents": "Mỗi lần chỉ đính kèm được tối đa 5 tệp."
   },
@@ -4667,6 +4674,7 @@
       "choose_another": "Chọn tình huống khác",
       "reconnect": "Kết nối lại",
       "end_and_grade": "Kết thúc và chấm điểm",
+      "leave_confirm": "Cuộc gọi vẫn đang diễn ra. Rời trang thì cuộc gọi chưa được chấm điểm. Bạn vẫn muốn rời đi?",
       "scenario_missing": "Không tìm thấy tình huống này hoặc tình huống đã bị ẩn.",
       "back_to_catalog": "Về danh sách tình huống",
       "back_to_lesson": "Quay lại bài học"
@@ -4675,7 +4683,8 @@
       "connection_lost": "Mất kết nối cuộc gọi. Bạn có thể kết nối lại để tiếp tục.",
       "refused": "Không mở được cuộc gọi. Cuộc gọi có thể đã kết thúc hoặc hệ thống chưa cấu hình AI.",
       "replaced": "Cuộc gọi này đang mở ở một tab khác.",
-      "start_failed": "Không bắt đầu được cuộc gọi. Vui lòng thử lại."
+      "start_failed": "Không bắt đầu được cuộc gọi. Vui lòng thử lại.",
+      "end_failed": "Cuộc gọi đã dừng nhưng chưa lưu và chấm điểm được. Bấm Kết thúc và chấm điểm để thử lại."
     },
     "notice": {
       "MIC_DENIED": "Không dùng được micro. Hãy cho phép trình duyệt truy cập micro hoặc gõ câu trả lời.",
@@ -4722,10 +4731,14 @@
       "end_failed": "Không kết thúc được cuộc gọi. Vui lòng thử lại.",
       "call_not_found": "Không tìm thấy cuộc gọi.",
       "ai_not_configured": "Hệ thống chưa cấu hình AI cho luyện gọi. Hãy liên hệ quản trị viên.",
+      "ai_disabled": "Tổ chức đang tắt AI nên chưa luyện gọi được. Hãy liên hệ quản trị viên.",
+      "ai_limit_reached": "Tổ chức đã dùng hết hạn mức AI tháng này nên chưa luyện gọi được. Hãy liên hệ quản trị viên.",
       "grade_failed": "Chưa chấm được cuộc gọi. Vui lòng thử lại."
     },
     "not_configured": "Hệ thống chưa có khóa API cho model luyện gọi (GOOGLE_API_KEY với Gemini, OPENAI_API_KEY với GPT) nên chưa thể luyện gọi.",
     "not_configured_learner": "Luyện gọi AI tạm thời chưa sẵn sàng. Vui lòng liên hệ L&D.",
+    "ai_disabled_admin": "AI đang tắt cho tổ chức nên chưa luyện gọi được. Bật lại AI trong Cài đặt → AI.",
+    "ai_limit_admin": "Tổ chức đã dùng hết hạn mức AI tháng này nên chưa luyện gọi được. Tăng hạn mức trong Cài đặt → AI.",
     "admin": {
       "title": "Luyện gọi AI",
       "subtitle": "Tạo tình huống để nhân viên luyện xử lý cuộc gọi với khách hàng AI.",
@@ -5245,6 +5258,8 @@
       "save_failed": "Chưa lưu được. Hãy thử lại.",
       "name_taken": "Tên này đã có. Hãy đặt tên khác.",
       "ai_disabled": "AI đang tắt cho tổ chức nên chưa soạn được.",
+      "ai_not_configured": "Hệ thống chưa cấu hình mô hình AI nên chưa soạn được. Hãy liên hệ quản trị viên.",
+      "ai_limit_reached": "Đã dùng hết hạn mức AI tháng này nên chưa soạn được.",
       "draft_failed": "AI chưa soạn được mô tả. Hãy thử lại.",
       "profile_unavailable": "Không mở được hồ sơ kỹ năng này."
     },
@@ -5297,6 +5312,7 @@
         "levels": "Mô tả 4 mức",
         "levels_hint": "Mức 3 Thành thạo là chuẩn của nhân viên chính thức.",
         "ai_draft": "AI soạn mô tả mức",
+        "ai_draft_replace_confirm": "AI sẽ viết lại cả 4 mô tả mức đang có. Bạn có muốn tiếp tục?",
         "job_context": "Bối cảnh công việc (để AI viết sát thực tế)",
         "job_context_placeholder": "Tư vấn viên tổng đài chăm sóc khách hàng viễn thông",
         "name_required_for_ai": "Nhập tên kỹ năng trước khi nhờ AI soạn.",

@@ -17,6 +17,7 @@ import {
 
 import { AppError, ErrorCodes } from '@api/utils/errors';
 import { getPracticeAiSettings } from '@api/services/practice/ai-settings';
+import { enforceTokenBalance, recordModelUsage } from '@cio/core/services/agent/usage';
 import {
   createPracticeModel,
   isPracticeModelConfigured,
@@ -66,6 +67,8 @@ export async function requireActiveSkills(orgId: string, skillIds: string[], fie
   return unique.map((id) => active.get(id)!);
 }
 
+const DRAFT_TIMEOUT_MS = 60_000;
+
 const DRAFT_SYSTEM_PROMPT = `Bạn giúp chuyên viên đào tạo (L&D) viết KHUNG NĂNG LỰC cho nhân viên một doanh nghiệp Việt Nam.
 
 Với một kỹ năng, hãy viết:
@@ -78,8 +81,13 @@ Quy tắc cho câu mô tả mức:
 - Mức 3 Thành thạo là chuẩn của một nhân viên chính thức làm tốt việc. Mức 4 Xuất sắc là người đủ giỏi để kèm người khác.
 - Mỗi câu tối đa khoảng 40 từ, tiếng Việt tự nhiên, không markdown.`;
 
-/** Drafts a skill description and four behavioral level descriptors with AI, for L&D to edit. */
-export async function draftSkillDescriptors(orgId: string, request: TSkillDraftRequest): Promise<TSkillDraft> {
+/** Drafts a skill description and four behavioral level descriptors with AI, for L&D to edit; billed to `userId`. */
+export async function draftSkillDescriptors(
+  orgId: string,
+  userId: string,
+  request: TSkillDraftRequest
+): Promise<TSkillDraft> {
+  await enforceTokenBalance(orgId, userId);
   const { adminAssistantModel, voiceCallModel } = await getPracticeAiSettings(orgId);
   const modelId =
     !isPracticeModelConfigured(adminAssistantModel) && isPracticeModelConfigured(voiceCallModel)
@@ -97,14 +105,16 @@ export async function draftSkillDescriptors(orgId: string, request: TSkillDraftR
   const model = createPracticeModel(modelId);
 
   try {
-    const { object } = await generateObject({
+    const { object, usage } = await generateObject({
       model,
       schema: ZSkillDraft,
       system: DRAFT_SYSTEM_PROMPT,
       prompt,
       maxRetries: 1,
+      abortSignal: AbortSignal.timeout(DRAFT_TIMEOUT_MS),
       providerOptions: PROVIDER_OPTIONS
     });
+    await recordModelUsage(orgId, userId, null, usage, modelId);
 
     return object;
   } catch (error) {

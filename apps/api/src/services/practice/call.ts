@@ -27,14 +27,23 @@ import {
   recordOfficePracticeGraded,
   requestOfficeEventProcessing
 } from '@cio/core/services/office/events';
-import { getPracticeAiSettings } from './ai-settings';
-import { evaluatePracticeCall, isPracticeModelConfigured } from './customer-agent';
 import {
+  assertAiEnabled,
+  enforceTokenBalance,
+  getAiPolicy,
+  getTokenBalance,
+  isAiConfigured,
+  recordModelUsage
+} from '@cio/core/services/agent/usage';
+import { getPracticeAiSettings } from './ai-settings';
+import { evaluatePracticeCall, isPracticeModelConfigured, type PracticeUsageListener } from './customer-agent';
+import {
+  discardCallRecording,
   getActivePracticeSession,
+  getCallRecording,
   isSpeechToTextConfigured,
   isTextToSpeechConfigured,
-  MAX_CALL_DURATION_MS,
-  takeCallRecording
+  MAX_CALL_DURATION_MS
 } from './call-session';
 import { getPracticeRecordingUrl, PRACTICE_RECORDING_CONTENT_TYPE, storePracticeRecording } from './recording';
 import { TTS_VOICES } from './voice/tts-stream';
@@ -148,10 +157,31 @@ async function toCallDetail(call: TPracticeCall, scenario: TPracticeScenario, vi
   };
 }
 
-function assertPracticeModelConfigured(modelId: VoiceCallModelId) {
+export type PracticeAiBlockedReason = 'NOT_CONFIGURED' | 'DISABLED' | 'LIMIT_REACHED';
+
+/** Why the organization cannot run practice AI right now, or null when it can. */
+async function getPracticeAiBlockedReason(
+  orgId: string,
+  modelId: VoiceCallModelId
+): Promise<PracticeAiBlockedReason | null> {
+  if (!isAiConfigured() || !isPracticeModelConfigured(modelId)) return 'NOT_CONFIGURED';
+
+  const policy = await getAiPolicy(orgId);
+  if (!policy.enabled) return 'DISABLED';
+
+  const balance = await getTokenBalance(orgId);
+
+  return balance.remaining > 0 ? null : 'LIMIT_REACHED';
+}
+
+/** Throws unless the practice model has a key, the organization has AI on and its monthly budget is not spent. */
+async function assertPracticeAiReady(orgId: string, modelId: VoiceCallModelId) {
   if (!isPracticeModelConfigured(modelId)) {
     throw new AppError('AI is not configured for practice calls', ErrorCodes.PRACTICE_AI_NOT_CONFIGURED, 503);
   }
+
+  await assertAiEnabled(orgId);
+  await enforceTokenBalance(orgId);
 }
 
 async function loadCallWithScenario(callId: string) {
@@ -170,10 +200,11 @@ async function loadCallWithScenario(callId: string) {
 
 export async function getPracticeCapabilities(orgId: string) {
   const settings = await getPracticeAiSettings(orgId);
-  const aiAvailable = isPracticeModelConfigured(settings.voiceCallModel);
+  const aiBlockedReason = await getPracticeAiBlockedReason(orgId, settings.voiceCallModel);
 
   return {
-    aiAvailable,
+    aiAvailable: aiBlockedReason === null,
+    aiBlockedReason,
     speechToTextAvailable: isSpeechToTextConfigured(),
     textToSpeechAvailable: isTextToSpeechConfigured(),
     voices: [...TTS_VOICES],
@@ -184,7 +215,7 @@ export async function getPracticeCapabilities(orgId: string) {
 
 export async function startPracticeCall(orgId: string, viewer: PracticeViewer, scenarioId: string) {
   const settings = await getPracticeAiSettings(orgId);
-  assertPracticeModelConfigured(settings.voiceCallModel);
+  await assertPracticeAiReady(orgId, settings.voiceCallModel);
 
   const scenario = await getPracticeScenario(orgId, scenarioId);
   const canUseDraft = isTeamMember(viewer.orgRoles, orgId);
@@ -209,7 +240,7 @@ export async function getPracticeCallDetail(callId: string, viewer: PracticeView
 export async function openPracticeCallStream(callId: string, userId: string) {
   const { call, scenario } = await loadCallWithScenario(callId);
   const settings = await getPracticeAiSettings(call.organizationId);
-  assertPracticeModelConfigured(settings.voiceCallModel);
+  await assertPracticeAiReady(call.organizationId, settings.voiceCallModel);
 
   if (call.profileId !== userId) {
     throw new AppError('Practice call not found', ErrorCodes.PRACTICE_CALL_NOT_FOUND, 404);
@@ -220,19 +251,36 @@ export async function openPracticeCallStream(callId: string, userId: string) {
   }
 
   const voiceId = scenario.voiceId || settings.defaultVoice;
+  const model = settings.voiceCallModel;
+  const onUsage: PracticeUsageListener = (usage) =>
+    void recordModelUsage(call.organizationId, call.profileId, null, usage, model);
 
-  return { call, scenario, voice: { model: settings.voiceCallModel, voiceId } };
+  return { call, scenario, voice: { model, voiceId, onUsage } };
 }
 
-async function gradeTranscript(scenario: TPracticeScenario, call: TPracticeCall): Promise<TPracticeFeedback | null> {
+/** Grades the call with AI on behalf of `billedUserId`, whose usage it records. Null when it cannot be graded. */
+async function gradeTranscript(
+  scenario: TPracticeScenario,
+  call: TPracticeCall,
+  billedUserId: string
+): Promise<TPracticeFeedback | null> {
   const agentSpoke = call.transcript.some((turn) => turn.speaker === 'agent');
   if (!agentSpoke) return null;
 
   try {
+    await assertAiEnabled(call.organizationId);
     const { voiceCallModel } = await getPracticeAiSettings(call.organizationId);
     const skills = await getScenarioSkills(scenario);
+    const usageRecords: Promise<void>[] = [];
 
-    return await evaluatePracticeCall(scenario, call.transcript, voiceCallModel, skills);
+    const feedback = await evaluatePracticeCall(scenario, call.transcript, voiceCallModel, {
+      skills,
+      onUsage: (usage) =>
+        usageRecords.push(recordModelUsage(call.organizationId, billedUserId, null, usage, voiceCallModel))
+    });
+    await Promise.all(usageRecords);
+
+    return feedback;
   } catch (error) {
     console.error('practice call evaluation failed:', error);
 
@@ -241,7 +289,7 @@ async function gradeTranscript(scenario: TPracticeScenario, call: TPracticeCall)
 }
 
 async function saveRecording(call: TPracticeCall, durationSeconds: number): Promise<string | null> {
-  const recording = takeCallRecording(call.id);
+  const recording = getCallRecording(call.id);
   if (!recording) return null;
 
   const wav = recording.toWav(durationSeconds);
@@ -296,8 +344,8 @@ export async function endPracticeCall(callId: string, viewer: PracticeViewer) {
   const endedAt = new Date();
   const durationSeconds = Math.max(0, Math.round((endedAt.getTime() - Date.parse(call.startedAt)) / 1000));
   const finishedCall = { ...call, transcript };
+  const feedback = await gradeTranscript(scenario, finishedCall, viewer.userId);
   const recordingKey = await saveRecording(call, durationSeconds);
-  const feedback = await gradeTranscript(scenario, finishedCall);
   const score = feedback?.score ?? null;
   const recordingFields = recordingKey ? { recordingKey, recordingContentType: PRACTICE_RECORDING_CONTENT_TYPE } : {};
 
@@ -320,6 +368,7 @@ export async function endPracticeCall(callId: string, viewer: PracticeViewer) {
     throw new AppError('Practice call not found', ErrorCodes.PRACTICE_CALL_NOT_FOUND, 404);
   }
 
+  discardCallRecording(callId);
   if (recordingKey) await queueRecordingCompression(callId, recordingKey);
   await recordSkillGrades(updated, scenario, feedback);
   await syncPracticeLessonsForCall(updated);
@@ -357,16 +406,25 @@ function assertCallEnded(call: TPracticeCall) {
   }
 }
 
-/** Grades an ended call again with AI, replacing its AI score and feedback. Throws when grading fails. */
+/**
+ * Grades an ended call again with AI, replacing its AI score and feedback. Reviewers may regrade any call; the
+ * caller only one that has no AI grade yet. Throws when grading fails.
+ */
 export async function regradePracticeCall(callId: string, viewer: PracticeViewer) {
   const { call, scenario } = await loadCallWithScenario(callId);
   const { voiceCallModel } = await getPracticeAiSettings(call.organizationId);
-  assertPracticeModelConfigured(voiceCallModel);
 
   await assertCallVisible(call, viewer);
   assertCallEnded(call);
 
-  const feedback = await gradeTranscript(scenario, call);
+  const isReviewer = await canReviewCall(call, viewer);
+  if (!isReviewer && call.feedback) {
+    throw new AppError('This call already has an AI grade', ErrorCodes.PRACTICE_CALL_ALREADY_GRADED, 409);
+  }
+
+  await assertPracticeAiReady(call.organizationId, voiceCallModel);
+
+  const feedback = await gradeTranscript(scenario, call, viewer.userId);
   if (!feedback) {
     throw new AppError('Practice call could not be graded', ErrorCodes.PRACTICE_GRADING_FAILED, 502);
   }

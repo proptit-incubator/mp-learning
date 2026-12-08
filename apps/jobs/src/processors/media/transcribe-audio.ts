@@ -6,6 +6,7 @@ import {
   upsertJobStep,
   upsertMediaTranscript
 } from '@cio/db/queries';
+import { getOrgContentLocale } from '@cio/db/queries/agent';
 import { ZTranscribeAudioPayload, type TTranscribeAudioPayload } from '@cio/jobs/payloads/media';
 import {
   SCRIPT_TRANSCRIPT_PROVIDER,
@@ -186,7 +187,8 @@ export async function processTranscribeAudio(rawData: unknown): Promise<Transcri
       localPath = await downloadObjectToTempFile(extractResult.bucket, extractResult.key, 'transcribe-input.mp3');
       await throwIfCancelRequested(mediaJobId);
 
-      const recognition = await recognizer.recognize(localPath, { wordTimestamps: script !== null });
+      const language = await getOrgContentLocale(actorContext.organizationId);
+      const recognition = await recognizer.recognize(localPath, { wordTimestamps: script !== null, language });
       const transcript =
         script === null
           ? recognisedTranscript(recognizer, recognition)

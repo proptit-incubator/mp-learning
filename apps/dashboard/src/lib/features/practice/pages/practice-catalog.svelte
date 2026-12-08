@@ -20,6 +20,11 @@
     PracticeStatusFilter
   } from '$features/practice/utils/types';
 
+  const AI_BLOCKED_ADMIN_KEYS: Record<string, string> = {
+    NOT_CONFIGURED: 'practice.not_configured',
+    DISABLED: 'practice.ai_disabled_admin',
+    LIMIT_REACHED: 'practice.ai_limit_admin'
+  };
   const DIFFICULTY_FILTERS: Array<{ value: PracticeDifficultyFilter; labelKey: string }> = [
     { value: 'ALL', labelKey: 'practice.difficulty.all' },
     { value: 'EASY', labelKey: 'practice.difficulty.easy' },
@@ -72,6 +77,9 @@
     )
   );
   const aiUnavailable = $derived(practiceApi.capabilities?.aiAvailable === false);
+  const aiBlockedAdminKey = $derived(
+    AI_BLOCKED_ADMIN_KEYS[practiceApi.capabilities?.aiBlockedReason ?? 'NOT_CONFIGURED'] ?? 'practice.not_configured'
+  );
   const statusCounts = $derived({
     ALL: scenarios.length,
     TODO: scenarios.filter((scenario) => !scenario.passed).length,
@@ -130,7 +138,7 @@
       {#if aiUnavailable}
         <Alert.Root variant="warning" class="mt-4">
           <Alert.Description
-            >{$t($isOrgAdmin ? 'practice.not_configured' : 'practice.not_configured_learner')}</Alert.Description
+            >{$t($isOrgAdmin ? aiBlockedAdminKey : 'practice.not_configured_learner')}</Alert.Description
           >
         </Alert.Root>
       {/if}

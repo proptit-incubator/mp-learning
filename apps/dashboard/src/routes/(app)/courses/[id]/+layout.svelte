@@ -1,7 +1,7 @@
 <script lang="ts">
   import { ScrollToTop } from '@cio/ui/custom/scroll-to-top';
   import OfficeReturn from '$features/office/components/office-return.svelte';
-  import { onMount } from 'svelte';
+  import { onDestroy, onMount } from 'svelte';
   import { goto } from '$app/navigation';
   import * as Sidebar from '@cio/ui/base/sidebar';
   import { BlockLoader } from '@cio/ui/custom/block-loader';
@@ -21,12 +21,14 @@
   } from '$features/ai-assistant/utils/content-ask-ai-bar';
   import { initialChatPrompt, openAiAssistant } from '$features/ai-assistant/utils/store';
   import { sidePanel, SidePanelRail } from '$features/side-panel';
-  import { aiEnabled } from '$lib/utils/store/ai';
+  import { aiConfigured, aiEnabled, courseAssistantAvailable } from '$lib/utils/store/ai';
+  import { aiAssistantApi } from '$features/ai-assistant/api/ai-assistant.svelte';
+  import { isCourseAssistantAvailable } from '$features/ai-assistant/utils/tutor-availability';
   import { transcriptPanelDefinition } from '$features/course/components/lesson/video/transcript-panel-definition';
   import { get } from 'svelte/store';
   import { page } from '$app/state';
   import { profile } from '$lib/utils/store/user';
-  import { isOrgTeamMember, studentPreviewCourseId } from '$lib/utils/store/org';
+  import { currentOrg, isOrgTeamMember, studentPreviewCourseId } from '$lib/utils/store/org';
   import StudentPreviewBanner from '$features/course/components/student-preview-banner.svelte';
   import { isCourseLearnerView } from '$lib/utils/store/app';
   import { isMobileStore } from '@cio/ui/hooks/is-mobile.svelte';
@@ -48,6 +50,24 @@
     if ($aiEnabled) sidePanel.register(aiAssistantPanelDefinition);
     else sidePanel.unregister(aiAssistantPanelDefinition.id);
   });
+
+  const isOrgAiOn = $derived($aiConfigured === true && $currentOrg.settings?.ai?.enabled !== false);
+
+  $effect(() => {
+    const statusCourseId = data.courseId;
+
+    courseAssistantAvailable.set(null);
+
+    if (!statusCourseId || !isOrgAiOn) return;
+
+    void aiAssistantApi.fetchStatus(statusCourseId).then((status) => {
+      if (!status || data.courseId !== statusCourseId) return;
+
+      courseAssistantAvailable.set(isCourseAssistantAvailable(status));
+    });
+  });
+
+  onDestroy(() => courseAssistantAvailable.set(null));
 
   sidePanel.register(transcriptPanelDefinition);
 

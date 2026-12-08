@@ -137,7 +137,13 @@ const searchCourseParam = z.object({
 });
 
 /** Builds the read-only student tools scoped to one course and learner. */
-export function buildStudentAgentTools(orgId: string, userId: string, courseId: string, _settings: AiTutorSettings) {
+export function buildStudentAgentTools(
+  orgId: string,
+  userId: string,
+  courseId: string,
+  _settings: AiTutorSettings,
+  contentLocale: 'vi' | 'en' = 'vi'
+) {
   /** The same gate the lesson and exercise pages use: published course, unlocked item, progression reached. */
   const assertCanOpen = (contentId: string, type: ContentType.Lesson | ContentType.Exercise) =>
     assertEnrolledStudentContentAccess({ courseId, profileId: userId, contentId, type });
@@ -186,7 +192,7 @@ export function buildStudentAgentTools(orgId: string, userId: string, courseId: 
           const contentByLocale = Object.fromEntries(
             (lessonWithLangs.lessonLanguages ?? []).map((language) => [language.locale, language.content])
           );
-          const content = pickLessonContent(contentByLocale, 'vi') || null;
+          const content = pickLessonContent(contentByLocale, contentLocale) || null;
 
           return {
             id: lesson.id,
@@ -276,7 +282,7 @@ export function buildStudentAgentTools(orgId: string, userId: string, courseId: 
                 content: sql<string | null>`(
                   SELECT ll.content FROM ${schema.lessonLanguage} ll
                   WHERE ll.lesson_id = ${schema.lesson.id} AND ll.content ILIKE ${pattern}
-                  ORDER BY ll.locale = 'vi' DESC, ll.locale = 'en' DESC LIMIT 1
+                  ORDER BY ll.locale = ${contentLocale} DESC, ll.locale = 'vi' DESC, ll.locale = 'en' DESC LIMIT 1
                 )`
               })
               .from(schema.lesson)

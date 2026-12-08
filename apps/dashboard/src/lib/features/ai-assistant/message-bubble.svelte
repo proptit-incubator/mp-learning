@@ -33,7 +33,7 @@
     message: AiAssistantMessage;
     messages: AiAssistantMessage[];
     courseId: string;
-    onImplementPlan: (editedPlan: unknown) => void;
+    onImplementPlan: (editedPlan: unknown) => Promise<boolean>;
     onAskPlanChanges: (message: string) => void;
     isStreaming: boolean;
     isLast?: boolean;

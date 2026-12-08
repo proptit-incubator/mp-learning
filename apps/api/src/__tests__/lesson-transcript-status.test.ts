@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@cio/db/queries/media-transcript', () => ({ listMediaTranscriptsByAssetIds: vi.fn() }));
+vi.mock('@cio/db/queries/jobs', () => ({ listLatestMediaJobsByAsset: vi.fn() }));
 vi.mock('@cio/db/queries/youtube-caption', () => ({ getActiveNegativeYoutubeCaption: vi.fn() }));
 vi.mock('@cio/core/services/jobs/media-jobs', () => ({
   startYoutubeCaptionsJob: vi.fn(),
@@ -16,6 +17,7 @@ vi.mock('@cio/core/services/agent/usage', () => ({ getTokenBalance: vi.fn() }));
 
 import { getLessonVideoTranscript } from '@cio/core/services/agent/lesson-transcript';
 import { listMediaTranscriptsByAssetIds } from '@cio/db/queries/media-transcript';
+import { listLatestMediaJobsByAsset } from '@cio/db/queries/jobs';
 import { getActiveNegativeYoutubeCaption } from '@cio/db/queries/youtube-caption';
 import { startTranscriptionOnlyMediaJob, startYoutubeCaptionsJob } from '@cio/core/services/jobs/media-jobs';
 import { AppError, ErrorCodes } from '@cio/utils/errors';
@@ -45,6 +47,33 @@ describe('getLessonVideoTranscript status', () => {
     vi.mocked(getActiveNegativeYoutubeCaption).mockResolvedValue(null as never);
     vi.mocked(startYoutubeCaptionsJob).mockResolvedValue({} as never);
     vi.mocked(startTranscriptionOnlyMediaJob).mockResolvedValue({} as never);
+    vi.mocked(listLatestMediaJobsByAsset).mockResolvedValue([]);
+  });
+
+  it('does not re-run transcription for an upload whose last job finished without text', async () => {
+    mockLesson([UPLOAD_VIDEO]);
+    vi.mocked(listMediaTranscriptsByAssetIds).mockResolvedValue([] as never);
+    vi.mocked(listLatestMediaJobsByAsset).mockResolvedValue([
+      { status: 'completed', warnings: ['transcription-skipped-audio-too-large'], updatedAt: new Date().toISOString() }
+    ] as never);
+
+    const result = await getLessonVideoTranscript('lesson-1', ORG, OPTIONS);
+
+    expect(startTranscriptionOnlyMediaJob).not.toHaveBeenCalled();
+    expect(result.status).toBe('unavailable');
+  });
+
+  it('runs transcription again once a recogniser exists for an upload that was skipped for lack of one', async () => {
+    mockLesson([UPLOAD_VIDEO]);
+    vi.mocked(listMediaTranscriptsByAssetIds).mockResolvedValue([] as never);
+    vi.mocked(listLatestMediaJobsByAsset).mockResolvedValue([
+      { status: 'completed', warnings: ['transcription-skipped-no-recognizer'], updatedAt: new Date().toISOString() }
+    ] as never);
+
+    const result = await getLessonVideoTranscript('lesson-1', ORG, OPTIONS);
+
+    expect(startTranscriptionOnlyMediaJob).toHaveBeenCalledTimes(1);
+    expect(result.status).toBe('fetching');
   });
 
   it('does not report ready when an upload has text but a YouTube video does not', async () => {

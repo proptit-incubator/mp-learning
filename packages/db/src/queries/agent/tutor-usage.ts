@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, lte, sql, ilike, or } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, isNull, lt, sql, ilike, or } from 'drizzle-orm';
 
 import * as schema from '@db/schema';
 import { db } from '@db/drizzle';
@@ -92,24 +92,96 @@ export async function incrementMonthlyTutorCount(params: {
           lastMessageAt: now,
           updatedAt: now,
           capHitAt: sql`CASE
-            WHEN ${schema.aiTutorMessageCount.capHitAt} IS NOT NULL THEN ${schema.aiTutorMessageCount.capHitAt}
-            WHEN ${schema.aiTutorMessageCount.messageCount} + 1 >= ${params.cap} THEN ${now}
+            WHEN ${schema.aiTutorMessageCount.messageCount} + 1 >= ${params.cap}
+              THEN COALESCE(${schema.aiTutorMessageCount.capHitAt}, ${now})
             ELSE NULL
           END`
         }
       })
       .returning({
-        messageCount: schema.aiTutorMessageCount.messageCount,
-        capHitAt: schema.aiTutorMessageCount.capHitAt
+        messageCount: schema.aiTutorMessageCount.messageCount
       });
+    const messageCount = row?.messageCount ?? 0;
 
     return {
-      messageCount: row?.messageCount ?? 0,
-      capHit: !!row?.capHitAt
+      messageCount,
+      capHit: messageCount >= params.cap
     };
   } catch (error) {
     console.error('incrementMonthlyTutorCount error:', error);
     throw new Error('Failed to increment tutor counter');
+  }
+}
+
+/**
+ * Stamps the month's counter as at cap when it is not stamped yet. Returns true only for the call that stamped it,
+ * so the caller logs one cap event per learner per month.
+ */
+export async function markMonthlyTutorCapHit(orgId: string, userId: string, periodStart: Date): Promise<boolean> {
+  try {
+    const period = periodStartString(periodStart);
+    const now = new Date().toISOString();
+    const rows = await db
+      .update(schema.aiTutorMessageCount)
+      .set({ capHitAt: now, updatedAt: now })
+      .where(
+        and(
+          eq(schema.aiTutorMessageCount.orgId, orgId),
+          eq(schema.aiTutorMessageCount.userId, userId),
+          eq(schema.aiTutorMessageCount.periodStart, period),
+          isNull(schema.aiTutorMessageCount.capHitAt)
+        )
+      )
+      .returning({ id: schema.aiTutorMessageCount.id });
+
+    return rows.length > 0;
+  } catch (error) {
+    console.error('markMonthlyTutorCapHit error:', error);
+    throw new Error('Failed to mark tutor cap');
+  }
+}
+
+/** A month range over the counter table: `[startMonth, endMonth)`, open-ended when there is no end. */
+export interface TutorMonthRange {
+  periodStart: Date;
+  periodEnd?: Date;
+}
+
+function counterRangeWhere(orgId: string, range: TutorMonthRange) {
+  return and(
+    eq(schema.aiTutorMessageCount.orgId, orgId),
+    gte(schema.aiTutorMessageCount.periodStart, periodStartString(range.periodStart)),
+    range.periodEnd ? lt(schema.aiTutorMessageCount.periodStart, periodStartString(range.periodEnd)) : undefined
+  );
+}
+
+export interface TutorCountInRange {
+  messageCount: number;
+  peakMonthCount: number;
+}
+
+/** A learner's tutor messages over the range, with the busiest month's count for cap status. */
+export async function getTutorCountInRange(
+  orgId: string,
+  userId: string,
+  range: TutorMonthRange
+): Promise<TutorCountInRange> {
+  try {
+    const [row] = await db
+      .select({
+        messageCount: sql<number>`COALESCE(SUM(${schema.aiTutorMessageCount.messageCount}), 0)`,
+        peakMonthCount: sql<number>`COALESCE(MAX(${schema.aiTutorMessageCount.messageCount}), 0)`
+      })
+      .from(schema.aiTutorMessageCount)
+      .where(and(counterRangeWhere(orgId, range), eq(schema.aiTutorMessageCount.userId, userId)));
+
+    return {
+      messageCount: Number(row?.messageCount ?? 0),
+      peakMonthCount: Number(row?.peakMonthCount ?? 0)
+    };
+  } catch (error) {
+    console.error('getTutorCountInRange error:', error);
+    throw new Error('Failed to fetch tutor count');
   }
 }
 
@@ -137,14 +209,13 @@ export interface LearnerLeaderboardRow {
   email: string | null;
   avatarUrl: string | null;
   messageCount: number;
+  peakMonthCount: number;
   tokens: number;
   capHitAt: string | null;
   lastMessageAt: string | null;
 }
 
-export interface LearnerLeaderboardOptions {
-  periodStart: Date;
-  periodEnd?: Date;
+export interface LearnerLeaderboardOptions extends TutorMonthRange {
   search?: string;
   sort?: 'messages' | 'tokens' | 'capPct';
   limit?: number;
@@ -161,8 +232,6 @@ export async function getLearnerLeaderboard(
   options: LearnerLeaderboardOptions
 ): Promise<{ rows: LearnerLeaderboardRow[]; total: number }> {
   try {
-    const period = periodStartString(options.periodStart);
-    const periodEndStr = options.periodEnd ? periodStartString(options.periodEnd) : period;
     const limit = options.limit ?? 20;
     const offset = options.offset ?? 0;
     const search = options.search?.trim();
@@ -180,54 +249,61 @@ export async function getLearnerLeaderboard(
         and(
           eq(schema.aiTokenUsage.orgId, orgId),
           gte(schema.aiTokenUsage.createdAt, options.periodStart.toISOString()),
-          options.periodEnd ? lte(schema.aiTokenUsage.createdAt, options.periodEnd.toISOString()) : undefined
+          options.periodEnd ? lt(schema.aiTokenUsage.createdAt, options.periodEnd.toISOString()) : undefined
         )
       )
       .groupBy(schema.aiTokenUsage.userId)
       .as('tokens_by_user');
 
-    const whereClause = and(
-      eq(schema.aiTutorMessageCount.orgId, orgId),
-      options.periodEnd
-        ? and(
-            gte(schema.aiTutorMessageCount.periodStart, period),
-            lte(schema.aiTutorMessageCount.periodStart, periodEndStr)
-          )
-        : eq(schema.aiTutorMessageCount.periodStart, period),
-      search ? or(ilike(schema.profile.fullname, `%${search}%`), ilike(schema.profile.email, `%${search}%`)) : undefined
-    );
+    const countSubquery = db
+      .select({
+        userId: schema.aiTutorMessageCount.userId,
+        messageCount: sql<number>`SUM(${schema.aiTutorMessageCount.messageCount})`.as('message_count'),
+        peakMonthCount: sql<number>`MAX(${schema.aiTutorMessageCount.messageCount})`.as('peak_month_count'),
+        capHitAt: sql<string | null>`MAX(${schema.aiTutorMessageCount.capHitAt})`.as('cap_hit_at'),
+        lastMessageAt: sql<string | null>`MAX(${schema.aiTutorMessageCount.lastMessageAt})`.as('last_message_at')
+      })
+      .from(schema.aiTutorMessageCount)
+      .where(counterRangeWhere(orgId, options))
+      .groupBy(schema.aiTutorMessageCount.userId)
+      .as('counts_by_user');
+
+    const searchClause = search
+      ? or(ilike(schema.profile.fullname, `%${search}%`), ilike(schema.profile.email, `%${search}%`))
+      : undefined;
 
     const orderExpr =
       options.sort === 'tokens'
         ? desc(tokenSubquery.tokens)
         : options.sort === 'capPct'
-          ? desc(schema.aiTutorMessageCount.messageCount)
-          : desc(schema.aiTutorMessageCount.messageCount);
+          ? desc(countSubquery.peakMonthCount)
+          : desc(countSubquery.messageCount);
 
     const rows = await db
       .select({
-        userId: schema.aiTutorMessageCount.userId,
+        userId: countSubquery.userId,
         fullname: schema.profile.fullname,
         email: schema.profile.email,
         avatarUrl: schema.profile.avatarUrl,
-        messageCount: schema.aiTutorMessageCount.messageCount,
+        messageCount: countSubquery.messageCount,
+        peakMonthCount: countSubquery.peakMonthCount,
         tokens: sql<number>`COALESCE(${tokenSubquery.tokens}, 0)`,
-        capHitAt: schema.aiTutorMessageCount.capHitAt,
-        lastMessageAt: schema.aiTutorMessageCount.lastMessageAt
+        capHitAt: countSubquery.capHitAt,
+        lastMessageAt: countSubquery.lastMessageAt
       })
-      .from(schema.aiTutorMessageCount)
-      .leftJoin(schema.profile, eq(schema.profile.id, schema.aiTutorMessageCount.userId))
-      .leftJoin(tokenSubquery, eq(tokenSubquery.userId, schema.aiTutorMessageCount.userId))
-      .where(whereClause)
+      .from(countSubquery)
+      .leftJoin(schema.profile, eq(schema.profile.id, countSubquery.userId))
+      .leftJoin(tokenSubquery, eq(tokenSubquery.userId, countSubquery.userId))
+      .where(searchClause)
       .orderBy(orderExpr)
       .limit(limit)
       .offset(offset);
 
     const [{ total }] = await db
       .select({ total: sql<number>`COUNT(*)` })
-      .from(schema.aiTutorMessageCount)
-      .leftJoin(schema.profile, eq(schema.profile.id, schema.aiTutorMessageCount.userId))
-      .where(whereClause);
+      .from(countSubquery)
+      .leftJoin(schema.profile, eq(schema.profile.id, countSubquery.userId))
+      .where(searchClause);
 
     return {
       rows: rows.map((row) => ({
@@ -236,6 +312,7 @@ export async function getLearnerLeaderboard(
         email: row.email,
         avatarUrl: row.avatarUrl,
         messageCount: Number(row.messageCount ?? 0),
+        peakMonthCount: Number(row.peakMonthCount ?? 0),
         tokens: Number(row.tokens ?? 0),
         capHitAt: row.capHitAt,
         lastMessageAt: row.lastMessageAt
@@ -254,24 +331,31 @@ export interface CapStatusSummary {
   totalActive: number;
 }
 
+/** Learners active in the range, bucketed by their busiest month against the monthly cap. */
 export async function getCapStatusSummary(
   orgId: string,
-  periodStart: Date,
+  range: TutorMonthRange,
   cap: number,
   approachingThreshold: number
 ): Promise<CapStatusSummary> {
   try {
-    const period = periodStartString(periodStart);
     const approachingFloor = Math.ceil(cap * approachingThreshold);
+    const peakByUser = db
+      .select({
+        peakMonthCount: sql<number>`MAX(${schema.aiTutorMessageCount.messageCount})`.as('peak_month_count')
+      })
+      .from(schema.aiTutorMessageCount)
+      .where(counterRangeWhere(orgId, range))
+      .groupBy(schema.aiTutorMessageCount.userId)
+      .as('peak_by_user');
 
     const [row] = await db
       .select({
         totalActive: sql<number>`COUNT(*)`,
-        atCap: sql<number>`COUNT(*) FILTER (WHERE ${schema.aiTutorMessageCount.messageCount} >= ${cap})`,
-        approaching: sql<number>`COUNT(*) FILTER (WHERE ${schema.aiTutorMessageCount.messageCount} >= ${approachingFloor} AND ${schema.aiTutorMessageCount.messageCount} < ${cap})`
+        atCap: sql<number>`COUNT(*) FILTER (WHERE ${peakByUser.peakMonthCount} >= ${cap})`,
+        approaching: sql<number>`COUNT(*) FILTER (WHERE ${peakByUser.peakMonthCount} >= ${approachingFloor} AND ${peakByUser.peakMonthCount} < ${cap})`
       })
-      .from(schema.aiTutorMessageCount)
-      .where(and(eq(schema.aiTutorMessageCount.orgId, orgId), eq(schema.aiTutorMessageCount.periodStart, period)));
+      .from(peakByUser);
 
     return {
       totalActive: Number(row?.totalActive ?? 0),
@@ -290,7 +374,12 @@ export interface LearnerDailyUsage {
   tokens: number;
 }
 
-export async function getLearnerDailyUsage(orgId: string, userId: string, since: Date): Promise<LearnerDailyUsage[]> {
+export async function getLearnerDailyUsage(
+  orgId: string,
+  userId: string,
+  since: Date,
+  until?: Date
+): Promise<LearnerDailyUsage[]> {
   try {
     const rows = await db
       .select({
@@ -303,7 +392,8 @@ export async function getLearnerDailyUsage(orgId: string, userId: string, since:
         and(
           eq(schema.aiTokenUsage.orgId, orgId),
           eq(schema.aiTokenUsage.userId, userId),
-          gte(schema.aiTokenUsage.createdAt, since.toISOString())
+          gte(schema.aiTokenUsage.createdAt, since.toISOString()),
+          until ? lt(schema.aiTokenUsage.createdAt, until.toISOString()) : undefined
         )
       )
       .groupBy(sql`DATE(${schema.aiTokenUsage.createdAt})`)
@@ -330,7 +420,8 @@ export interface LearnerCourseBreakdown {
 export async function getLearnerCourseBreakdown(
   orgId: string,
   userId: string,
-  since: Date
+  since: Date,
+  until?: Date
 ): Promise<LearnerCourseBreakdown[]> {
   try {
     const rows = await db
@@ -346,7 +437,8 @@ export async function getLearnerCourseBreakdown(
         and(
           eq(schema.aiTokenUsage.orgId, orgId),
           eq(schema.aiTokenUsage.userId, userId),
-          gte(schema.aiTokenUsage.createdAt, since.toISOString())
+          gte(schema.aiTokenUsage.createdAt, since.toISOString()),
+          until ? lt(schema.aiTokenUsage.createdAt, until.toISOString()) : undefined
         )
       )
       .groupBy(schema.aiTokenUsage.courseId, schema.course.title)
@@ -379,6 +471,7 @@ export async function getLearnerCapEvents(
   orgId: string,
   userId: string,
   since: Date,
+  until?: Date,
   limit = 50
 ): Promise<LearnerCapEvent[]> {
   try {
@@ -394,7 +487,8 @@ export async function getLearnerCapEvents(
         and(
           eq(schema.aiTutorCapEvent.orgId, orgId),
           eq(schema.aiTutorCapEvent.userId, userId),
-          gte(schema.aiTutorCapEvent.occurredAt, since.toISOString())
+          gte(schema.aiTutorCapEvent.occurredAt, since.toISOString()),
+          until ? lt(schema.aiTutorCapEvent.occurredAt, until.toISOString()) : undefined
         )
       )
       .orderBy(desc(schema.aiTutorCapEvent.occurredAt))

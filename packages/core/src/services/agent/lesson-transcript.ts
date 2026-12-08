@@ -1,5 +1,6 @@
 import { AppError, ErrorCodes } from '@cio/utils/errors';
 
+import { listLatestMediaJobsByAsset } from '@cio/db/queries/jobs';
 import { listMediaTranscriptsByAssetIds } from '@cio/db/queries/media-transcript';
 import { getActiveNegativeYoutubeCaption } from '@cio/db/queries/youtube-caption';
 
@@ -274,6 +275,23 @@ async function filterOutKnownUnavailable(videos: LessonYoutubeVideo[]): Promise<
   return checks.filter((video): video is LessonYoutubeVideo => video !== null);
 }
 
+const FAILED_TRANSCRIPTION_RETRY_MS = 60 * 60_000;
+
+/**
+ * Whether the upload's last media job already ended without usable text (audio too large, no speech) or failed
+ * within the last hour, so queueing another run now would only repeat it.
+ */
+async function hasSettledWithoutTranscript(assetId: string, orgId: string): Promise<boolean> {
+  const [latest] = await listLatestMediaJobsByAsset(assetId, orgId);
+  if (!latest) return false;
+
+  if (latest.status === 'completed') {
+    return !(latest.warnings ?? []).includes('transcription-skipped-no-recognizer');
+  }
+
+  return latest.status === 'failed' && Date.now() - Date.parse(latest.updatedAt) < FAILED_TRANSCRIPTION_RETRY_MS;
+}
+
 /**
  * Upload post-processing is fire-and-forget at asset creation, so an upload can
  * reach here with no transcript and no job. Reporting `fetching` without
@@ -287,6 +305,8 @@ async function warmMissingUploads(
   const outcomes = await Promise.all(
     assetIds.map(async (assetId) => {
       try {
+        if (await hasSettledWithoutTranscript(assetId, orgId)) return 'unavailable' as const;
+
         await startTranscriptionOnlyMediaJob({
           organizationId: orgId,
           assetId,

@@ -6,6 +6,7 @@ import {
 } from '@cio/utils/validation/practice';
 
 import { listSkills } from '@cio/db/queries/skills';
+import { enforceTokenBalance, recordModelUsage } from '@cio/core/services/agent/usage';
 
 import { AppError, ErrorCodes } from '@api/utils/errors';
 import { getPracticeAiSettings } from './ai-settings';
@@ -35,11 +36,15 @@ function formatDraft(draft: TPracticeScenarioAssistantRequest['draft']): string 
   return JSON.stringify(draft, null, 2);
 }
 
-/** Drafts or revises a practice scenario from the author's chat request. */
+const ASSISTANT_TIMEOUT_MS = 60_000;
+
+/** Drafts or revises a practice scenario from the author's chat request, billed to `userId`. */
 export async function runScenarioAssistant(
   orgId: string,
+  userId: string,
   request: TPracticeScenarioAssistantRequest
 ): Promise<TPracticeScenarioAssistantReply> {
+  await enforceTokenBalance(orgId, userId);
   const { adminAssistantModel } = await getPracticeAiSettings(orgId);
   const skills = await listSkills(orgId);
   const skillLibrary = skills.length
@@ -55,14 +60,16 @@ export async function runScenarioAssistant(
   );
 
   try {
-    const { object } = await generateObject({
+    const { object, usage } = await generateObject({
       model,
       schema: ZPracticeScenarioAssistantReply,
       system: `${ASSISTANT_SYSTEM_PROMPT}\n\n## Thư viện kỹ năng\n${skillLibrary}`,
       messages,
       maxRetries: 1,
+      abortSignal: AbortSignal.timeout(ASSISTANT_TIMEOUT_MS),
       providerOptions: PROVIDER_OPTIONS
     });
+    await recordModelUsage(orgId, userId, null, usage, adminAssistantModel);
 
     const skillIds = (object.draft.skillIds ?? []).filter((skillId) => knownSkillIds.has(skillId));
 

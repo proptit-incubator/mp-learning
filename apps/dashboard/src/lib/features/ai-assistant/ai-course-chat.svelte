@@ -39,6 +39,9 @@
   } from '$features/ai-assistant/utils/store';
   import { get } from 'svelte/store';
   import { snackbar } from '$features/ui/snackbar/store';
+  import { getAiErrorMessage } from '$features/ai-assistant/utils/error-messages';
+  import { isLearnerTutorOn } from '$features/ai-assistant/utils/tutor-availability';
+  import { isDefaultConversationTitle } from '$features/ai-assistant/utils/conversation-title';
   import { MAX_CHAT_ATTACHMENTS } from '@cio/utils/validation/agent';
   import { page } from '$app/state';
   import { goto } from '$app/navigation';
@@ -87,23 +90,15 @@
   let lastSeenDurableStepCount = 0;
   /** Run ids we've already injected a synthetic summary message for in this session. */
   let lastInjectedRunSummaryId = '';
-  /**
-   * Statuses that warrant injecting a synthetic summary message into the
-   * conversation. Only `completed` is auto-injected — canceled runs are
-   * resumable, so the summary is deferred until the user explicitly
-   * dismisses the canceled run.
-   */
+  /** Statuses whose summary message is written automatically; canceled and failed runs write it on Dismiss. */
   const INJECTABLE_RUN_STATUSES = new Set(['completed']);
-  /**
-   * Statuses that keep the panel in run-mode (composer hidden). `canceled`
-   * stays here so the user can either Resume or Dismiss — only `completed`
-   * unconditionally flips back to planning.
-   */
+  /** Statuses that keep the panel in run-mode (composer hidden) until the run is dismissed or finishes. */
   const RUN_MODE_STATUSES = new Set(['queued', 'running', 'waiting_for_input', 'paused', 'failed', 'canceled']);
 
   const RUN_POLL_INTERVAL_MS = 3_000;
   const RUN_POLL_STATUSES = new Set(['queued', 'running', 'waiting_for_input']);
-  const RUN_RESUMABLE_STATUSES = new Set(['paused', 'waiting_for_input', 'canceled']);
+  const RUN_RESUMABLE_STATUSES = new Set(['paused', 'waiting_for_input']);
+  const RUN_DISMISSABLE_STATUSES = new Set(['failed', 'canceled']);
   const RUN_TERMINAL_STATUSES = new Set(['completed', 'failed', 'canceled', 'paused']);
 
   // Read course id from the route. The chat panel is only mounted inside the
@@ -235,6 +230,9 @@
   async function startNewChat() {
     if (!courseId) return;
 
+    const isBlocked = await isLearnerSendBlocked();
+    if (isBlocked) return;
+
     const created = await aiAssistantApi.createConversation(courseId);
 
     if (created) {
@@ -359,7 +357,7 @@
 
       // Generate a smart title after the first exchange (when title is still default)
       const activeConv = aiAssistantApi.conversations.find((c) => c.id === conversationId);
-      const isDefaultTitle = !activeConv?.title || activeConv.title === 'New conversation';
+      const isDefaultTitle = isDefaultConversationTitle(activeConv?.title);
       const firstUserMsg = messages.find((message) => message.role === 'user');
       const textPart = firstUserMsg?.parts?.find(
         (part): part is Extract<typeof part, { type: 'text' }> => part.type === 'text'
@@ -460,6 +458,9 @@
   async function handleSend() {
     if (!inputValue.trim() || chat.status === 'streaming') return;
     if (!courseId) return;
+
+    const isBlocked = await isLearnerSendBlocked();
+    if (isBlocked) return;
 
     const text = inputValue;
     const userMessageCount = chat.messages.filter((message) => message.role === 'user').length;
@@ -642,33 +643,49 @@
     };
   }
 
-  async function handleImplementPlan(editedPlan: unknown) {
-    if (chat.status === 'streaming') return;
-    if (!courseId) return;
+  function showAssistantApiError() {
+    snackbar.error(getAiErrorMessage(aiAssistantApi.error));
+  }
+
+  async function handleImplementPlan(editedPlan: unknown): Promise<boolean> {
+    if (chat.status === 'streaming') return false;
+    if (!courseId) return false;
 
     const existingRunStatus = aiAssistantApi.currentRun?.run.status;
-    if (isRunActive(existingRunStatus)) return;
+    if (isRunActive(existingRunStatus)) return false;
+    if (!editedPlan || typeof editedPlan !== 'object') return false;
 
     const conversationId = await ensureActiveConversation(courseId);
-    if (!conversationId) return;
-    if (!editedPlan || typeof editedPlan !== 'object') return;
+    if (!conversationId) {
+      showAssistantApiError();
+      return false;
+    }
 
     inputValue = '';
     await persistFinishedChat(chat.messages as AiAssistantMessage[], conversationId);
 
-    await aiAssistantApi.createRun({
+    const runDetail = await aiAssistantApi.createRun({
       courseId,
       conversationId,
       approvedPlan: editedPlan as Record<string, unknown>,
       model: selectedModel
     });
+
+    if (!runDetail) {
+      showAssistantApiError();
+      return false;
+    }
+
+    return true;
   }
 
   async function handleCancelRun() {
     const runId = aiAssistantApi.currentRun?.run.id;
     if (!runId) return;
 
-    await aiAssistantApi.cancelRun(runId);
+    const runDetail = await aiAssistantApi.cancelRun(runId);
+    if (!runDetail) showAssistantApiError();
+
     refreshCourseStateAfterChat();
   }
 
@@ -676,26 +693,30 @@
     const runId = aiAssistantApi.currentRun?.run.id;
     if (!runId) return;
 
-    await aiAssistantApi.retryRun(runId);
+    const runDetail = await aiAssistantApi.retryRun(runId);
+    if (!runDetail) showAssistantApiError();
   }
 
   async function handleResumeRun() {
     const runId = aiAssistantApi.currentRun?.run.id;
     if (!runId) return;
 
-    await aiAssistantApi.resumeRun(runId);
+    const runDetail = await aiAssistantApi.resumeRun(runId);
+    if (!runDetail) showAssistantApiError();
   }
 
   /**
-   * Walk away from a canceled run: inject the run-summary message into the
-   * conversation (the same one we used to auto-write on cancel) and clear
-   * the local currentRun so the panel flips back to planning. The run row
-   * itself stays in the DB — user could still find it in run history.
+   * Walks away from a canceled or failed run: writes its summary message into the conversation, which also keeps it
+   * dismissed after a reload, and returns the panel to the composer. The run row stays in the database.
    */
   async function handleDismissRun() {
     const runDetail = aiAssistantApi.currentRun;
-    if (!runDetail || !activeConversationId) return;
-    if (runDetail.run.conversationId !== activeConversationId) return;
+    if (!runDetail) return;
+
+    if (!activeConversationId || runDetail.run.conversationId !== activeConversationId) {
+      aiAssistantApi.currentRun = null;
+      return;
+    }
 
     const summaryMeta = buildRunSummaryMetadata({ runDetail, resolveExerciseTitle });
     if (summaryMeta) {
@@ -737,51 +758,52 @@
   }
 
   const isStreaming = $derived(chat.status === 'streaming' || chat.status === 'submitted');
-  const exhausted = $derived.by(() => {
-    if (!tokenUsage || tokenUsage.remaining > 0) return null;
-
-    return tokenUsage.used >= tokenUsage.allowance && tokenUsage.creditBalance <= 0
-      ? ('org' as const)
-      : ('user' as const);
-  });
 
   const status = $derived(aiAssistantApi.status);
   const isStudent = $derived(status?.role === 'student');
   const tutorStatus = $derived(status?.tutor);
+  const isOrgPoolExhausted = $derived(
+    !!tokenUsage && tokenUsage.used >= tokenUsage.allowance && tokenUsage.creditBalance <= 0
+  );
+
+  const exhausted = $derived.by(() => {
+    if (isStudent || !tokenUsage || tokenUsage.remaining > 0) return null;
+
+    return isOrgPoolExhausted ? ('org' as const) : ('user' as const);
+  });
 
   const tutorErrorCode = $derived.by(() => {
     if (!chat.error) return null;
     const message = chat.error.message ?? '';
     if (message.includes('AI_TUTOR_DISABLED')) return 'AI_TUTOR_DISABLED' as const;
     if (message.includes('LEARNER_CAP_REACHED')) return 'LEARNER_CAP_REACHED' as const;
-    if (message.includes('POOL_EXHAUSTED')) return 'POOL_EXHAUSTED' as const;
+    if (message.includes('POOL_EXHAUSTED') || message.includes('TOKEN_LIMIT_REACHED')) {
+      return 'POOL_EXHAUSTED' as const;
+    }
     return null;
   });
 
   const tutorBlocked = $derived.by(() => {
     if (!isStudent) return null;
     if (tutorErrorCode) return tutorErrorCode;
-    if (tutorStatus && tutorStatus.enabled === false) return 'AI_TUTOR_DISABLED' as const;
-    if (tutorStatus && tutorStatus.enforced && tutorStatus.capRemaining !== null && tutorStatus.capRemaining <= 0) {
+    if (!isLearnerTutorOn(tutorStatus)) return 'AI_TUTOR_DISABLED' as const;
+    if (isOrgPoolExhausted) return 'POOL_EXHAUSTED' as const;
+    if (tutorStatus?.enforced && tutorStatus.capRemaining !== null && tutorStatus.capRemaining <= 0) {
       return 'LEARNER_CAP_REACHED' as const;
     }
     return null;
   });
 
-  const quickActions = $derived(isStudent ? [...STUDENT_QUICK_ACTION_ENTRIES] : [...AI_ASSISTANT_QUICK_ACTION_ENTRIES]);
-
-  // Student-facing per-learner monthly cap (100 messages). Hidden when the agent reports
-  // no tutor data (e.g. provider unconfigured) so we don't render a 0/0 bar.
-  const studentMessageUsage = $derived.by(() => {
-    if (!isStudent || !tutorStatus || tutorStatus.cap == null || tutorStatus.capRemaining == null) {
-      return null;
+  /** Loads the status when it is missing, then says whether this learner's send would be refused. */
+  async function isLearnerSendBlocked(): Promise<boolean> {
+    if (!aiAssistantApi.status && courseId) {
+      await aiAssistantApi.fetchStatus(courseId);
     }
 
-    return {
-      used: Math.max(0, tutorStatus.cap - tutorStatus.capRemaining),
-      cap: tutorStatus.cap
-    };
-  });
+    return tutorBlocked !== null;
+  }
+
+  const quickActions = $derived(isStudent ? [...STUDENT_QUICK_ACTION_ENTRIES] : [...AI_ASSISTANT_QUICK_ACTION_ENTRIES]);
 
   const mentionItems = $derived(
     getMentionableContent(courseApi.course).map((item) => ({
@@ -914,12 +936,31 @@
       steps,
       currentActionLine,
       isStopped: run.status === 'failed' || run.status === 'canceled' || run.status === 'paused',
-      error: run.lastError?.message,
+      error: run.lastError ? getAiErrorMessage(JSON.stringify(run.lastError)) : undefined,
       canCancel: run.status === 'queued' || run.status === 'running' || run.status === 'waiting_for_input',
       canRetry: run.status === 'failed',
-      canResume: RUN_RESUMABLE_STATUSES.has(run.status)
+      canResume: RUN_RESUMABLE_STATUSES.has(run.status),
+      canDismiss: RUN_DISMISSABLE_STATUSES.has(run.status)
     };
   });
+
+  /** When the run was last handed to the worker; a resume or retry restarts the "worker not responding" clock. */
+  const runQueuedSince = $derived.by(() => {
+    const run = aiAssistantApi.currentRun?.run;
+    if (!run) return null;
+
+    const bullmq = run.executionCursor?.bullmq as { enqueuedAt?: unknown } | undefined;
+
+    return typeof bullmq?.enqueuedAt === 'string' ? bullmq.enqueuedAt : run.updatedAt;
+  });
+
+  function isRunDismissed(runDetail: NonNullable<typeof aiAssistantApi.currentRun>): boolean {
+    if (!RUN_DISMISSABLE_STATUSES.has(runDetail.run.status)) return false;
+
+    return (chat.messages as AiAssistantMessage[]).some(
+      (message) => (message.metadata as AiAssistantMessageMetadata | undefined)?.runSummary?.runId === runDetail.run.id
+    );
+  }
 
   /**
    * Decides what the bottom of the chat panel is showing: the composer
@@ -933,6 +974,7 @@
     if (!runDetail) return 'planning';
     if (runDetail.run.courseId !== courseId) return 'planning';
     if (activeConversationId && runDetail.run.conversationId !== activeConversationId) return 'planning';
+    if (isRunDismissed(runDetail)) return 'planning';
     return RUN_MODE_STATUSES.has(runDetail.run.status) ? 'running' : 'planning';
   });
 
@@ -1054,7 +1096,7 @@
 
     if (metadata.status === 'failed') {
       return metadata.error
-        ? t.get('ai_assistant.run_summary.failed_with_reason', { reason: metadata.error })
+        ? t.get('ai_assistant.run_summary.failed_with_reason', { reason: getAiErrorMessage(metadata.error) })
         : t.get('ai_assistant.run_summary.failed');
     }
 
@@ -1304,7 +1346,6 @@
   <ChatHeader
     {tokenUsage}
     {isStudent}
-    {studentMessageUsage}
     {conversationTitle}
     conversations={aiAssistantApi.conversations}
     {activeConversationId}
@@ -1341,8 +1382,9 @@
       onResume={handleResumeRun}
       onRetry={handleRetryRun}
       onDismiss={handleDismissRun}
+      onRetryStuck={handleResumeRun}
       runStatus={aiAssistantApi.currentRun?.run.status ?? null}
-      queuedSince={aiAssistantApi.currentRun?.run.createdAt ?? null}
+      queuedSince={runQueuedSince}
       onMentionClick={handleMentionClick}
     />
   {:else}

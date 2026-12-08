@@ -62,8 +62,7 @@ export const QUEUE_DEFAULTS: Record<QueueName, JobsOptions> = {
     removeOnFail: { age: 14 * 86_400 }
   },
   [QUEUE_NAMES.agentCourseGeneration]: {
-    attempts: 3,
-    backoff: { type: 'exponential', delay: 60_000 },
+    attempts: 1,
     removeOnComplete: { age: 7 * 86_400, count: 1_000 },
     removeOnFail: { age: 14 * 86_400 }
   },

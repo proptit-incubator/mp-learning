@@ -44,6 +44,7 @@ const TOOLS_WITH_PENDING_COPY = new Set([
   'fetch_documentation_url',
   'list_youtube_playlist_videos',
   'add_youtube_video_to_lesson',
+  'attach_document_to_lesson',
   'get_lesson_transcript'
 ]);
 
@@ -325,5 +326,6 @@ export const MUTATION_TOOLS = [
   'reorder_content',
   'update_course_landing_page',
   'go_live_course',
-  'add_youtube_video_to_lesson'
+  'add_youtube_video_to_lesson',
+  'attach_document_to_lesson'
 ];

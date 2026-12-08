@@ -7,7 +7,20 @@ import { currentOrg } from './org';
  */
 export const aiConfigured = writable<boolean | null>(null);
 
-/** AI features show only when the server can run them and the organization has not turned them off. */
-export const aiEnabled = derived([aiConfigured, currentOrg], ([$aiConfigured, $currentOrg]) =>
-  $aiConfigured === null ? null : $aiConfigured && $currentOrg.settings?.ai?.enabled !== false
+/**
+ * Whether the course open right now offers its AI assistant to this person: always for course staff, and for a
+ * learner only while the tutor is on with a non-zero allowance. `null` outside a course or until the status loads.
+ */
+export const courseAssistantAvailable = writable<boolean | null>(null);
+
+/**
+ * AI features show only when the server can run them, the organization has not turned them off, and, inside a
+ * course, the assistant is available to this person.
+ */
+export const aiEnabled = derived(
+  [aiConfigured, currentOrg, courseAssistantAvailable],
+  ([$aiConfigured, $currentOrg, $courseAssistantAvailable]) =>
+    $aiConfigured === null
+      ? null
+      : $aiConfigured && $currentOrg.settings?.ai?.enabled !== false && $courseAssistantAvailable !== false
 );

@@ -46,13 +46,27 @@ export interface AiTutorSettings {
   escalation: AiTutorEscalation;
 }
 
+export const DEFAULT_TUTOR_DISCLAIMERS = {
+  vi: 'Mình là trợ giảng AI, không thay thế bộ phận đào tạo.',
+  en: "I'm an AI tutor and don't replace the training team."
+} as const;
+
+/** Returns the disclaimer in the content locale when it is still the untouched default; custom text is kept as written. */
+export function localizeDefaultDisclaimer(disclaimer: string, locale: string): string {
+  const isDefault = Object.values(DEFAULT_TUTOR_DISCLAIMERS).some((defaultText) => defaultText === disclaimer);
+
+  if (!isDefault) return disclaimer;
+
+  return locale === 'en' ? DEFAULT_TUTOR_DISCLAIMERS.en : DEFAULT_TUTOR_DISCLAIMERS.vi;
+}
+
 export const defaultAiTutorSettings: AiTutorSettings = {
   enabled: true,
   persona: 'encouraging',
   customPersona: '',
   responseLength: 'medium',
   welcomeMessage: '',
-  disclaimerFooter: 'Mình là trợ giảng AI, không thay thế bộ phận đào tạo.',
+  disclaimerFooter: DEFAULT_TUTOR_DISCLAIMERS.vi,
   thingsToSay: '',
   thingsNotToSay: '',
   forbiddenTopics: [],
@@ -77,6 +91,22 @@ export const STUDENT_TUTOR_MONTHLY_CAP = 100;
  * 80% of cap is the "approaching" threshold used in admin summaries.
  */
 export const STUDENT_TUTOR_APPROACHING_THRESHOLD = 0.8;
+
+/**
+ * Applies a course override to the org's resolved settings. The workspace switch wins: a course can turn the
+ * tutor off for itself but never back on while the org has it off.
+ */
+export function applyCourseAiTutorOverride(
+  orgResolved: AiTutorSettings,
+  courseOverride: (Partial<AiTutorSettings> & { inheritFromOrg?: boolean }) | null | undefined
+): AiTutorSettings {
+  if (!courseOverride || courseOverride.inheritFromOrg === true) return orgResolved;
+
+  const { inheritFromOrg: _inheritFromOrg, ...override } = courseOverride;
+  const merged = mergeAiTutorSettings(orgResolved, override);
+
+  return { ...merged, enabled: orgResolved.enabled && (override.enabled ?? true) };
+}
 
 /** Merge a partial override into a fully-resolved settings record. */
 export function mergeAiTutorSettings(

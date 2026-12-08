@@ -58,7 +58,7 @@ export type PracticeDifficultyFilter = 'ALL' | 'EASY' | 'MEDIUM' | 'HARD';
 
 export type PracticeCallPhase = 'idle' | 'connecting' | 'live' | 'ending' | 'ended' | 'failed';
 
-export type PracticeCallFailure = 'connection_lost' | 'refused' | 'replaced' | 'start_failed';
+export type PracticeCallFailure = 'connection_lost' | 'refused' | 'replaced' | 'start_failed' | 'end_failed';
 
 export interface PracticeChatMessage {
   id: string;

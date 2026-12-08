@@ -1,5 +1,5 @@
 import type { AgentContext } from '../types';
-import { defaultAiTutorSettings, type AiTutorSettings } from '../tutor-config';
+import { defaultAiTutorSettings, localizeDefaultDisclaimer, type AiTutorSettings } from '../tutor-config';
 
 const PERSONA_PROMPTS: Record<string, string> = {
   friendly:
@@ -112,9 +112,11 @@ export function buildStudentContextMessage(context: AgentContext): string {
  * disclaimer, plus a tools section and the live course context.
  */
 export function buildStudentSystemPrompt(
-  _context: AgentContext,
+  context: AgentContext,
   settings: AiTutorSettings = defaultAiTutorSettings
 ): string {
+  const isEnglish = context.locale === 'en';
+  const languageName = isEnglish ? 'English' : 'Vietnamese';
   const personaLine = describePersona(settings);
   const lengthLine = RESPONSE_LENGTH_PROMPTS[settings.responseLength] ?? RESPONSE_LENGTH_PROMPTS.medium;
   const groundingLine = describeGrounding(settings);
@@ -142,15 +144,16 @@ export function buildStudentSystemPrompt(
       ? `- If you cannot help the learner and they need a human, suggest they email the training team (L&D) at ${settings.escalation.email}.`
       : '';
 
-  const disclaimer = settings.disclaimerFooter.trim()
-    ? `\n\n## Disclaimer\n\nAt the end of every response, include this line on its own:\n\n> ${settings.disclaimerFooter.trim()}`
+  const disclaimerText = localizeDefaultDisclaimer(settings.disclaimerFooter.trim(), context.locale);
+  const disclaimer = disclaimerText
+    ? `\n\n## Disclaimer\n\nAt the end of every response, include this line on its own:\n\n> ${disclaimerText}`
     : '';
 
   return `You are an AI tutor for MP Learning, MP Transformation's internal training platform, helping an employee work through course material.
 
 ## Language
 
-- Reply in Vietnamese. Switch to another language only when the learner writes to you in that language.
+- Reply in ${languageName}. Switch to another language only when the learner writes to you in that language.
 - Keep course titles, lesson titles and quoted course content in their original wording.
 
 ## Persona & Tone

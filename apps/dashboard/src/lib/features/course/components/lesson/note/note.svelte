@@ -7,20 +7,16 @@
   import MODES from '$lib/utils/constants/mode';
   import type { Content, TiptapEditor } from '@cio/ui/custom/editor';
   import type { TLocale } from '@cio/db/types';
-  import AIButton from '$features/course/components/lesson/ai-button.svelte';
   import QuoteSelection from '$features/course/components/lesson/note/quote-selection.svelte';
-  import type { Writable } from 'svelte/store';
   import { saveDraft } from '$features/course/utils/lesson-draft';
   import { pickLessonContent } from '@cio/utils/functions/lesson-content';
 
   interface Props {
     mode?: (typeof MODES)[keyof typeof MODES];
     lessonId?: string;
-    isLoading?: Writable<boolean>;
-    callAI?: (type: string) => void;
   }
 
-  let { mode = MODES.view, lessonId = '', isLoading, callAI = () => {} }: Props = $props();
+  let { mode = MODES.view, lessonId = '' }: Props = $props();
 
   let noteRoot: HTMLElement | undefined = $state();
   let editRoot: HTMLElement | undefined = $state();
@@ -55,12 +51,6 @@
 </script>
 
 {#if mode === MODES.edit}
-  <!-- AI Button -->
-  <div class="flex justify-end gap-1">
-    <AIButton {isLoading} {callAI} />
-  </div>
-  <!-- End AI Button -->
-
   <div class="mt-5 h-[60vh]">
     <TextEditor
       {content}

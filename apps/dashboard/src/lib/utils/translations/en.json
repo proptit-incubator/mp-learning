@@ -101,7 +101,7 @@
       "title": "Your AI tutor is taking a break",
       "learnerCap": "You've hit this month's tutor message limit. Your messages reset on the 1st of next month.",
       "poolExhausted": "Your organization has run out of AI tutor capacity for this month. Please check back later or contact the training team.",
-      "disabled": "AI tutor isn't enabled for this workspace."
+      "disabled": "The AI tutor isn't available for this course right now."
     }
   },
   "verify_email_modal": {
@@ -3689,7 +3689,7 @@
       "dismiss": "Dismiss",
       "dismiss_confirm": "Walk away",
       "dismiss_cancel": "Stay here",
-      "dismiss_confirm_body": "Walk away from this canceled generation? The Resume button will be gone — any further chat will start fresh and won't continue the plan.",
+      "dismiss_confirm_body": "Walk away from this generation? Any further chat will start fresh and won't continue the plan.",
       "now_doing": "Now",
       "input_disabled_hint": "Chat is paused while the agent finishes building the course. Cancel or wait for it to complete.",
       "stuck_queued": {
@@ -3758,7 +3758,8 @@
         "fetch_documentation_url_with_url": "Reading {url}",
         "list_youtube_playlist_videos": "Listing playlist videos",
         "get_lesson_transcript": "Reading video transcript",
-        "add_youtube_video_to_lesson": "Embedding YouTube video"
+        "add_youtube_video_to_lesson": "Embedding YouTube video",
+        "attach_document_to_lesson": "Attaching document to the lesson"
       },
       "meta": {
         "lesson_char_count": "({count, plural, one {# character} other {# characters}})",
@@ -3826,6 +3827,12 @@
     "error_ai_not_configured": "AI is not configured on this server.",
     "error_course_access": "You are not enrolled in this course, so the AI tutor is not available.",
     "error_content_locked": "This content is not unlocked for you yet, so the AI tutor cannot read it.",
+    "error_generic": "The AI assistant couldn't complete that. Please try again.",
+    "error_upgrade_required": "Upgrade your plan to use this AI model.",
+    "error_run_retry_limit": "This course generation has reached its retry limit. Start a new plan instead.",
+    "error_run_canceled": "This course generation was canceled and can't continue.",
+    "error_run_completed": "This course generation has already finished.",
+    "error_run_enqueue_failed": "Could not start course generation. Please try again.",
     "remove_document": "Remove {name}",
     "too_many_documents": "You can attach up to 5 files at a time."
   },
@@ -4667,6 +4674,7 @@
       "choose_another": "Choose another scenario",
       "reconnect": "Reconnect",
       "end_and_grade": "Hang up and grade",
+      "leave_confirm": "The call is still going. If you leave now it will not be graded. Leave anyway?",
       "scenario_missing": "This scenario does not exist or is hidden.",
       "back_to_catalog": "Back to scenarios",
       "back_to_lesson": "Back to lesson"
@@ -4675,7 +4683,8 @@
       "connection_lost": "The call connection dropped. Reconnect to continue.",
       "refused": "The call could not be opened. It may have ended, or AI is not set up.",
       "replaced": "This call is open in another tab.",
-      "start_failed": "The call could not start. Please try again."
+      "start_failed": "The call could not start. Please try again.",
+      "end_failed": "The call stopped but could not be saved and graded. Select Hang up and grade to try again."
     },
     "notice": {
       "MIC_DENIED": "The microphone is unavailable. Allow microphone access in your browser or type your answer.",
@@ -4722,10 +4731,14 @@
       "end_failed": "The call could not end. Please try again.",
       "call_not_found": "Call not found.",
       "ai_not_configured": "AI is not set up for practice calls. Contact your administrator.",
+      "ai_disabled": "AI is turned off for your organization, so practice calls are unavailable. Contact your administrator.",
+      "ai_limit_reached": "Your organization has used this month's AI limit, so practice calls are unavailable. Contact your administrator.",
       "grade_failed": "Could not grade the call. Please try again."
     },
     "not_configured": "No API key is set for the practice call model (GOOGLE_API_KEY for Gemini, OPENAI_API_KEY for GPT), so practice calls are unavailable.",
     "not_configured_learner": "Call practice is not available right now. Please contact L&D.",
+    "ai_disabled_admin": "AI is turned off for your organization, so practice calls are unavailable. Turn AI back on in Settings → AI.",
+    "ai_limit_admin": "Your organization has used this month's AI limit, so practice calls are unavailable. Raise the limit in Settings → AI.",
     "admin": {
       "title": "AI call practice",
       "subtitle": "Create scenarios for employees to practise handling calls with AI customers.",
@@ -5245,6 +5258,8 @@
       "save_failed": "Not saved. Please try again.",
       "name_taken": "This name is already used. Choose another one.",
       "ai_disabled": "AI is turned off for the organization.",
+      "ai_not_configured": "No AI model is set up, so AI cannot draft this. Contact your administrator.",
+      "ai_limit_reached": "This month's AI limit is used up, so AI cannot draft this.",
       "draft_failed": "AI could not draft the descriptions. Please try again.",
       "profile_unavailable": "This skill profile cannot be opened."
     },
@@ -5297,6 +5312,7 @@
         "levels": "Four level descriptions",
         "levels_hint": "Level 3 Proficient is the standard for a fully trained employee.",
         "ai_draft": "Draft levels with AI",
+        "ai_draft_replace_confirm": "AI will rewrite all four level descriptions you have. Continue?",
         "job_context": "Job context (helps AI write realistic levels)",
         "job_context_placeholder": "Call center agent for a telecom provider",
         "name_required_for_ai": "Enter the skill name before asking AI.",

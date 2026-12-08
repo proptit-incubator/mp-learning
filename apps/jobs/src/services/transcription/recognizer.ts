@@ -34,7 +34,8 @@ export interface SpeechRecognizer {
   engine: string;
   /** Finest timing `recognize` returns, which decides how a script is aligned. */
   timing: SpeechTimingGranularity;
-  recognize(localPath: string, options: { wordTimestamps: boolean }): Promise<SpeechRecognition>;
+  /** `language` is the ISO-639-1 code the audio is expected in; engines that know only one language ignore it. */
+  recognize(localPath: string, options: { wordTimestamps: boolean; language?: string }): Promise<SpeechRecognition>;
 }
 
 /** TTS narration pauses only ~0.3 s between sentences; the call agent's 1 s endpoint merges a whole clip into one utterance. */
@@ -51,7 +52,12 @@ export function createWhisperRecognizer(apiKey: string): SpeechRecognizer {
     engine: 'whisper-1',
     timing: 'word',
     async recognize(localPath, options) {
-      const whisper = await transcribeAudioFile({ apiKey, localPath, wordTimestamps: options.wordTimestamps });
+      const whisper = await transcribeAudioFile({
+        apiKey,
+        localPath,
+        wordTimestamps: options.wordTimestamps,
+        language: options.language
+      });
       const joinedText = whisper.segments
         .map((segment) => segment.text)
         .join(' ')

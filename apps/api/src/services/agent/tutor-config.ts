@@ -1,4 +1,9 @@
-import { defaultAiTutorSettings, mergeAiTutorSettings, type AiTutorSettings } from '@cio/ai-assistant/tutor-config';
+import {
+  applyCourseAiTutorOverride,
+  defaultAiTutorSettings,
+  mergeAiTutorSettings,
+  type AiTutorSettings
+} from '@cio/ai-assistant/tutor-config';
 import {
   getCourseAiTutorOverride,
   getOrgAiTutorSettings,
@@ -9,14 +14,8 @@ import {
 import { AppError } from '@api/utils/errors';
 
 /**
- * Resolved AI tutor settings for a given (org, course) pair.
- *
- * Merge order (later overrides earlier):
- *   defaultAiTutorSettings  →  org.aiTutorSettings  →  course.metadata.aiTutor
- *
- * If the course override has `inheritFromOrg !== false`, the org defaults apply
- * for every field the course did not explicitly set. The course can still flip
- * individual fields (including `enabled`).
+ * Resolved AI tutor settings for a given (org, course) pair: defaults, then org settings, then the course override.
+ * The tutor is enabled only when both the workspace and the course allow it.
  */
 export async function getEffectiveAiTutorSettings(orgId: string, courseId: string): Promise<AiTutorSettings> {
   const [orgSettings, courseOverride] = await Promise.all([
@@ -26,11 +25,10 @@ export async function getEffectiveAiTutorSettings(orgId: string, courseId: strin
 
   const orgResolved = mergeAiTutorSettings(defaultAiTutorSettings, orgSettings as Partial<AiTutorSettings> | null);
 
-  if (!courseOverride) return orgResolved;
-  if (courseOverride.inheritFromOrg === true) return orgResolved;
-
-  const { inheritFromOrg: _drop, ...override } = courseOverride;
-  return mergeAiTutorSettings(orgResolved, override as Partial<AiTutorSettings>);
+  return applyCourseAiTutorOverride(
+    orgResolved,
+    courseOverride as (Partial<AiTutorSettings> & { inheritFromOrg?: boolean }) | null
+  );
 }
 
 export async function getResolvedOrgAiTutorSettings(orgId: string): Promise<AiTutorSettings> {

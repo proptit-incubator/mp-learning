@@ -6,7 +6,9 @@ import {
   getLearnerDailyUsage,
   getLearnerLeaderboard,
   getMonthlyTutorCount,
+  getTutorCountInRange,
   incrementMonthlyTutorCount,
+  markMonthlyTutorCapHit,
   recordCapEvent
 } from '@cio/db/queries/agent';
 
@@ -14,38 +16,41 @@ import { AppError } from '@api/utils/errors';
 import { getEffectiveAiTutorSettings } from './tutor-config';
 import { enforceTokenBalance, getAiPolicy } from '@cio/core/services/agent/usage';
 
-/** The organization's monthly tutor message allowance for each learner. */
+type TutorPeriod = 'current' | 'previous' | 'last90';
+type CapStatus = 'under' | 'approaching' | 'at_cap';
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** The organization's monthly tutor message allowance for each learner. Zero turns the tutor off for learners. */
 async function getLearnerCap(orgId: string): Promise<number> {
   return (await getAiPolicy(orgId)).learnerMonthlyMessages;
 }
 
-function startOfCurrentMonthUtc(): Date {
-  const now = new Date();
-  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1, 0, 0, 0, 0));
+function startOfMonthUtc(now: Date, monthOffset = 0): Date {
+  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + monthOffset, 1, 0, 0, 0, 0));
 }
 
-function startOfPreviousMonthUtc(): Date {
-  const now = new Date();
-  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1, 0, 0, 0, 0));
-}
-
-function startOfLast90DaysUtc(): Date {
-  const now = new Date();
-  return new Date(now.getTime() - 90 * 24 * 60 * 60 * 1000);
-}
-
-export function resolveTutorPeriod(period: 'current' | 'previous' | 'last90'): { start: Date; end?: Date } {
+/** Resolves a reporting period to `[start, end)`; `end` is absent for periods that run up to now. */
+export function resolveTutorPeriod(period: TutorPeriod, now: Date = new Date()): { start: Date; end?: Date } {
   if (period === 'previous') {
-    const start = startOfPreviousMonthUtc();
-    const end = startOfCurrentMonthUtc();
-    return { start, end };
+    return { start: startOfMonthUtc(now, -1), end: startOfMonthUtc(now) };
   }
 
   if (period === 'last90') {
-    return { start: startOfLast90DaysUtc() };
+    return { start: new Date(now.getTime() - 90 * DAY_MS) };
   }
 
-  return { start: startOfCurrentMonthUtc() };
+  return { start: startOfMonthUtc(now) };
+}
+
+function toCapStatus(monthCount: number, cap: number): { capPct: number; status: CapStatus } {
+  const capPct = cap > 0 ? monthCount / cap : 1;
+
+  if (monthCount >= cap) return { capPct, status: 'at_cap' };
+
+  if (capPct >= STUDENT_TUTOR_APPROACHING_THRESHOLD) return { capPct, status: 'approaching' };
+
+  return { capPct, status: 'under' };
 }
 
 export interface TutorPolicyResult {
@@ -55,19 +60,19 @@ export interface TutorPolicyResult {
 }
 
 /**
- * Order of checks (matches PRD §"Enforcement"):
- *   1. Workspace AI tutor toggle  (settings.enabled)
- *   2. Org pooled quota           (enforceTokenBalance)
- *   3. Per-learner monthly cap    (AI policy learnerMonthlyMessages)
- *
- * Each failure logs a cap event so admins can see why a learner was blocked.
+ * Lets a learner message the tutor or throws why not, in PRD order: tutor switched off (workspace, course, or a
+ * zero cap), org pool spent, learner monthly cap reached. Logs one cap event per blocked cause.
  */
 export async function enforceStudentTutorPolicy(
   orgId: string,
   courseId: string,
   userId: string
 ): Promise<TutorPolicyResult> {
-  const settings = await getEffectiveAiTutorSettings(orgId, courseId);
+  const [settings, cap] = await Promise.all([getEffectiveAiTutorSettings(orgId, courseId), getLearnerCap(orgId)]);
+
+  if (cap <= 0) {
+    throw new AppError('AI tutor is turned off for learners', 'AI_TUTOR_DISABLED', 403);
+  }
 
   if (!settings.enabled) {
     await recordCapEvent({ orgId, userId, courseId, eventType: 'tutor_disabled' });
@@ -84,13 +89,13 @@ export async function enforceStudentTutorPolicy(
     throw error;
   }
 
-  const [monthly, cap] = await Promise.all([
-    getMonthlyTutorCount(orgId, userId, startOfCurrentMonthUtc()),
-    getLearnerCap(orgId)
-  ]);
+  const periodStart = startOfMonthUtc(new Date());
+  const monthly = await getMonthlyTutorCount(orgId, userId, periodStart);
 
   if (monthly.messageCount >= cap) {
-    if (!monthly.capHitAt) {
+    const isFirstHit = await markMonthlyTutorCapHit(orgId, userId, periodStart);
+
+    if (isFirstHit) {
       await recordCapEvent({ orgId, userId, courseId, eventType: 'cap_reached' });
     }
     throw new AppError('AI tutor is taking a break', 'LEARNER_CAP_REACHED', 429);
@@ -108,20 +113,22 @@ export async function incrementStudentTutorCount(
   userId: string,
   courseId: string
 ): Promise<{ messageCount: number; capHit: boolean }> {
+  const cap = await getLearnerCap(orgId);
   const result = await incrementMonthlyTutorCount({
     orgId,
     userId,
-    periodStart: startOfCurrentMonthUtc(),
-    cap: await getLearnerCap(orgId)
+    periodStart: startOfMonthUtc(new Date()),
+    cap
   });
 
-  if (result.capHit) {
+  if (result.messageCount === cap) {
     await recordCapEvent({ orgId, userId, courseId, eventType: 'cap_reached' });
   }
 
   return result;
 }
 
+/** The learner-facing tutor state. A zero cap reports the tutor as off. */
 export async function getStudentTutorStatus(
   orgId: string,
   courseId: string,
@@ -129,19 +136,17 @@ export async function getStudentTutorStatus(
 ): Promise<{ enabled: boolean; cap: number; capRemaining: number; enforced: boolean }> {
   const [settings, monthly, cap] = await Promise.all([
     getEffectiveAiTutorSettings(orgId, courseId),
-    getMonthlyTutorCount(orgId, userId, startOfCurrentMonthUtc()),
+    getMonthlyTutorCount(orgId, userId, startOfMonthUtc(new Date())),
     getLearnerCap(orgId)
   ]);
 
   return {
-    enabled: settings.enabled,
+    enabled: settings.enabled && cap > 0,
     cap,
     capRemaining: Math.max(0, cap - monthly.messageCount),
     enforced: true
   };
 }
-
-// ─── Admin reads (Fair-Use leaderboard + summary + per-learner detail) ───────
 
 export interface AdminLeaderboardEntry {
   userId: string;
@@ -152,15 +157,19 @@ export interface AdminLeaderboardEntry {
   tokens: number;
   capRemaining: number;
   capPct: number;
-  status: 'under' | 'approaching' | 'at_cap';
+  status: CapStatus;
   capHitAt: string | null;
   lastMessageAt: string | null;
 }
 
+/**
+ * Learners ranked by tutor use over the period. `messageCount` totals the period; cap status and `capPct` use the
+ * learner's busiest month, since the cap is monthly.
+ */
 export async function getTutorLearnerLeaderboard(
   orgId: string,
   params: {
-    period: 'current' | 'previous' | 'last90';
+    period: TutorPeriod;
     search?: string;
     sort?: 'messages' | 'tokens' | 'capPct';
     page?: number;
@@ -182,19 +191,16 @@ export async function getTutorLearnerLeaderboard(
   });
 
   const entries: AdminLeaderboardEntry[] = rows.map((row) => {
-    const messageCount = row.messageCount;
-    const capPct = cap > 0 ? messageCount / cap : 1;
-    const status: AdminLeaderboardEntry['status'] =
-      messageCount >= cap ? 'at_cap' : capPct >= STUDENT_TUTOR_APPROACHING_THRESHOLD ? 'approaching' : 'under';
+    const { capPct, status } = toCapStatus(row.peakMonthCount, cap);
 
     return {
       userId: row.userId,
       fullname: row.fullname,
       email: row.email,
       avatarUrl: row.avatarUrl,
-      messageCount,
+      messageCount: row.messageCount,
       tokens: row.tokens,
-      capRemaining: Math.max(0, cap - messageCount),
+      capRemaining: Math.max(0, cap - row.peakMonthCount),
       capPct,
       status,
       capHitAt: row.capHitAt,
@@ -207,11 +213,16 @@ export async function getTutorLearnerLeaderboard(
 
 export async function getTutorCapStatusSummary(
   orgId: string,
-  period: 'current' | 'previous' | 'last90' = 'current'
+  period: TutorPeriod = 'current'
 ): Promise<{ atCap: number; approaching: number; totalActive: number; cap: number; periodStart: string }> {
-  const { start } = resolveTutorPeriod(period);
+  const { start, end } = resolveTutorPeriod(period);
   const cap = await getLearnerCap(orgId);
-  const summary = await getCapStatusSummary(orgId, start, cap, STUDENT_TUTOR_APPROACHING_THRESHOLD);
+  const summary = await getCapStatusSummary(
+    orgId,
+    { periodStart: start, periodEnd: end },
+    cap,
+    STUDENT_TUTOR_APPROACHING_THRESHOLD
+  );
 
   return { ...summary, cap, periodStart: start.toISOString() };
 }
@@ -221,7 +232,7 @@ export interface AdminLearnerDetail {
   cap: number;
   messageCount: number;
   capRemaining: number;
-  status: AdminLeaderboardEntry['status'];
+  status: CapStatus;
   dailyUsage: { date: string; messages: number; tokens: number }[];
   courseBreakdown: { courseId: string | null; courseTitle: string | null; tokens: number; messages: number }[];
   capEvents: { id: number; eventType: string; occurredAt: string; courseId: string | null }[];
@@ -231,25 +242,25 @@ export interface AdminLearnerDetail {
 export async function getTutorLearnerDetail(
   orgId: string,
   userId: string,
-  period: 'current' | 'previous' | 'last90' = 'current'
+  period: TutorPeriod = 'current'
 ): Promise<AdminLearnerDetail> {
-  const { start } = resolveTutorPeriod(period);
-  const [monthly, cap] = await Promise.all([getMonthlyTutorCount(orgId, userId, start), getLearnerCap(orgId)]);
-  const [dailyUsage, courseBreakdown, capEvents] = await Promise.all([
-    getLearnerDailyUsage(orgId, userId, start),
-    getLearnerCourseBreakdown(orgId, userId, start),
-    getLearnerCapEvents(orgId, userId, start)
+  const { start, end } = resolveTutorPeriod(period);
+  const [counts, cap] = await Promise.all([
+    getTutorCountInRange(orgId, userId, { periodStart: start, periodEnd: end }),
+    getLearnerCap(orgId)
   ]);
-
-  const capPct = cap > 0 ? monthly.messageCount / cap : 1;
-  const status: AdminLeaderboardEntry['status'] =
-    monthly.messageCount >= cap ? 'at_cap' : capPct >= STUDENT_TUTOR_APPROACHING_THRESHOLD ? 'approaching' : 'under';
+  const [dailyUsage, courseBreakdown, capEvents] = await Promise.all([
+    getLearnerDailyUsage(orgId, userId, start, end),
+    getLearnerCourseBreakdown(orgId, userId, start, end),
+    getLearnerCapEvents(orgId, userId, start, end)
+  ]);
+  const { status } = toCapStatus(counts.peakMonthCount, cap);
 
   return {
     userId,
     cap,
-    messageCount: monthly.messageCount,
-    capRemaining: Math.max(0, cap - monthly.messageCount),
+    messageCount: counts.messageCount,
+    capRemaining: Math.max(0, cap - counts.peakMonthCount),
     status,
     dailyUsage,
     courseBreakdown,

@@ -21,6 +21,7 @@ vi.mock('@cio/db/queries', () => ({
   upsertJobStep: mocks.upsertJobStep,
   upsertMediaTranscript: mocks.upsertMediaTranscript
 }));
+vi.mock('@cio/db/queries/agent', () => ({ getOrgContentLocale: vi.fn(async () => 'vi') }));
 vi.mock('../../services/transcription/openai', () => ({ AudioFileTooLargeError: class extends Error {} }));
 vi.mock('../../services/transcription/recognizer', () => ({ resolveSpeechRecognizer: mocks.resolveSpeechRecognizer }));
 vi.mock('../../utils/storage', () => ({
@@ -98,7 +99,7 @@ describe('processTranscribeAudio', () => {
 
       await processTranscribeAudio(payload);
 
-      expect(mocks.recognize).toHaveBeenCalledWith(expect.any(String), { wordTimestamps: false });
+      expect(mocks.recognize).toHaveBeenCalledWith(expect.any(String), { wordTimestamps: false, language: 'vi' });
       expect(mocks.upsertMediaTranscript).toHaveBeenCalledWith(
         expect.objectContaining({ provider: recognizer.provider, model: recognizer.engine, text: HEARD })
       );
@@ -115,7 +116,7 @@ describe('processTranscribeAudio', () => {
 
     const result = await processTranscribeAudio(payload);
 
-    expect(mocks.recognize).toHaveBeenCalledWith(expect.any(String), { wordTimestamps: true });
+    expect(mocks.recognize).toHaveBeenCalledWith(expect.any(String), { wordTimestamps: true, language: 'vi' });
     const stored = mocks.upsertMediaTranscript.mock.calls[0][0];
     expect(stored).toMatchObject({ provider: 'script', model, text: SCRIPT, language: 'vi' });
     expect(stored.segments.map((segment: { text: string }) => segment.text)).toEqual([

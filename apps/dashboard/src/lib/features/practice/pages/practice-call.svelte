@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onDestroy } from 'svelte';
+  import { beforeNavigate } from '$app/navigation';
   import { Button } from '@cio/ui/base/button';
   import { Input } from '@cio/ui/base/input';
   import { Skeleton } from '@cio/ui/base/skeleton';
@@ -55,6 +56,17 @@
 
   onDestroy(() => controller.dispose());
 
+  const isCallOpen = $derived(controller.phase === 'live' || controller.phase === 'connecting');
+
+  beforeNavigate(({ cancel, willUnload }) => {
+    if (!isCallOpen || willUnload) return;
+    if (!window.confirm($t('practice.call.leave_confirm'))) cancel();
+  });
+
+  function handleBeforeUnload(event: BeforeUnloadEvent) {
+    if (isCallOpen) event.preventDefault();
+  }
+
   const listedScenario = $derived(
     practiceApi.scenarios?.find((scenario) => scenario.id === scenarioId) ??
       practiceApi.managedScenarios?.find((scenario) => scenario.id === scenarioId) ??
@@ -97,6 +109,8 @@
     }
   }
 </script>
+
+<svelte:window onbeforeunload={handleBeforeUnload} />
 
 <div class="flex w-full flex-col gap-3 pt-2 pb-10">
   <Button href={backHref} variant="ghost" size="sm" class="self-start">
@@ -256,7 +270,7 @@
 
       <aside class="flex min-w-0 flex-col gap-6">
         {#if controller.phase === 'ended' && controller.call}
-          <CallFeedbackCard call={controller.call} />
+          <CallFeedbackCard call={controller.call} onUpdated={(call) => (controller.call = call)} />
         {/if}
         <ScenarioBriefCard
           {scenario}
