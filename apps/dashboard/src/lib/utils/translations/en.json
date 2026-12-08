@@ -3759,7 +3759,10 @@
         "list_youtube_playlist_videos": "Listing playlist videos",
         "get_lesson_transcript": "Reading video transcript",
         "add_youtube_video_to_lesson": "Embedding YouTube video",
-        "attach_document_to_lesson": "Attaching document to the lesson"
+        "attach_document_to_lesson": "Attaching document to the lesson",
+        "add_slides_to_lesson": "Adding slides to the lesson",
+        "list_practice_scenarios": "Looking up practice calls",
+        "delete_content": "Deleting content"
       },
       "meta": {
         "lesson_char_count": "({count, plural, one {# character} other {# characters}})",
@@ -3798,7 +3801,10 @@
         "get_lesson_transcript_plan_gated": "Transcripts require a paid plan",
         "get_lesson_transcript_no_credits": "Out of AI credits to fetch transcripts",
         "get_lesson_transcript_unavailable": "No transcript available for {title}",
-        "add_youtube_video_to_lesson": "Embedded video: {title}"
+        "add_youtube_video_to_lesson": "Embedded video: {title}",
+        "add_slides_to_lesson": "{count, plural, one {Added # slide deck} other {Added # slide decks}}",
+        "list_practice_scenarios": "{count, plural, one {Found # practice call} other {Found # practice calls}}",
+        "delete_content": "{count, plural, one {Deleted # item} other {Deleted # items}}"
       }
     },
     "mention_lesson": "Lesson",

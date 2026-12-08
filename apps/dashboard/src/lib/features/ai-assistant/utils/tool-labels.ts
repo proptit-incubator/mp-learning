@@ -45,6 +45,9 @@ const TOOLS_WITH_PENDING_COPY = new Set([
   'list_youtube_playlist_videos',
   'add_youtube_video_to_lesson',
   'attach_document_to_lesson',
+  'add_slides_to_lesson',
+  'list_practice_scenarios',
+  'delete_content',
   'get_lesson_transcript'
 ]);
 
@@ -276,6 +279,24 @@ export function getCompletedToolLine(toolName: string, result: unknown): ToolLin
         key: 'ai_assistant.tool.done.add_youtube_video_to_lesson',
         vars: { title: readString(r, 'title') ?? '' }
       };
+    case 'add_slides_to_lesson':
+      return {
+        shape: 'i18n',
+        key: 'ai_assistant.tool.done.add_slides_to_lesson',
+        vars: { count: readPositiveInt(r, 'added') }
+      };
+    case 'list_practice_scenarios':
+      return {
+        shape: 'i18n',
+        key: 'ai_assistant.tool.done.list_practice_scenarios',
+        vars: { count: readPositiveInt(r, 'count') }
+      };
+    case 'delete_content':
+      return {
+        shape: 'i18n',
+        key: 'ai_assistant.tool.done.delete_content',
+        vars: { count: Array.isArray(r.items) ? r.items.length : 0 }
+      };
     case 'fetch_documentation_url': {
       const rawUrl = readString(r, 'url') ?? '';
 
@@ -327,5 +348,7 @@ export const MUTATION_TOOLS = [
   'update_course_landing_page',
   'go_live_course',
   'add_youtube_video_to_lesson',
-  'attach_document_to_lesson'
+  'attach_document_to_lesson',
+  'add_slides_to_lesson',
+  'delete_content'
 ];

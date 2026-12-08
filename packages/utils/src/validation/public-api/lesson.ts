@@ -53,7 +53,28 @@ export const ZPublicApiUpdateLesson = z
       .array(ZPublicApiLessonVideo)
       .max(20)
       .optional()
-      .describe(`Replaces the lesson videos entirely; omit to leave them unchanged. ${VIDEOS_DESCRIPTION}`)
+      .describe(`Replaces the lesson videos entirely; omit to leave them unchanged. ${VIDEOS_DESCRIPTION}`),
+    slideUrls: z
+      .array(z.string().min(1))
+      .max(20)
+      .optional()
+      .describe(
+        'Replaces the slide decks linked from Google Slides, Canva, PowerPoint Online, Keynote, Figma, Prezi, Pitch, Gamma, SlideShare or Beautiful.ai; slide files uploaded in the app stay. An empty array removes the linked decks.'
+      ),
+    completionPolicy: z
+      .enum(['manual', 'video_watch', 'none', 'practice_pass'])
+      .optional()
+      .describe(
+        'How a learner completes the lesson: manual, video_watch (after videoWatchThreshold percent of the video), none, or practice_pass (after scoring practicePassScore on the practice call practiceScenarioId).'
+      ),
+    videoWatchThreshold: z.number().int().min(1).max(100).optional(),
+    practiceScenarioId: z
+      .string()
+      .uuid()
+      .nullable()
+      .optional()
+      .describe('A published practice scenario id from GET /practice/scenarios; needed with practice_pass.'),
+    practicePassScore: z.number().int().min(0).max(100).nullable().optional()
   })
   .describe('Send only the fields to change.');
 export type TPublicApiUpdateLesson = z.infer<typeof ZPublicApiUpdateLesson>;

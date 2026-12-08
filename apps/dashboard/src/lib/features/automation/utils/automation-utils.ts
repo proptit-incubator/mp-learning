@@ -6,7 +6,11 @@ const PUBLIC_API_SETUP_SECRET_PLACEHOLDER = '<paste-your-api-key>';
 const API_SERVER_URL = (env.PUBLIC_SERVER_URL || '').replace(/\/$/, '');
 const PUBLIC_API_BASE_URL = `${API_SERVER_URL}/public-api/v1`;
 /** Built from packages/mcp and served by the dashboard (see docker/Dockerfile.dashboard). */
-const MCP_PACKAGE_URL = `${API_SERVER_URL}/mcp/mp-learning-mcp.tgz`;
+function getMcpPackageUrl() {
+  const dashboardOrigin = typeof window === 'undefined' ? API_SERVER_URL : window.location.origin;
+
+  return `${dashboardOrigin}/mcp/mp-learning-mcp.tgz`;
+}
 
 export const MCP_DOCS_URL = '/help/automation/mcp';
 export const PUBLIC_API_DOCS_URL = '/help/automation/api-keys';
@@ -14,7 +18,7 @@ export const WEBHOOKS_DOCS_URL = '/help/automation/webhooks';
 export const WEBHOOKS_VERIFY_SIGNATURE_DOCS_URL = `${WEBHOOKS_DOCS_URL}#xac-thuc-chu-ky`;
 
 function getServerPath() {
-  return `npx -y ${MCP_PACKAGE_URL}`;
+  return `npx -y ${getMcpPackageUrl()}`;
 }
 
 export function getPublicApiSetupSecret(secret: string | null) {
@@ -111,7 +115,7 @@ export function getClaudeCodeSnippet(secret: string | null) {
 
   return `claude mcp add-json mp-learning '{
   "command": "npx",
-  "args": ["-y", "${MCP_PACKAGE_URL}"],
+  "args": ["-y", "${getMcpPackageUrl()}"],
   "env": {
     "CLASSROOMIO_API_URL": "${API_SERVER_URL}",
     "CLASSROOMIO_API_KEY": "${apiKey}"
@@ -125,7 +129,7 @@ export function getCodexSnippet(secret: string | null) {
   return `codex mcp add mp-learning \\
   --env CLASSROOMIO_API_URL=${API_SERVER_URL} \\
   --env CLASSROOMIO_API_KEY=${apiKey} \\
-  -- npx -y ${MCP_PACKAGE_URL}`;
+  -- npx -y ${getMcpPackageUrl()}`;
 }
 
 export function getOpenCodeSnippet(secret: string | null) {
@@ -136,7 +140,7 @@ export function getOpenCodeSnippet(secret: string | null) {
   "mcp": {
     "mp-learning": {
       "type": "local",
-      "command": ["npx", "-y", "${MCP_PACKAGE_URL}"],
+      "command": ["npx", "-y", "${getMcpPackageUrl()}"],
       "enabled": true,
       "environment": {
         "CLASSROOMIO_API_URL": "${API_SERVER_URL}",
@@ -155,7 +159,7 @@ export function getCursorSnippet(secret: string | null) {
   "mcpServers": {
     "mp-learning": {
       "command": "npx",
-      "args": ["-y", "${MCP_PACKAGE_URL}"],
+      "args": ["-y", "${getMcpPackageUrl()}"],
       "env": {
         "CLASSROOMIO_API_URL": "${API_SERVER_URL}",
         "CLASSROOMIO_API_KEY": "${apiKey}"

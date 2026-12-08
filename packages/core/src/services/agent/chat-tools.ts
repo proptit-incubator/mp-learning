@@ -27,7 +27,7 @@ import {
   updateExerciseService,
   updateExerciseSectionMetadataService
 } from '../exercise/exercise';
-import { reorderCourseContent } from '../course/content';
+import { deleteCourseContent, reorderCourseContent } from '../course/content';
 import { normalizeAgentLessonContent } from './lesson-content';
 import { getLessonVideoTranscript } from './lesson-transcript';
 import { buildUpdatedQuestions } from './question-update';
@@ -40,8 +40,10 @@ import {
   verifySectionBelongsToCourse
 } from './chat-context';
 import { balanceCorrectAnswerPositions } from './balance-answer-positions';
+import { normalizeTextAnswerKeys } from './text-answer-keys';
 import {
   addQuestionsParam,
+  addSlidesToLessonParam,
   addYoutubeVideoToLessonParam,
   askTemplateQuestionsParam,
   coursePlanParam,
@@ -57,6 +59,7 @@ import {
   lessonReadParam,
   lessonTranscriptParam,
   listYoutubePlaylistVideosParam,
+  deleteContentParam,
   reorderContentParam,
   updateContentParam,
   updateCourseLandingPageParam,
@@ -70,6 +73,8 @@ import { attachAssetService } from '../assets/assets';
 import { listYoutubePlaylistVideos } from '../youtube-playlist';
 import { fetchDocumentationUrl } from './fetch-url';
 import { attachYoutubeVideoToLesson } from './lesson-youtube-video';
+import { listPublishedPracticeScenarios } from '@cio/db/queries/practice';
+import { createSlideEmbed, resolveLessonSlides } from '@cio/utils/functions/slide-embed';
 
 const DURABLE_AGENT_TOOL_NAMES = new Set([
   'create_section',
@@ -577,7 +582,11 @@ export function buildAgentTools(
             ...(args.lessonAt !== undefined ? { lessonAt: args.lessonAt } : {}),
             ...(args.callUrl !== undefined ? { callUrl: args.callUrl } : {}),
             ...(args.isUnlocked !== undefined ? { isUnlocked: args.isUnlocked } : {}),
-            ...(args.public !== undefined ? { public: args.public } : {})
+            ...(args.public !== undefined ? { public: args.public } : {}),
+            ...(args.completionPolicy !== undefined ? { completionPolicy: args.completionPolicy } : {}),
+            ...(args.videoWatchThreshold !== undefined ? { videoWatchThreshold: args.videoWatchThreshold } : {}),
+            ...(args.practiceScenarioId !== undefined ? { practiceScenarioId: args.practiceScenarioId } : {}),
+            ...(args.practicePassScore !== undefined ? { practicePassScore: args.practicePassScore } : {})
           });
 
           return { id: lesson.id, title: lesson.title, updated: true };
@@ -648,6 +657,58 @@ export function buildAgentTools(
       }
     }),
 
+    add_slides_to_lesson: tool({
+      description:
+        'Add slide decks to the Slides tab of a lesson in this course by their share or embed links, exactly as the teacher would by pasting them. Existing slides stay. Uploaded PDF or PPTX files are not supported here.',
+      inputSchema: addSlidesToLessonParam,
+      execute: async (args) => {
+        return executeAgentTool('add_slides_to_lesson', { orgId, userId, courseId, args }, async () => {
+          await verifyLessonBelongsToCourse(args.lessonId, courseId);
+
+          const added = args.slideUrls.map((url) => ({ url, slide: createSlideEmbed(url) }));
+          const unsupported = added.filter((item) => !item.slide).map((item) => item.url);
+          if (unsupported.length > 0) {
+            throw new AppError(
+              `These links are not from a supported slide platform: ${unsupported.join(', ')}`,
+              'VALIDATION_ERROR',
+              400
+            );
+          }
+
+          const lesson = await getLesson(args.lessonId);
+          const existing = resolveLessonSlides(lesson.slides, lesson.slideUrl);
+          const knownSources = new Set(existing.map((slide) => slide.src));
+          const fresh = added.flatMap((item) => (item.slide && !knownSources.has(item.slide.src) ? [item.slide] : []));
+
+          await updateLessonService(args.lessonId, { slides: [...existing, ...fresh] });
+
+          return { lessonId: args.lessonId, added: fresh.length, totalSlides: existing.length + fresh.length };
+        });
+      }
+    }),
+
+    list_practice_scenarios: tool({
+      description:
+        'List the organization\'s published practice call scenarios, to link one to a lesson with update_lesson (completionPolicy "practice_pass").',
+      inputSchema: emptyParam,
+      execute: async () => {
+        return executeAgentTool('list_practice_scenarios', { orgId, userId, courseId }, async () => {
+          const scenarios = await listPublishedPracticeScenarios(orgId);
+
+          return {
+            count: scenarios.length,
+            scenarios: scenarios.map((scenario) => ({
+              id: scenario.id,
+              title: scenario.title,
+              summary: scenario.summary,
+              topic: scenario.topic,
+              difficulty: scenario.difficulty
+            }))
+          };
+        });
+      }
+    }),
+
     add_youtube_video_to_lesson: tool({
       description:
         'Embed a single YouTube video in a lesson of this course. Adds it to the lesson video tab exactly as the teacher would by pasting the link. Pass one video URL per call — to attach several, call this once per video.',
@@ -691,7 +752,7 @@ export function buildAgentTools(
             lessonId: args.lessonId,
             sectionId: args.sectionId,
             order: args.order,
-            questions: balanceCorrectAnswerPositions(args.questions).map((q, i) => ({
+            questions: normalizeTextAnswerKeys(balanceCorrectAnswerPositions(args.questions)).map((q, i) => ({
               question: q.question,
               questionTypeId: q.questionTypeId,
               points: q.points,
@@ -733,7 +794,8 @@ export function buildAgentTools(
             shuffleQuestions: args.shuffleQuestions,
             shuffleOptions: args.shuffleOptions,
             completionPolicy: args.completionPolicy,
-            passThreshold: args.passThreshold
+            passThreshold: args.passThreshold,
+            maxAttempts: args.maxAttempts
           });
 
           return {
@@ -824,7 +886,7 @@ export function buildAgentTools(
           const existingQuestions = existingExercise.questions || [];
           const nextOrder = existingQuestions.length;
 
-          const newQuestions = balanceCorrectAnswerPositions(args.questions).map((q, i) => ({
+          const newQuestions = normalizeTextAnswerKeys(balanceCorrectAnswerPositions(args.questions)).map((q, i) => ({
             question: q.question,
             questionTypeId: q.questionTypeId,
             points: q.points,
@@ -897,19 +959,21 @@ export function buildAgentTools(
 
           const existing = await getExercise(args.exerciseId);
 
-          const merged = buildUpdatedQuestions(
-            (existing.questions || []).map((q) => ({
-              id: q.id,
-              title: q.title,
-              questionTypeId: q.questionTypeId,
-              points: q.points,
-              order: q.order,
-              exerciseSectionId: q.exerciseSectionId,
-              settings: q.settings,
-              options: q.options
-            })),
-            args.questions,
-            args.exerciseId
+          const merged = normalizeTextAnswerKeys(
+            buildUpdatedQuestions(
+              (existing.questions || []).map((q) => ({
+                id: q.id,
+                title: q.title,
+                questionTypeId: q.questionTypeId,
+                points: q.points,
+                order: q.order,
+                exerciseSectionId: q.exerciseSectionId,
+                settings: q.settings,
+                options: q.options
+              })),
+              args.questions,
+              args.exerciseId
+            )
           );
 
           await updateExerciseService(args.exerciseId, { questions: merged });
@@ -919,6 +983,27 @@ export function buildAgentTools(
             exerciseTitle: existing.title,
             updatedCount: merged.length
           };
+        });
+      }
+    }),
+
+    delete_content: tool({
+      description:
+        'Permanently delete lessons and exercises of this course, or a whole section with everything in it. Only call this when the teacher explicitly asked to delete or replace that content, and name what will be deleted in your reply. Copy ids exactly from get_course_structure. Content that learners already submitted work for is refused; tell the teacher to delete it themselves in the course editor.',
+      inputSchema: deleteContentParam,
+      execute: async (args) => {
+        return executeAgentTool('delete_content', { orgId, userId, courseId, args }, async () => {
+          if (!args.confirmDelete) {
+            throw new AppError(
+              'Deleting needs confirmDelete: true after the teacher asked for it',
+              'VALIDATION_ERROR',
+              400
+            );
+          }
+
+          return deleteCourseContent(courseId, args.sectionId ? { sectionId: args.sectionId } : { items: args.items }, {
+            force: false
+          });
         });
       }
     }),

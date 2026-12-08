@@ -79,10 +79,34 @@ export const updateLessonParam = z
     lessonAt: z.string().optional(),
     callUrl: z.string().optional(),
     isUnlocked: z.boolean().optional(),
-    public: z.boolean().optional()
+    public: z.boolean().optional(),
+    completionPolicy: z
+      .enum(['manual', 'video_watch', 'none', 'practice_pass'])
+      .optional()
+      .describe(
+        'How a learner completes the lesson: "manual" marks it done themselves, "video_watch" after watching videoWatchThreshold percent of the video, "none" needs nothing, "practice_pass" after scoring practicePassScore on the practice call practiceScenarioId.'
+      ),
+    videoWatchThreshold: z.number().int().min(1).max(100).optional().describe('Percent of the video to watch'),
+    practiceScenarioId: z
+      .string()
+      .nullable()
+      .optional()
+      .describe('Practice call scenario id from list_practice_scenarios; needed with "practice_pass"'),
+    practicePassScore: z
+      .number()
+      .int()
+      .min(0)
+      .max(100)
+      .nullable()
+      .optional()
+      .describe('Score from 0 to 100 the learner must reach on the practice call; needed with "practice_pass"')
   })
   .refine(
     (data) =>
+      data.completionPolicy !== undefined ||
+      data.videoWatchThreshold !== undefined ||
+      data.practiceScenarioId !== undefined ||
+      data.practicePassScore !== undefined ||
       data.title !== undefined ||
       data.sectionId !== undefined ||
       data.order !== undefined ||
@@ -172,10 +196,19 @@ export const updateExerciseParam = z
       .optional()
       .describe(
         'Passing score percentage from 0 to 100. Use with completionPolicy "passed" when the teacher asks students to pass a threshold before progressing.'
-      )
+      ),
+    maxAttempts: z
+      .number()
+      .int()
+      .min(1)
+      .max(100)
+      .nullable()
+      .optional()
+      .describe('Most attempts a student may make when re-takes are allowed; null removes the limit.')
   })
   .refine(
     (data) =>
+      data.maxAttempts !== undefined ||
       data.title !== undefined ||
       data.description !== undefined ||
       data.lessonId !== undefined ||
@@ -318,6 +351,17 @@ export const listYoutubePlaylistVideosParam = z.object({
     .optional()
     .describe('Maximum number of videos to return (default 30, hard cap 50)')
 });
+export const addSlidesToLessonParam = z.object({
+  lessonId: z.string().describe('ID of the lesson to add the slides to'),
+  slideUrls: z
+    .array(z.string().min(1))
+    .min(1)
+    .max(10)
+    .describe(
+      'Share or embed links of slide decks (Google Slides, Canva, PowerPoint Online, Keynote, Figma, Prezi, Pitch, Gamma, SlideShare, Beautiful.ai), or a pasted iframe snippet'
+    )
+});
+
 export const addYoutubeVideoToLessonParam = z.object({
   lessonId: z.string().describe('ID of the lesson to embed the video in'),
   videoUrl: z.string().describe('YouTube watch, youtu.be, shorts, or embed URL for a single video')
@@ -381,6 +425,26 @@ export const goLiveParam = z.object({
     .boolean()
     .describe('Must be true. Only use this after the teacher explicitly asks to publish or go live.')
 });
+
+export const deleteContentParam = z
+  .object({
+    sectionId: z
+      .string()
+      .min(1)
+      .optional()
+      .describe('Delete this section together with every lesson and exercise in it'),
+    items: z
+      .array(z.object({ id: z.string().min(1), type: z.enum(['LESSON', 'EXERCISE']) }))
+      .min(1)
+      .optional()
+      .describe('Lessons and exercises to delete; copy ids exactly from get_course_structure'),
+    confirmDelete: z
+      .boolean()
+      .describe('Must be true. Only delete after the teacher explicitly asked to delete or replace this content.')
+  })
+  .refine((data) => Boolean(data.sectionId) !== Boolean(data.items), {
+    message: 'Provide either sectionId or items'
+  });
 
 export const reorderContentParam = z.object({
   sections: z

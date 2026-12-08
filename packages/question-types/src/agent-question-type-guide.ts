@@ -7,11 +7,11 @@ export const ENABLED_QUESTION_TYPE_ID_DESCRIPTION = ENABLED_QUESTION_TYPE_REGIST
 
 /** Shared hint for `settings` on create/add/update question tool schemas. */
 export const QUESTION_SETTINGS_SCHEMA_HINT =
-  'Per-type correct-answer storage. TRUE_FALSE: { correctValue: boolean } with exactly two options labeled True and False (factual statements). THUMBS: open-ended sentiment/poll — no correct answer; omit settings or use {}. NUMERIC: { correctValue: number, tolerance?: number }. STAR: { correctValue: number }. WORD_BANK: { correctAnswers: string[], template: string }.';
+  'Per-type correct-answer storage. TRUE_FALSE: { correctValue: boolean } with exactly two options labeled True and False (factual statements). THUMBS: open-ended sentiment/poll — no correct answer; omit settings or use {}. NUMERIC: { correctValue: number, tolerance?: number }. STAR: { correctValue: number }. WORD_BANK: { correctAnswers: string[], template: string }. FILL_BLANK: { acceptedAnswers: string } with the correct word for each ___ blank in the question text, in order, comma-separated. SHORT_ANSWER: { acceptedAnswers: string } with comma-separated model answers for the grader.';
 
 /** Shared hint for `options` on create/add question tool schemas. */
 export const QUESTION_OPTIONS_SCHEMA_HINT =
-  'Answer options. RADIO and CHECKBOX must have at least 4 plausible options. TRUE_FALSE: exactly 2 options labeled True and False; teacher sets correct answer in settings.correctValue. THUMBS: exactly 2 options (default Yes/No labels, customizable); no correct answer — not auto-graded. Omit or leave empty for NUMERIC, STAR, and WORD_BANK.';
+  'Answer options. RADIO and CHECKBOX must have at least 4 plausible options. TRUE_FALSE: exactly 2 options labeled True and False; teacher sets correct answer in settings.correctValue. THUMBS: exactly 2 options (default Yes/No labels, customizable); no correct answer — not auto-graded. ORDERING: list the items in the correct order; students see them shuffled. Omit or leave empty for NUMERIC, STAR, WORD_BANK, FILL_BLANK and SHORT_ANSWER.';
 
 /** Tool-level description fragment for update_questions (dashboard agent + legacy schemas). */
 export const UPDATE_QUESTIONS_BINARY_TYPES_HINT =
@@ -27,7 +27,7 @@ export function formatEnabledQuestionTypesGuide(): string {
     ', '
   );
 
-  return `Supported questionTypeId values: ${entries}. TRUE_FALSE (4) is auto-graded with settings.correctValue (boolean) and True/False labels for factual statements. THUMBS (14) is open-ended (no correct answer, not auto-graded): two customizable Yes/No-style options with thumbs icons for sentiment or poll-style questions. MATCHING and HOTSPOT are disabled and must not be used.`;
+  return `Supported questionTypeId values: ${entries}. TRUE_FALSE (4) is auto-graded with settings.correctValue (boolean) and True/False labels for factual statements. THUMBS (14) is open-ended (no correct answer, not auto-graded): two customizable Yes/No-style options with thumbs icons for sentiment or poll-style questions. FILL_BLANK (7) keeps its answer key in settings.acceptedAnswers: the correct word for each ___ blank, in order, comma-separated. SHORT_ANSWER (5) keeps model answers in settings.acceptedAnswers the same way. ORDERING (9) takes its items as options listed in the correct order. MATCHING and HOTSPOT are disabled and must not be used.`;
 }
 
 /** Markdown bullet list of enabled question types (for docs). */

@@ -1,7 +1,7 @@
 import type { ClassroomIoApiClient } from '../api-client';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { ZodRawShapeCompat } from '@modelcontextprotocol/sdk/server/zod-compat.js';
-import { ZPublicApiVideoTranscript } from '@cio/utils/validation/public-api';
+import { ZPublicApiUpdateLesson, ZPublicApiVideoTranscript } from '@cio/utils/validation/public-api';
 import * as z from 'zod';
 
 const ZLessonVideo = z.union([
@@ -45,7 +45,14 @@ export const ZUpdateLessonToolInput = z.object({
     .array(ZLessonVideo)
     .max(20)
     .optional()
-    .describe(`${VIDEOS_DESCRIPTION} Supplying this replaces the lesson's videos entirely.`)
+    .describe(`${VIDEOS_DESCRIPTION} Supplying this replaces the lesson's videos entirely.`),
+  slideUrls: ZPublicApiUpdateLesson.shape.slideUrls,
+  completionPolicy: ZPublicApiUpdateLesson.shape.completionPolicy,
+  videoWatchThreshold: ZPublicApiUpdateLesson.shape.videoWatchThreshold,
+  practiceScenarioId: ZPublicApiUpdateLesson.shape.practiceScenarioId.describe(
+    'A practice scenario id from list_practice_scenarios; needed with completionPolicy practice_pass.'
+  ),
+  practicePassScore: ZPublicApiUpdateLesson.shape.practicePassScore
 });
 
 const createLessonShape = ZCreateLessonToolInput.shape as unknown as ZodRawShapeCompat;
@@ -66,7 +73,7 @@ export function registerLessonTools(server: McpServer, apiClient: ClassroomIoApi
 
   server.tool(
     'update_lesson',
-    "Update a lesson, leaving omitted fields unchanged. Supplying videos replaces the lesson's videos entirely.",
+    'Update a lesson, leaving omitted fields unchanged: title, order, visibility, videos, linked slide decks, and how the lesson is completed, including passing a practice call. Supplying videos or slideUrls replaces that list.',
     updateLessonShape,
     async (args) => {
       const { courseId, lessonId, ...payload } = ZUpdateLessonToolInput.parse(args);

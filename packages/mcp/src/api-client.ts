@@ -601,6 +601,14 @@ export class ClassroomIoApiClient {
     return this.request(`/public-api/v1/team/${memberId}`, { method: 'PUT', body: payload });
   }
 
+  async listPracticeScenarios() {
+    return this.request('/public-api/v1/organization/practice-scenarios', { method: 'GET' });
+  }
+
+  async listSkills() {
+    return this.request('/public-api/v1/organization/skills', { method: 'GET' });
+  }
+
   async listEmailTemplates(query: Partial<TPublicApiEmailTemplateQuery> = {}) {
     return this.requestPaginated(`/public-api/v1/organization/email-templates${toQuerySuffix(query)}`, {
       method: 'GET'

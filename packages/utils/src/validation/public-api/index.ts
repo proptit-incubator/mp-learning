@@ -30,5 +30,6 @@ export * from './landing-page-responses';
 export * from './exercise-template';
 export * from './lesson';
 export * from './pagination';
+export * from './practice';
 export * from './team';
 export * from './team-responses';

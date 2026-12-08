@@ -129,6 +129,11 @@ Current tools:
 - `reset_email_template`
 - `send_test_email_template`
 
+Practice and skill tools:
+
+- `list_practice_scenarios` lists published practice call scenarios; link one to a lesson with `update_lesson`, `completionPolicy: "practice_pass"` and a `practicePassScore`
+- `list_skills` lists active skills with their level descriptors
+
 Course certificate tools:
 
 - `get_course_certificate`

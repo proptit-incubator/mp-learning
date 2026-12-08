@@ -3759,7 +3759,10 @@
         "list_youtube_playlist_videos": "Đang lấy danh sách video",
         "get_lesson_transcript": "Đang đọc bản chép lời video",
         "add_youtube_video_to_lesson": "Đang nhúng video YouTube",
-        "attach_document_to_lesson": "Đang đính kèm tài liệu vào bài học"
+        "attach_document_to_lesson": "Đang đính kèm tài liệu vào bài học",
+        "add_slides_to_lesson": "Đang thêm slide vào bài học",
+        "list_practice_scenarios": "Đang xem các bài luyện gọi",
+        "delete_content": "Đang xóa nội dung"
       },
       "meta": {
         "lesson_char_count": "({count, plural, one {# ký tự} other {# ký tự}})",
@@ -3798,7 +3801,10 @@
         "get_lesson_transcript_plan_gated": "Tính năng bản chép lời chưa được bật",
         "get_lesson_transcript_no_credits": "Đã hết lượt dùng AI để lấy bản chép lời",
         "get_lesson_transcript_unavailable": "Không có bản chép lời cho {title}",
-        "add_youtube_video_to_lesson": "Đã nhúng video: {title}"
+        "add_youtube_video_to_lesson": "Đã nhúng video: {title}",
+        "add_slides_to_lesson": "Đã thêm {count} slide",
+        "list_practice_scenarios": "Tìm thấy {count} bài luyện gọi",
+        "delete_content": "Đã xóa {count} mục"
       }
     },
     "mention_lesson": "Bài học",

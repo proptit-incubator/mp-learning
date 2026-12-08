@@ -9,6 +9,12 @@ import { createLesson, updateLessonService, type LessonWriteOptions } from '@cio
 import { createAssetUsage, deleteAssetUsagesByTargetSlots } from '@cio/db/queries/assets';
 import type { DbOrTxClient } from '@cio/db/drizzle';
 import { getLessonById } from '@cio/db/queries/lesson';
+import {
+  createSlideEmbed,
+  isUploadedSlide,
+  resolveLessonSlides,
+  type LessonSlide
+} from '@cio/utils/functions/slide-embed';
 import { getCourseOrganizationId } from '@cio/db/queries/tag';
 import { assertAutomationActor } from '@api/services/v1/shared';
 import { AppError, ErrorCodes } from '@api/utils/errors';
@@ -101,6 +107,24 @@ export async function createPublicApiLessonService(
   return lesson;
 }
 
+async function resolveLessonSlideLinks(lessonId: string, slideUrls: string[]): Promise<LessonSlide[]> {
+  const linked = slideUrls.map((url) => ({ url, slide: createSlideEmbed(url) }));
+  const unsupported = linked.filter((item) => !item.slide).map((item) => item.url);
+  if (unsupported.length > 0) {
+    throw new AppError(
+      `These links are not from a supported slide platform: ${unsupported.join(', ')}`,
+      ErrorCodes.VALIDATION_ERROR,
+      400,
+      'slideUrls'
+    );
+  }
+
+  const lesson = await getLessonById(lessonId);
+  const uploaded = resolveLessonSlides(lesson?.slides, lesson?.slideUrl).filter(isUploadedSlide);
+
+  return [...uploaded, ...linked.flatMap((item) => (item.slide ? [item.slide] : []))];
+}
+
 export async function updatePublicApiLessonService(
   orgId: string,
   actorId: string | null,
@@ -113,6 +137,8 @@ export async function updatePublicApiLessonService(
 
   const videos = payload.videos ? await resolveLessonVideos(orgId, actorId, payload.videos) : undefined;
 
+  const slides = payload.slideUrls ? await resolveLessonSlideLinks(params.lessonId, payload.slideUrls) : undefined;
+
   const writeOptions = lessonWriteOptions(orgId, actorId, videos);
   const lesson = await updateLessonService(
     params.lessonId,
@@ -121,7 +147,12 @@ export async function updatePublicApiLessonService(
       order: payload.order,
       isUnlocked: payload.isUnlocked,
       public: payload.public,
-      ...(videos ? { videos } : {})
+      completionPolicy: payload.completionPolicy,
+      videoWatchThreshold: payload.videoWatchThreshold,
+      practiceScenarioId: payload.practiceScenarioId,
+      practicePassScore: payload.practicePassScore,
+      ...(videos ? { videos } : {}),
+      ...(slides ? { slides } : {})
     },
     writeOptions
   );
