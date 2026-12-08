@@ -69,7 +69,7 @@ export function buildLmsStaticCatalog(
   const items: SearchResultItem[] = [];
 
   for (const navItem of lmsNavConfig) {
-    if (navItem.show && !navItem.show(currentOrg)) {
+    if (navItem.breadcrumbOnly || (navItem.show && !navItem.show(currentOrg))) {
       continue;
     }
 
@@ -98,6 +98,8 @@ export function buildLmsStaticCatalog(
     }
 
     for (const nestedRoute of navItem.nestedRoutes ?? []) {
+      if (nestedRoute.breadcrumbOnly) continue;
+
       items.push({
         kind: 'nav',
         id: `lms:${navItem.path || 'nav'}:${nestedRoute.path}`,

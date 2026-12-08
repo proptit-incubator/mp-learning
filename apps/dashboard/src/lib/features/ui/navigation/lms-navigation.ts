@@ -42,6 +42,8 @@ export interface LmsNavGroup {
 export interface NestedRouteConfig {
   path: string; // Relative to parent (e.g., 'ask', 'integrations')
   titleKey: string; // Translation key or plain text
+  /** Named in breadcrumbs only, never offered in search: the page is limited to managers. */
+  breadcrumbOnly?: boolean;
 }
 
 export interface NavItemConfig {
@@ -56,6 +58,8 @@ export interface NavItemConfig {
   nestedRoutes?: NestedRouteConfig[];
   supportsDynamicSegment?: boolean;
   group?: LmsNavGroupKey;
+  /** Named in breadcrumbs only, never offered in search: the page is limited to managers. */
+  breadcrumbOnly?: boolean;
 }
 
 export const baseNavConfig: NavItemConfig[] = [
@@ -131,7 +135,8 @@ export const baseNavConfig: NavItemConfig[] = [
     path: '/skills',
     icon: TargetIcon,
     group: 'practice',
-    matchPattern: '^/lms/skills(/roles(/.*)?)?/?$'
+    matchPattern: '^/lms/skills(/roles(/.*)?)?/?$',
+    nestedRoutes: [{ path: 'team', titleKey: 'skills.team.title', breadcrumbOnly: true }]
   },
   {
     titleKey: 'lms_navigation.certificates',
@@ -146,6 +151,24 @@ export const baseNavConfig: NavItemConfig[] = [
     icon: TrophyIcon,
     group: 'achievements',
     matchPattern: '^/lms/leaderboard(/.*)?$'
+  },
+  {
+    titleKey: 'employees.title',
+    path: '/employees',
+    hideFromSidebar: true,
+    breadcrumbOnly: true
+  },
+  {
+    titleKey: 'learning_analytics.title',
+    path: '/analytics',
+    hideFromSidebar: true,
+    breadcrumbOnly: true
+  },
+  {
+    titleKey: 'certificate_register.title',
+    path: '/certificate-register',
+    hideFromSidebar: true,
+    breadcrumbOnly: true
   },
   {
     titleKey: 'lms_navigation.settings',

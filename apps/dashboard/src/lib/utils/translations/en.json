@@ -4114,6 +4114,8 @@
     "learning_snapshot": "Your learning at a glance",
     "load_error": "Unable to load the latest data. Please try again.",
     "retry": "Try again",
+    "manager_only": "This page is for managers, HR and L&D.",
+    "back_to_overview": "Back to overview",
     "next_up": "Your next step",
     "your_journey": "Your learning journey",
     "overdue_notice": "You have {count} overdue required courses. Make time to complete them.",
@@ -5713,7 +5715,8 @@
           "practice": "Practice call graded",
           "exercise": "Exercise completed",
           "course": "Course completed",
-          "live": "Live class attended"
+          "live": "Live class attended",
+          "review": "Quick review"
         },
         "loading": "Loading the report…",
         "load_failed": "Could not load the report."
@@ -6461,7 +6464,8 @@
         "exercise": "Pass an exercise or quiz (first pass)",
         "exercise_high": "Pass an exercise or quiz with 90% or more (bonus)",
         "course": "Complete a course (once per course)",
-        "live": "Be marked present at a live class"
+        "live": "Be marked present at a live class",
+        "review": "Finish the quick review (once a day)"
       },
       "rule_xp": "+{count} EXP",
       "podium_open": "Open spot",

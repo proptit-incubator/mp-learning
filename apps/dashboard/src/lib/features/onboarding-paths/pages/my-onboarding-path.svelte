@@ -107,6 +107,10 @@
       {#if !loaded}
         <Skeleton class="h-40 w-full rounded-2xl" />
         <Skeleton class="h-72 w-full rounded-2xl" />
+      {:else if !path && onboardingPathsApi.myPathLoadFailed}
+        <Empty title={$t('mp_workspace.load_error')} icon={RouteIcon} variant="page">
+          <Button variant="outline" onclick={load}>{$t('mp_workspace.retry')}</Button>
+        </Empty>
       {:else if !path}
         <Empty
           title={$t('onboarding_paths.learner.not_found_title')}

@@ -39,6 +39,7 @@
     { key: 'learning_stats.leaderboard.rules.exercise_high', xp: REWARD_XP.EXERCISE_HIGH_SCORE },
     { key: 'learning_stats.leaderboard.rules.course', xp: REWARD_XP.COURSE_COMPLETED },
     { key: 'learning_stats.leaderboard.rules.live', xp: REWARD_XP.LIVE_ATTENDED },
+    { key: 'learning_stats.leaderboard.rules.review', xp: REWARD_XP.REVIEW_COMPLETED },
     { key: 'learning_stats.leaderboard.rules.practice', xp: REWARD_XP.PRACTICE_COMPLETED },
     { key: 'learning_stats.leaderboard.rules.practice_passed', xp: REWARD_XP.PRACTICE_PASSED },
     { key: 'learning_stats.leaderboard.rules.practice_hard', xp: REWARD_XP.PRACTICE_HARD_PASSED },

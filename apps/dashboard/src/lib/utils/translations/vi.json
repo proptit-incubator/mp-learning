@@ -4114,6 +4114,8 @@
     "learning_snapshot": "Tổng quan học tập",
     "load_error": "Chưa tải được dữ liệu mới nhất. Vui lòng thử lại.",
     "retry": "Thử lại",
+    "manager_only": "Trang này dành cho quản lý, HR và L&D.",
+    "back_to_overview": "Về trang tổng quan",
     "next_up": "Bước tiếp theo của bạn",
     "your_journey": "Hành trình học tập",
     "overdue_notice": "Bạn có {count} khóa đào tạo bắt buộc đã quá hạn. Hãy sắp xếp thời gian hoàn thành.",
@@ -5713,7 +5715,8 @@
           "practice": "Chấm cuộc gọi luyện tập",
           "exercise": "Hoàn thành bài tập",
           "course": "Hoàn thành khóa học",
-          "live": "Tham dự buổi học trực tiếp"
+          "live": "Tham dự buổi học trực tiếp",
+          "review": "Ôn tập nhanh"
         },
         "loading": "Đang tải số liệu…",
         "load_failed": "Không tải được số liệu vận hành."
@@ -6461,7 +6464,8 @@
         "exercise": "Đạt một bài tập hoặc quiz (lần đạt đầu tiên)",
         "exercise_high": "Đạt bài tập hoặc quiz từ 90% điểm (cộng thêm)",
         "course": "Hoàn thành một khóa học (mỗi khóa tính một lần)",
-        "live": "Được điểm danh có mặt ở một buổi học trực tiếp"
+        "live": "Được điểm danh có mặt ở một buổi học trực tiếp",
+        "review": "Hoàn thành ôn tập nhanh (mỗi ngày tính một lần)"
       },
       "rule_xp": "+{count} EXP",
       "podium_open": "Còn trống",

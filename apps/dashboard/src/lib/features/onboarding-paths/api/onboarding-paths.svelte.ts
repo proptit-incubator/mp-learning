@@ -30,11 +30,18 @@ import type {
   UpdateOnboardingPathRequest
 } from '../utils/types';
 
+function isNotFound(result: unknown): boolean {
+  return (
+    typeof result === 'object' && result !== null && 'code' in result && result.code === 'ONBOARDING_PATH_NOT_FOUND'
+  );
+}
+
 class OnboardingPathsApi extends BaseApiWithErrors {
   paths = $state<OnboardingPathSummary[] | null>(null);
   myPaths = $state<MyOnboardingPathSummary[] | null>(null);
   explorePaths = $state<ExploredOnboardingPath[] | null>(null);
   joiningPathId = $state<string | null>(null);
+  myPathLoadFailed = $state(false);
   isSaving = $state(false);
 
   async listPaths() {
@@ -182,10 +189,15 @@ class OnboardingPathsApi extends BaseApiWithErrors {
     });
   }
 
+  /** Loads one of the signed-in learner's paths. Resolves null when it is missing or fails; a failure also sets `myPathLoadFailed`. */
   async getMine(pathId: string): Promise<MyOnboardingPath | null> {
+    this.myPathLoadFailed = false;
     const result = await this.execute<GetMyOnboardingPathRequest>({
       requestFn: () => classroomio['onboarding-paths'].me[':pathId'].$get({ param: { pathId } }),
-      logContext: 'fetching my onboarding path'
+      logContext: 'fetching my onboarding path',
+      onError: (error) => {
+        this.myPathLoadFailed = !isNotFound(error);
+      }
     });
 
     return result?.data ?? null;
@@ -200,6 +212,7 @@ class OnboardingPathsApi extends BaseApiWithErrors {
       },
       onError: () => {
         this.explorePaths = [];
+        snackbar.error('onboarding_paths.errors.load_failed');
       }
     });
   }

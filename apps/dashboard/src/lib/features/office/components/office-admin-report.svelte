@@ -36,7 +36,8 @@
     'practice.call.graded': 'practice',
     'learning.exercise.completed': 'exercise',
     'learning.course.completed': 'course',
-    'learning.live.attended': 'live'
+    'learning.live.attended': 'live',
+    'learning.review.completed': 'review'
   };
 
   function eventTypeKey(eventType: string): string {

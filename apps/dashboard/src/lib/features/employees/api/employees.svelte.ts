@@ -62,13 +62,21 @@ export class EmployeesApi extends BaseApiWithErrors {
   activated = $state(false);
   access = $state<EmployeeAccess | null>(null);
   #accessOrgId = '';
+  #accessRequest: Promise<void> = Promise.resolve();
   #loadSequence = 0;
 
-  async loadAccess(orgId: string) {
-    if (this.#accessOrgId === orgId) return;
+  /** Loads the signed-in person's permissions once per organization; repeat calls share the same request. */
+  loadAccess(orgId: string): Promise<void> {
+    if (this.#accessOrgId === orgId) return this.#accessRequest;
 
     this.#accessOrgId = orgId;
     this.access = null;
+    this.#accessRequest = this.#fetchAccess(orgId);
+
+    return this.#accessRequest;
+  }
+
+  async #fetchAccess(orgId: string) {
     const response = await this.execute<EmployeeAccessRequest>({
       requestFn: () => classroomio.employees.access.$get(),
       logContext: 'checking employee permissions'

@@ -1,48 +1,21 @@
 <script lang="ts">
-  import cloneDeep from 'lodash/cloneDeep';
+  import { Button } from '@cio/ui/base/button';
+  import { Skeleton } from '@cio/ui/base/skeleton';
   import { profile } from '$lib/utils/store/user';
   import { currentOrg } from '$lib/utils/store/org';
-  import { snackbar } from '$features/ui/snackbar/store';
   import { lmsExercisesApi, type LMSExercise } from '$features/lms/api/exercises.svelte';
   import { calDateDiff } from '$lib/utils/functions/date';
   import { t } from '$lib/utils/functions/translations';
 
-  const defaultSections = [
-    {
-      id: 0,
-      title: $t('exercises.not_submitted'),
-      items: [],
-      className: 'ui:bg-danger-soft ui:text-danger-foreground'
-    },
-    {
-      id: 1,
-      title: $t('exercises.submitted'),
-      items: [],
-      className: 'ui:bg-warning-soft ui:text-warning-foreground'
-    },
-    {
-      id: 2,
-      title: $t('exercises.in_progress'),
-      items: [],
-      className: 'ui:bg-info-soft ui:text-info-foreground'
-    },
-    {
-      id: 3,
-      title: $t('exercises.graded'),
-      value: 0,
-      items: [],
-      className: 'ui:bg-success-soft ui:text-success-foreground'
-    }
+  const SECTION_STYLES = [
+    { id: 0, titleKey: 'exercises.not_submitted', className: 'ui:bg-danger-soft ui:text-danger-foreground' },
+    { id: 1, titleKey: 'exercises.submitted', className: 'ui:bg-warning-soft ui:text-warning-foreground' },
+    { id: 2, titleKey: 'exercises.in_progress', className: 'ui:bg-info-soft ui:text-info-foreground' },
+    { id: 3, titleKey: 'exercises.graded', className: 'ui:bg-success-soft ui:text-success-foreground' }
   ];
-  let sections: Section[] = $state(cloneDeep(defaultSections));
-  let hasFetched = $state(false);
-
-  interface Section {
-    id: number;
-    title: string;
-    className: string;
-    items: ExerciseItem[];
-  }
+  let fetchedOrganization = $state('');
+  let hasLoaded = $state(false);
+  const sections = $derived(generateSections(lmsExercisesApi.exercises));
 
   interface ExerciseItem {
     courseTitle: string;
@@ -58,8 +31,8 @@
     submissionUpdatedAt: string;
   }
 
-  function generateSections(exercises: LMSExercise[]): Section[] {
-    const _sections: Section[] = cloneDeep(defaultSections);
+  function generateSections(exercises: LMSExercise[]) {
+    const itemsBySection: ExerciseItem[][] = SECTION_STYLES.map(() => []);
 
     for (const exercise of exercises) {
       const { id, title, updated_at, submission, lesson, questions } = exercise;
@@ -90,42 +63,46 @@
         grade
       };
 
-      _sections[submissionItem.status_id].items.push(item);
+      itemsBySection[submissionItem.status_id]?.push(item);
     }
 
-    return _sections;
+    return SECTION_STYLES.map((section) => ({ ...section, items: itemsBySection[section.id] }));
   }
 
-  async function fetchData(profileId?: string, orgId?: string) {
-    if (hasFetched || !profileId || !orgId) {
-      return;
-    }
-
-    hasFetched = true;
-
-    await lmsExercisesApi.fetchLMSExercises(orgId);
-
-    if (!lmsExercisesApi.success) {
-      snackbar.error('snackbar.exercise.error_fetching');
-      return;
-    }
-
-    if (!lmsExercisesApi.exercises || lmsExercisesApi.exercises.length === 0) return;
-
-    sections = generateSections(lmsExercisesApi.exercises);
+  async function fetchExercises(organizationId: string) {
+    await lmsExercisesApi.fetchLMSExercises(organizationId);
+    hasLoaded = true;
   }
 
   $effect(() => {
-    fetchData($profile.id, $currentOrg.id);
+    const organizationId = $currentOrg.id;
+    if (!$profile.id || !organizationId || organizationId === fetchedOrganization) return;
+
+    fetchedOrganization = organizationId;
+    void fetchExercises(organizationId);
   });
 </script>
 
+{#if hasLoaded && lmsExercisesApi.error}
+  <div
+    role="alert"
+    class="ui:bg-danger-soft ui:text-danger-foreground mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl p-4"
+  >
+    <p class="text-sm">{$t('mp_workspace.load_error')}</p>
+    <Button variant="outline" size="sm" onclick={() => fetchExercises(fetchedOrganization)}>
+      {$t('mp_workspace.retry')}
+    </Button>
+  </div>
+{/if}
+
 <div class="grid w-full gap-4 pb-10 md:grid-cols-2 xl:grid-cols-4">
-  {#each sections as { title, items, className, id } (id)}
+  {#each sections as { titleKey, items, className, id } (id)}
     <section class="ui:bg-muted/50 flex max-h-[70vh] min-w-0 flex-col rounded-xl border p-3">
       <header class="mb-2 flex items-center justify-between gap-2 px-1">
-        <p class="text-sm font-semibold">{title}</p>
-        <span class={`rounded-md px-2 py-0.5 text-xs font-semibold tabular-nums ${className}`}>{items.length}</span>
+        <p class="text-sm font-semibold">{$t(titleKey)}</p>
+        <span class={`rounded-md px-2 py-0.5 text-xs font-semibold tabular-nums ${className}`}
+          >{hasLoaded ? items.length : '…'}</span
+        >
       </header>
       <div class="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto">
         {#each items as item (item.exerciseId)}
@@ -147,9 +124,14 @@
             <p class="ui:text-muted-foreground mt-2 text-[11px]">{item.submissionUpdatedAt}</p>
           </article>
         {:else}
-          <p class="ui:text-muted-foreground rounded-lg border border-dashed px-3 py-6 text-center text-xs">
-            {$t('lms_pages.exercises_column_empty')}
-          </p>
+          {#if !hasLoaded}
+            <Skeleton class="h-24 w-full rounded-lg" />
+            <Skeleton class="h-24 w-full rounded-lg" />
+          {:else}
+            <p class="ui:text-muted-foreground rounded-lg border border-dashed px-3 py-6 text-center text-xs">
+              {$t('lms_pages.exercises_column_empty')}
+            </p>
+          {/if}
         {/each}
       </div>
     </section>

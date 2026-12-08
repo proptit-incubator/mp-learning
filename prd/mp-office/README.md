@@ -311,7 +311,6 @@ Kết quả lần chạy ngày 29/11/2026 trên máy dev (Windows, Node 26, Post
 - Danh sách đồng nghiệp tải một lần tối đa 480 người kèm bố cục, chưa phân trang phía server và chưa tự cập nhật khi người khác đổi bàn.
 - Mỗi tầng có 16 khoang; tổ chức đông người phải chuyển tầng bằng bảng Đồng nghiệp, chưa có thang hay cửa giữa các tầng.
 - Hình ảnh đã có ánh sáng và hậu kỳ nhưng mô hình vẫn là low-poly dựng bằng code; ảnh trong thư mục `screenshots/` chụp từ trình duyệt kiểm thử dựng bằng CPU nên ở mức Thấp, không có bóng đổ và hậu kỳ.
-- Giao diện 2D (`/lms/office`) chưa có danh sách đồng nghiệp.
 - Đi theo cú bấm trên sàn đi thẳng, chưa tìm đường vòng qua vật cản; nhãn nổi chưa bị che khi vật nằm sau vách.
 - Trang khóa học hiện trên màn hình văn phòng vẫn giữ thanh nội dung của khóa (danh sách bài, nút tiếp theo); Esc chỉ đóng màn hình khi con trỏ không ở trong trang học.
 - E2E chạy trên dữ liệu seed, chưa tự dựng dữ liệu như `learning-journey.spec.ts`.

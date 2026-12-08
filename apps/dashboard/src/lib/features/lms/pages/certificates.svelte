@@ -55,6 +55,16 @@
       <CourseCardLoader />
       <CourseCardLoader />
     </section>
+  {:else if coursesApi.error}
+    <div
+      role="alert"
+      class="ui:bg-danger-soft ui:text-danger-foreground flex flex-wrap items-center justify-between gap-3 rounded-xl p-4"
+    >
+      <p class="text-sm">{$t('mp_workspace.load_error')}</p>
+      <Button variant="outline" size="sm" onclick={() => coursesApi.getEnrolledCourses()}>
+        {$t('mp_workspace.retry')}
+      </Button>
+    </div>
   {:else if filteredCertificates.length === 0}
     <Empty
       title={searchValue.trim() ? $t('certificates.no_results_title') : $t('certificates.empty_title')}
