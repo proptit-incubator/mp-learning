@@ -1,7 +1,7 @@
 import { getCourseById, getCourseWithOrgData } from '@cio/db/queries/course';
 import { getCourseMembers } from '@cio/db/queries/course/people';
 import { getLessonById } from '@cio/db/queries/lesson';
-import { EmailPreferenceLookupCache } from '@cio/db/queries/notifications';
+import { EmailPreferenceLookupCache, insertNotifications } from '@cio/db/queries/notifications';
 import { ROLE } from '@cio/utils/constants';
 import { buildEmailBranding, buildEmailFromName, buildSessionIcs } from '@cio/email';
 import { ZNotifyCourseSessionUpdatePayload, enqueueEmailSend } from '@cio/jobs';
@@ -77,6 +77,24 @@ export async function processNotifyCourseSessionUpdate(rawPayload: unknown): Pro
       profileId: member.profile?.id
     }))
     .filter((recipient): recipient is { email: string; profileId: string | undefined } => !!recipient.email);
+
+  await insertNotifications(
+    members.flatMap((member) =>
+      member.roleId === ROLE.STUDENT && member.profile?.id
+        ? [
+            {
+              organizationId: orgData.orgId,
+              profileId: member.profile.id,
+              type: 'LIVE_SESSION_UPDATED' as const,
+              courseId,
+              subjectId: lessonId,
+              data: { lessonAt: lesson.lessonAt! },
+              dedupeKey: `session-updated:${lessonId}:${sequence}`
+            }
+          ]
+        : []
+    )
+  );
 
   let notified = 0;
   const preferenceCache = new EmailPreferenceLookupCache();

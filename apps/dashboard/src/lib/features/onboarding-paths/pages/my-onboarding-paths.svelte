@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { goto } from '$app/navigation';
   import * as Page from '@cio/ui/base/page';
   import { Skeleton } from '@cio/ui/base/skeleton';
   import { Empty } from '@cio/ui/custom/empty';
@@ -8,6 +9,7 @@
   import { currentOrg } from '$lib/utils/store/org';
   import { t } from '$lib/utils/functions/translations';
   import { onboardingPathsApi } from '../api/onboarding-paths.svelte';
+  import ExplorePathCard from '../components/explore-path-card.svelte';
   import MyPathCard from '../components/my-path-card.svelte';
   import TeamProgressSection from '../components/team-progress-section.svelte';
 
@@ -23,6 +25,7 @@
     loadedOrgId = organizationId;
     void employeesApi.loadAccess(organizationId);
     void onboardingPathsApi.listMine();
+    void onboardingPathsApi.listExplore();
   });
 
   $effect(() => {
@@ -31,6 +34,13 @@
     teamLoaded = true;
     void onboardingPathsApi.listPaths();
   });
+
+  async function handleJoin(pathId: string) {
+    const joined = await onboardingPathsApi.joinPath(pathId);
+    if (!joined) return;
+
+    await goto(`/lms/onboarding-paths/${joined.id}`);
+  }
 </script>
 
 <svelte:head>
@@ -66,6 +76,25 @@
             <MyPathCard {path} />
           {/each}
         </div>
+      {/if}
+
+      {#if onboardingPathsApi.explorePaths?.length}
+        <section class="space-y-3" data-testid="explore-onboarding-paths">
+          <div>
+            <h2 class="text-lg font-semibold">{$t('onboarding_paths.explore.title')}</h2>
+            <p class="ui:text-muted-foreground text-sm">{$t('onboarding_paths.explore.subtitle')}</p>
+          </div>
+          <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+            {#each onboardingPathsApi.explorePaths as path (path.id)}
+              <ExplorePathCard
+                {path}
+                isJoining={onboardingPathsApi.joiningPathId === path.id}
+                disabled={Boolean(onboardingPathsApi.joiningPathId)}
+                onjoin={handleJoin}
+              />
+            {/each}
+          </div>
+        </section>
       {/if}
 
       {#if isManager}

@@ -7,6 +7,7 @@ import { setMemberCertificateEarned, setMemberCertificationEmailSent } from '@ci
 import { getProfileById } from '@cio/db/queries/auth';
 import { buildEmailFromName, buildEmailBranding } from '@cio/email';
 import { enqueueTransactionalEmail } from '@api/services/jobs';
+import { notify } from '@api/services/notification/in-app';
 
 export function calcCourseProgressPercent(params: {
   lessonsCompleted: number;
@@ -45,6 +46,16 @@ export function scheduleCertificationCompletionWork(params: {
         await setMemberCertificateEarned(groupMemberId, earnedAt);
         latest = await getCourseProgressQuery(courseId, profileId);
       }
+
+      await notify([
+        {
+          organizationId: courseRow.orgId,
+          profileId,
+          type: 'COURSE_COMPLETED',
+          courseId,
+          dedupeKey: `course-completed:${groupMemberId}`
+        }
+      ]);
 
       if (latest.certificationEmailSentAt) {
         return;

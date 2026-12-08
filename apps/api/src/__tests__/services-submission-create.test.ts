@@ -28,7 +28,8 @@ vi.mock('@cio/db/queries/course', () => ({ getCourseById: vi.fn(), getCourseWith
 vi.mock('@cio/db/queries/course/people', () => ({
   getProfileByGroupMemberId: vi.fn()
 }));
-vi.mock('@cio/db/queries/organization', () => ({ listTrainingStaffEmails: vi.fn() }));
+vi.mock('@cio/db/queries/organization', () => ({ listTrainingStaff: vi.fn() }));
+vi.mock('@api/services/notification/in-app', () => ({ notify: vi.fn() }));
 vi.mock('@cio/db/queries/group', () => ({
   canAccessCourseSubmissions: vi.fn(),
   getGroupMemberIdByCourseAndProfile: vi.fn()
@@ -55,7 +56,8 @@ import {
 import { getExerciseById, getExerciseWithRelationsOptimized } from '@cio/db/queries/exercise';
 import { getCourseById, getCourseWithOrgData } from '@cio/db/queries/course';
 import { getProfileByGroupMemberId } from '@cio/db/queries/course/people';
-import { listTrainingStaffEmails } from '@cio/db/queries/organization';
+import { listTrainingStaff } from '@cio/db/queries/organization';
+import { notify } from '@api/services/notification/in-app';
 import { enqueueTransactionalEmail } from '@api/services/jobs';
 import { createSubmissionService } from '@api/services/submission/submission';
 
@@ -219,9 +221,9 @@ describe('createSubmissionService answer checks', () => {
 describe('createSubmissionService notifications', () => {
   it("tells the organization's L&D staff that a submission is waiting", async () => {
     vi.mocked(getExerciseById).mockResolvedValue({ id: EXERCISE_ID, title: 'Bài tập 1' } as never);
-    vi.mocked(getProfileByGroupMemberId).mockResolvedValue({ fullname: 'Nguyễn Văn A' } as never);
+    vi.mocked(getProfileByGroupMemberId).mockResolvedValue({ id: 'student-1', fullname: 'Nguyễn Văn A' } as never);
     vi.mocked(getCourseWithOrgData).mockResolvedValue({ orgId: 'org-1', orgName: 'MP Transformation' } as never);
-    vi.mocked(listTrainingStaffEmails).mockResolvedValue(['lnd@mp.test']);
+    vi.mocked(listTrainingStaff).mockResolvedValue([{ email: 'lnd@mp.test', profileId: 'lnd-1' }]);
 
     await submitAnswers([{ questionId: 7, optionId: 70 }]);
 
@@ -231,6 +233,15 @@ describe('createSubmissionService notifications', () => {
         expect.objectContaining({ to: ['lnd@mp.test'] })
       )
     );
-    expect(listTrainingStaffEmails).toHaveBeenCalledWith('org-1');
+    expect(listTrainingStaff).toHaveBeenCalledWith('org-1');
+    expect(notify).toHaveBeenCalledWith([
+      expect.objectContaining({
+        organizationId: 'org-1',
+        profileId: 'lnd-1',
+        type: 'SUBMISSION_RECEIVED',
+        actorProfileId: 'student-1',
+        subjectId: EXERCISE_ID
+      })
+    ]);
   });
 });

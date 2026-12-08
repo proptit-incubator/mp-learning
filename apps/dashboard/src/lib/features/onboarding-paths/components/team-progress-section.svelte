@@ -60,6 +60,7 @@
         pathId={viewing.id}
         pathTitle={viewing.title}
         isActive
+        pathKind={viewing.kind}
         canAssign={false}
         {members}
         onchange={loadMembers}

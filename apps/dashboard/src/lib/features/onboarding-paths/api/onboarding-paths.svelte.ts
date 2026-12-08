@@ -10,8 +10,12 @@ import { snackbar } from '$features/ui/snackbar/store';
 import type {
   CreateOnboardingPathRequest,
   DeleteOnboardingPathRequest,
+  ExploreOnboardingPathsRequest,
+  ExploredOnboardingPath,
   GetMyOnboardingPathRequest,
   GetOnboardingPathRequest,
+  JoinOnboardingPathRequest,
+  LeaveOnboardingPathRequest,
   ListMyOnboardingPathsRequest,
   ListOnboardingPathMembersRequest,
   ListOnboardingPathsRequest,
@@ -29,6 +33,8 @@ import type {
 class OnboardingPathsApi extends BaseApiWithErrors {
   paths = $state<OnboardingPathSummary[] | null>(null);
   myPaths = $state<MyOnboardingPathSummary[] | null>(null);
+  explorePaths = $state<ExploredOnboardingPath[] | null>(null);
+  joiningPathId = $state<string | null>(null);
   isSaving = $state(false);
 
   async listPaths() {
@@ -183,6 +189,50 @@ class OnboardingPathsApi extends BaseApiWithErrors {
     });
 
     return result?.data ?? null;
+  }
+
+  async listExplore() {
+    return this.execute<ExploreOnboardingPathsRequest>({
+      requestFn: () => classroomio['onboarding-paths'].explore.$get(),
+      logContext: 'fetching open learning paths',
+      onSuccess: (response) => {
+        this.explorePaths = response.data;
+      },
+      onError: () => {
+        this.explorePaths = [];
+      }
+    });
+  }
+
+  /** Joins an open path. Resolves the joined path, or null after reporting the failure. */
+  async joinPath(pathId: string): Promise<MyOnboardingPath | null> {
+    this.joiningPathId = pathId;
+    const result = await this.execute<JoinOnboardingPathRequest>({
+      requestFn: () => classroomio['onboarding-paths'].me[':pathId'].join.$post({ param: { pathId } }),
+      logContext: 'joining learning path',
+      onError: () => snackbar.error('onboarding_paths.errors.join_failed')
+    });
+    this.joiningPathId = null;
+    if (!result?.data) return null;
+
+    snackbar.success('onboarding_paths.toasts.joined');
+
+    return result.data;
+  }
+
+  async leavePath(pathId: string): Promise<boolean> {
+    this.isSaving = true;
+    const result = await this.execute<LeaveOnboardingPathRequest>({
+      requestFn: () => classroomio['onboarding-paths'].me[':pathId'].$delete({ param: { pathId } }),
+      logContext: 'leaving learning path',
+      onError: () => snackbar.error('onboarding_paths.errors.leave_failed')
+    });
+    this.isSaving = false;
+    if (!result) return false;
+
+    snackbar.success('onboarding_paths.toasts.left');
+
+    return true;
   }
 }
 

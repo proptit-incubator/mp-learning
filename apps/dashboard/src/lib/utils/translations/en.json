@@ -771,7 +771,7 @@
     "system": "System",
     "practice": "AI call practice",
     "skills": "Skills",
-    "onboarding_paths": "Onboarding paths"
+    "onboarding_paths": "Learning paths"
   },
   "pricing": {
     "modal": {
@@ -3174,7 +3174,7 @@
     "practice": "Call practice",
     "skills": "Skills",
     "office": "MP Office",
-    "onboarding_paths": "Onboarding paths",
+    "onboarding_paths": "Learning paths",
     "leaderboard": "Hall of fame"
   },
   "my_learning": {
@@ -6186,7 +6186,8 @@
     "stage_kinds": {
       "CULTURE": "MPT culture onboarding",
       "INDUSTRY": "General industry knowledge",
-      "PROJECT": "Project-specific knowledge"
+      "PROJECT": "Project-specific knowledge",
+      "STEP": "Step"
     },
     "stage_status": {
       "DONE": "Completed",
@@ -6203,11 +6204,11 @@
       "people": "Employees"
     },
     "admin": {
-      "title": "Onboarding paths",
-      "subtitle": "Everything a new hire must finish before starting work, grouped into stages.",
+      "title": "Learning paths",
+      "subtitle": "Courses and skills grouped into stages, for new hires and for everyone building skills.",
       "create": "New path",
-      "empty_title": "No onboarding paths yet",
-      "empty_description": "Create a path, add courses and skills to each stage, then assign it to new hires.",
+      "empty_title": "No paths yet",
+      "empty_description": "Create a path, add courses and skills to each stage, then assign it to employees or open it for anyone to join.",
       "no_job_role": "No job role",
       "for_role": "Prepares for: {role}",
       "stages": "Stages",
@@ -6219,13 +6220,14 @@
       "skill_count": "{count} skills",
       "member_count": "{count} employees",
       "target_days": "Target: {days} days",
-      "back": "All onboarding paths",
-      "not_found_title": "Onboarding path not found",
-      "not_found_description": "It may have been deleted, or you do not have access to it."
+      "back": "All paths",
+      "not_found_title": "Path not found",
+      "not_found_description": "It may have been deleted, or you do not have access to it.",
+      "open_badge": "Open to join"
     },
     "create": {
-      "title": "New onboarding path",
-      "description": "The path starts with three stages: culture, industry knowledge and project knowledge. You can change them afterwards.",
+      "title": "New path",
+      "description": "Pick a path type. Onboarding paths start with three stages, development paths with one step. You can change them afterwards.",
       "submit": "Create path"
     },
     "form": {
@@ -6234,12 +6236,17 @@
       "description": "Description",
       "description_placeholder": "Who this path is for and what they will be able to do",
       "job_role": "Job role",
-      "job_role_hint": "The role this path prepares new hires for.",
+      "job_role_hint": "The role this path prepares for. Employees in this role see the path recommended.",
       "no_job_role": "No job role",
       "target_days": "Target days",
-      "target_days_hint": "How many days a new hire should take to finish.",
+      "target_days_hint": "How many days an employee should take to finish.",
       "status": "Status",
-      "status_hint": "Employees only see active paths. Activating enrolls assigned employees in the path's courses."
+      "status_hint": "Employees only see active paths. Activating enrolls assigned employees in the path's courses.",
+      "kind": "Path type",
+      "kind_hint_ONBOARDING": "For new hires. Starts with culture, industry and project stages.",
+      "kind_hint_DEVELOPMENT": "For any employee building skills. Starts with one step; add more as you need.",
+      "is_open": "Let employees join on their own",
+      "is_open_hint": "While the path is active, employees see it under Explore and can join it themselves."
     },
     "structure": {
       "details": "Details",
@@ -6289,32 +6296,34 @@
       "summary_overdue": "{count} overdue",
       "inactive_hint": "This path is not active yet. Employees are given its courses once you activate it.",
       "empty_title": "No employees on this path",
-      "empty_description": "Assign new hires so they can follow the path.",
+      "empty_description": "Assign employees so they can follow the path.",
       "table": {
         "name": "Employee",
         "department": "Department",
         "due_date": "Due date",
         "progress": "Progress",
         "status": "Status"
-      }
+      },
+      "self_joined": "Self-joined"
     },
     "progress": {
       "done_of": "{done}/{total} required items",
       "ready": "Ready to start work",
       "not_ready": "Not ready",
-      "overdue": "Overdue"
+      "overdue": "Overdue",
+      "completed": "Path complete"
     },
     "learner": {
-      "title": "Onboarding paths",
-      "subtitle": "What you need to finish before you start work.",
-      "empty_title": "You have no onboarding path",
-      "empty_description": "When HR or L&D assigns you a path, it shows up here.",
+      "title": "Learning paths",
+      "subtitle": "Paths you were assigned or joined, with what to do next.",
+      "empty_title": "You have no learning paths",
+      "empty_description": "Paths HR or L&D assign to you, and paths you join, show up here.",
       "due": "Due {date}",
       "for_role": "Prepares you for {role}",
       "stages_done": "{done}/{total} stages completed",
       "current_stage": "Current stage: {stage}",
-      "back": "My onboarding paths",
-      "not_found_title": "Onboarding path not found",
+      "back": "My learning paths",
+      "not_found_title": "Path not found",
       "not_found_description": "It may have ended or no longer be assigned to you.",
       "next_title": "Up next",
       "next_badge": "Up next",
@@ -6325,7 +6334,11 @@
       "optional": "Optional",
       "not_enrolled": "Not assigned to you yet",
       "no_items_title": "This path has no content yet",
-      "no_items_description": "Courses and skills will appear here once L&D adds them."
+      "no_items_description": "Courses and skills will appear here once L&D adds them.",
+      "self_joined": "Self-joined",
+      "leave": "Leave path",
+      "leave_title": "Leave this path?",
+      "leave_description": "The path leaves your list. The courses you joined and your progress stay."
     },
     "team": {
       "title": "My team's progress",
@@ -6334,18 +6347,35 @@
       "dialog_description": "Only employees in your reporting line are shown."
     },
     "toasts": {
-      "created": "Onboarding path created",
-      "saved": "Onboarding path saved",
-      "deleted": "Onboarding path deleted",
-      "members_saved": "Employees updated"
+      "created": "Path created",
+      "saved": "Path saved",
+      "deleted": "Path deleted",
+      "members_saved": "Employees updated",
+      "joined": "Joined the path",
+      "left": "Left the path"
     },
     "errors": {
-      "load_failed": "Could not load onboarding paths. Please try again.",
-      "save_failed": "Could not save the onboarding path. Please try again.",
+      "load_failed": "Could not load paths. Please try again.",
+      "save_failed": "Could not save the path. Please try again.",
       "title_required": "Enter a path name.",
       "too_many_items": "A path holds at most 60 courses and skills.",
       "duplicate_item": "A course or skill can appear only once in a path.",
-      "duplicate_id": "The path structure is invalid. Reload the page and try again."
+      "duplicate_id": "The path structure is invalid. Reload the page and try again.",
+      "join_failed": "Could not join the path. Please try again.",
+      "leave_failed": "Could not leave the path. Please try again."
+    },
+    "kinds": {
+      "ONBOARDING": "Onboarding",
+      "DEVELOPMENT": "Development"
+    },
+    "explore": {
+      "title": "Explore paths",
+      "subtitle": "Paths open to every employee. Recommended ones match your job role.",
+      "recommended": "Recommended for you",
+      "course_count": "{count, plural, one {# course} other {# courses}}",
+      "skill_count": "{count, plural, one {# skill} other {# skills}}",
+      "member_count": "{count} learning",
+      "join": "Join"
     }
   },
   "learning_stats": {
@@ -6454,6 +6484,38 @@
       "empty_title": "No departments yet",
       "empty_description": "Departments with active employees appear here once HR assigns them.",
       "load_error": "Could not load the department ranking. Please try again."
+    }
+  },
+  "notification_center": {
+    "title": "Notifications",
+    "open": "Open notifications",
+    "open_unread": "Open notifications, {count} unread",
+    "mark_all_read": "Mark all as read",
+    "empty_title": "No notifications yet",
+    "empty_description": "When you are assigned a course, a due date is near or a submission is graded, it shows up here.",
+    "load_error": "Could not load notifications. Please try again.",
+    "retry": "Try again",
+    "load_more": "Show more",
+    "someone": "A colleague",
+    "a_course": "a course",
+    "an_item": "an item",
+    "messages": {
+      "COURSE_ASSIGNED": "You were assigned {course}",
+      "COURSE_ASSIGNED_due": "You were assigned {course}, due {date}",
+      "ASSIGNMENT_DUE_before": "{course} is due in {days} days",
+      "ASSIGNMENT_DUE_today": "{course} is due today",
+      "ASSIGNMENT_DUE_overdue": "{course} is overdue",
+      "RECERTIFICATION_DUE": "Time to retake {course}, due {date}",
+      "EXERCISE_PUBLISHED": "New exercise in {course}: {subject}",
+      "SUBMISSION_GRADED": "Your submission for {subject} was graded: {score} points",
+      "SUBMISSION_GRADED_plain": "Your submission for {subject} was graded",
+      "SUBMISSION_RECEIVED": "{actor} submitted {subject} in {course}",
+      "COURSE_COMPLETED": "You completed {course}. See your certificate",
+      "NEWSFEED_POST": "{actor} posted in {course}",
+      "NEWSFEED_COMMENT": "{actor} commented on your post in {course}",
+      "LIVE_SESSION_REMINDER": "Live session {subject} starts {date}",
+      "LIVE_SESSION_UPDATED": "Live session {subject} moved to {date}",
+      "PATH_ASSIGNED": "You were assigned the path {subject}"
     }
   }
 }

@@ -17,6 +17,7 @@
   import { PATH_STATUS_VARIANT, toStageDrafts, toStructurePayload } from '../utils/onboarding-path-utils';
   import type {
     OnboardingPathDetail,
+    OnboardingPathKind,
     OnboardingPathMember,
     OnboardingPathMetaDraft,
     OnboardingPathStatus,
@@ -40,7 +41,9 @@
     description: '',
     jobRoleId: null,
     targetDays: null,
-    status: 'DRAFT'
+    status: 'DRAFT',
+    kind: 'ONBOARDING',
+    isOpen: false
   });
   let stages = $state<OnboardingStageDraft[]>([]);
   let savedSnapshot = $state('');
@@ -71,7 +74,9 @@
       description: next.description,
       jobRoleId: next.jobRoleId,
       targetDays: next.targetDays,
-      status: next.status as OnboardingPathStatus
+      status: next.status as OnboardingPathStatus,
+      kind: next.kind as OnboardingPathKind,
+      isOpen: next.isOpen
     };
     stages = toStageDrafts(next.stages);
     savedSnapshot = JSON.stringify({ meta, structure: toStructurePayload(stages) });
@@ -136,6 +141,10 @@
             <Badge variant={PATH_STATUS_VARIANT[detail.status as OnboardingPathStatus]}>
               {$t(`onboarding_paths.status.${detail.status}`)}
             </Badge>
+            <Badge variant="outline">{$t(`onboarding_paths.kinds.${detail.kind}`)}</Badge>
+            {#if detail.isOpen}
+              <Badge variant="secondary">{$t('onboarding_paths.admin.open_badge')}</Badge>
+            {/if}
           {/if}
         </span>
       </Page.Title>
@@ -205,6 +214,7 @@
               {pathId}
               pathTitle={detail.title}
               isActive={detail.status === 'ACTIVE'}
+              pathKind={detail.kind}
               {canAssign}
               {members}
               onchange={loadMembers}

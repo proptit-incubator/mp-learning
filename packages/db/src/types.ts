@@ -313,3 +313,5 @@ export type TOfficeReviewCard = typeof schema.officeReviewCard.$inferSelect;
 export type TOfficeReviewSession = typeof schema.officeReviewSession.$inferSelect;
 export type TOfficeReviewAiSet = typeof schema.officeReviewAiSet.$inferSelect;
 export type TNewOfficeDailyMission = typeof schema.officeDailyMission.$inferInsert;
+export type TNotification = typeof schema.notification.$inferSelect;
+export type TNewNotification = typeof schema.notification.$inferInsert;

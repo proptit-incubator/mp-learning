@@ -22,6 +22,7 @@ import { requireActiveSkills } from '@api/services/skills/library';
 import { AppError, ErrorCodes } from '@api/utils/errors';
 import { assertOnboardingPathManager, resolveOnboardingPathPermissions } from './access';
 import { enrollOnboardingPathMembers } from './enrollment';
+import { notifyPathAssigned } from './notify';
 import { isLiveOnboardingItem, type OnboardingPathItemRow } from './progress';
 
 export function onboardingPathNotFound(): never {
@@ -108,12 +109,12 @@ export async function getOnboardingPathDetail(orgId: string, actorId: string, pa
   };
 }
 
-/** Creates a path with the default culture, industry and project stages. */
+/** Creates a path with its kind's default stages: culture, industry and project for onboarding, one step otherwise. */
 export async function createOnboardingPath(orgId: string, actorId: string, data: TOnboardingPathCreate) {
   await assertOnboardingPathManager(orgId, actorId);
   await requireJobRole(orgId, data.jobRoleId);
 
-  const path = await insertOnboardingPath(orgId, actorId, data, ONBOARDING_PATH_DEFAULT_STAGE_KINDS);
+  const path = await insertOnboardingPath(orgId, actorId, data, ONBOARDING_PATH_DEFAULT_STAGE_KINDS[data.kind]);
   if (!path) onboardingPathNotFound();
 
   return path;
@@ -135,6 +136,7 @@ export async function updateOrganizationOnboardingPath(
 
   if (previous.status !== 'ACTIVE' && path.status === 'ACTIVE') {
     await enrollOnboardingPathMembers(orgId, actorId, pathId);
+    await notifyPathAssigned(orgId, actorId, pathId);
   }
 
   return path;

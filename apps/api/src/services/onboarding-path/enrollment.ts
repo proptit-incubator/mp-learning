@@ -1,6 +1,6 @@
 import { listOnboardingPathItems, listOnboardingPathMembers } from '@cio/db/queries/onboarding-path';
 
-import { assignCourses } from '@api/services/course/enrollment';
+import { assignCourses, enrollSelfInPathCourses } from '@api/services/course/enrollment';
 import { isLiveOnboardingItem } from './progress';
 
 const ENROLLABLE_EMPLOYEE_STATUSES = ['DRAFT', 'INVITED', 'ACTIVE'];
@@ -11,8 +11,9 @@ function dueDayToDeadline(dueDay: string): string {
 }
 
 /**
- * Enrolls members of a path in every live course on it through the course assignment flow, with each member's due
- * date; members already enrolled are skipped. Limited to `employeeIds` when given. Returns the enrollments created.
+ * Enrolls members of a path in every live course on it: assigned members through the course assignment flow, with
+ * their due date, and self-joined members as self enrollments. Members already enrolled are skipped. Limited to
+ * `employeeIds` when given. Returns the enrollments created.
  */
 export async function enrollOnboardingPathMembers(
   orgId: string,
@@ -32,13 +33,15 @@ export async function enrollOnboardingPathMembers(
   );
   if (!courseIds.length || !targets.length) return 0;
 
+  const selfJoined = targets.filter((member) => member.source === 'SELF').map((member) => member.employeeId);
+  let created = await enrollSelfInPathCourses(orgId, selfJoined, courseIds);
+
   const employeeIdsByDueDay = new Map<string, string[]>();
-  for (const member of targets) {
+  for (const member of targets.filter((target) => target.source !== 'SELF')) {
     const dueDay = member.dueDate ?? '';
     employeeIdsByDueDay.set(dueDay, [...(employeeIdsByDueDay.get(dueDay) ?? []), member.employeeId]);
   }
 
-  let created = 0;
   for (const [dueDay, groupEmployeeIds] of employeeIdsByDueDay) {
     const dueDate = dueDay ? dueDayToDeadline(dueDay) : null;
     const result = await assignCourses(orgId, actorId, {

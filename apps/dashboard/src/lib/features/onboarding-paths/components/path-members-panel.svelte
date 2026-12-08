@@ -8,7 +8,7 @@
   import UsersRoundIcon from '@lucide/svelte/icons/users-round';
 
   import { t } from '$lib/utils/functions/translations';
-  import { formatDueDay } from '../utils/onboarding-path-utils';
+  import { formatDueDay, readyLabelKey } from '../utils/onboarding-path-utils';
   import type { OnboardingPathMember } from '../utils/types';
   import PathMembersDialog from './path-members-dialog.svelte';
 
@@ -16,12 +16,13 @@
     pathId: string;
     pathTitle: string;
     isActive: boolean;
+    pathKind: string;
     canAssign: boolean;
     members: OnboardingPathMember[] | null;
     onchange: () => Promise<void>;
   }
 
-  let { pathId, pathTitle, isActive, canAssign, members, onchange }: Props = $props();
+  let { pathId, pathTitle, isActive, pathKind, canAssign, members, onchange }: Props = $props();
 
   let dialogOpen = $state(false);
 
@@ -103,9 +104,12 @@
               <Table.Cell>
                 <span class="flex flex-wrap gap-1">
                   {#if member.progress.isReady}
-                    <Badge variant="success">{$t('onboarding_paths.progress.ready')}</Badge>
+                    <Badge variant="success">{$t(readyLabelKey(pathKind))}</Badge>
                   {:else}
                     <Badge variant="outline">{$t('onboarding_paths.progress.not_ready')}</Badge>
+                  {/if}
+                  {#if member.source === 'SELF'}
+                    <Badge variant="outline">{$t('onboarding_paths.members.self_joined')}</Badge>
                   {/if}
                   {#if member.isOverdue}
                     <Badge variant="destructive">{$t('onboarding_paths.progress.overdue')}</Badge>

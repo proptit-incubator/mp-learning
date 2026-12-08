@@ -28,6 +28,7 @@ import type { CourseProgressionMode } from '@cio/utils/functions/course-progress
 import type { EmployeeRole } from '@cio/utils/validation/organization';
 import type { TPracticeFeedback, TPracticeTurn } from '@cio/utils/validation/practice';
 import type { TLessonVideoQuestionOption } from '@cio/utils/validation/lesson';
+import type { NotificationData, NotificationType } from '@cio/utils/validation/notifications';
 import type { OfficeLayout } from '@cio/utils/functions/office-workspace';
 import { LESSON_VERSION_KIND_VALUES } from '@cio/utils/constants/lesson-version';
 import type { LessonSlide } from '@cio/utils/functions/slide-embed';
@@ -4392,14 +4393,22 @@ export const onboardingPath = pgTable(
     jobRoleId: uuid('job_role_id').references(() => jobRole.id, { onDelete: 'set null' }),
     targetDays: integer('target_days'),
     status: varchar({ length: 10 }).notNull().default('DRAFT'),
+    /** ONBOARDING readies a new hire for a role; DEVELOPMENT grows anyone already in one. */
+    kind: varchar({ length: 12 }).notNull().default('ONBOARDING'),
+    /** Whether any employee may find the active path and join it themselves. */
+    isOpen: boolean('is_open').notNull().default(false),
     createdBy: uuid('created_by').references(() => profile.id, { onDelete: 'set null' }),
     createdAt: timestamp('created_at', { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'string' }).defaultNow().notNull()
   },
   (table) => [
     index('onboarding_path_org_idx').on(table.organizationId, table.status),
+    index('onboarding_path_open_idx')
+      .on(table.organizationId)
+      .where(sql`${table.isOpen} AND ${table.status} = 'ACTIVE'`),
     check('onboarding_path_title_check', sql`btrim(${table.title}) <> ''`),
     check('onboarding_path_status_check', sql`${table.status} IN ('DRAFT','ACTIVE','ARCHIVED')`),
+    check('onboarding_path_kind_check', sql`${table.kind} IN ('ONBOARDING','DEVELOPMENT')`),
     check(
       'onboarding_path_target_days_check',
       sql`${table.targetDays} IS NULL OR ${table.targetDays} BETWEEN 1 AND 365`
@@ -4421,7 +4430,7 @@ export const onboardingPathStage = pgTable(
   },
   (table) => [
     index('onboarding_path_stage_path_idx').on(table.pathId, table.position),
-    check('onboarding_path_stage_kind_check', sql`${table.kind} IN ('CULTURE','INDUSTRY','PROJECT')`)
+    check('onboarding_path_stage_kind_check', sql`${table.kind} IN ('CULTURE','INDUSTRY','PROJECT','STEP')`)
   ]
 );
 
@@ -4461,12 +4470,15 @@ export const onboardingPathMember = pgTable(
       .notNull()
       .references(() => employee.id, { onDelete: 'cascade' }),
     assignedBy: uuid('assigned_by').references(() => profile.id, { onDelete: 'set null' }),
+    /** ASSIGNED by HR or L&D, or SELF when the employee joined an open path. */
+    source: varchar({ length: 8 }).notNull().default('ASSIGNED'),
     dueDate: date('due_date'),
     createdAt: timestamp('created_at', { withTimezone: true, mode: 'string' }).defaultNow().notNull()
   },
   (table) => [
     primaryKey({ columns: [table.pathId, table.employeeId] }),
-    index('onboarding_path_member_employee_idx').on(table.employeeId)
+    index('onboarding_path_member_employee_idx').on(table.employeeId),
+    check('onboarding_path_member_source_check', sql`${table.source} IN ('ASSIGNED','SELF')`)
   ]
 );
 
@@ -4850,6 +4862,44 @@ export const officeDailyMission = pgTable(
     check(
       'office_daily_mission_target_check',
       sql`${table.targetType} IN ('lesson','practice_scenario','practice_any')`
+    )
+  ]
+);
+
+/**
+ * Something that happened for one person, shown in the bell. Display text is built at read time from the type, the
+ * course, the actor and the subject, so it follows renames and the reader's language.
+ */
+export const notification = pgTable(
+  'notification',
+  {
+    id: uuid().defaultRandom().primaryKey(),
+    organizationId: uuid('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    profileId: uuid('profile_id')
+      .notNull()
+      .references(() => profile.id, { onDelete: 'cascade' }),
+    type: varchar({ length: 32 }).$type<NotificationType>().notNull(),
+    courseId: uuid('course_id').references(() => course.id, { onDelete: 'cascade' }),
+    actorProfileId: uuid('actor_profile_id').references(() => profile.id, { onDelete: 'set null' }),
+    /** The exercise, lesson, newsfeed post or path the notification is about; which one depends on the type. */
+    subjectId: uuid('subject_id'),
+    data: jsonb().$type<NotificationData>().notNull().default({}),
+    /** Makes a repeated event (a scan re-run, a retried job) land once per person. */
+    dedupeKey: varchar('dedupe_key', { length: 200 }),
+    readAt: timestamp('read_at', { withTimezone: true, mode: 'string' }),
+    createdAt: timestamp('created_at', { withTimezone: true, mode: 'string' }).defaultNow().notNull()
+  },
+  (table) => [
+    unique('notification_profile_dedupe_key').on(table.profileId, table.dedupeKey),
+    index('notification_inbox_idx').on(table.organizationId, table.profileId, table.createdAt),
+    index('notification_unread_idx')
+      .on(table.organizationId, table.profileId)
+      .where(sql`${table.readAt} IS NULL`),
+    check(
+      'notification_type_check',
+      sql`${table.type} IN ('COURSE_ASSIGNED','ASSIGNMENT_DUE','RECERTIFICATION_DUE','EXERCISE_PUBLISHED','SUBMISSION_GRADED','SUBMISSION_RECEIVED','COURSE_COMPLETED','NEWSFEED_POST','NEWSFEED_COMMENT','LIVE_SESSION_REMINDER','LIVE_SESSION_UPDATED','PATH_ASSIGNED')`
     )
   ]
 );

@@ -17,6 +17,7 @@ import { captureLearnersEnrolled } from '@api/services/product-events';
 import type { TAddCourseMembers } from '@cio/utils/validation/course/people';
 import { AppError, ErrorCodes } from '@api/utils/errors';
 import { enqueueTransactionalEmail } from '@api/services/jobs';
+import { notify } from '@api/services/notification/in-app';
 import { createEnrollments } from '@cio/db/queries/course/enrollment';
 import { lockCourseForEnrollment } from '@cio/db/queries/course/library';
 
@@ -100,7 +101,17 @@ export async function enrollExistingCourseEmployees(
 
   captureLearnersEnrolled(result.addedMembers, 'admin', eventSource);
   const source = webhookSource ?? buildMemberSource('admin');
-  const effects: Promise<unknown>[] = [invalidateOrgStats(organizationId)];
+  const assignedNotifications = notify(
+    result.addedMembers.map((member) => ({
+      organizationId,
+      profileId: member.profileId,
+      type: 'COURSE_ASSIGNED' as const,
+      courseId,
+      actorProfileId,
+      dedupeKey: `course-member-added:${member.id}`
+    }))
+  );
+  const effects: Promise<unknown>[] = [invalidateOrgStats(organizationId), assignedNotifications];
   for (const member of result.addedMembers) {
     effects.push(emitCourseMemberAddedWebhookEvent(courseId, member, { source, actorProfileId }));
     if (!sendEmail) continue;

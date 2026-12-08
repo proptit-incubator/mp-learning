@@ -5,13 +5,14 @@ import {
   updateEnrollmentDueDate
 } from '@cio/db/queries/course/enrollment';
 import { reopenExpiredCompletionCycle } from '@cio/db/queries/course/reset-progress';
-import { EmailPreferenceLookupCache } from '@cio/db/queries/notifications';
+import { EmailPreferenceLookupCache, insertNotifications } from '@cio/db/queries/notifications';
 import { getOrganizationById } from '@cio/db/queries/organization';
 import { buildEmailBranding, buildEmailFromName } from '@cio/email';
 import { enqueueEmailSend } from '@cio/jobs';
 import { getDashboardBaseUrl } from '@cio/core/config/dashboard-url';
 import { getStudentEmailDeliveryLocale } from '@cio/core/services/email/localization';
 import type { EmailLocale } from '@cio/utils/email';
+import type { TNewNotification } from '@cio/db/types';
 
 import { log } from '../../utils/logger';
 
@@ -30,6 +31,19 @@ function formatDate(value: string, locale: EmailLocale) {
 
 function isMondayInVietnam(date = new Date()) {
   return new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Ho_Chi_Minh', weekday: 'short' }).format(date) === 'Mon';
+}
+
+async function writeNotification(row: Omit<TNewNotification, 'profileId'> & { profileId: string | null }) {
+  if (!row.profileId) return;
+
+  try {
+    await insertNotifications([{ ...row, profileId: row.profileId }]);
+  } catch (error) {
+    log.error('learning-reminder-notification-failed', {
+      type: row.type,
+      error: error instanceof Error ? error.message : String(error)
+    });
+  }
 }
 
 type OrgEmailContext = {
@@ -80,6 +94,16 @@ export async function processAssignmentDueReminderScan() {
   const dateKey = vietnamDateKey();
   let enqueued = 0;
   for (const row of rows) {
+    const kind = row.daysUntilDue < 0 ? 'overdue' : row.daysUntilDue === 0 ? 'due' : `before_${row.daysUntilDue}`;
+    await writeNotification({
+      organizationId: row.organizationId,
+      profileId: row.profileId,
+      type: 'ASSIGNMENT_DUE',
+      courseId: row.courseId,
+      data: { dueDate: row.dueDate, daysUntilDue: row.daysUntilDue },
+      dedupeKey: `assignment-due:${row.enrollmentId}:${kind}:${dateKey}`
+    });
+
     const org = await loadOrgEmailContext(orgCache, row.organizationId, 'assignmentDueReminder');
     if (!org) continue;
 
@@ -91,7 +115,6 @@ export async function processAssignmentDueReminderScan() {
     });
     if (!allowed) continue;
 
-    const kind = row.daysUntilDue < 0 ? 'overdue' : row.daysUntilDue === 0 ? 'due' : `before_${row.daysUntilDue}`;
     try {
       await enqueueEmailSend(
         {
@@ -153,6 +176,15 @@ export async function processRecertificationExpiryScan() {
 
     reopened += 1;
     if (row.kind !== 'ASSIGNED') continue;
+
+    await writeNotification({
+      organizationId: row.organizationId,
+      profileId: row.profileId,
+      type: 'RECERTIFICATION_DUE',
+      courseId: row.courseId,
+      data: { dueDate: dueDateIso },
+      dedupeKey: `recertification-reopened:${row.enrollmentId}:${row.validUntil}`
+    });
 
     const org = await loadOrgEmailContext(orgCache, row.organizationId, 'recertificationReopened');
     if (!org) continue;

@@ -94,6 +94,12 @@
                   {$t(`onboarding_paths.status.${path.status}`)}
                 </Badge>
               </div>
+              <div class="mt-2 flex flex-wrap gap-1">
+                <Badge variant="outline">{$t(`onboarding_paths.kinds.${path.kind}`)}</Badge>
+                {#if path.isOpen}
+                  <Badge variant="secondary">{$t('onboarding_paths.admin.open_badge')}</Badge>
+                {/if}
+              </div>
               {#if path.description}
                 <p class="ui:text-muted-foreground mt-2 line-clamp-2 text-sm">{path.description}</p>
               {/if}

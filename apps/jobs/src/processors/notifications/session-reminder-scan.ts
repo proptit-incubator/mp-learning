@@ -11,7 +11,7 @@ import {
   type UpcomingLiveSessionLesson,
   type UpcomingSessionReminderRow
 } from '@cio/db/queries/course';
-import { EmailPreferenceLookupCache } from '@cio/db/queries/notifications';
+import { EmailPreferenceLookupCache, insertNotifications } from '@cio/db/queries/notifications';
 import { buildEmailBranding, buildEmailFromName, buildSessionIcs } from '@cio/email';
 import { enqueueEmailSend, toEmailJobId } from '@cio/jobs';
 import {
@@ -183,6 +183,20 @@ export async function processSessionReminderScan(): Promise<ScanResult> {
     const { recipient } = dueDelivery;
 
     try {
+      if (recipient.profileId) {
+        await insertNotifications([
+          {
+            organizationId: recipient.organizationId,
+            profileId: recipient.profileId,
+            type: 'LIVE_SESSION_REMINDER',
+            courseId: recipient.courseId,
+            subjectId: recipient.lessonId,
+            data: { lessonAt: recipient.lessonAt },
+            dedupeKey: `session-reminder:${delivery.lessonId}:${delivery.offsetMinutes}`
+          }
+        ]);
+      }
+
       const allowed = await preferenceCache.shouldSend({
         emailId: 'sessionReminder',
         organizationId: recipient.organizationId,

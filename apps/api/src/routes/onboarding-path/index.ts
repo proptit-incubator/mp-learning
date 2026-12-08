@@ -11,7 +11,13 @@ import { authMiddleware } from '@api/middlewares/auth';
 import { handleError } from '@api/utils/errors';
 import { orgMemberMiddleware } from '@api/middlewares/org-member';
 import { zValidator } from '@hono/zod-validator';
-import { getMyOnboardingPath, listMyOnboardingPaths } from '@api/services/onboarding-path/learner';
+import {
+  exploreOnboardingPaths,
+  getMyOnboardingPath,
+  joinOnboardingPath,
+  leaveOnboardingPath,
+  listMyOnboardingPaths
+} from '@api/services/onboarding-path/learner';
 import { listOnboardingPathMemberProgress, updateOnboardingPathMembers } from '@api/services/onboarding-path/members';
 import {
   createOnboardingPath,
@@ -52,6 +58,36 @@ export const onboardingPathRouter = new Hono()
       return c.json({ success: true, data: paths }, 200);
     } catch (error) {
       return handleError(c, error, 'Failed to list my onboarding paths');
+    }
+  })
+  .get('/explore', async (c) => {
+    try {
+      const orgId = c.req.header('cio-org-id')!;
+      const paths = await exploreOnboardingPaths(orgId, c.get('user')!.id);
+
+      return c.json({ success: true, data: paths }, 200);
+    } catch (error) {
+      return handleError(c, error, 'Failed to list open learning paths');
+    }
+  })
+  .post('/me/:pathId/join', zValidator('param', ZOnboardingPathParam), async (c) => {
+    try {
+      const orgId = c.req.header('cio-org-id')!;
+      const path = await joinOnboardingPath(orgId, c.get('user')!.id, c.req.valid('param').pathId);
+
+      return c.json({ success: true, data: path }, 200);
+    } catch (error) {
+      return handleError(c, error, 'Failed to join the learning path');
+    }
+  })
+  .delete('/me/:pathId', zValidator('param', ZOnboardingPathParam), async (c) => {
+    try {
+      const orgId = c.req.header('cio-org-id')!;
+      const result = await leaveOnboardingPath(orgId, c.get('user')!.id, c.req.valid('param').pathId);
+
+      return c.json({ success: true, data: result }, 200);
+    } catch (error) {
+      return handleError(c, error, 'Failed to leave the learning path');
     }
   })
   .get('/me/:pathId', zValidator('param', ZOnboardingPathParam), async (c) => {

@@ -21,7 +21,9 @@
     description: '',
     jobRoleId: null,
     targetDays: null,
-    status: 'DRAFT'
+    status: 'DRAFT',
+    kind: 'ONBOARDING',
+    isOpen: false
   };
 
   let draft = $state<OnboardingPathMetaDraft>({ ...EMPTY_DRAFT });

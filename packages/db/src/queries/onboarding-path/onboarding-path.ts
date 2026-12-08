@@ -7,7 +7,7 @@ import { reportingLineSql } from '@db/queries/organization/employees';
 
 export type OnboardingPathValues = Pick<
   TOnboardingPath,
-  'title' | 'description' | 'jobRoleId' | 'targetDays' | 'status'
+  'title' | 'description' | 'jobRoleId' | 'targetDays' | 'status' | 'kind' | 'isOpen'
 >;
 
 export type OnboardingPathItemValues = Pick<
@@ -28,6 +28,8 @@ const pathColumns = {
   jobRoleName: schema.jobRole.name,
   targetDays: schema.onboardingPath.targetDays,
   status: schema.onboardingPath.status,
+  kind: schema.onboardingPath.kind,
+  isOpen: schema.onboardingPath.isOpen,
   createdAt: schema.onboardingPath.createdAt,
   updatedAt: schema.onboardingPath.updatedAt
 };
@@ -38,19 +40,20 @@ function pathItemCountSql(kind: 'COURSE' | 'SKILL') {
     where count_stage.path_id = ${schema.onboardingPath.id} and count_item.kind = ${kind})`;
 }
 
+const pathCountColumns = {
+  stageCount: sql<number>`(select count(*)::int from onboarding_path_stage count_stage
+    where count_stage.path_id = ${schema.onboardingPath.id})`,
+  courseCount: pathItemCountSql('COURSE'),
+  skillCount: pathItemCountSql('SKILL'),
+  memberCount: sql<number>`(select count(*)::int from onboarding_path_member count_member
+    join employee count_employee on count_employee.id = count_member.employee_id
+    where count_member.path_id = ${schema.onboardingPath.id} and count_employee.status <> 'LEFT')`
+};
+
 /** The organization's paths, most recently edited first, with stage, course, skill and current member counts. */
 export async function listOnboardingPaths(orgId: string) {
   return db
-    .select({
-      ...pathColumns,
-      stageCount: sql<number>`(select count(*)::int from onboarding_path_stage count_stage
-        where count_stage.path_id = ${schema.onboardingPath.id})`,
-      courseCount: pathItemCountSql('COURSE'),
-      skillCount: pathItemCountSql('SKILL'),
-      memberCount: sql<number>`(select count(*)::int from onboarding_path_member count_member
-        join employee count_employee on count_employee.id = count_member.employee_id
-        where count_member.path_id = ${schema.onboardingPath.id} and count_employee.status <> 'LEFT')`
-    })
+    .select({ ...pathColumns, ...pathCountColumns })
     .from(schema.onboardingPath)
     .leftJoin(schema.jobRole, eq(schema.jobRole.id, schema.onboardingPath.jobRoleId))
     .where(eq(schema.onboardingPath.organizationId, orgId))
@@ -287,6 +290,7 @@ export async function listOnboardingPathMembers(pathId: string, managerEmployeeI
       status: schema.employee.status,
       department: sql<string>`coalesce(${schema.department.name}, '')`,
       dueDate: schema.onboardingPathMember.dueDate,
+      source: schema.onboardingPathMember.source,
       assignedAt: schema.onboardingPathMember.createdAt
     })
     .from(schema.onboardingPathMember)
@@ -336,14 +340,18 @@ export async function upsertOnboardingPathMembers(
     dueDate: dueDate ?? null
   }));
   const insert = db.insert(schema.onboardingPathMember).values(rows);
+  const target = [schema.onboardingPathMember.pathId, schema.onboardingPathMember.employeeId];
   const written =
     dueDate === undefined
-      ? await insert.onConflictDoNothing().returning({ employeeId: schema.onboardingPathMember.employeeId })
-      : await insert
+      ? await insert
           .onConflictDoUpdate({
-            target: [schema.onboardingPathMember.pathId, schema.onboardingPathMember.employeeId],
-            set: { dueDate }
+            target,
+            set: { source: 'ASSIGNED', assignedBy },
+            setWhere: eq(schema.onboardingPathMember.source, 'SELF')
           })
+          .returning({ employeeId: schema.onboardingPathMember.employeeId })
+      : await insert
+          .onConflictDoUpdate({ target, set: { dueDate, source: 'ASSIGNED', assignedBy } })
           .returning({ employeeId: schema.onboardingPathMember.employeeId });
 
   return written.map((row) => row.employeeId);
@@ -368,6 +376,7 @@ export async function listEmployeeOnboardingPaths(orgId: string, employeeId: str
     .select({
       ...pathColumns,
       dueDate: schema.onboardingPathMember.dueDate,
+      source: schema.onboardingPathMember.source,
       assignedAt: schema.onboardingPathMember.createdAt
     })
     .from(schema.onboardingPathMember)
@@ -382,4 +391,49 @@ export async function listEmployeeOnboardingPaths(orgId: string, employeeId: str
       )
     )
     .orderBy(asc(schema.onboardingPathMember.dueDate), desc(schema.onboardingPathMember.createdAt));
+}
+
+/** ACTIVE open paths of `orgId` that `employeeId` is not on yet, with their counts, most recently edited first. */
+export async function listOpenOnboardingPaths(orgId: string, employeeId: string) {
+  return db
+    .select({ ...pathColumns, ...pathCountColumns })
+    .from(schema.onboardingPath)
+    .leftJoin(schema.jobRole, eq(schema.jobRole.id, schema.onboardingPath.jobRoleId))
+    .where(
+      and(
+        eq(schema.onboardingPath.organizationId, orgId),
+        eq(schema.onboardingPath.status, 'ACTIVE'),
+        eq(schema.onboardingPath.isOpen, true),
+        sql`not exists (select 1 from onboarding_path_member joined
+          where joined.path_id = ${schema.onboardingPath.id} and joined.employee_id = ${employeeId})`
+      )
+    )
+    .orderBy(desc(schema.onboardingPath.updatedAt));
+}
+
+/** Puts an employee on a path as a self-joined member. Returns false when they were already on it. */
+export async function insertSelfOnboardingPathMember(pathId: string, employeeId: string, client: DbOrTxClient = db) {
+  const rows = await client
+    .insert(schema.onboardingPathMember)
+    .values({ pathId, employeeId, source: 'SELF' })
+    .onConflictDoNothing()
+    .returning({ employeeId: schema.onboardingPathMember.employeeId });
+
+  return rows.length > 0;
+}
+
+/** Takes a self-joined employee off a path; members HR or L&D assigned stay. Returns whether a row was removed. */
+export async function removeSelfOnboardingPathMember(pathId: string, employeeId: string) {
+  const rows = await db
+    .delete(schema.onboardingPathMember)
+    .where(
+      and(
+        eq(schema.onboardingPathMember.pathId, pathId),
+        eq(schema.onboardingPathMember.employeeId, employeeId),
+        eq(schema.onboardingPathMember.source, 'SELF')
+      )
+    )
+    .returning({ employeeId: schema.onboardingPathMember.employeeId });
+
+  return rows.length > 0;
 }

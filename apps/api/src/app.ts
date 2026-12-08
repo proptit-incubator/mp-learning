@@ -54,6 +54,7 @@ import { skillsRouter } from '@api/routes/skills';
 import { onboardingPathRouter } from '@api/routes/onboarding-path';
 import { officeRouter } from '@api/routes/office';
 import { learningRouter } from '@api/routes/learning';
+import { notificationRouter } from '@api/routes/notification';
 
 // Create Hono app with chaining for RPC support
 export const app = new Hono()
@@ -306,6 +307,7 @@ export const app = new Hono()
   .route('/onboarding-paths', onboardingPathRouter)
   .route('/office', officeRouter)
   .route('/learning', learningRouter)
+  .route('/notification', notificationRouter)
 
   // Error handling
   .onError((err, c) => {

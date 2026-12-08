@@ -37,6 +37,11 @@ export function learnerItemHref(item: MyOnboardingPathItem): string | null {
   return null;
 }
 
+/** Translation key of the badge a learner earns by finishing every required item: ready for work, or path complete. */
+export function readyLabelKey(kind: string): string {
+  return kind === 'DEVELOPMENT' ? 'onboarding_paths.progress.completed' : 'onboarding_paths.progress.ready';
+}
+
 /** The stage's own title, or the translated label of its kind for default stages. */
 export function stageDisplayTitle(stage: { kind: string; title: string }, translate: (key: string) => string): string {
   return stage.title.trim() || translate(stageKindKey(stage.kind));

@@ -45,7 +45,8 @@ import {
 } from '@cio/question-types';
 import { getCourseById, getCourseWithOrgData } from '@cio/db/queries/course';
 import { getProfileByGroupMemberId } from '@cio/db/queries/course/people';
-import { listTrainingStaffEmails } from '@cio/db/queries/organization';
+import { listTrainingStaff } from '@cio/db/queries/organization';
+import { notify } from '@api/services/notification/in-app';
 import { getExerciseById, getExerciseWithRelationsOptimized } from '@cio/db/queries/exercise';
 import { canAccessCourseSubmissions, getGroupMemberIdByCourseAndProfile } from '@cio/db/queries/group';
 
@@ -1228,6 +1229,19 @@ async function sendSubmissionUpdateEmail(submissionId: string, newStatusId: numb
 
   const isGraded = newStatusId === 3;
   const score = isGraded ? `${totalMark}/${maxMark}` : undefined;
+  if (isGraded && orgResult?.orgId) {
+    await notify([
+      {
+        organizationId: orgResult.orgId,
+        profileId: fullSubmission.groupmember.profile.id,
+        type: 'SUBMISSION_GRADED',
+        courseId: fullSubmission.courseId,
+        subjectId: fullSubmission.exercise.id,
+        data: { score },
+        dedupeKey: `submission-graded:${submissionId}`
+      }
+    ]);
+  }
 
   try {
     await enqueueTransactionalEmail('submissionGraded', {
@@ -1283,8 +1297,21 @@ async function sendExerciseSubmissionUpdateEmail(courseId: string, exerciseId: s
   const orgResult = await getCourseWithOrgData(courseId);
   if (!orgResult?.orgId) return;
 
-  const staffEmails = await listTrainingStaffEmails(orgResult.orgId);
-  if (staffEmails.length === 0) return;
+  const staff = await listTrainingStaff(orgResult.orgId);
+  if (staff.length === 0) return;
+
+  await notify(
+    staff.map((member) => ({
+      organizationId: orgResult.orgId,
+      profileId: member.profileId,
+      type: 'SUBMISSION_RECEIVED' as const,
+      courseId,
+      actorProfileId: student.id,
+      subjectId: exerciseId,
+      dedupeKey: `submission-received:${exerciseId}:${submittedBy}`
+    }))
+  );
+  const staffEmails = staff.map((member) => member.email);
 
   const orgName = orgResult?.orgName || 'MP Learning';
 

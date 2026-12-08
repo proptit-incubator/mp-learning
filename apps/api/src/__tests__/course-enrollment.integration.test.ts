@@ -197,6 +197,109 @@ integration('course enrollment on isolated PostgreSQL', () => {
     });
   });
 
+  it('puts an assignment in the learner bell once, without email, and marks it read', async () => {
+    const inbox = await import('@api/services/notification/in-app');
+    const course = await createCourse({ title: 'Data privacy' });
+    const input = {
+      courseIds: [course.id],
+      employeeIds: [employeeId],
+      dueDate: '2030-01-01T00:00:00.000Z',
+      message: '',
+      sendEmail: false
+    };
+    await service.assignCourses(organizationId, actorId, input);
+    await service.assignCourses(organizationId, actorId, input);
+    expect(mocks.email).not.toHaveBeenCalled();
+
+    const page = await inbox.listMyNotifications(organizationId, learnerId, { limit: 20 });
+    expect(page.unread).toBe(1);
+    expect(page.items).toHaveLength(1);
+    expect(page.items[0]).toMatchObject({
+      type: 'COURSE_ASSIGNED',
+      courseId: course.id,
+      courseTitle: 'Data privacy',
+      actorName: actorId,
+      data: { dueDate: '2030-01-01T00:00:00.000Z' },
+      readAt: null
+    });
+    expect((await inbox.listMyNotifications(organizationId, actorId, { limit: 20 })).items).toHaveLength(0);
+
+    expect(await inbox.readMyNotifications(organizationId, learnerId, [page.items[0].id])).toEqual({
+      marked: 1,
+      unread: 0
+    });
+    expect(await inbox.readMyNotifications(organizationId, learnerId)).toEqual({ marked: 0, unread: 0 });
+  });
+
+  it('lets an employee find, join and leave an open learning path, but not one they were assigned', async () => {
+    const paths = await import('@api/services/onboarding-path/paths');
+    const learnerPaths = await import('@api/services/onboarding-path/learner');
+    const members = await import('@api/services/onboarding-path/members');
+    const inbox = await import('@api/services/notification/in-app');
+    const course = await createCourse({ title: 'Negotiation', metadata: { allowSelfEnrollment: false } });
+    const path = await paths.createOnboardingPath(organizationId, actorId, {
+      title: 'Grow into sales lead',
+      description: '',
+      jobRoleId: null,
+      targetDays: null,
+      status: 'ACTIVE',
+      kind: 'DEVELOPMENT',
+      isOpen: true
+    });
+    const detail = await paths.getOnboardingPathDetail(organizationId, actorId, path.id);
+    expect(detail.stages.map((stage) => stage.kind)).toEqual(['STEP']);
+    await paths.saveOnboardingPathStructure(organizationId, actorId, path.id, {
+      stages: [
+        {
+          id: detail.stages[0].id,
+          kind: 'STEP',
+          title: '',
+          description: '',
+          items: [{ kind: 'COURSE', courseId: course.id, isRequired: true }]
+        }
+      ]
+    });
+
+    const explored = await learnerPaths.exploreOnboardingPaths(organizationId, learnerId);
+    expect(explored.map((entry) => entry.id)).toEqual([path.id]);
+    expect(explored[0]).toMatchObject({ kind: 'DEVELOPMENT', courseCount: 1, isRecommended: false });
+
+    const joined = await learnerPaths.joinOnboardingPath(organizationId, learnerId, path.id);
+    expect(joined).toMatchObject({ id: path.id, kind: 'DEVELOPMENT', source: 'SELF' });
+    expect(await hasAccess(course.id)).toBe(true);
+    const learning = await courseQueries.getEnrolledCourses({ orgId: organizationId, profileId: learnerId });
+    expect(learning[0].enrollment).toMatchObject({ kind: 'SELF', dueDate: null });
+    expect(mocks.email).not.toHaveBeenCalled();
+    expect(await learnerPaths.exploreOnboardingPaths(organizationId, learnerId)).toEqual([]);
+
+    expect(await learnerPaths.leaveOnboardingPath(organizationId, learnerId, path.id)).toEqual({ id: path.id });
+    expect(await hasAccess(course.id)).toBe(true);
+    expect(await learnerPaths.listMyOnboardingPaths(organizationId, learnerId)).toEqual([]);
+
+    await members.updateOnboardingPathMembers(organizationId, actorId, path.id, {
+      add: [employeeId],
+      remove: [],
+      dueDate: '2030-01-01'
+    });
+    const [assigned] = await learnerPaths.listMyOnboardingPaths(organizationId, learnerId);
+    expect(assigned).toMatchObject({ id: path.id, source: 'ASSIGNED', dueDate: '2030-01-01' });
+    await expect(learnerPaths.leaveOnboardingPath(organizationId, learnerId, path.id)).rejects.toMatchObject({
+      statusCode: 403
+    });
+    const page = await inbox.listMyNotifications(organizationId, learnerId, { limit: 20 });
+    expect(page.items.filter((item) => item.type === 'PATH_ASSIGNED')).toEqual([
+      expect.objectContaining({ subjectId: path.id, subjectTitle: 'Grow into sales lead' })
+    ]);
+
+    await paths.updateOrganizationOnboardingPath(organizationId, actorId, path.id, { isOpen: false });
+    const otherLearner = randomUUID();
+    await createProfile(otherLearner);
+    await createEmployee(otherLearner);
+    await expect(learnerPaths.joinOnboardingPath(organizationId, otherLearner, path.id)).rejects.toMatchObject({
+      statusCode: 404
+    });
+  });
+
   it('assigns a draft employee and materializes the course membership on activation', async () => {
     const course = await createCourse({ isPublished: false });
     const draft = await createEmployee(null);

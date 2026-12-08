@@ -6186,7 +6186,8 @@
     "stage_kinds": {
       "CULTURE": "Hội nhập văn hóa MPT",
       "INDUSTRY": "Kiến thức chung về ngành",
-      "PROJECT": "Kiến thức riêng cho dự án"
+      "PROJECT": "Kiến thức riêng cho dự án",
+      "STEP": "Bước học"
     },
     "stage_status": {
       "DONE": "Hoàn thành",
@@ -6204,10 +6205,10 @@
     },
     "admin": {
       "title": "Lộ trình",
-      "subtitle": "Mọi thứ nhân viên mới cần hoàn thành để sẵn sàng đi làm, chia theo giai đoạn.",
+      "subtitle": "Khóa học và kỹ năng chia theo giai đoạn, cho nhân viên mới và cho mọi người muốn phát triển.",
       "create": "Tạo lộ trình",
       "empty_title": "Chưa có lộ trình nào",
-      "empty_description": "Tạo lộ trình, thêm khóa học và kỹ năng cho từng giai đoạn rồi giao cho nhân viên mới.",
+      "empty_description": "Tạo lộ trình, thêm khóa học và kỹ năng cho từng giai đoạn rồi giao cho nhân viên hoặc mở cho mọi người tự tham gia.",
       "no_job_role": "Chưa gắn vị trí",
       "for_role": "Chuẩn bị cho: {role}",
       "stages": "Giai đoạn",
@@ -6221,11 +6222,12 @@
       "target_days": "Mục tiêu: {days} ngày",
       "back": "Tất cả lộ trình",
       "not_found_title": "Không tìm thấy lộ trình",
-      "not_found_description": "Lộ trình có thể đã bị xóa hoặc bạn không có quyền xem."
+      "not_found_description": "Lộ trình có thể đã bị xóa hoặc bạn không có quyền xem.",
+      "open_badge": "Tự tham gia"
     },
     "create": {
       "title": "Tạo lộ trình",
-      "description": "Lộ trình mới có sẵn ba giai đoạn: văn hóa, kiến thức ngành và kiến thức dự án. Bạn có thể đổi sau.",
+      "description": "Chọn loại lộ trình. Lộ trình hội nhập có sẵn ba giai đoạn, lộ trình phát triển có sẵn một bước học. Bạn có thể đổi sau.",
       "submit": "Tạo lộ trình"
     },
     "form": {
@@ -6234,12 +6236,17 @@
       "description": "Mô tả",
       "description_placeholder": "Lộ trình dành cho ai và học xong sẽ làm được gì",
       "job_role": "Vị trí công việc",
-      "job_role_hint": "Vị trí mà lộ trình chuẩn bị cho nhân viên mới.",
+      "job_role_hint": "Vị trí mà lộ trình chuẩn bị cho. Nhân viên ở vị trí này thấy lộ trình được gợi ý.",
       "no_job_role": "Không gắn vị trí",
       "target_days": "Số ngày mục tiêu",
-      "target_days_hint": "Số ngày nhân viên mới nên hoàn thành lộ trình.",
+      "target_days_hint": "Số ngày nhân viên nên hoàn thành lộ trình.",
       "status": "Trạng thái",
-      "status_hint": "Nhân viên chỉ thấy lộ trình đang áp dụng. Khi áp dụng, nhân viên đã được giao lộ trình sẽ được giao các khóa học trong đó."
+      "status_hint": "Nhân viên chỉ thấy lộ trình đang áp dụng. Khi áp dụng, nhân viên đã được giao lộ trình sẽ được giao các khóa học trong đó.",
+      "kind": "Loại lộ trình",
+      "kind_hint_ONBOARDING": "Cho nhân viên mới. Tạo sẵn ba giai đoạn văn hóa, ngành và dự án.",
+      "kind_hint_DEVELOPMENT": "Cho mọi nhân viên muốn nâng cao kỹ năng. Tạo sẵn một bước học, bạn thêm bước theo nhu cầu.",
+      "is_open": "Cho phép nhân viên tự tham gia",
+      "is_open_hint": "Khi lộ trình đang áp dụng, nhân viên thấy lộ trình trong mục Khám phá và tự tham gia được."
     },
     "structure": {
       "details": "Thông tin",
@@ -6289,26 +6296,28 @@
       "summary_overdue": "{count} quá hạn",
       "inactive_hint": "Lộ trình chưa được áp dụng. Nhân viên chỉ được giao các khóa học khi bạn chuyển lộ trình sang Đang áp dụng.",
       "empty_title": "Chưa có nhân viên nào theo lộ trình",
-      "empty_description": "Giao lộ trình cho nhân viên mới để họ bắt đầu học.",
+      "empty_description": "Giao lộ trình cho nhân viên để họ bắt đầu học.",
       "table": {
         "name": "Nhân viên",
         "department": "Phòng ban",
         "due_date": "Hạn hoàn thành",
         "progress": "Tiến độ",
         "status": "Trạng thái"
-      }
+      },
+      "self_joined": "Tự tham gia"
     },
     "progress": {
       "done_of": "{done}/{total} mục bắt buộc",
       "ready": "Sẵn sàng đi làm",
       "not_ready": "Chưa sẵn sàng",
-      "overdue": "Quá hạn"
+      "overdue": "Quá hạn",
+      "completed": "Hoàn thành lộ trình"
     },
     "learner": {
       "title": "Lộ trình",
-      "subtitle": "Những gì bạn cần hoàn thành để sẵn sàng đi làm.",
+      "subtitle": "Lộ trình bạn được giao hoặc tự tham gia, kèm việc cần làm tiếp theo.",
       "empty_title": "Bạn chưa có lộ trình nào",
-      "empty_description": "Khi HR hoặc L&D giao lộ trình cho bạn, lộ trình sẽ hiện ở đây.",
+      "empty_description": "Lộ trình HR hoặc L&D giao cho bạn, hoặc lộ trình bạn tự tham gia, sẽ hiện ở đây.",
       "due": "Hạn {date}",
       "for_role": "Chuẩn bị cho vị trí {role}",
       "stages_done": "Hoàn thành {done}/{total} giai đoạn",
@@ -6325,7 +6334,11 @@
       "optional": "Không bắt buộc",
       "not_enrolled": "Bạn chưa được giao khóa này",
       "no_items_title": "Lộ trình chưa có nội dung",
-      "no_items_description": "Khóa học và kỹ năng sẽ hiện ở đây khi L&D thêm vào."
+      "no_items_description": "Khóa học và kỹ năng sẽ hiện ở đây khi L&D thêm vào.",
+      "self_joined": "Tự tham gia",
+      "leave": "Rời lộ trình",
+      "leave_title": "Rời lộ trình này?",
+      "leave_description": "Lộ trình sẽ không còn trong danh sách của bạn. Các khóa học đã tham gia và tiến độ học vẫn được giữ."
     },
     "team": {
       "title": "Tiến độ của đội",
@@ -6337,7 +6350,9 @@
       "created": "Đã tạo lộ trình",
       "saved": "Đã lưu lộ trình",
       "deleted": "Đã xóa lộ trình",
-      "members_saved": "Đã cập nhật nhân viên"
+      "members_saved": "Đã cập nhật nhân viên",
+      "joined": "Đã tham gia lộ trình",
+      "left": "Đã rời lộ trình"
     },
     "errors": {
       "load_failed": "Không tải được lộ trình. Vui lòng thử lại.",
@@ -6345,7 +6360,22 @@
       "title_required": "Nhập tên lộ trình.",
       "too_many_items": "Mỗi lộ trình có tối đa 60 khóa học và kỹ năng.",
       "duplicate_item": "Mỗi khóa học hoặc kỹ năng chỉ xuất hiện một lần trong lộ trình.",
-      "duplicate_id": "Cấu trúc lộ trình không hợp lệ. Tải lại trang rồi thử lại."
+      "duplicate_id": "Cấu trúc lộ trình không hợp lệ. Tải lại trang rồi thử lại.",
+      "join_failed": "Không tham gia được lộ trình. Vui lòng thử lại.",
+      "leave_failed": "Không rời được lộ trình. Vui lòng thử lại."
+    },
+    "kinds": {
+      "ONBOARDING": "Hội nhập",
+      "DEVELOPMENT": "Phát triển"
+    },
+    "explore": {
+      "title": "Khám phá lộ trình",
+      "subtitle": "Lộ trình mở cho mọi nhân viên. Lộ trình gợi ý phù hợp với vị trí của bạn.",
+      "recommended": "Gợi ý cho bạn",
+      "course_count": "{count} khóa học",
+      "skill_count": "{count} kỹ năng",
+      "member_count": "{count} người đang học",
+      "join": "Tham gia"
     }
   },
   "learning_stats": {
@@ -6454,6 +6484,38 @@
       "empty_title": "Chưa có phòng ban",
       "empty_description": "Phòng ban có nhân viên đang làm việc sẽ hiện ở đây khi HR phân phòng ban.",
       "load_error": "Không tải được xếp hạng phòng ban. Vui lòng thử lại."
+    }
+  },
+  "notification_center": {
+    "title": "Thông báo",
+    "open": "Mở thông báo",
+    "open_unread": "Mở thông báo, {count} chưa đọc",
+    "mark_all_read": "Đánh dấu đã đọc hết",
+    "empty_title": "Chưa có thông báo",
+    "empty_description": "Khi bạn được giao khóa học, sắp đến hạn hoàn thành hoặc có bài nộp được chấm, thông báo sẽ hiện ở đây.",
+    "load_error": "Không tải được thông báo. Vui lòng thử lại.",
+    "retry": "Thử lại",
+    "load_more": "Xem thêm",
+    "someone": "Một đồng nghiệp",
+    "a_course": "một khóa học",
+    "an_item": "nội dung",
+    "messages": {
+      "COURSE_ASSIGNED": "Bạn được giao khóa học {course}",
+      "COURSE_ASSIGNED_due": "Bạn được giao khóa học {course}, hạn hoàn thành {date}",
+      "ASSIGNMENT_DUE_before": "Còn {days} ngày đến hạn hoàn thành {course}",
+      "ASSIGNMENT_DUE_today": "Hôm nay là hạn hoàn thành {course}",
+      "ASSIGNMENT_DUE_overdue": "{course} đã quá hạn hoàn thành",
+      "RECERTIFICATION_DUE": "Đến lúc học lại định kỳ {course}, hạn hoàn thành {date}",
+      "EXERCISE_PUBLISHED": "Bài tập mới trong {course}: {subject}",
+      "SUBMISSION_GRADED": "Bài nộp {subject} đã được chấm, đạt {score} điểm",
+      "SUBMISSION_GRADED_plain": "Bài nộp {subject} đã được chấm",
+      "SUBMISSION_RECEIVED": "{actor} vừa nộp bài tập {subject} trong {course}",
+      "COURSE_COMPLETED": "Bạn đã hoàn thành {course}. Xem chứng chỉ của bạn",
+      "NEWSFEED_POST": "{actor} đăng tin mới trong {course}",
+      "NEWSFEED_COMMENT": "{actor} bình luận bài đăng của bạn trong {course}",
+      "LIVE_SESSION_REMINDER": "Buổi học trực tuyến {subject} bắt đầu lúc {date}",
+      "LIVE_SESSION_UPDATED": "Buổi học trực tuyến {subject} đổi lịch sang {date}",
+      "PATH_ASSIGNED": "Bạn được giao lộ trình {subject}"
     }
   }
 }

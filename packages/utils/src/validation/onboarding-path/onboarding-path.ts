@@ -5,15 +5,20 @@ import { ZSkillLevel } from '../skills';
 export const ONBOARDING_PATH_STATUSES = ['DRAFT', 'ACTIVE', 'ARCHIVED'] as const;
 export type TOnboardingPathStatus = (typeof ONBOARDING_PATH_STATUSES)[number];
 
-export const ONBOARDING_PATH_STAGE_KINDS = ['CULTURE', 'INDUSTRY', 'PROJECT'] as const;
+export const ONBOARDING_PATH_KINDS = ['ONBOARDING', 'DEVELOPMENT'] as const;
+export type TOnboardingPathKind = (typeof ONBOARDING_PATH_KINDS)[number];
+
+export const ONBOARDING_PATH_STAGE_KINDS = ['CULTURE', 'INDUSTRY', 'PROJECT', 'STEP'] as const;
 export type TOnboardingPathStageKind = (typeof ONBOARDING_PATH_STAGE_KINDS)[number];
 
-/** Stages every new path starts with, in order. */
-export const ONBOARDING_PATH_DEFAULT_STAGE_KINDS: readonly TOnboardingPathStageKind[] = [
-  'CULTURE',
-  'INDUSTRY',
-  'PROJECT'
-];
+/** Stages a new path of each kind starts with, in order. */
+export const ONBOARDING_PATH_DEFAULT_STAGE_KINDS: Record<TOnboardingPathKind, readonly TOnboardingPathStageKind[]> = {
+  ONBOARDING: ['CULTURE', 'INDUSTRY', 'PROJECT'],
+  DEVELOPMENT: ['STEP']
+};
+
+export const ONBOARDING_PATH_MEMBER_SOURCES = ['ASSIGNED', 'SELF'] as const;
+export type TOnboardingPathMemberSource = (typeof ONBOARDING_PATH_MEMBER_SOURCES)[number];
 
 export const ONBOARDING_PATH_ITEM_KINDS = ['COURSE', 'SKILL'] as const;
 export type TOnboardingPathItemKind = (typeof ONBOARDING_PATH_ITEM_KINDS)[number];
@@ -36,7 +41,9 @@ export const ZOnboardingPathCreate = z.object({
   description: ZOnboardingPathDescription.default(''),
   jobRoleId: z.uuid().nullable().default(null),
   targetDays: ZOnboardingPathTargetDays.default(null),
-  status: z.enum(ONBOARDING_PATH_STATUSES).default('DRAFT')
+  status: z.enum(ONBOARDING_PATH_STATUSES).default('DRAFT'),
+  kind: z.enum(ONBOARDING_PATH_KINDS).default('ONBOARDING'),
+  isOpen: z.boolean().default(false)
 });
 export type TOnboardingPathCreate = z.infer<typeof ZOnboardingPathCreate>;
 
@@ -45,7 +52,9 @@ export const ZOnboardingPathUpdate = z.object({
   description: ZOnboardingPathDescription.optional(),
   jobRoleId: z.uuid().nullable().optional(),
   targetDays: ZOnboardingPathTargetDays.optional(),
-  status: z.enum(ONBOARDING_PATH_STATUSES).optional()
+  status: z.enum(ONBOARDING_PATH_STATUSES).optional(),
+  kind: z.enum(ONBOARDING_PATH_KINDS).optional(),
+  isOpen: z.boolean().optional()
 });
 export type TOnboardingPathUpdate = z.infer<typeof ZOnboardingPathUpdate>;
 

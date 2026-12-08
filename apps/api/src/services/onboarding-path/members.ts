@@ -10,6 +10,7 @@ import type { TOnboardingPathMembersUpdate } from '@cio/utils/validation/onboard
 import { resolveSkillScope } from '@api/services/skills/access';
 import { assertOnboardingPathAssigner } from './access';
 import { enrollOnboardingPathMembers } from './enrollment';
+import { notifyPathAssigned } from './notify';
 import { requireOnboardingPath } from './paths';
 import { isLiveOnboardingItem, loadOnboardingStandings } from './progress';
 
@@ -42,6 +43,7 @@ export async function listOnboardingPathMemberProgress(orgId: string, actorId: s
       jobTitle: member.jobTitle,
       department: member.department,
       dueDate: member.dueDate,
+      source: member.source,
       assignedAt: member.assignedAt,
       progress,
       isOverdue
@@ -66,6 +68,7 @@ export async function updateOnboardingPathMembers(
   const saved = await upsertOnboardingPathMembers(orgId, pathId, data.add, actorId, data.dueDate);
   const enrolled =
     path.status === 'ACTIVE' && saved.length ? await enrollOnboardingPathMembers(orgId, actorId, pathId, saved) : 0;
+  if (path.status === 'ACTIVE' && saved.length) await notifyPathAssigned(orgId, actorId, pathId, saved);
 
   return { saved: saved.length, removed, enrolled };
 }

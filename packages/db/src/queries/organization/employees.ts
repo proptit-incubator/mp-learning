@@ -422,10 +422,18 @@ export async function employeeLearningReport(orgId: string, employeeId: string, 
  * Who hears about training work that needs a person, such as a submission to grade: the active L&D staff, or the
  * administrators when the organization has no L&D.
  */
-export async function listTrainingStaffEmails(organizationId: string, client: DbOrTxClient = db): Promise<string[]> {
+export async function listTrainingStaff(
+  organizationId: string,
+  client: DbOrTxClient = db
+): Promise<{ email: string; profileId: string | null }[]> {
   const rows = await client
-    .select({ email: schema.employee.email, roles: schema.employee.roles })
+    .select({
+      email: schema.employee.email,
+      roles: schema.employee.roles,
+      profileId: schema.organizationmember.profileId
+    })
     .from(schema.employee)
+    .leftJoin(schema.organizationmember, eq(schema.organizationmember.id, schema.employee.memberId))
     .where(
       and(
         eq(schema.employee.organizationId, organizationId),
@@ -435,5 +443,14 @@ export async function listTrainingStaffEmails(organizationId: string, client: Db
     );
   const learningAndDevelopment = rows.filter((row) => row.roles.includes('LND'));
 
-  return (learningAndDevelopment.length ? learningAndDevelopment : rows).map((row) => row.email);
+  return (learningAndDevelopment.length ? learningAndDevelopment : rows).map((row) => ({
+    email: row.email,
+    profileId: row.profileId
+  }));
+}
+
+export async function listTrainingStaffEmails(organizationId: string, client: DbOrTxClient = db): Promise<string[]> {
+  const staff = await listTrainingStaff(organizationId, client);
+
+  return staff.map((member) => member.email);
 }

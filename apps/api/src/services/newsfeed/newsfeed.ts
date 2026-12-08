@@ -24,6 +24,8 @@ import {
 import { env } from '@cio/core/config/env';
 import { buildEmailFromName, buildEmailBranding } from '@cio/email';
 import { enqueueTransactionalEmail } from '@api/services/jobs';
+import { notify } from '@api/services/notification/in-app';
+import { getProfileByGroupMemberId } from '@cio/db/queries/course/people';
 
 /**
  * Bounds pathological chains. Far beyond any real conversation — nesting is not
@@ -117,8 +119,8 @@ export async function createNewsfeedService(
     const feed = await createNewsfeed(newsfeedData);
 
     // Send email notifications to course members (async, don't wait)
-    sendNewsfeedPostEmail(feed.id, authorId).catch((error) => {
-      console.error('Failed to send newsfeed post email:', error);
+    announceNewsfeedPost(feed.id, authorId).catch((error) => {
+      console.error('Failed to announce newsfeed post:', error);
     });
 
     return feed;
@@ -333,8 +335,8 @@ export async function createNewsfeedCommentService(
     const comment = await createNewsfeedComment(commentData);
 
     // Send email notification to feed author (async, don't wait)
-    sendNewsfeedCommentEmail(feedId, sanitizedContent, authorId).catch((error) => {
-      console.error('Failed to send newsfeed comment email:', error);
+    announceNewsfeedComment(feedId, sanitizedContent, authorId).catch((error) => {
+      console.error('Failed to announce newsfeed comment:', error);
     });
 
     return comment;
@@ -407,16 +409,28 @@ export async function deleteNewsfeedCommentService(commentId: number) {
   }
 }
 
-/**
- * Sends email notification when a new feed is created
- * Sends to all course members except the author
- */
-async function sendNewsfeedPostEmail(feedId: string, authorId: string) {
+/** Tells every learner of the course except the author about a new post, in the bell and by email. */
+async function announceNewsfeedPost(feedId: string, authorId: string) {
   try {
     const feedData = await getNewsfeedForEmail(feedId, authorId);
     if (!feedData || !feedData.courseId || !feedData.courseTitle || !feedData.organization?.siteName) {
       return;
     }
+
+    const courseId = feedData.courseId;
+    const organizationId = feedData.organization.id;
+    const actorProfileId = feedData.author?.profileId ?? null;
+    await notify(
+      feedData.courseMembers.map((member) => ({
+        organizationId,
+        profileId: member.profileId,
+        type: 'NEWSFEED_POST' as const,
+        courseId,
+        actorProfileId,
+        subjectId: feedId,
+        dedupeKey: `newsfeed-post:${feedId}`
+      }))
+    );
 
     if (feedData.courseMembers.length === 0) {
       return;
@@ -458,15 +472,26 @@ async function sendNewsfeedPostEmail(feedId: string, authorId: string) {
   }
 }
 
-/**
- * Sends email notification when a comment is added to a feed
- * Sends to the feed author (teacher), unless they are the one commenting
- */
-async function sendNewsfeedCommentEmail(feedId: string, commentContent: string, commenterGroupMemberId: string) {
+/** Tells the post's author about a comment from someone else, in the bell and by email. */
+async function announceNewsfeedComment(feedId: string, commentContent: string, commenterGroupMemberId: string) {
   try {
     const feedData = await getNewsfeedForEmail(feedId);
     if (!feedData || !feedData.courseId || !feedData.courseTitle || !feedData.organization?.siteName) {
       return;
+    }
+
+    if (feedData.author && feedData.author.groupMemberId !== commenterGroupMemberId) {
+      const commenter = await getProfileByGroupMemberId(commenterGroupMemberId);
+      await notify([
+        {
+          organizationId: feedData.organization.id,
+          profileId: feedData.author.profileId,
+          type: 'NEWSFEED_COMMENT',
+          courseId: feedData.courseId,
+          actorProfileId: commenter?.id ?? null,
+          subjectId: feedId
+        }
+      ]);
     }
 
     if (!feedData.author?.email) {

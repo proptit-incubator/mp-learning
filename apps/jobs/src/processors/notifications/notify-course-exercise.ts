@@ -1,5 +1,5 @@
 import { getCourseMembers } from '@cio/db/queries/course/people';
-import { EmailPreferenceLookupCache } from '@cio/db/queries/notifications';
+import { EmailPreferenceLookupCache, insertNotifications } from '@cio/db/queries/notifications';
 import { ZNotifyCourseExercisePayload, enqueueEmailSend } from '@cio/jobs';
 import { ROLE } from '@cio/utils/constants';
 import { getStudentEmailDeliveryLocale } from '@cio/core/services/email/localization';
@@ -27,6 +27,23 @@ export async function processNotifyCourseExercise(rawPayload: unknown, jobId: st
       profileId: member.profile?.id
     }))
     .filter((recipient): recipient is { email: string; profileId: string | undefined } => !!recipient.email);
+
+  await insertNotifications(
+    members.flatMap((member) =>
+      member.roleId === ROLE.STUDENT && member.profile?.id
+        ? [
+            {
+              organizationId: payload.organizationId,
+              profileId: member.profile.id,
+              type: 'EXERCISE_PUBLISHED' as const,
+              courseId: payload.courseId,
+              subjectId: payload.exerciseId ?? null,
+              dedupeKey: `exercise-published:${jobId}`
+            }
+          ]
+        : []
+    )
+  );
 
   let notified = 0;
   const preferenceCache = new EmailPreferenceLookupCache();

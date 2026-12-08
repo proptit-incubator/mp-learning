@@ -29,6 +29,7 @@ import { buildEmailBranding, buildEmailFromName, escapeHtml } from '@cio/email';
 import { getDashboardBaseUrl } from '@cio/core/config/dashboard-url';
 import { captureLearnersEnrolled } from '@api/services/product-events';
 import { enqueueTransactionalEmail } from '@api/services/jobs';
+import { notify } from '@api/services/notification/in-app';
 import { AppError, ErrorCodes } from '@api/utils/errors';
 
 /** Course team members and anyone who may assign training (admin, L&D, HR) manage a course's enrollments. */
@@ -141,9 +142,21 @@ async function emitAssignmentEffects(
   created: Array<{ id: string; courseId: string }>,
   input: Pick<TAssignCourses, 'dueDate' | 'batchLabel' | 'message' | 'sendEmail'>
 ) {
-  const effects: Promise<unknown>[] = [invalidateOrgStats(organizationId)];
   const recipients = await loadRecipients(created.map((row) => row.id));
   const recipientById = new Map(recipients.map((recipient) => [recipient.enrollmentId, recipient]));
+  const courseIdByEnrollment = new Map(created.map((row) => [row.id, row.courseId]));
+  const assignedNotifications = notify(
+    recipients.map((recipient) => ({
+      organizationId,
+      profileId: recipient.profileId,
+      type: 'COURSE_ASSIGNED' as const,
+      courseId: courseIdByEnrollment.get(recipient.enrollmentId),
+      actorProfileId: actorId,
+      data: { dueDate: input.dueDate ?? null },
+      dedupeKey: `course-assigned:${recipient.enrollmentId}`
+    }))
+  );
+  const effects: Promise<unknown>[] = [invalidateOrgStats(organizationId), assignedNotifications];
   const source = buildMemberSource('admin');
   const byCourse = new Map<string, AssignedEmployeeNotification[]>();
   for (const row of created) {
@@ -299,6 +312,53 @@ export async function changeEnrollmentDueDate(
 
   await invalidateOrgStats(context.organizationId);
   return updated;
+}
+
+/**
+ * Enrolls employees who joined a learning path themselves in the path's active courses, as self enrollments without
+ * a due date or email; courses they already hold are skipped. The caller checks the path allows it. Returns how many
+ * enrollments were created.
+ */
+export async function enrollSelfInPathCourses(organizationId: string, employeeIds: string[], courseIds: string[]) {
+  if (!employeeIds.length || !courseIds.length) return 0;
+
+  const created = await db.transaction(async (transaction) => {
+    await lockEmployeeOrganization(organizationId, transaction);
+    const courses = await transaction
+      .select({ id: schema.course.id })
+      .from(schema.course)
+      .innerJoin(schema.group, eq(schema.group.id, schema.course.groupId))
+      .where(
+        and(
+          inArray(schema.course.id, courseIds),
+          eq(schema.group.organizationId, organizationId),
+          eq(schema.course.status, 'ACTIVE'),
+          eq(schema.course.isTemplate, false)
+        )
+      );
+    const activeEmployees = await transaction
+      .select({ id: schema.employee.id })
+      .from(schema.employee)
+      .where(
+        and(
+          eq(schema.employee.organizationId, organizationId),
+          inArray(schema.employee.id, employeeIds),
+          eq(schema.employee.status, 'ACTIVE')
+        )
+      );
+
+    return createEnrollments(
+      {
+        courseIds: courses.map((course) => course.id),
+        employeeIds: activeEmployees.map((employee) => employee.id),
+        kind: 'SELF'
+      },
+      transaction
+    );
+  });
+  if (created.length) await invalidateOrgStats(organizationId);
+
+  return created.length;
 }
 
 /** Self-service enrollment from the training library. The learner must be an active employee. */

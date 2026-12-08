@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { goto } from '$app/navigation';
+  import * as Dialog from '@cio/ui/base/dialog';
   import * as Page from '@cio/ui/base/page';
   import { Badge } from '@cio/ui/base/badge';
   import { Button } from '@cio/ui/base/button';
@@ -19,6 +21,7 @@
   import {
     formatDueDay,
     learnerItemHref,
+    readyLabelKey,
     stageDisplayTitle,
     stageKindKey,
     STAGE_STATUS_VARIANT
@@ -40,6 +43,7 @@
 
   let path = $state<MyOnboardingPath | null>(null);
   let loaded = $state(false);
+  let leaveOpen = $state(false);
   let loadedKey = '';
 
   const nextItem = $derived(
@@ -59,6 +63,14 @@
   async function load() {
     path = await onboardingPathsApi.getMine(pathId);
     loaded = true;
+  }
+
+  async function handleLeave() {
+    const left = await onboardingPathsApi.leavePath(pathId);
+    if (!left) return;
+
+    leaveOpen = false;
+    await goto('/lms/onboarding-paths');
   }
 </script>
 
@@ -81,6 +93,13 @@
         <Page.Subtitle>{path.description}</Page.Subtitle>
       {/if}
     </Page.HeaderContent>
+    {#if path?.source === 'SELF'}
+      <Page.Action>
+        <Button variant="outline" onclick={() => (leaveOpen = true)} data-testid="onboarding-path-leave">
+          {$t('onboarding_paths.learner.leave')}
+        </Button>
+      </Page.Action>
+    {/if}
   </Page.Header>
 
   <Page.Body>
@@ -125,7 +144,7 @@
             {#if path.progress.isReady}
               <Badge variant="success" class="px-3 py-1 text-sm">
                 <CircleCheckBigIcon />
-                {$t('onboarding_paths.progress.ready')}
+                {$t(readyLabelKey(path.kind))}
               </Badge>
             {:else if path.isOverdue}
               <Badge variant="destructive">{$t('onboarding_paths.progress.overdue')}</Badge>
@@ -254,3 +273,18 @@
     {/snippet}
   </Page.Body>
 </Page.Root>
+
+<Dialog.Root bind:open={leaveOpen}>
+  <Dialog.Content class="w-[95%] max-w-md!">
+    <Dialog.Header>
+      <Dialog.Title>{$t('onboarding_paths.learner.leave_title')}</Dialog.Title>
+      <Dialog.Description>{$t('onboarding_paths.learner.leave_description')}</Dialog.Description>
+    </Dialog.Header>
+    <Dialog.Footer>
+      <Button variant="outline" onclick={() => (leaveOpen = false)}>{$t('onboarding_paths.actions.cancel')}</Button>
+      <Button variant="destructive" loading={onboardingPathsApi.isSaving} onclick={handleLeave}>
+        {$t('onboarding_paths.learner.leave')}
+      </Button>
+    </Dialog.Footer>
+  </Dialog.Content>
+</Dialog.Root>

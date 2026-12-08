@@ -1,10 +1,11 @@
 <script lang="ts">
   import * as Field from '@cio/ui/base/field';
   import * as Select from '@cio/ui/base/select';
+  import { Switch } from '@cio/ui/base/switch';
   import { InputField } from '@cio/ui/custom/input-field';
   import { NumberField } from '@cio/ui/custom/number-field';
   import { TextareaField } from '@cio/ui/custom/textarea-field';
-  import { ONBOARDING_PATH_STATUSES } from '@cio/utils/validation/onboarding-path';
+  import { ONBOARDING_PATH_KINDS, ONBOARDING_PATH_STATUSES } from '@cio/utils/validation/onboarding-path';
 
   import type { JobRole } from '$features/skills/utils/types';
   import { t } from '$lib/utils/functions/translations';
@@ -26,6 +27,26 @@
 </script>
 
 <Field.Group class="min-w-0">
+  <Field.Field>
+    <Field.Label>{$t('onboarding_paths.form.kind')}</Field.Label>
+    <Select.Root
+      type="single"
+      value={draft.kind}
+      onValueChange={(value) => (draft.kind = value as OnboardingPathMetaDraft['kind'])}
+      {disabled}
+    >
+      <Select.Trigger class="w-full sm:w-64" data-testid="onboarding-path-kind">
+        {$t(`onboarding_paths.kinds.${draft.kind}`)}
+      </Select.Trigger>
+      <Select.Content>
+        {#each ONBOARDING_PATH_KINDS as kind (kind)}
+          <Select.Item value={kind}>{$t(`onboarding_paths.kinds.${kind}`)}</Select.Item>
+        {/each}
+      </Select.Content>
+    </Select.Root>
+    <Field.Description>{$t(`onboarding_paths.form.kind_hint_${draft.kind}`)}</Field.Description>
+  </Field.Field>
+
   <InputField
     label={$t('onboarding_paths.form.title')}
     placeholder={$t('onboarding_paths.form.title_placeholder')}
@@ -77,6 +98,14 @@
       helperMessage={$t('onboarding_paths.form.target_days_hint')}
     />
   </div>
+
+  <Field.Field orientation="horizontal">
+    <Switch bind:checked={draft.isOpen} {disabled} data-testid="onboarding-path-open" />
+    <Field.Content>
+      <Field.Label>{$t('onboarding_paths.form.is_open')}</Field.Label>
+      <Field.Description>{$t('onboarding_paths.form.is_open_hint')}</Field.Description>
+    </Field.Content>
+  </Field.Field>
 
   {#if showStatus}
     <Field.Field>

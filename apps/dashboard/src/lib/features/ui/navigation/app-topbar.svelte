@@ -2,6 +2,7 @@
   import type { Snippet } from 'svelte';
   import * as Sidebar from '@cio/ui/base/sidebar';
   import Search from '$features/ui/search.svelte';
+  import { NotificationBell } from '$features/notification/components';
 
   interface Props {
     breadcrumbs: Snippet;
@@ -29,5 +30,7 @@
     {#if !hideSearch}
       <Search scope={searchScope} />
     {/if}
+
+    <NotificationBell />
   </div>
 </header>
