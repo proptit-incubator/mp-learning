@@ -34,6 +34,13 @@ async function openOffice3d(page: Page) {
   await expect(page.getByTestId('office-stage')).toHaveAttribute('data-ready', 'true', { timeout: 60_000 });
   const guideStart = page.getByTestId('office-guide-start');
   if (await guideStart.isVisible()) await guideStart.click();
+  const levelUp = page.getByTestId('office-level-up-close');
+  await levelUp
+    .waitFor({ timeout: 3_000 })
+    .then(() => levelUp.click())
+    .catch(() => undefined);
+  const skipTour = page.getByTestId('office-tour-skip');
+  await skipTour.click({ timeout: 5_000 }).catch(() => undefined);
 }
 
 async function openOffice2d(page: Page) {
@@ -304,6 +311,24 @@ test.describe('MP Office learning loop', () => {
     await openOffice2d(page);
     await page.getByTestId('office-open-today').click();
     await expect(page.getByTestId('office-mission').first()).toBeVisible();
+  });
+
+  test('the trophy shelf opens the skill passport with readiness, the skill tree and skill items', async ({ page }) => {
+    await signIn(page);
+    await openOffice3d(page);
+    await quickTravel(page, 'office-use-trophyShelf');
+    const passport = page.getByTestId('office-passport');
+    await expect(passport).toBeVisible();
+    await expect(passport.getByTestId('office-passport-skill').first()).toBeVisible({ timeout: 20_000 });
+    await expect(passport.getByTestId('office-passport-role').first()).toBeVisible();
+    await expect(passport.locator('[data-testid^="office-passport-item-"]')).toHaveCount(6);
+    await capture(page, '21-skill-passport');
+
+    await openOffice2d(page);
+    await page.getByTestId('office-classic-hotspot-trophyShelf').click();
+    await expect(page.getByTestId('office-passport').getByTestId('office-passport-skill').first()).toBeVisible({
+      timeout: 20_000
+    });
   });
 
   test('an admin sees the economy, the reward queue and the balance reconciliation', async ({ page }) => {

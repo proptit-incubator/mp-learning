@@ -11,7 +11,7 @@
   import { t } from '$lib/utils/functions/translations';
 
   import type { OfficeMission, OfficeReview, OfficeToday } from '../utils/types';
-  import { missionHref } from '../utils/office-utils';
+  import { missionHref, missionReason } from '../utils/office-utils';
   import { officeApi } from '../api/office.svelte';
 
   interface Props {
@@ -53,11 +53,7 @@
   }
 
   function reasonOf(mission: OfficeMission): string {
-    if (mission.kind === 'SKILL_PRACTICE' && mission.skillName) {
-      return $t('office.today.reasons.skill_practice', { skill: mission.skillName });
-    }
-
-    return $t(`office.today.reasons.${mission.kind.toLowerCase()}`);
+    return missionReason(mission, $t);
   }
 </script>
 

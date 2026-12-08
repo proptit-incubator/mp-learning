@@ -5595,7 +5595,7 @@
       "bookshelf": "Kệ sách",
       "bookshelf_hint": "Gợi ý học dành cho bạn",
       "trophy_shelf": "Kệ cúp",
-      "trophy_shelf_hint": "Chứng chỉ của bạn",
+      "trophy_shelf_hint": "Hồ sơ năng lực, vật phẩm kỹ năng và chứng chỉ",
       "buddy": "MP Buddy",
       "buddy_hint": "Nhiệm vụ hôm nay và chuỗi ngày học",
       "drawer": "Ngăn kéo",
@@ -5614,7 +5614,8 @@
       "rare": "Hiếm",
       "epic": "Cực hiếm",
       "legendary": "Huyền thoại",
-      "achievement": "Thành tích"
+      "achievement": "Thành tích",
+      "skill": "Kỹ năng"
     },
     "view": {
       "quality_label": "Chất lượng đồ họa",
@@ -5661,7 +5662,8 @@
         "insufficient_coins": "Bạn chưa đủ Coin để mua vật phẩm này.",
         "locked": "Cấp văn phòng của bạn chưa mở vật phẩm này.",
         "owned": "Bạn đã có vật phẩm này."
-      }
+      },
+      "skill_reward": "Nhận khi một kỹ năng đạt Thành thạo đã xác minh"
     },
     "editor": {
       "title": "Trang trí bàn",
@@ -5792,7 +5794,13 @@
       "katana_display": "Giá trưng bày kiếm katana",
       "zen_fountain": "Đài phun nước thiền",
       "rising_star_plaque": "Bảng vinh danh Ngôi sao đang lên",
-      "champion_trophy": "Cúp vàng Nhà vô địch"
+      "champion_trophy": "Cúp vàng Nhà vô địch",
+      "golden_headset": "Tai nghe vàng",
+      "empathy_crystal": "Pha lê đồng cảm",
+      "sales_compass": "La bàn khai thác",
+      "negotiation_trophy": "Cúp thuyết phục",
+      "knowledge_orb": "Quả cầu tri thức",
+      "quality_shield": "Khiên chất lượng"
     },
     "stage": {
       "canvas_label": "Văn phòng 3D. Dùng menu Đi nhanh để mở các khu vực bằng bàn phím.",
@@ -5913,7 +5921,9 @@
         "assigned_practice": "Quản lý đã giao bài luyện này cho bạn",
         "skill_practice": "Giúp bạn nâng kỹ năng {skill}",
         "continue_course": "Bài tiếp theo trong khóa học của bạn",
-        "free_practice": "Giữ phản xạ với một cuộc gọi ngắn"
+        "free_practice": "Giữ phản xạ với một cuộc gọi ngắn",
+        "retry_call": "Gọi lại tình huống bạn chưa đạt gần đây để sửa lỗi",
+        "refresh_skill": "Bằng chứng kỹ năng {skill} sắp hết hiệu lực, luyện lại để giữ mức"
       },
       "cues": {
         "plan_done": "Tuyệt vời, bạn đã xong hết việc hôm nay. Hẹn gặp lại ngày mai nhé!",
@@ -6095,7 +6105,7 @@
         },
         "trophy_shelf": {
           "title": "Kệ cúp",
-          "body": "Xem các chứng chỉ bạn đã nhận."
+          "body": "Hồ sơ năng lực: mức sẵn sàng cho vị trí, cây kỹ năng, vật phẩm kỹ năng và chứng chỉ."
         },
         "buddy": {
           "title": "MP Buddy",
@@ -6205,6 +6215,52 @@
       },
       "kudos_failed": "Không gửi được lời khen. Vui lòng thử lại.",
       "share_failed": "Không lưu được lựa chọn. Vui lòng thử lại."
+    },
+    "passport": {
+      "title": "Hồ sơ năng lực",
+      "description": "Kỹ năng đã được xác minh, mức sẵn sàng cho vị trí, vật phẩm kỹ năng và chứng chỉ của bạn.",
+      "description_role": "Năng lực của bạn so với vị trí {role} và các vị trí gần nhất.",
+      "load_failed": "Không tải được hồ sơ năng lực.",
+      "new_item": "Bạn vừa nhận {item} nhờ kỹ năng {skill}!",
+      "new_item_hint": "Vật phẩm đã nằm trong ngăn kéo, mở Trang trí để đặt lên bàn.",
+      "separate_note": "Cấp văn phòng đến từ hoạt động học. Mức kỹ năng và mức sẵn sàng chỉ đến từ đánh giá kỹ năng, không tăng theo EXP.",
+      "separate_note_level": "Cấp văn phòng của bạn là {level}, đến từ hoạt động học. Mức kỹ năng và mức sẵn sàng chỉ đến từ đánh giá kỹ năng, không tăng theo EXP.",
+      "no_profile": "Bạn chưa có hồ sơ nhân viên nên chưa có hồ sơ năng lực. Hãy liên hệ bộ phận nhân sự.",
+      "readiness_title": "Mức sẵn sàng cho vị trí",
+      "current_role": "Vị trí hiện tại",
+      "readiness": {
+        "ready": "Sẵn sàng",
+        "unverified": "Đạt, chưa xác minh",
+        "not_ready": "Đang phát triển"
+      },
+      "proven_count": "{proven}/{total} kỹ năng cốt lõi đã xác minh",
+      "open_journey": "Xem lộ trình",
+      "no_role": "Bạn chưa có vị trí công việc nên chưa tính được mức sẵn sàng.",
+      "choose_role": "Chọn vị trí",
+      "tree_title": "Cây kỹ năng",
+      "other_category": "Khác",
+      "core": "Cốt lõi",
+      "target": "Mục tiêu: {level}",
+      "status": {
+        "proven": "Đã xác minh",
+        "expiring": "Sắp hết hiệu lực",
+        "unverified": "Chưa xác minh",
+        "below": "Chưa đạt",
+        "none": "Chưa đánh giá"
+      },
+      "evidence_at": "bằng chứng gần nhất {date}",
+      "valid_until": "hiệu lực đến {date}",
+      "next_action": "Nên làm tiếp: {title}",
+      "next_refresh": "Luyện lại để giữ mức: {title}",
+      "item_earned": "Đã nhận {item}",
+      "item_locked": "Đạt {level} đã xác minh để nhận {item}",
+      "items_title": "Vật phẩm kỹ năng",
+      "items_hint": "Mỗi kỹ năng đạt {level} trở lên từ luyện gọi hoặc người chấm sẽ nhận một vật phẩm, đúng một lần và không bị thu hồi.",
+      "item_not_yet": "Chưa nhận",
+      "certificates_title": "Chứng chỉ ({count})",
+      "certificates_all": "Xem tất cả",
+      "no_certificates": "Bạn chưa có chứng chỉ nào. Hoàn thành khóa học có chứng chỉ để nhận.",
+      "no_skills": "Chưa có kỹ năng nào có mục tiêu hoặc đánh giá."
     }
   },
   "onboarding_paths": {

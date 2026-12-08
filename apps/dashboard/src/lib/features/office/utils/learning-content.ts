@@ -7,7 +7,7 @@ import type { OfficeHonorBoardContent } from '../scene/honor-corner';
 import type { OfficeActivityContent, OfficeDeskScreenContent, OfficeHonorContent } from '../scene/office-scene';
 import type { OfficeToday } from './types';
 import type { OfficeLeaderboard } from '../store/leaderboard.svelte';
-import { lookSeedOf } from './office-utils';
+import { lookSeedOf, missionReason } from './office-utils';
 
 type Translate = (key: string, vars?: Record<string, string | number>) => string;
 
@@ -102,10 +102,7 @@ export function deskScreenContent(today: OfficeToday | null, translate: Translat
 
   if (next) {
     const isLesson = next.targetType === 'lesson';
-    const reason =
-      next.kind === 'SKILL_PRACTICE' && next.skillName
-        ? translate('office.today.reasons.skill_practice', { skill: next.skillName })
-        : translate(`office.today.reasons.${next.kind.toLowerCase()}`);
+    const reason = missionReason(next, translate);
 
     return {
       kicker: translate('office.desk_screen.next', { done: progress!.done, total: progress!.total }),

@@ -9,3 +9,4 @@ export * from './journey';
 export * from './review';
 export * from './feed';
 export * from './streak';
+export * from './skills';

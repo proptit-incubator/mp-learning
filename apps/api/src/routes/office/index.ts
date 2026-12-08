@@ -19,6 +19,7 @@ import { orgMemberMiddleware } from '@api/middlewares/org-member';
 import { trustedSocketOriginMiddleware } from '@api/middlewares/trusted-socket-origin';
 import { getOfficeAdminReport, retryFailedOfficeEvents } from '@api/services/office/admin';
 import { getOfficeDiscover } from '@api/services/office/discover';
+import { getOfficePassport } from '@api/services/office/passport';
 import { buyOfficeStreakFreeze } from '@api/services/office/streak';
 import {
   getOfficeFeed,
@@ -225,6 +226,17 @@ export const officeRouter = new Hono()
       return c.json({ success: true as const, data });
     } catch (error) {
       return handleError(c, error, 'Failed to load learning picks');
+    }
+  })
+  .get('/passport', authMiddleware, orgMemberMiddleware, async (c) => {
+    try {
+      const orgId = c.req.header('cio-org-id')!;
+      const user = c.get('user')!;
+      const data = await getOfficePassport(orgId, user.id);
+
+      return c.json({ success: true as const, data });
+    } catch (error) {
+      return handleError(c, error, 'Failed to load the skill passport');
     }
   })
   .get('/colleagues', authMiddleware, orgMemberMiddleware, async (c) => {

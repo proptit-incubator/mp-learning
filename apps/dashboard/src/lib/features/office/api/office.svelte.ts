@@ -13,6 +13,7 @@ import type {
   GetOfficeColleaguesRequest,
   AnswerOfficeReviewRequest,
   GetOfficeDiscoverRequest,
+  GetOfficePassportRequest,
   BuyOfficeStreakFreezeRequest,
   GetOfficeFeedRequest,
   GetOfficeReviewRequest,
@@ -28,6 +29,7 @@ import type {
   OfficeAdminReport,
   OfficeColleague,
   OfficeDiscover,
+  OfficePassport,
   OfficeFeed,
   OfficeReview,
   OfficeLoadState,
@@ -73,6 +75,8 @@ class OfficeApi extends BaseApiWithErrors {
   feed = $state<OfficeFeed | null>(null);
   isBuyingFreeze = $state(false);
   discoverState = $state<'idle' | 'loading' | 'failed'>('idle');
+  passport = $state<OfficePassport | null>(null);
+  passportState = $state<'idle' | 'loading' | 'failed'>('idle');
   private organizationId = '';
 
   /**
@@ -88,6 +92,7 @@ class OfficeApi extends BaseApiWithErrors {
       this.today = null;
       this.adminReport = null;
       this.discover = null;
+      this.passport = null;
       this.review = null;
       this.feed = null;
       this.loadState = 'loading';
@@ -358,6 +363,26 @@ class OfficeApi extends BaseApiWithErrors {
       },
       onError: () => {
         this.discoverState = 'failed';
+      }
+    });
+  }
+
+  /**
+   * Loads the Skill Passport. Opening it grants any skill item newly earned, so the overview is reloaded when one
+   * arrives to put it in the drawer.
+   */
+  async loadPassport() {
+    this.passportState = 'loading';
+    await this.execute<GetOfficePassportRequest>({
+      requestFn: () => classroomio.office.passport.$get(),
+      logContext: 'loading the skill passport',
+      onSuccess: (response) => {
+        this.passport = response.data;
+        this.passportState = 'idle';
+        if (response.data.newItemKeys.length) void this.loadOverview();
+      },
+      onError: () => {
+        this.passportState = 'failed';
       }
     });
   }

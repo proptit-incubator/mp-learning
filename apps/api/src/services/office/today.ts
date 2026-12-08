@@ -13,13 +13,17 @@ import {
   listOfficeDailyMissions,
   listOfficeRewardedLessonIds
 } from '@cio/db/queries/office';
+import { listScenariosForSkills } from '@cio/db/queries/skills';
 import { ContentType } from '@cio/utils/constants';
 import { flattenNavigableItems } from '@cio/utils/functions/course-progression';
 import { officeBuddyCue, planOfficeMissions, type OfficeMissionCandidate } from '@cio/utils/functions/office-journey';
 import { OFFICE_DEFAULT_REWARD_RULES, officeBusinessDay, officeCoinForXp } from '@cio/utils/functions/office-rewards';
+import type { PracticeDifficulty } from '@cio/utils/functions/practice-grade';
+import { SKILL_PRACTICE_DIFFICULTY_CAP } from '@cio/utils/functions/skill-level';
 
 import { getPracticeHome } from '@api/services/practice/home';
 
+import { getOwnSkillProfile, skillStandingOf } from './passport';
 import { assertOfficeEnabled } from './settings';
 import { getOfficeStreakState } from './streak';
 
@@ -28,6 +32,7 @@ const LESSON_MINUTES = 10;
 const PRACTICE_MINUTES = 8;
 const DAY_MS = 86_400_000;
 const COACH_CALL_DAYS = 14;
+const RETRY_CALL_DAYS = 3;
 const EMPTY_PLAN_RETRY_MS = 10 * 60_000;
 const EMPTY_PLAN_MEMORY_LIMIT = 5000;
 
@@ -103,11 +108,71 @@ async function lessonCandidates(organizationId: string, profileId: string): Prom
   );
 }
 
-/** Everything real the person could usefully do today: assigned practice, practice for skill gaps, next lessons. */
+/** The last graded call of the past few days, as a mission to try again, when it did not pass. */
+async function retryCandidates(organizationId: string, profileId: string): Promise<OfficeMissionCandidate[]> {
+  const since = new Date(Date.now() - RETRY_CALL_DAYS * DAY_MS).toISOString();
+  const lastCall = await getLatestOfficeCoachCall(organizationId, profileId, since);
+  if (!lastCall || lastCall.passed !== false) return [];
+
+  return [
+    {
+      kind: 'RETRY_CALL',
+      targetType: 'practice_scenario',
+      targetId: lastCall.scenarioId,
+      courseId: null,
+      title: lastCall.scenarioTitle,
+      skillName: null,
+      estimatedMinutes: PRACTICE_MINUTES
+    }
+  ];
+}
+
+/**
+ * Practice for each skill the person has proven whose evidence is about to lapse, on a scenario hard enough to rate
+ * the skill at its target again.
+ */
+async function refreshCandidates(organizationId: string, profileId: string): Promise<OfficeMissionCandidate[]> {
+  const skillProfile = await getOwnSkillProfile(organizationId, profileId);
+  const expiring = (skillProfile?.skills ?? []).filter(
+    (entry) => entry.targetLevel !== null && skillStandingOf(entry).status === 'EXPIRING'
+  );
+  const scenarios = await listScenariosForSkills(
+    organizationId,
+    expiring.map((entry) => entry.skill.id)
+  );
+  const capOf = (difficulty: string) => SKILL_PRACTICE_DIFFICULTY_CAP[difficulty as PracticeDifficulty] ?? 0;
+
+  return expiring.flatMap((entry) => {
+    const [scenario] = scenarios
+      .filter((candidate) => candidate.skillId === entry.skill.id && capOf(candidate.difficulty) >= entry.targetLevel!)
+      .sort((a, b) => capOf(a.difficulty) - capOf(b.difficulty));
+
+    return scenario
+      ? [
+          {
+            kind: 'REFRESH_SKILL' as const,
+            targetType: 'practice_scenario' as const,
+            targetId: scenario.id,
+            courseId: null,
+            title: scenario.title,
+            skillName: entry.skill.name,
+            estimatedMinutes: PRACTICE_MINUTES
+          }
+        ]
+      : [];
+  });
+}
+
+/**
+ * Everything real the person could usefully do today: assigned practice, practice for skill gaps, a retry of a call
+ * that did not pass, practice to keep proven skills from lapsing, next lessons.
+ */
 async function missionCandidates(organizationId: string, profileId: string): Promise<OfficeMissionCandidate[]> {
-  const [practice, lessons] = await Promise.all([
+  const [practice, lessons, retries, refreshes] = await Promise.all([
     getPracticeHome(organizationId, profileId),
-    lessonCandidates(organizationId, profileId)
+    lessonCandidates(organizationId, profileId),
+    retryCandidates(organizationId, profileId),
+    refreshCandidates(organizationId, profileId)
   ]);
   const scenarioTitle = new Map(practice.scenarios.map((scenario) => [scenario.id, scenario.title]));
   const practiceMission = (kind: OfficeMissionCandidate['kind'], scenarioId: string, skillName: string | null) => ({
@@ -139,7 +204,11 @@ async function missionCandidates(organizationId: string, profileId: string): Pro
       ]
     : [];
 
-  return [...assigned, ...forSkills, ...lessons, ...free];
+  const published = new Set(practice.scenarios.map((scenario) => scenario.id));
+  const openRetries = retries.filter((mission) => published.has(mission.targetId!));
+  const openRefreshes = refreshes.filter((mission) => published.has(mission.targetId!));
+
+  return [...assigned, ...forSkills, ...openRetries, ...openRefreshes, ...lessons, ...free];
 }
 
 async function ensureDailyMissions(organizationId: string, profileId: string, businessDay: string) {

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { untrack } from 'svelte';
+  import AwardIcon from '@lucide/svelte/icons/award';
   import CheckIcon from '@lucide/svelte/icons/check';
   import CoinsIcon from '@lucide/svelte/icons/coins';
   import LockIcon from '@lucide/svelte/icons/lock';
@@ -137,6 +138,11 @@
                   <p class="ui:text-muted-foreground flex min-h-9 items-center gap-1.5 text-xs leading-4">
                     <TrophyIcon class="size-4 flex-none" aria-hidden="true" />
                     {$t('office.shop.reward_only', { level: item.grantedAtLevel ?? 1 })}
+                  </p>
+                {:else if item.state === 'SKILL_REWARD'}
+                  <p class="ui:text-muted-foreground flex min-h-9 items-center gap-1.5 text-xs leading-4">
+                    <AwardIcon class="size-4 flex-none" aria-hidden="true" />
+                    {$t('office.shop.skill_reward')}
                   </p>
                 {:else if item.state === 'LOCKED'}
                   <p class="ui:text-muted-foreground flex min-h-9 items-center gap-1.5 text-xs leading-4">

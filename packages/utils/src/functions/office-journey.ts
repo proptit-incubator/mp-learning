@@ -3,6 +3,8 @@ export const OFFICE_MISSION_KINDS = [
   'ASSIGNED_PRACTICE',
   'CONTINUE_COURSE',
   'SKILL_PRACTICE',
+  'RETRY_CALL',
+  'REFRESH_SKILL',
   'FREE_PRACTICE'
 ] as const;
 export const OFFICE_MISSION_STATUSES = ['OPEN', 'DONE'] as const;
@@ -29,13 +31,16 @@ export interface OfficeMissionCandidate {
 const MISSION_PRIORITY: Record<OfficeMissionKind, number> = {
   ASSIGNED_PRACTICE: 0,
   SKILL_PRACTICE: 1,
-  CONTINUE_COURSE: 2,
-  FREE_PRACTICE: 3
+  RETRY_CALL: 2,
+  REFRESH_SKILL: 3,
+  CONTINUE_COURSE: 4,
+  FREE_PRACTICE: 5
 };
 
 /**
- * Picks the day's missions from the candidates: assigned practice first, then practice for a skill gap, then the
- * next lesson of a course, and a free practice call last. No target appears twice, and where possible the plan mixes
+ * Picks the day's missions from the candidates: assigned practice first, then practice for a skill gap, a retry of
+ * a call that did not pass, practice for a proven skill whose evidence is about to lapse, the next lesson of a
+ * course, and a free practice call last. No target appears twice, and where possible the plan mixes
  * practice with a lesson instead of filling up with one kind.
  */
 export function planOfficeMissions(

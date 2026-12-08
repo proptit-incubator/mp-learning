@@ -28,6 +28,7 @@
   import { hotspotHref, templateOf, type OfficeHotspot } from '../utils/office-utils';
   import OfficeRewardToast from '../components/office-reward-toast.svelte';
   import OfficeDiscover from '../components/office-discover.svelte';
+  import OfficePassport from '../components/office-passport.svelte';
   import OfficePeople from '../components/office-people.svelte';
   import UsersIcon from '@lucide/svelte/icons/users';
   import OfficeReview from '../components/office-review.svelte';
@@ -39,6 +40,7 @@
 
   let isTodayOpen = $state(false);
   let isDiscoverOpen = $state(false);
+  let isPassportOpen = $state(false);
   let isPeopleOpen = $state(false);
   let isReviewOpen = $state(false);
   let isLeaderboardOpen = $state(false);
@@ -71,6 +73,7 @@
 
     if (hotspot.key === 'buddy') isTodayOpen = true;
     else if (hotspot.key === 'bookshelf') isDiscoverOpen = true;
+    else if (hotspot.key === 'trophyShelf') isPassportOpen = true;
     else session.openEditor();
   }
 
@@ -228,6 +231,7 @@
     onFloorChange={() => undefined}
   />
   <OfficeDiscover open={isDiscoverOpen} onOpenChange={(open) => (isDiscoverOpen = open)} />
+  <OfficePassport open={isPassportOpen} onOpenChange={(open) => (isPassportOpen = open)} />
   {#if $profile.id}
     <OfficeRewardToast
       profile={overview.profile}
