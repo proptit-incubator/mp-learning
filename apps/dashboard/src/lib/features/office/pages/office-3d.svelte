@@ -75,6 +75,7 @@
   } from '../utils/view-mode';
   import OfficeMonitor from '../components/office-monitor.svelte';
   import OfficeDiscover from '../components/office-discover.svelte';
+  import OfficePassport from '../components/office-passport.svelte';
   import OfficeReview from '../components/office-review.svelte';
 
   const QUALITY_STORAGE_KEY = 'mp-office-quality';
@@ -106,6 +107,7 @@
   let isTravelOpen = $state(false);
   let monitorUrl = $state<string | null>(null);
   let isDiscoverOpen = $state(false);
+  let isPassportOpen = $state(false);
   let isReviewOpen = $state(false);
   let isViewOptionsOpen = $state(false);
   let quality = $state<OfficeQuality>('medium');
@@ -136,6 +138,7 @@
       isViewOptionsOpen ||
       monitorUrl !== null ||
       isDiscoverOpen ||
+      isPassportOpen ||
       isReviewOpen ||
       isChatOpen ||
       openTable !== null ||
@@ -373,6 +376,7 @@
   function openOnMonitor(href: string) {
     isTodayOpen = false;
     isDiscoverOpen = false;
+    isPassportOpen = false;
     isLeaderboardOpen = false;
     isActivityOpen = false;
     isPeopleOpen = false;
@@ -425,6 +429,7 @@
 
     if (hotspot.key === 'buddy') isTodayOpen = true;
     else if (hotspot.key === 'bookshelf') isDiscoverOpen = true;
+    else if (hotspot.key === 'trophyShelf') isPassportOpen = true;
     else if (hotspot.key === 'activity') isActivityOpen = true;
     else session.openEditor();
   }
@@ -922,6 +927,7 @@
       onFinished={() => session.watchForRewards()}
     />
     <OfficeDiscover open={isDiscoverOpen} onOpenChange={(open) => (isDiscoverOpen = open)} />
+    <OfficePassport open={isPassportOpen} onOpenChange={(open) => (isPassportOpen = open)} />
     <OfficeMonitor url={monitorUrl} onClose={closeMonitor} />
     {#if $profile.id}
       <OfficeRewardToast

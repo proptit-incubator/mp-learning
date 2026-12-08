@@ -4686,7 +4686,34 @@ export const officeInventory = pgTable(
   },
   (table) => [
     unique('office_inventory_owner_item_key').on(table.organizationId, table.profileId, table.itemId),
-    check('office_inventory_acquired_via_check', sql`${table.acquiredVia} IN ('PURCHASE','LEVEL_REWARD','GRANT')`)
+    check(
+      'office_inventory_acquired_via_check',
+      sql`${table.acquiredVia} IN ('PURCHASE','LEVEL_REWARD','SKILL_REWARD','GRANT')`
+    )
+  ]
+);
+
+/** A skill item earned by a person for one skill, granted once and never taken back. */
+export const officeSkillAward = pgTable(
+  'office_skill_award',
+  {
+    id: uuid().defaultRandom().primaryKey(),
+    organizationId: uuid('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    profileId: uuid('profile_id')
+      .notNull()
+      .references(() => profile.id, { onDelete: 'cascade' }),
+    skillId: uuid('skill_id')
+      .notNull()
+      .references(() => skill.id, { onDelete: 'cascade' }),
+    itemKey: varchar('item_key', { length: 64 }).notNull(),
+    level: integer().notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true, mode: 'string' }).defaultNow().notNull()
+  },
+  (table) => [
+    unique('office_skill_award_skill_key').on(table.organizationId, table.profileId, table.skillId),
+    check('office_skill_award_level_check', sql`${table.level} BETWEEN 1 AND 4`)
   ]
 );
 
@@ -4857,7 +4884,7 @@ export const officeDailyMission = pgTable(
     check('office_daily_mission_status_check', sql`${table.status} IN ('OPEN','DONE')`),
     check(
       'office_daily_mission_kind_check',
-      sql`${table.kind} IN ('ASSIGNED_PRACTICE','CONTINUE_COURSE','SKILL_PRACTICE','FREE_PRACTICE')`
+      sql`${table.kind} IN ('ASSIGNED_PRACTICE','CONTINUE_COURSE','SKILL_PRACTICE','RETRY_CALL','REFRESH_SKILL','FREE_PRACTICE')`
     ),
     check(
       'office_daily_mission_target_check',

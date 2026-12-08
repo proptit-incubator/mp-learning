@@ -30,6 +30,14 @@ const thirdLesson = candidate({ targetId: 'lesson-3' });
 const free = candidate({ kind: 'FREE_PRACTICE', targetType: 'practice_any', targetId: null });
 
 describe('daily mission plan', () => {
+  it('ranks a retry of a failed call above refreshing a proven skill, and both above lessons', () => {
+    const retry = candidate({ kind: 'RETRY_CALL', targetType: 'practice_scenario', targetId: 'scenario-r' });
+    const refresh = candidate({ kind: 'REFRESH_SKILL', targetType: 'practice_scenario', targetId: 'scenario-f' });
+    const plan = planOfficeMissions([lesson, refresh, free, retry]);
+
+    expect(plan.map((mission) => mission.kind)).toEqual(['RETRY_CALL', 'REFRESH_SKILL', 'CONTINUE_COURSE']);
+  });
+
   it('puts assigned practice first, then skill practice, then the next lesson', () => {
     const plan = planOfficeMissions([lesson, free, skill, assigned]);
 

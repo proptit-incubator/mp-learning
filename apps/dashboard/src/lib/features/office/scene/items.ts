@@ -1490,6 +1490,153 @@ function zenFountain(variant: string | null): Group {
   );
 }
 
+function skillPedestal(trim: string): Group {
+  return group(
+    block([0.13, 0.03, 0.13], surface(PALETTE.brandNavy, { roughness: 0.45 }), [0, 0.015, 0], 0.01),
+    block([0.11, 0.006, 0.004], polished(trim), [0, 0.016, 0.066], 0.002)
+  );
+}
+
+function goldenHeadset(): Group {
+  const gold = surface(PALETTE.gold, {
+    roughness: 0.25,
+    metalness: 0.6,
+    emissive: PALETTE.gold,
+    emissiveIntensity: 0.15
+  });
+  const cushion = surface(PALETTE.charcoal, { roughness: 0.8 });
+  const cup = (side: number) =>
+    at(
+      group(cylinder(0.034, 0.034, 0.024, gold), cylinder(0.028, 0.028, 0.012, cushion, [0, -0.016, 0])),
+      [side * 0.058, 0.15, 0],
+      [0, 0, side * (Math.PI / 2)]
+    );
+
+  return group(
+    glowPool(PALETTE.gold, 0.2, 0.2),
+    skillPedestal(PALETTE.gold),
+    cylinder(0.008, 0.012, 0.14, polished(PALETTE.steel), [0, 0.1, 0]),
+    at(ring(0.07, 0.008, gold, [0, 0, 0], Math.PI), [0, 0.17, 0]),
+    cup(-1),
+    cup(1),
+    at(cylinder(0.003, 0.003, 0.07, gold), [-0.04, 0.13, 0.03], [0.4, 0, -1.1]),
+    ball(0.008, cushion, [-0.012, 0.115, 0.05]),
+    contactShadow(0.16, 0.16)
+  );
+}
+
+function empathyCrystal(): Group {
+  const color = '#f472b6';
+  const crystal = surface(color, { emissive: color, emissiveIntensity: 0.8, roughness: 0.15 });
+
+  return group(
+    glowPool(color, 0.2, 0.2),
+    skillPedestal(PALETTE.rose),
+    at(crystalShard(crystal, 0.036, 0.13), [0, 0.03, 0], [0, 0.5, 0]),
+    at(crystalShard(crystal, 0.02, 0.07), [-0.034, 0.03, 0.018], [0, 0, 0.35]),
+    at(crystalShard(crystal, 0.018, 0.06), [0.034, 0.03, -0.012], [0, 0, -0.35]),
+    ball(0.014, glow('#ffe4f1', 1.1, 0.2), [0, 0.2, 0]),
+    contactShadow(0.16, 0.16)
+  );
+}
+
+function salesCompass(): Group {
+  const brass = surface('#c9a14a', { roughness: 0.3, metalness: 0.6 });
+  const face = surface('#f8f4e8', { roughness: 0.6 });
+  const needle = group(
+    block([0.012, 0.004, 0.07], surface(PALETTE.coral, { roughness: 0.4 }), [0, 0, 0.034], 0.002),
+    block([0.012, 0.004, 0.07], surface(PALETTE.white, { roughness: 0.4 }), [0, 0, -0.034], 0.002),
+    ball(0.008, brass)
+  );
+
+  return group(
+    glowPool('#c9a14a', 0.18, 0.18),
+    cylinder(0.075, 0.08, 0.026, brass, [0, 0.013, 0]),
+    cylinder(0.066, 0.066, 0.004, face, [0, 0.028, 0]),
+    at(ring(0.068, 0.006, brass), [0, 0.03, 0], [Math.PI / 2, 0, 0]),
+    at(needle, [0, 0.034, 0], [0, 0.6, 0]),
+    ...[0, 1, 2, 3].map((index) =>
+      ball(0.005, polished(PALETTE.brandNavy), [
+        Math.cos((index * Math.PI) / 2) * 0.055,
+        0.032,
+        Math.sin((index * Math.PI) / 2) * 0.055
+      ])
+    ),
+    cylinder(0.064, 0.066, 0.02, surface('#dff3ff', { roughness: 0.05, metalness: 0.1 }), [0, 0.04, 0]),
+    contactShadow(0.17, 0.17)
+  );
+}
+
+function negotiationTrophy(): Group {
+  const silver = surface('#dfe3ea', { roughness: 0.2, metalness: 0.7 });
+  const band = surface(PALETTE.brandBlue, { roughness: 0.35, metalness: 0.3 });
+
+  return group(
+    glowPool(PALETTE.brandBlue, 0.2, 0.2),
+    skillPedestal(PALETTE.steel),
+    cylinder(0.026, 0.034, 0.018, silver, [0, 0.039, 0]),
+    cylinder(0.009, 0.012, 0.05, silver, [0, 0.072, 0]),
+    cylinder(0.05, 0.024, 0.085, silver, [0, 0.14, 0]),
+    cylinder(0.046, 0.042, 0.016, band, [0, 0.15, 0]),
+    at(ring(0.026, 0.005, silver, [0, 0, 0], Math.PI), [0.046, 0.145, 0], [0, 0, -Math.PI / 2]),
+    at(ring(0.026, 0.005, silver, [0, 0, 0], Math.PI), [-0.046, 0.145, 0], [0, 0, Math.PI / 2]),
+    at(ring(0.05, 0.004, silver), [0, 0.183, 0], [Math.PI / 2, 0, 0]),
+    contactShadow(0.16, 0.16)
+  );
+}
+
+function knowledgeOrb(): Group {
+  const core = glow(PALETTE.brandCyan, 1, 0.15);
+  const orbit = surface(PALETTE.gold, { roughness: 0.3, metalness: 0.6 });
+
+  return group(
+    glowPool(PALETTE.brandCyan, 0.2, 0.2),
+    skillPedestal(PALETTE.brandCyan),
+    cylinder(0.02, 0.03, 0.03, polished(PALETTE.steel), [0, 0.045, 0]),
+    ball(0.05, core, [0, 0.11, 0]),
+    ball(0.034, glow('#e0fbff', 1.2, 0.1), [0, 0.11, 0]),
+    at(ring(0.07, 0.003, orbit), [0, 0.11, 0], [1.2, 0.3, 0]),
+    at(ring(0.066, 0.003, orbit), [0, 0.11, 0], [0.4, 1.1, 0.5]),
+    contactShadow(0.16, 0.16)
+  );
+}
+
+function qualityShield(): Group {
+  const texture = painted('quality-shield', [160, 192], (context, width, height) => {
+    context.clearRect(0, 0, width, height);
+    const metal = context.createLinearGradient(0, 0, width, height);
+    metal.addColorStop(0, '#34d399');
+    metal.addColorStop(1, '#047857');
+    context.fillStyle = metal;
+    context.beginPath();
+    context.moveTo(width / 2, 8);
+    context.lineTo(width - 10, 34);
+    context.quadraticCurveTo(width - 14, height * 0.72, width / 2, height - 8);
+    context.quadraticCurveTo(14, height * 0.72, 10, 34);
+    context.closePath();
+    context.fill();
+    context.strokeStyle = PALETTE.gold;
+    context.lineWidth = 8;
+    context.stroke();
+    context.strokeStyle = '#ffffff';
+    context.lineWidth = 16;
+    context.lineCap = 'round';
+    context.lineJoin = 'round';
+    context.beginPath();
+    context.moveTo(width * 0.3, height * 0.5);
+    context.lineTo(width * 0.45, height * 0.64);
+    context.lineTo(width * 0.72, height * 0.36);
+    context.stroke();
+  });
+  const material = flat('#ffffff', 0.999);
+  material.map = texture;
+
+  return group(
+    block([0.27, 0.32, 0.02], surface(PALETTE.walnut, { roughness: 0.5 }), [0, 0, 0.01], 0.03),
+    decal([0.23, 0.276], material, [0, 0, 0.0215])
+  );
+}
+
 const ITEM_BUILDERS: Record<string, ItemBuilder> = {
   'pen-cup': penCup,
   succulent,
@@ -1533,7 +1680,13 @@ const ITEM_BUILDERS: Record<string, ItemBuilder> = {
   'katana-display': katanaDisplay,
   'zen-fountain': zenFountain,
   'rising-star-plaque': risingStarPlaque,
-  'champion-trophy': championTrophy
+  'champion-trophy': championTrophy,
+  'golden-headset': goldenHeadset,
+  'empathy-crystal': empathyCrystal,
+  'sales-compass': salesCompass,
+  'negotiation-trophy': negotiationTrophy,
+  'knowledge-orb': knowledgeOrb,
+  'quality-shield': qualityShield
 };
 
 export const OFFICE_ASSET_KEYS = Object.keys(ITEM_BUILDERS);

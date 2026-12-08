@@ -1,14 +1,23 @@
 import type { OfficeFootprint, OfficeZoneKey } from '../functions/office-workspace';
 
 export const OFFICE_ITEM_CATEGORIES = ['DESK_DECOR', 'ELECTRONICS', 'WALL_DECOR', 'FLOOR_DECOR'] as const;
-export const OFFICE_ITEM_RARITIES = ['COMMON', 'UNCOMMON', 'RARE', 'EPIC', 'LEGENDARY', 'ACHIEVEMENT'] as const;
+export const OFFICE_ITEM_RARITIES = [
+  'COMMON',
+  'UNCOMMON',
+  'RARE',
+  'EPIC',
+  'LEGENDARY',
+  'ACHIEVEMENT',
+  'SKILL'
+] as const;
 export const OFFICE_ITEM_COLLECTIONS = [
   'mp-signature',
   'cozy-office',
   'botanical',
   'gamer-den',
   'executive',
-  'zen'
+  'zen',
+  'career'
 ] as const;
 
 export type OfficeItemCategory = (typeof OFFICE_ITEM_CATEGORIES)[number];
@@ -552,6 +561,78 @@ export const OFFICE_CATALOG_SEED: readonly OfficeCatalogSeedItem[] = [
     zone: 'desk',
     footprint: SINGLE_CELL,
     variants: ['gold']
+  },
+  {
+    key: 'golden-headset',
+    category: 'ELECTRONICS',
+    rarity: 'SKILL',
+    collection: 'career',
+    priceCoin: null,
+    levelRequired: 1,
+    grantedAtLevel: null,
+    zone: 'desk',
+    footprint: SINGLE_CELL,
+    variants: ['brand']
+  },
+  {
+    key: 'empathy-crystal',
+    category: 'DESK_DECOR',
+    rarity: 'SKILL',
+    collection: 'career',
+    priceCoin: null,
+    levelRequired: 1,
+    grantedAtLevel: null,
+    zone: 'desk',
+    footprint: SINGLE_CELL,
+    variants: ['brand']
+  },
+  {
+    key: 'sales-compass',
+    category: 'DESK_DECOR',
+    rarity: 'SKILL',
+    collection: 'career',
+    priceCoin: null,
+    levelRequired: 1,
+    grantedAtLevel: null,
+    zone: 'desk',
+    footprint: SINGLE_CELL,
+    variants: ['brand']
+  },
+  {
+    key: 'negotiation-trophy',
+    category: 'DESK_DECOR',
+    rarity: 'SKILL',
+    collection: 'career',
+    priceCoin: null,
+    levelRequired: 1,
+    grantedAtLevel: null,
+    zone: 'desk',
+    footprint: SINGLE_CELL,
+    variants: ['brand']
+  },
+  {
+    key: 'knowledge-orb',
+    category: 'DESK_DECOR',
+    rarity: 'SKILL',
+    collection: 'career',
+    priceCoin: null,
+    levelRequired: 1,
+    grantedAtLevel: null,
+    zone: 'desk',
+    footprint: SINGLE_CELL,
+    variants: ['brand']
+  },
+  {
+    key: 'quality-shield',
+    category: 'WALL_DECOR',
+    rarity: 'SKILL',
+    collection: 'career',
+    priceCoin: null,
+    levelRequired: 1,
+    grantedAtLevel: null,
+    zone: 'wall',
+    footprint: SINGLE_CELL,
+    variants: ['brand']
   }
 ];
 

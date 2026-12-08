@@ -2,13 +2,13 @@
 
 ## Trạng thái
 
-- Đã có: văn phòng 3D chung nhiều người chơi và trang 2D; EXP, level, hạng và Coin lấy từ việc học thật; shop, kho đồ và trang trí bàn; nhiệm vụ ngày cá nhân hóa kèm thưởng hoàn thành; chuỗi ngày học; MP Buddy (lời nhắc theo tình trạng trong ngày, góp ý từ cuộc gọi luyện tập gần nhất, nút dẫn tới việc cụ thể); chat, biểu cảm và cờ caro; màn hình vận hành cho admin.
+- Đã có: văn phòng 3D chung nhiều người chơi và trang 2D; EXP, level, hạng và Coin lấy từ việc học thật; shop, kho đồ và trang trí bàn; nhiệm vụ ngày cá nhân hóa kèm thưởng hoàn thành; chuỗi ngày học; MP Buddy (lời nhắc theo tình trạng trong ngày, góp ý từ cuộc gọi luyện tập gần nhất, nút dẫn tới việc cụ thể); chat, biểu cảm và cờ caro; màn hình vận hành cho admin; ôn tập nhanh lặp lại cách quãng; Hồ sơ năng lực (Skill Passport) với cây kỹ năng, mức sẵn sàng cho vị trí và vật phẩm kỹ năng.
 - Mặc định **tắt**. Admin bật ở *Cài đặt → Tùy chỉnh LMS → MP Office*.
-- Cố ý chưa làm vì chi phí cao hoặc thiếu dữ liệu nền: MP Buddy dạng chat AI, thành tích, league tuần, mùa, pet, avatar tùy biến, Boss Challenge, nhiệm vụ đội nhóm, spaced repetition, email nhắc chuỗi ngày học.
+- Cố ý chưa làm vì chi phí cao hoặc thiếu dữ liệu nền: MP Buddy dạng chat AI, thành tích, league tuần, mùa, pet, avatar tùy biến, Boss Challenge, nhiệm vụ đội nhóm, email nhắc chuỗi ngày học, đổi nhiệm vụ tự chọn.
 
 ## Đưa vào sử dụng
 
-1. Chạy migration `0058_mp_office` và `0059_mp_office_journey` (`pnpm --filter @cio/db db:migrate`).
+1. Chạy các migration MP Office, từ `0058_mp_office` tới `0065_mp_office_skill_passport` (`pnpm --filter @cio/db db:migrate`).
 2. Deploy cả `@cio/api`, `@cio/dashboard` và `@cio/jobs-worker`. Worker bắt buộc phải chạy vì EXP và Coin được cấp qua hàng đợi `office`, có quét lại định kỳ.
 3. Chỉ chạy **một** tiến trình API, hoặc dùng sticky session theo tổ chức. Trạng thái online, chat và caro đang nằm trong bộ nhớ (xem phần Giới hạn).
 4. Proxy phải cho phép nâng cấp WebSocket tại `/office/live`. Origin của dashboard phải nằm trong danh sách origin tin cậy.
@@ -33,7 +33,7 @@
 
 ## Nhiệm vụ ngày và MP Buddy
 
-- Lần mở đầu tiên trong ngày (theo giờ Việt Nam), hệ thống chốt tối đa 3 nhiệm vụ cho ngày đó. Thứ tự ưu tiên: bài luyện được giao, luyện kỹ năng còn thiếu so với vị trí công việc (dùng gợi ý của Practice Home), bài tiếp theo chưa khóa của khóa học được giao hoặc sắp đến hạn, cuối cùng là một cuộc gọi luyện tập bất kỳ.
+- Lần mở đầu tiên trong ngày (theo giờ Việt Nam), hệ thống chốt tối đa 3 nhiệm vụ cho ngày đó. Thứ tự ưu tiên theo spec §12.3: bài luyện được giao, luyện kỹ năng còn thiếu so với vị trí công việc (dùng gợi ý của Practice Home), **gọi lại** tình huống của cuộc gọi chưa đạt trong 3 ngày gần nhất (`RETRY_CALL`), **làm mới** kỹ năng đã xác minh nhưng bằng chứng sắp hết hiệu lực (`REFRESH_SKILL`, chọn kịch bản đủ khó để chấm lại đúng mức mục tiêu), bài tiếp theo chưa khóa của khóa học được giao hoặc sắp đến hạn, cuối cùng là một cuộc gọi luyện tập bất kỳ. Kế hoạch vẫn trộn ít nhất một bài học nếu có.
 - Nhiệm vụ được đánh dấu xong khi worker xử lý chính sự kiện học thật tương ứng. Mỗi nhiệm vụ thưởng thêm 20 EXP, xong cả kế hoạch thưởng thêm 30 EXP. Coin tính theo tỷ lệ chung. Thưởng có khóa duy nhất nên không bao giờ trả hai lần. Cuộc gọi vượt giới hạn luyện tập trong ngày không được EXP của cuộc gọi nhưng vẫn hoàn thành nhiệm vụ và nhận thưởng nhiệm vụ. Bài học đã được thưởng trước đó (ví dụ bỏ tích rồi tích lại) không được chọn làm nhiệm vụ, vì làm lại không sinh sự kiện mới.
 - Chuỗi ngày học tính theo những ngày có EXP. Thứ Bảy và Chủ Nhật được bảo vệ: nghỉ không mất chuỗi, học vẫn được tính.
 - **Bảo vệ chuỗi** (`office_streak_protection`, `services/office/streak.ts`): mỗi tháng có 2 lượt miễn phí, tự dùng khi lỡ một ngày làm việc. Ngày được bảo vệ tính như ngày nghỉ: không đứt chuỗi, không cộng thêm ngày. Có thể mua thêm bằng Coin (100 Coin/lượt, giữ tối đa 2, giao dịch `STREAK_FREEZE` trong sổ Coin, gửi lại cùng yêu cầu không trừ tiền hai lần); lượt mua chỉ dùng khi đã hết lượt miễn phí của tháng.
@@ -41,6 +41,19 @@
   - Lượt được dùng khi người học mở văn phòng hoặc trang hoạt động học tập (có khóa hồ sơ nên không dùng trùng); bảng Hôm nay, bảng hoạt động trên tường và bảng xếp hạng đều tính chuỗi với các ngày được bảo vệ, nên luôn hiện cùng một con số.
   - Bảng Hôm nay hiện số lượt miễn phí còn lại trong tháng, số lượt đã mua, nút mua, và thông báo "Chuỗi của bạn đã được bảo vệ ngày …" trong 3 ngày sau khi dùng.
 - MP Buddy là coach dựa trên dữ liệu, không phải chatbot. Buddy nói theo tình trạng trong ngày và trích góp ý đầu tiên của bộ chấm từ cuộc gọi luyện tập trong 14 ngày gần nhất, kèm nút xem lại hoặc luyện lại.
+
+## Hồ sơ năng lực (Skill Passport)
+
+- **Kệ cúp** ở bàn (3D và 2D) mở bảng Hồ sơ năng lực (`components/office-passport.svelte`, `GET /office/passport`, `services/office/passport.ts`). Mọi số liệu lấy từ hệ thống kỹ năng có sẵn (`getSkillProfile`, `skill-journey`, `skill-readiness`); không có điểm kỹ năng ảo.
+- **Mức sẵn sàng cho vị trí**: vị trí hiện tại và tối đa hai vị trí gần nhất, số kỹ năng cốt lõi đã xác minh, trạng thái Sẵn sàng / Đạt, chưa xác minh / Đang phát triển, nút mở lộ trình vị trí ở LMS.
+- **Cây kỹ năng**: mỗi nút là một skill ID thật (kỹ năng của vị trí, kỹ năng mà lộ trình onboarding đặt mục tiêu, và kỹ năng khác đã có đánh giá), nhóm theo danh mục. Mỗi nút có mức hiện tại, mức mục tiêu, trạng thái (đã xác minh, sắp hết hiệu lực, chưa xác minh, chưa đạt, chưa đánh giá), nguồn đánh giá, ngày bằng chứng gần nhất, ngày hết hiệu lực theo cửa sổ của nguồn, và việc nên làm tiếp (kịch bản luyện gọi hoặc khóa học). Hệ thống chưa có điều kiện tiên quyết giữa các kỹ năng nên cây không vẽ quan hệ đó.
+- **Tách khỏi Office Level**: bảng ghi rõ cấp văn phòng đến từ hoạt động học, còn mức kỹ năng chỉ đến từ đánh giá. EXP hay nhiệm vụ không bao giờ nâng kỹ năng.
+- **Vật phẩm kỹ năng** (`functions/office-skill-items.ts`, bảng `office_skill_award`): 6 món độ hiếm "Kỹ năng", không bán, không tặng theo cấp: Tai nghe vàng, Pha lê đồng cảm, La bàn khai thác, Cúp thuyết phục, Quả cầu tri thức, Khiên chất lượng. Món của mỗi kỹ năng chọn theo icon của kỹ năng (admin đặt icon khi tạo kỹ năng), không đọc tên hay ID cố định của MPT.
+  - Điều kiện: nguồn đã xác minh (AI chấm luyện gọi hoặc người chấm cuộc gọi) đang đánh giá kỹ năng từ mức 3 trở lên. Tự đánh giá và quản lý đánh giá không tính.
+  - Mỗi kỹ năng nhận đúng một lần (khóa `(org, profile, skill)`); hai kỹ năng cùng món thì chỉ có một món trong kho. Món đã nhận **không bị thu hồi** khi bằng chứng hết hạn hay mức giảm.
+  - Được cấp khi người học mở Hồ sơ năng lực, trong một transaction, ghi `office_inventory.acquired_via = 'SKILL_REWARD'`; bảng báo món vừa nhận và tải lại kho đồ.
+  - Cửa hàng hiện các món này với nhãn "Nhận khi một kỹ năng đạt Thành thạo đã xác minh"; không mua được.
+- **Chứng chỉ**: 6 chứng chỉ gần nhất và tổng số, cùng điều kiện với trang Chứng chỉ của LMS (chưa bị thu hồi, khóa cho phép tải).
 
 ## MP Office là gì
 
@@ -172,6 +185,7 @@ Migration: `packages/db/src/migrations/0058_mp_office.sql`.
 | `office_purchase` | Giao dịch mua. |
 | `office_inventory` | Vật phẩm sở hữu, duy nhất theo người và vật phẩm. |
 | `office_workspace` | Bố cục và `revision`. |
+| `office_skill_award` | Vật phẩm kỹ năng đã cấp, một dòng cho mỗi người và kỹ năng (migration 0065). |
 
 Cấu hình: `organization.settings.office = { enabled, enabledAt }`, chỉ ghi được qua `PUT /office/settings` (admin). `ZUpdateOrganization` không nhận khóa này.
 
@@ -217,7 +231,7 @@ Văn phòng là một không gian chung theo thời gian thực: ai đang mở `
 
 ### Đồ trang trí
 
-Catalog có 43 vật phẩm (`packages/utils/src/constants/office-catalog.ts`), mỗi món một mô hình dựng bằng code trong `scene/items.ts`. Món càng đẹp càng cần cấp cao và nhiều Coin:
+Catalog có 49 vật phẩm (`packages/utils/src/constants/office-catalog.ts`), mỗi món một mô hình dựng bằng code trong `scene/items.ts`. Món càng đẹp càng cần cấp cao và nhiều Coin:
 
 | Độ hiếm | Cấp mở khóa | Giá (Coin) | Ví dụ |
 | --- | --- | --- | --- |
@@ -227,6 +241,7 @@ Catalog có 43 vật phẩm (`packages/utils/src/constants/office-catalog.ts`), 
 | Sử thi | 12–22 | 1.500–3.000 | Máy pha cà phê, biển neon, đàn guitar, kính thiên văn |
 | Huyền thoại | 20–30 | 3.000–5.000 | Máy game thùng, quả cầu vàng, giá kiếm katana, đài phun nước |
 | Thành tựu | Tặng khi lên cấp 2, 6, 12, 24 | Không bán | Cờ chào mừng, bảng tên, bảng Ngôi sao, cúp Vô địch |
+| Kỹ năng | Nhận khi kỹ năng đạt mức 3 đã xác minh | Không bán | Tai nghe vàng, La bàn khai thác, Khiên chất lượng |
 
 Tổ chức đã bật MP Office từ trước sẽ tự nhận các món mới khi có người mở cửa hàng.
 

@@ -15,16 +15,18 @@ import {
 } from '@cio/db/queries/office';
 import type { TOfficeItem } from '@cio/db/types';
 import { OFFICE_REWARD_RULE_VERSION } from '@cio/utils/functions/office-rewards';
+import { isOfficeSkillItemKey } from '@cio/utils/functions/office-skill-items';
 import type { TOfficePurchase } from '@cio/utils/validation/office';
 
 import { AppError, ErrorCodes } from '@api/utils/errors';
 
 import { assertOfficeEnabled } from './settings';
 
-export type OfficeShopItemState = 'OWNED' | 'AVAILABLE' | 'LOCKED' | 'REWARD_ONLY';
+export type OfficeShopItemState = 'OWNED' | 'AVAILABLE' | 'LOCKED' | 'REWARD_ONLY' | 'SKILL_REWARD';
 
 function shopItemState(item: TOfficeItem, isOwned: boolean, level: number): OfficeShopItemState {
   if (isOwned) return 'OWNED';
+  if (isOfficeSkillItemKey(item.key)) return 'SKILL_REWARD';
   if (item.priceCoin === null) return 'REWARD_ONLY';
 
   return level >= item.levelRequired ? 'AVAILABLE' : 'LOCKED';

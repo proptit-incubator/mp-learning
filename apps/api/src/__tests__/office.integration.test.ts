@@ -35,6 +35,7 @@ integration('MP Office on an isolated PostgreSQL database', () => {
   let reviewAi: typeof import('@api/services/office/review-ai');
   let feed: typeof import('@api/services/office/feed');
   let streak: typeof import('@api/services/office/streak');
+  let passport: typeof import('@api/services/office/passport');
   let journey: typeof import('@cio/utils/functions/office-journey');
   let rules: typeof import('@cio/utils/functions/office-rewards');
 
@@ -122,6 +123,48 @@ integration('MP Office on an isolated PostgreSQL database', () => {
     );
   }
 
+  const DAY_MS = 86_400_000;
+
+  /** Makes someone an active employee on a new job role that targets each given skill as a core skill. */
+  async function addEmployeeWithRole(profileId: string, targets: { skillId: string; targetLevel: number }[]) {
+    const [member] = await database.db
+      .select({ id: database.organizationmember.id, email: database.organizationmember.email })
+      .from(database.organizationmember)
+      .where(database.eq(database.organizationmember.profileId, profileId));
+    const [role] = await database.db
+      .insert(database.jobRole)
+      .values({ organizationId, name: `Role ${randomUUID()}` })
+      .returning({ id: database.jobRole.id });
+    await database.db
+      .insert(database.jobRoleSkill)
+      .values(targets.map((target) => ({ jobRoleId: role.id, ...target })));
+    await database.db.insert(database.employee).values({
+      organizationId,
+      memberId: member.id,
+      employeeCode: randomUUID().slice(0, 12).toUpperCase(),
+      fullname: 'Employee',
+      email: member.email!,
+      jobRoleId: role.id,
+      status: 'ACTIVE'
+    });
+  }
+
+  async function addSkill(name: string, icon: string): Promise<string> {
+    const [row] = await database.db
+      .insert(database.skill)
+      .values({ organizationId, name: `${name} ${randomUUID()}`, icon })
+      .returning({ id: database.skill.id });
+
+    return row.id;
+  }
+
+  async function rateSkill(profileId: string, skillId: string, level: number, source: string, daysAgo = 0) {
+    const createdAt = new Date(Date.now() - daysAgo * DAY_MS).toISOString();
+    await database.db
+      .insert(database.skillRating)
+      .values({ organizationId, profileId, skillId, level, source, createdAt });
+  }
+
   async function pendingEventIds(profileId: string): Promise<string[]> {
     const rows = await database.db
       .select({ id: database.officeEventOutbox.id })
@@ -178,6 +221,7 @@ integration('MP Office on an isolated PostgreSQL database', () => {
     reviewAi = await import('@api/services/office/review-ai');
     feed = await import('@api/services/office/feed');
     streak = await import('@api/services/office/streak');
+    passport = await import('@api/services/office/passport');
     journey = await import('@cio/utils/functions/office-journey');
     rules = await import('@cio/utils/functions/office-rewards');
 
@@ -1192,6 +1236,77 @@ integration('MP Office on an isolated PostgreSQL database', () => {
     expect(bought).toHaveLength(1);
     expect((await profileOf(learner))?.streakFreezes).toBe(1);
     await expectLedgersMatchProfile(learner);
+  });
+
+  it('grants a skill item once from a verified level 3, never from a manager rating, and never takes it back', async () => {
+    const learner = await addPerson('passport');
+    const objections = await addSkill('Objections', 'handshake');
+    const empathy = await addSkill('Empathy', 'smile');
+    await addEmployeeWithRole(learner, [
+      { skillId: objections, targetLevel: 3 },
+      { skillId: empathy, targetLevel: 2 }
+    ]);
+    await rateSkill(learner, empathy, 4, 'MANAGER');
+    await rateSkill(learner, objections, 3, 'PRACTICE');
+
+    const first = await passport.getOfficePassport(organizationId, learner);
+    const again = await passport.getOfficePassport(organizationId, learner);
+
+    expect(first.newItemKeys).toEqual(['negotiation-trophy']);
+    expect(again.newItemKeys).toEqual([]);
+    expect(first.items).toMatchObject([{ key: 'negotiation-trophy', skillId: objections, level: 3 }]);
+    expect(first.roles[0]).toMatchObject({ isCurrent: true, readiness: 'UNVERIFIED', total: 2, proven: 1, missing: 0 });
+
+    const nodeOf = (result: typeof first, skillId: string) => result.skills.find((node) => node.skillId === skillId)!;
+
+    expect(nodeOf(first, objections)).toMatchObject({
+      status: 'PROVEN',
+      verifiedLevel: 3,
+      earnedItem: { key: 'negotiation-trophy' }
+    });
+    expect(nodeOf(first, empathy)).toMatchObject({ status: 'UNVERIFIED', verifiedLevel: null, earnedItem: null });
+
+    const inventory = await officeQueries.listOfficeInventory(organizationId, learner);
+    const shopItems = await shop.listOfficeShop(organizationId, learner);
+
+    expect(inventory.filter((row) => row.acquiredVia === 'SKILL_REWARD').map((row) => row.key)).toEqual([
+      'negotiation-trophy'
+    ]);
+    expect(shopItems.find((item) => item.key === 'negotiation-trophy')?.state).toBe('OWNED');
+    expect(shopItems.find((item) => item.key === 'empathy-crystal')?.state).toBe('SKILL_REWARD');
+
+    await rateSkill(learner, objections, 1, 'PRACTICE');
+    await rateSkill(learner, objections, 1, 'PRACTICE');
+    const lapsed = await passport.getOfficePassport(organizationId, learner);
+
+    expect(nodeOf(lapsed, objections)).toMatchObject({ status: 'BELOW', earnedItem: { key: 'negotiation-trophy' } });
+    expect(lapsed.items).toHaveLength(1);
+  });
+
+  it('plans a retry of a call that just failed, and practice for a proven skill about to lapse', async () => {
+    const retrier = await addPerson('retry');
+    await addGradedCall(retrier, 'medium', { score: 40, passed: false });
+
+    expect((await today.getOfficeToday(organizationId, retrier)).missions[0]).toMatchObject({
+      kind: 'RETRY_CALL',
+      targetType: 'practice_scenario',
+      targetId: scenarioIds.medium
+    });
+
+    const refresher = await addPerson('refresh');
+    const closing = await addSkill('Closing', 'target');
+    await addEmployeeWithRole(refresher, [{ skillId: closing, targetLevel: 3 }]);
+    await database.db.insert(database.practiceScenarioSkill).values([
+      { scenarioId: scenarioIds.medium, skillId: closing },
+      { scenarioId: scenarioIds.hard, skillId: closing }
+    ]);
+    await rateSkill(refresher, closing, 3, 'PRACTICE', 110);
+
+    expect((await today.getOfficeToday(organizationId, refresher)).missions[0]).toMatchObject({
+      kind: 'REFRESH_SKILL',
+      targetId: scenarioIds.medium,
+      skillName: expect.stringContaining('Closing')
+    });
   });
 
   it('keeps balances and inventory when switched off, and stops new rewards', async () => {

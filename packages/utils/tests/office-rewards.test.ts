@@ -206,7 +206,7 @@ describe('office catalogue seed', () => {
     expect(new Set(keys).size).toBe(keys.length);
 
     for (const item of OFFICE_CATALOG_SEED) {
-      if (item.rarity === 'ACHIEVEMENT') {
+      if (item.rarity === 'ACHIEVEMENT' || item.rarity === 'SKILL') {
         expect(item.priceCoin).toBeNull();
         continue;
       }

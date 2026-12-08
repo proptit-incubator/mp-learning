@@ -5595,7 +5595,7 @@
       "bookshelf": "Bookshelf",
       "bookshelf_hint": "Learning picked for you",
       "trophy_shelf": "Trophy shelf",
-      "trophy_shelf_hint": "Your certificates",
+      "trophy_shelf_hint": "Skill passport, skill items and certificates",
       "buddy": "MP Buddy",
       "buddy_hint": "Today's missions and your streak",
       "drawer": "Drawer",
@@ -5614,7 +5614,8 @@
       "rare": "Rare",
       "epic": "Epic",
       "legendary": "Legendary",
-      "achievement": "Achievement"
+      "achievement": "Achievement",
+      "skill": "Skill"
     },
     "view": {
       "quality_label": "Graphics quality",
@@ -5661,7 +5662,8 @@
         "insufficient_coins": "You do not have enough Coin for this item.",
         "locked": "Your Office Level has not unlocked this item yet.",
         "owned": "You already own this item."
-      }
+      },
+      "skill_reward": "Earned when a skill reaches verified Proficient"
     },
     "editor": {
       "title": "Decorate desk",
@@ -5792,7 +5794,13 @@
       "katana_display": "Katana display",
       "zen_fountain": "Zen fountain",
       "rising_star_plaque": "Rising Star plaque",
-      "champion_trophy": "Champion's gold trophy"
+      "champion_trophy": "Champion's gold trophy",
+      "golden_headset": "Golden headset",
+      "empathy_crystal": "Empathy crystal",
+      "sales_compass": "Discovery compass",
+      "negotiation_trophy": "Persuasion trophy",
+      "knowledge_orb": "Knowledge orb",
+      "quality_shield": "Quality shield"
     },
     "stage": {
       "canvas_label": "3D office. Use the Quick travel menu to open areas with the keyboard.",
@@ -5913,7 +5921,9 @@
         "assigned_practice": "Your manager assigned this practice to you",
         "skill_practice": "Helps you grow your {skill} skill",
         "continue_course": "The next lesson in your course",
-        "free_practice": "Keep your reflexes with one short call"
+        "free_practice": "Keep your reflexes with one short call",
+        "retry_call": "Retry a call you recently did not pass and fix the mistake",
+        "refresh_skill": "Your {skill} evidence expires soon, practise again to keep the level"
       },
       "cues": {
         "plan_done": "Great work, everything for today is done. See you tomorrow!",
@@ -6095,7 +6105,7 @@
         },
         "trophy_shelf": {
           "title": "Trophy shelf",
-          "body": "See the certificates you have earned."
+          "body": "Your skill passport: readiness for job roles, the skill tree, skill items and certificates."
         },
         "buddy": {
           "title": "MP Buddy",
@@ -6205,6 +6215,52 @@
       },
       "kudos_failed": "Could not send kudos. Please try again.",
       "share_failed": "Could not save your choice. Please try again."
+    },
+    "passport": {
+      "title": "Skill passport",
+      "description": "Your verified skills, readiness for job roles, skill items and certificates.",
+      "description_role": "How your skills compare with {role} and the closest roles.",
+      "load_failed": "Could not load your skill passport.",
+      "new_item": "You just earned the {item} for your {skill} skill!",
+      "new_item_hint": "It is in your drawer; open Decorate to put it on your desk.",
+      "separate_note": "Office Level comes from learning activity. Skill levels and readiness come only from skill assessments and never grow with EXP.",
+      "separate_note_level": "Your Office Level is {level}, earned from learning activity. Skill levels and readiness come only from skill assessments and never grow with EXP.",
+      "no_profile": "You have no employee record yet, so there is no skill passport. Please contact HR.",
+      "readiness_title": "Readiness for job roles",
+      "current_role": "Current role",
+      "readiness": {
+        "ready": "Ready",
+        "unverified": "Met, not verified",
+        "not_ready": "Developing"
+      },
+      "proven_count": "{proven}/{total} core skills verified",
+      "open_journey": "View journey",
+      "no_role": "You have no job role yet, so readiness cannot be worked out.",
+      "choose_role": "Choose a role",
+      "tree_title": "Skill tree",
+      "other_category": "Other",
+      "core": "Core",
+      "target": "Target: {level}",
+      "status": {
+        "proven": "Verified",
+        "expiring": "Expiring soon",
+        "unverified": "Not verified",
+        "below": "Below target",
+        "none": "Not assessed"
+      },
+      "evidence_at": "latest evidence {date}",
+      "valid_until": "valid until {date}",
+      "next_action": "Do next: {title}",
+      "next_refresh": "Practise again to keep it: {title}",
+      "item_earned": "Earned the {item}",
+      "item_locked": "Reach verified {level} to earn the {item}",
+      "items_title": "Skill items",
+      "items_hint": "Each skill rated {level} or above by practice grading or a reviewer earns one item, once, and it is never taken back.",
+      "item_not_yet": "Not earned yet",
+      "certificates_title": "Certificates ({count})",
+      "certificates_all": "View all",
+      "no_certificates": "No certificates yet. Finish a course with a certificate to earn one.",
+      "no_skills": "No skill has a target or an assessment yet."
     }
   },
   "onboarding_paths": {

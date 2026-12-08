@@ -36,7 +36,7 @@ export const OFFICE_HOTSPOTS = [
   },
   {
     key: 'trophyShelf',
-    href: '/lms/certificates',
+    href: null,
     labelKey: 'office.hotspots.trophy_shelf',
     hintKey: 'office.hotspots.trophy_shelf_hint'
   },
@@ -56,6 +56,14 @@ export const OFFICE_EMOTE_GLYPHS: Record<OfficeLiveEmote, string> = {
 /** A stable number for a person, used to pick how their figure looks. */
 export function lookSeedOf(profileId: string): number {
   return [...profileId].reduce((sum, character) => sum + character.charCodeAt(0), 0);
+}
+
+/** Why a mission was picked for today, naming the skill it trains when there is one. */
+export function missionReason(
+  mission: Pick<OfficeMission, 'kind' | 'skillName'>,
+  translate: (key: string, values?: Record<string, string | number>) => string
+): string {
+  return translate(`office.today.reasons.${mission.kind.toLowerCase()}`, { skill: mission.skillName ?? '' });
 }
 
 /** Where a mission is done in the learning product. */
@@ -126,6 +134,11 @@ export const OFFICE_RARITY_STYLES: Record<string, { labelKey: string; chipClass:
     labelKey: 'office.rarity.achievement',
     chipClass: 'bg-pink-100 text-pink-800 dark:bg-pink-950 dark:text-pink-200',
     tileClass: 'from-pink-50 to-rose-100 dark:from-pink-950 dark:to-slate-900'
+  },
+  SKILL: {
+    labelKey: 'office.rarity.skill',
+    chipClass: 'bg-cyan-100 text-cyan-800 dark:bg-cyan-950 dark:text-cyan-200',
+    tileClass: 'from-cyan-50 to-sky-100 dark:from-cyan-950 dark:to-slate-900'
   }
 };
 
