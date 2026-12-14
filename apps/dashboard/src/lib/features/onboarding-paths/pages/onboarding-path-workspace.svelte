@@ -1,5 +1,6 @@
 <script lang="ts">
   import { goto } from '$app/navigation';
+  import { page } from '$app/state';
   import * as Page from '@cio/ui/base/page';
   import * as UnderlineTabs from '@cio/ui/custom/underline-tabs';
   import { Badge } from '@cio/ui/base/badge';
@@ -14,10 +15,9 @@
   import { currentOrg } from '$lib/utils/store/org';
   import { t } from '$lib/utils/functions/translations';
   import { onboardingPathsApi } from '../api/onboarding-paths.svelte';
-  import { PATH_STATUS_VARIANT, toStageDrafts, toStructurePayload } from '../utils/onboarding-path-utils';
+  import { toStageDrafts, toStructurePayload } from '../utils/onboarding-path-utils';
   import type {
     OnboardingPathDetail,
-    OnboardingPathKind,
     OnboardingPathMember,
     OnboardingPathMetaDraft,
     OnboardingPathStatus,
@@ -25,6 +25,9 @@
   } from '../utils/types';
   import PathMembersPanel from '../components/path-members-panel.svelte';
   import PathMetaFields from '../components/path-meta-fields.svelte';
+  import PathReport from '../components/path-report.svelte';
+  import PathStatusBadge from '../components/path-status-badge.svelte';
+  import PathStatusControl from '../components/path-status-control.svelte';
   import StageEditor from '../components/stage-editor.svelte';
 
   interface Props {
@@ -42,12 +45,13 @@
     jobRoleId: null,
     targetDays: null,
     status: 'DRAFT',
-    kind: 'ONBOARDING',
     isOpen: false
   });
   let stages = $state<OnboardingStageDraft[]>([]);
   let savedSnapshot = $state('');
-  let activeTab = $state('structure');
+  const WORKSPACE_TABS = ['structure', 'people', 'report'];
+  const requestedTab = page.url.searchParams.get('tab') ?? '';
+  let activeTab = $state(WORKSPACE_TABS.includes(requestedTab) ? requestedTab : 'structure');
   let deleteOpen = $state(false);
   let triedSave = $state(false);
   let loadedKey = '';
@@ -75,7 +79,6 @@
       jobRoleId: next.jobRoleId,
       targetDays: next.targetDays,
       status: next.status as OnboardingPathStatus,
-      kind: next.kind as OnboardingPathKind,
       isOpen: next.isOpen
     };
     stages = toStageDrafts(next.stages);
@@ -138,10 +141,7 @@
         <span class="inline-flex flex-wrap items-center gap-2">
           {detail?.title ?? $t('onboarding_paths.admin.title')}
           {#if detail}
-            <Badge variant={PATH_STATUS_VARIANT[detail.status as OnboardingPathStatus]}>
-              {$t(`onboarding_paths.status.${detail.status}`)}
-            </Badge>
-            <Badge variant="outline">{$t(`onboarding_paths.kinds.${detail.kind}`)}</Badge>
+            <PathStatusBadge status={detail.status as OnboardingPathStatus} size="md" />
             {#if detail.isOpen}
               <Badge variant="secondary">{$t('onboarding_paths.admin.open_badge')}</Badge>
             {/if}
@@ -185,19 +185,29 @@
                 <span class="ui:text-muted-foreground ml-1 text-xs tabular-nums">{members.length}</span>
               {/if}
             </UnderlineTabs.Trigger>
+            <UnderlineTabs.Trigger value="report" data-testid="onboarding-path-report-tab">
+              {$t('onboarding_paths.tabs.report')}
+            </UnderlineTabs.Trigger>
           </UnderlineTabs.List>
 
           <UnderlineTabs.Content value="structure" class="mt-4">
             <div class="grid gap-6 xl:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
-              <section class="ui:bg-card h-fit rounded-2xl border p-5">
-                <h2 class="mb-4 text-sm font-semibold">{$t('onboarding_paths.structure.details')}</h2>
-                <PathMetaFields
-                  bind:draft={meta}
-                  roles={skillsApi.roles ?? []}
-                  titleError={triedSave && titleMissing}
+              <div class="h-fit space-y-4">
+                <PathStatusControl
+                  bind:status={meta.status}
+                  savedStatus={detail.status as OnboardingPathStatus}
                   disabled={!canManage}
                 />
-              </section>
+                <section class="ui:bg-card rounded-2xl border p-5">
+                  <h2 class="mb-4 text-sm font-semibold">{$t('onboarding_paths.structure.details')}</h2>
+                  <PathMetaFields
+                    bind:draft={meta}
+                    roles={skillsApi.roles ?? []}
+                    titleError={triedSave && titleMissing}
+                    disabled={!canManage}
+                  />
+                </section>
+              </div>
 
               <section class="min-w-0">
                 <div class="mb-3">
@@ -214,11 +224,16 @@
               {pathId}
               pathTitle={detail.title}
               isActive={detail.status === 'ACTIVE'}
-              pathKind={detail.kind}
               {canAssign}
               {members}
               onchange={loadMembers}
             />
+          </UnderlineTabs.Content>
+
+          <UnderlineTabs.Content value="report" class="mt-4">
+            {#if activeTab === 'report'}
+              <PathReport {pathId} />
+            {/if}
           </UnderlineTabs.Content>
         </UnderlineTabs.Root>
       {/if}

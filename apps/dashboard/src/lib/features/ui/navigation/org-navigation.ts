@@ -1,4 +1,5 @@
 import BookOpenIcon from '@lucide/svelte/icons/book-open';
+import BriefcaseBusinessIcon from '@lucide/svelte/icons/briefcase-business';
 import ChartColumnIcon from '@lucide/svelte/icons/chart-column';
 import ContactRoundIcon from '@lucide/svelte/icons/contact-round';
 import FolderOpenIcon from '@lucide/svelte/icons/folder-open';
@@ -133,6 +134,14 @@ export const baseNavConfig: NavItemConfig[] = [
     path: '/skills',
     icon: TargetIcon,
     matchPattern: '^/skills(/.*)?$'
+  },
+  {
+    group: 'content',
+    titleKey: 'org_navigation.jobs',
+    path: '/jobs',
+    icon: BriefcaseBusinessIcon,
+    supportsDynamicSegment: true,
+    matchPattern: '^/jobs(/.*)?$'
   },
   {
     group: 'content',

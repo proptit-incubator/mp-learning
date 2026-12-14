@@ -21,16 +21,13 @@
 </script>
 
 <article class="ui:bg-card flex flex-col rounded-2xl border p-5" data-testid="explore-onboarding-path-card">
-  <div class="flex flex-wrap items-center gap-2">
-    <Badge variant="outline">{$t(`onboarding_paths.kinds.${path.kind}`)}</Badge>
-    {#if path.isRecommended}
-      <Badge variant="success">
-        <SparklesIcon />
-        {$t('onboarding_paths.explore.recommended')}
-      </Badge>
-    {/if}
-  </div>
-  <h3 class="mt-2 text-base font-semibold">{path.title}</h3>
+  {#if path.isRecommended}
+    <Badge variant="success" class="mb-2">
+      <SparklesIcon />
+      {$t('onboarding_paths.explore.recommended')}
+    </Badge>
+  {/if}
+  <h3 class="text-base font-semibold">{path.title}</h3>
   {#if path.description}
     <p class="ui:text-muted-foreground mt-1 line-clamp-2 text-sm">{path.description}</p>
   {/if}

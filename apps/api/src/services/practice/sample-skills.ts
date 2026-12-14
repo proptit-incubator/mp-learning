@@ -2,7 +2,7 @@ import type { TSkillIcon } from '@cio/utils/validation/skills';
 
 export interface SampleSkill {
   name: string;
-  category: string;
+  categoryName: string;
   icon: TSkillIcon;
   description: string;
   levelDescriptors: [string, string, string, string];
@@ -12,7 +12,7 @@ export interface SampleSkill {
 export const PRACTICE_SAMPLE_SKILLS: SampleSkill[] = [
   {
     name: 'Lắng nghe và làm rõ nhu cầu',
-    category: 'Giao tiếp',
+    categoryName: 'Giao tiếp',
     icon: 'ear',
     description: 'Để khách nói hết, hỏi lại đúng chỗ và xác nhận mình đã hiểu đúng vấn đề trước khi xử lý.',
     levelDescriptors: [
@@ -24,7 +24,7 @@ export const PRACTICE_SAMPLE_SKILLS: SampleSkill[] = [
   },
   {
     name: 'Xử lý khách bức xúc',
-    category: 'Giao tiếp',
+    categoryName: 'Giao tiếp',
     icon: 'flame',
     description: 'Giữ bình tĩnh, xoa dịu cảm xúc và đưa khách đang tức giận về hướng giải quyết.',
     levelDescriptors: [
@@ -36,7 +36,7 @@ export const PRACTICE_SAMPLE_SKILLS: SampleSkill[] = [
   },
   {
     name: 'Giải thích rõ ràng, dễ hiểu',
-    category: 'Giao tiếp',
+    categoryName: 'Giao tiếp',
     icon: 'message-circle',
     description: 'Nói bằng ngôn ngữ đời thường, có số liệu cụ thể, đúng với trình độ của người nghe.',
     levelDescriptors: [
@@ -48,7 +48,7 @@ export const PRACTICE_SAMPLE_SKILLS: SampleSkill[] = [
   },
   {
     name: 'Đưa giải pháp và cam kết cụ thể',
-    category: 'Xử lý',
+    categoryName: 'Xử lý',
     icon: 'handshake',
     description: 'Đề xuất phương án đúng quy định, nói rõ ai làm gì, khi nào, và khách sẽ nhận được gì.',
     levelDescriptors: [
@@ -60,7 +60,7 @@ export const PRACTICE_SAMPLE_SKILLS: SampleSkill[] = [
   },
   {
     name: 'Giữ chân khách muốn hủy',
-    category: 'Bán hàng',
+    categoryName: 'Bán hàng',
     icon: 'heart-handshake',
     description: 'Tìm lý do thật sau yêu cầu hủy và đưa ra lý do đủ thuyết phục để khách ở lại.',
     levelDescriptors: [
@@ -72,7 +72,7 @@ export const PRACTICE_SAMPLE_SKILLS: SampleSkill[] = [
   },
   {
     name: 'Chào hỏi và kết thúc cuộc gọi chuyên nghiệp',
-    category: 'Giao tiếp',
+    categoryName: 'Giao tiếp',
     icon: 'headset',
     description:
       'Chào và xưng danh đúng chuẩn, xưng hô phù hợp với từng khách, tóm tắt lại kết quả và chào kết thúc chu đáo.',
@@ -85,7 +85,7 @@ export const PRACTICE_SAMPLE_SKILLS: SampleSkill[] = [
   },
   {
     name: 'Tuân thủ chính sách và bảo mật thông tin',
-    category: 'Quy trình và tuân thủ',
+    categoryName: 'Quy trình và tuân thủ',
     icon: 'shield-check',
     description:
       'Xác minh khách đúng quy định, giữ bí mật thông tin nhạy cảm, nói đúng chính sách và không hứa vượt quyền hạn.',
@@ -98,7 +98,7 @@ export const PRACTICE_SAMPLE_SKILLS: SampleSkill[] = [
   },
   {
     name: 'Từ chối khéo và báo tin không mong muốn',
-    category: 'Giao tiếp',
+    categoryName: 'Giao tiếp',
     icon: 'scale',
     description:
       'Nói "không" hoặc báo tin xấu một cách tôn trọng, có lý do rõ ràng, và luôn kèm điều khách vẫn có thể nhận được.',

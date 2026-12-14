@@ -1,7 +1,9 @@
 import {
   annotateContentItem,
   computeProgressionAccess,
-  flattenNavigableItems
+  flattenNavigableItems,
+  getProgressionSectionKeys,
+  normalizeCourseProgressionMode
 } from '@cio/utils/functions/course-progression';
 import type { Course } from './types';
 
@@ -9,11 +11,10 @@ import type { Course } from './types';
 export function syncProgressionAccessToCourse(course: Course): Course {
   if (!course.content) return course;
 
-  const progressionMode = course.metadata?.progressionMode === 'sequential' ? 'sequential' : 'free';
-  const navigableItems = flattenNavigableItems(course.content);
   const accessById = computeProgressionAccess({
-    navigableItems,
-    progressionMode
+    navigableItems: flattenNavigableItems(course.content),
+    progressionMode: normalizeCourseProgressionMode(course.metadata?.progressionMode),
+    sectionKeyById: getProgressionSectionKeys(course.content)
   });
 
   if (course.content.grouped) {

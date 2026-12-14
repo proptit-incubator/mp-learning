@@ -15,7 +15,7 @@ Trong **Không gian học tập**, các mục được chia nhóm:
 
 - **Tổng quan**, **MP Office** (nếu tổ chức bật văn phòng 3D)
 - **Học tập**: **Khóa học của tôi**, **Lộ trình**, **Thư viện đào tạo**, cùng **Bài tập** và **Hỏi đáp** nếu tổ chức bật hai mục này
-- **Luyện tập**: **Luyện gọi AI**, **Kỹ năng**
+- **Luyện tập**: **Luyện gọi AI**, **Kỹ năng**, **Việc làm**
 - **Thành tích**: **Chứng chỉ**, **Bảng vàng**
 - **Quản lý**, chỉ với HR và quản lý: **Nhân viên**, **Bản đồ kỹ năng**, **Phân tích đào tạo** (hoặc **Báo cáo đội của tôi**) và **Sổ chứng chỉ**
 

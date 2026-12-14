@@ -22,7 +22,6 @@
     jobRoleId: null,
     targetDays: null,
     status: 'DRAFT',
-    kind: 'ONBOARDING',
     isOpen: false
   };
 
@@ -59,7 +58,7 @@
     </Dialog.Header>
 
     <div class="py-2">
-      <PathMetaFields bind:draft {roles} showStatus={false} titleError={triedSubmit && titleMissing} />
+      <PathMetaFields bind:draft {roles} titleError={triedSubmit && titleMissing} />
     </div>
 
     <Dialog.Footer>

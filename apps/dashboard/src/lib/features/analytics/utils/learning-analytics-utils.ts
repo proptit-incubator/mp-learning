@@ -99,3 +99,38 @@ export function buildAssignmentExport(
     rows
   };
 }
+
+/** Completed share of a course's assignments that still have to be done, or null when none do. */
+export function courseCompletionRate(course: Pick<LearningReportCourse, 'assigned' | 'completed' | 'waived'>) {
+  const toComplete = course.assigned - course.waived;
+
+  return toComplete > 0 ? Math.round((course.completed / toComplete) * 100) : null;
+}
+
+/** Text color for a completion rate: red under 40%, amber under 70%, green from 70%. */
+export function rateTone(rate: number | null): string {
+  if (rate === null) return 'ui:text-muted-foreground';
+  if (rate < 40) return 'ui:text-danger-foreground';
+  if (rate < 70) return 'ui:text-warning-foreground';
+
+  return 'ui:text-success-foreground';
+}
+
+/** Background for a completion cell in a heatmap, from red through amber to green. */
+export function rateCell(rate: number | null): string {
+  if (rate === null) return 'ui:bg-muted ui:text-muted-foreground';
+  if (rate < 25) return 'bg-rose-500/80 text-white';
+  if (rate < 50) return 'bg-rose-300/70 text-rose-950';
+  if (rate < 75) return 'bg-amber-300/70 text-amber-950';
+
+  return 'bg-emerald-500/80 text-white';
+}
+
+/** Up to `limit` assigned courses most in need of attention: most overdue first, then lowest completion rate. */
+export function coursesNeedingAttention(courses: LearningReportCourse[], limit = 5) {
+  return courses
+    .map((course) => ({ course, rate: courseCompletionRate(course) }))
+    .filter((entry): entry is { course: LearningReportCourse; rate: number } => entry.rate !== null)
+    .sort((left, right) => right.course.overdue - left.course.overdue || left.rate - right.rate)
+    .slice(0, limit);
+}

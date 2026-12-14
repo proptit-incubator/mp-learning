@@ -1,5 +1,33 @@
-import { EMPLOYEE_ROLES, type CreateEmployee } from '@cio/utils/validation/organization';
+import { EMPLOYEE_MATCH_MAX, EMPLOYEE_ROLES, type CreateEmployee } from '@cio/utils/validation/organization';
 import type { EmployeeDetails, EmployeeImportRow } from './types';
+
+/**
+ * Emails and employee codes found in pasted text, once each and in order. Separators are whitespace, commas,
+ * semicolons, quotes and angle brackets, so "Name <a@b.com>" and spreadsheet columns both work. Words without an
+ * `@` or a digit are dropped as names; at most `limit` entries are kept.
+ */
+export function parsePastedIdentifiers(text: string, limit = EMPLOYEE_MATCH_MAX): string[] {
+  const tokens = text
+    .split(/[\s,;<>"'()[\]]+/)
+    .map((token) =>
+      token
+        .trim()
+        .replace(/^mailto:/i, '')
+        .replace(/[.:]+$/, '')
+    )
+    .filter((token) => token.includes('@') || /\d/.test(token));
+  const seen = new Set<string>();
+  const identifiers: string[] = [];
+  for (const token of tokens) {
+    const key = token.toLowerCase();
+    if (seen.has(key)) continue;
+
+    seen.add(key);
+    identifiers.push(token);
+  }
+
+  return identifiers.slice(0, limit);
+}
 
 export function createEmployeeDraft(): CreateEmployee {
   return {

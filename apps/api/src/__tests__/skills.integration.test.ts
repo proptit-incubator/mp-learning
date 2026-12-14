@@ -91,7 +91,7 @@ integration('skills layer on an isolated PostgreSQL database', () => {
   async function skillAndRole() {
     const listening = await library.createOrganizationSkill(organizationId, people.lnd, {
       name: `Lắng nghe ${randomUUID().slice(0, 6)}`,
-      category: 'Giao tiếp',
+      categoryId: null,
       icon: 'ear',
       description: '',
       levelDescriptors: ['một', 'hai', 'ba', 'bốn']
@@ -118,7 +118,7 @@ integration('skills layer on an isolated PostgreSQL database', () => {
     const name = `Chốt đơn ${randomUUID().slice(0, 6)}`;
     await library.createOrganizationSkill(organizationId, people.lnd, {
       name,
-      category: '',
+      categoryId: null,
       icon: '',
       description: '',
       levelDescriptors: ['', '', '', '']
@@ -127,7 +127,7 @@ integration('skills layer on an isolated PostgreSQL database', () => {
     await expect(
       library.createOrganizationSkill(organizationId, people.lnd, {
         name: name.toUpperCase(),
-        category: '',
+        categoryId: null,
         icon: '',
         description: '',
         levelDescriptors: ['', '', '', '']
@@ -317,7 +317,7 @@ integration('skills layer on an isolated PostgreSQL database', () => {
     const { listening } = await skillAndRole();
     const productKnowledge = await library.createOrganizationSkill(organizationId, people.lnd, {
       name: `Kiến thức sản phẩm ${randomUUID().slice(0, 6)}`,
-      category: 'Sản phẩm',
+      categoryId: null,
       icon: 'package',
       description: 'Nắm nghiệp vụ phần mềm của khách hàng.',
       levelDescriptors: ['một', 'hai', 'ba', 'bốn']

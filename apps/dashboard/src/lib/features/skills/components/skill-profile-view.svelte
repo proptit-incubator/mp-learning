@@ -6,6 +6,7 @@
   import { Empty } from '@cio/ui/custom/empty';
   import ArrowRightIcon from '@lucide/svelte/icons/arrow-right';
   import ChevronDownIcon from '@lucide/svelte/icons/chevron-down';
+  import ExternalLinkIcon from '@lucide/svelte/icons/external-link';
   import PhoneCallIcon from '@lucide/svelte/icons/phone-call';
   import BookOpenIcon from '@lucide/svelte/icons/book-open';
   import BriefcaseIcon from '@lucide/svelte/icons/briefcase';
@@ -70,6 +71,32 @@
   });
 
   const HISTORY_PREVIEW = 3;
+  const ALL_CATEGORIES = 'all';
+  const UNCATEGORIZED = 'none';
+
+  let categoryFilter = $state(ALL_CATEGORIES);
+
+  function categoryKey(entry: SkillProfileEntry): string {
+    return entry.skill.categoryId ?? UNCATEGORIZED;
+  }
+
+  const categoryOptions = $derived.by(() => {
+    const options = new Map<string, { key: string; name: string | null; order: number | null }>();
+    for (const entry of profile.skills) {
+      const key = categoryKey(entry);
+      if (!options.has(key)) options.set(key, { key, name: entry.skill.categoryName, order: entry.skill.categoryOrder });
+    }
+
+    return [...options.values()].sort(
+      (first, second) =>
+        (first.order ?? Number.MAX_SAFE_INTEGER) - (second.order ?? Number.MAX_SAFE_INTEGER) ||
+        (first.name ?? '').localeCompare(second.name ?? '', 'vi')
+    );
+  });
+
+  function isShown(entry: SkillProfileEntry): boolean {
+    return categoryFilter === ALL_CATEGORIES || categoryKey(entry) === categoryFilter;
+  }
 
   const BLOCK_TITLE = 'flex items-center gap-2 text-sm font-semibold';
 
@@ -84,6 +111,17 @@
       .sort((first, second) => workRank(first) - workRank(second) || (second.gap ?? 0) - (first.gap ?? 0))
   );
   const otherEntries = $derived(profile.skills.filter((entry) => !entry.inRole && entry.pathNames.length === 0));
+  const shownRoleEntries = $derived(roleEntries.filter(isShown));
+  const shownPathEntries = $derived(pathEntries.filter(isShown));
+  const shownOtherEntries = $derived(otherEntries.filter(isShown));
+  const otherGroups = $derived(
+    categoryOptions
+      .map((option) => ({
+        ...option,
+        entries: shownOtherEntries.filter((entry) => categoryKey(entry) === option.key)
+      }))
+      .filter((group) => group.entries.length > 0)
+  );
   const statusCounts = $derived.by(() => {
     const tally: Record<SkillJourneyStatus, number> = { PROVEN: 0, EXPIRING: 0, UNVERIFIED: 0, BELOW: 0, NONE: 0 };
     for (const entry of roleEntries) {
@@ -329,7 +367,9 @@
           <span class="min-w-0">
             <span class="line-clamp-2 leading-snug font-medium">{entry.skill.name}</span>
             <span class="ui:text-muted-foreground block truncate text-xs">
-              {entry.skill.category}{entry.isCore ? ` · ${$t('skills.profile.core')}` : ''}
+              {entry.skill.categoryName ?? ''}{entry.isCore
+                ? `${entry.skill.categoryName ? ' · ' : ''}${$t('skills.profile.core')}`
+                : ''}
             </span>
           </span>
         </span>
@@ -355,8 +395,23 @@
 
       {#if isOpen}
         <div class="ui:bg-muted/30 space-y-6 border-t px-4 py-5 sm:px-5" data-testid="skill-detail">
-          {#if entry.skill.description}
-            <p class="ui:text-muted-foreground max-w-prose text-sm">{entry.skill.description}</p>
+          {#if entry.skill.description || profile.viewer.isSelf}
+            <div class="flex flex-wrap items-start justify-between gap-3">
+              {#if entry.skill.description}
+                <p class="ui:text-muted-foreground max-w-prose text-sm">{entry.skill.description}</p>
+              {/if}
+              {#if profile.viewer.isSelf}
+                <Button
+                  href={`/lms/skills/library/${entry.skill.id}`}
+                  size="xs"
+                  variant="outline"
+                  class="ml-auto"
+                  testId="skill-library-link"
+                >
+                  {$t('skills.profile.open_skill')}<ExternalLinkIcon size={13} />
+                </Button>
+              {/if}
+            </div>
           {/if}
 
           <section>
@@ -478,8 +533,10 @@
                         </span>
                         <span class="ui:text-muted-foreground ml-auto">{calDateDiff(item.createdAt)}</span>
                       </p>
-                      {#if item.scenarioTitle}
-                        <p class="mt-1 truncate text-xs font-medium">{item.scenarioTitle}</p>
+                      {#if item.scenarioTitle ?? item.courseTitle ?? item.exerciseTitle}
+                        <p class="mt-1 truncate text-xs font-medium">
+                          {item.scenarioTitle ?? item.courseTitle ?? item.exerciseTitle}
+                        </p>
                       {/if}
                       {#if item.comment}
                         <p class="ui:text-muted-foreground mt-0.5 line-clamp-2 text-xs">{item.comment}</p>
@@ -543,45 +600,74 @@
       icon={TargetIcon}
     />
   {:else}
-    {#if roleEntries.length}
+    {#if categoryOptions.length > 1}
+      <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label={$t('skills.profile.category_filter')} data-testid="skill-category-filter">
+        {#each [{ key: ALL_CATEGORIES, name: $t('skills.profile.all_categories') }, ...categoryOptions] as option (option.key)}
+          <button
+            type="button"
+            class="rounded-full border px-3 py-1 text-xs transition-colors {categoryFilter === option.key
+              ? 'ui:bg-primary ui:text-primary-foreground ui:border-primary'
+              : 'ui:bg-card ui:hover:bg-muted'}"
+            aria-pressed={categoryFilter === option.key}
+            onclick={() => (categoryFilter = option.key)}
+          >
+            {option.name ?? $t('skills.library.no_category')}
+          </button>
+        {/each}
+      </div>
+    {/if}
+    {#if shownRoleEntries.length}
       <section>
         <h2 class="mb-2 flex items-center gap-2 text-sm font-semibold">
           {$t('skills.profile.role_skills')}
-          <Badge variant="secondary">{roleEntries.length}</Badge>
+          <Badge variant="secondary">{shownRoleEntries.length}</Badge>
         </h2>
         <ul class="ui:bg-card overflow-hidden rounded-2xl border">
-          {#each roleEntries as entry (entry.skill.id)}
+          {#each shownRoleEntries as entry (entry.skill.id)}
             {@render skillRow(entry)}
           {/each}
         </ul>
       </section>
     {/if}
-    {#if pathEntries.length}
+    {#if shownPathEntries.length}
       <section>
         <h2 class="mb-2 flex items-center gap-2 text-sm font-semibold">
           {$t('skills.profile.path_skills')}
-          <Badge variant="secondary">{pathEntries.length}</Badge>
+          <Badge variant="secondary">{shownPathEntries.length}</Badge>
         </h2>
         <ul class="ui:bg-card overflow-hidden rounded-2xl border">
-          {#each pathEntries as entry (entry.skill.id)}
+          {#each shownPathEntries as entry (entry.skill.id)}
             {@render skillRow(entry)}
           {/each}
         </ul>
       </section>
     {/if}
-    {#if otherEntries.length}
+    {#if shownOtherEntries.length}
       <section>
         <h2 class="mb-2 flex items-center gap-2 text-sm font-semibold">
           {$t(
-            roleEntries.length || pathEntries.length ? 'skills.profile.other_skills' : 'skills.target.all_skills'
+            shownRoleEntries.length || shownPathEntries.length
+              ? 'skills.profile.other_skills'
+              : 'skills.target.all_skills'
           )}
-          <Badge variant="secondary">{otherEntries.length}</Badge>
+          <Badge variant="secondary">{shownOtherEntries.length}</Badge>
         </h2>
-        <ul class="ui:bg-card overflow-hidden rounded-2xl border">
-          {#each otherEntries as entry (entry.skill.id)}
-            {@render skillRow(entry)}
+        <div class="space-y-4">
+          {#each otherGroups as group (group.key)}
+            <div>
+              {#if otherGroups.length > 1 || categoryFilter === ALL_CATEGORIES}
+                <h3 class="ui:text-muted-foreground mb-1.5 text-xs font-semibold tracking-wide uppercase">
+                  {group.name ?? $t('skills.library.no_category')} · {group.entries.length}
+                </h3>
+              {/if}
+              <ul class="ui:bg-card overflow-hidden rounded-2xl border">
+                {#each group.entries as entry (entry.skill.id)}
+                  {@render skillRow(entry)}
+                {/each}
+              </ul>
+            </div>
           {/each}
-        </ul>
+        </div>
       </section>
     {/if}
   {/if}

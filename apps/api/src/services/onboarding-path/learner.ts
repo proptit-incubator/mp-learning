@@ -47,7 +47,7 @@ function toLearnerItem(item: OnboardingPathItemRow, standing: OnboardingItemStan
           id: item.skillId!,
           name: item.skillName ?? '',
           icon: item.skillIcon ?? '',
-          category: item.skillCategory ?? '',
+          categoryName: item.skillCategoryName,
           targetLevel: item.targetLevel ?? 1,
           level: standing.level,
           status: standing.skillStatus

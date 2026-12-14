@@ -71,15 +71,15 @@
               colspan={group.span}
               class="ui:text-muted-foreground border-l px-2 pt-2.5 pb-1 text-left align-bottom text-[11px] leading-4 font-semibold"
             >
-              <span class="line-clamp-2" title={group.category}
-                >{group.category || $t('skills.library.no_category')}</span
+              <span class="line-clamp-2" title={group.categoryName ?? ''}
+                >{group.categoryName ?? $t('skills.library.no_category')}</span
               >
             </th>
           {/each}
         </tr>
         <tr>
           {#each columnSummary as column, index (column.id)}
-            {@const startsCategory = index === 0 || team.columns[index].category !== team.columns[index - 1].category}
+            {@const startsCategory = index === 0 || team.columns[index].categoryId !== team.columns[index - 1].categoryId}
             <th
               class="w-24 min-w-[5.5rem] border-b px-2 pt-1 pb-2.5 text-left align-bottom text-xs font-medium {startsCategory
                 ? 'border-l'
@@ -164,7 +164,7 @@
               </td>
               {#each team.columns as column, index (column.id)}
                 {@const cell = member.cells[column.id]}
-                {@const startsCategory = index === 0 || column.category !== team.columns[index - 1].category}
+                {@const startsCategory = index === 0 || column.categoryId !== team.columns[index - 1].categoryId}
                 <td class="ui:group-hover:bg-muted/40 border-b px-2 py-2.5 {startsCategory ? 'border-l' : ''}">
                   {#if cell?.targetLevel}
                     <span

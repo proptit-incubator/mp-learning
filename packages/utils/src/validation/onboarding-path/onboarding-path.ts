@@ -27,6 +27,11 @@ export const ONBOARDING_PATH_MAX_STAGES = 12;
 export const ONBOARDING_PATH_MAX_ITEMS = 60;
 export const ONBOARDING_PATH_MAX_MEMBERS_PER_CHANGE = 500;
 
+export const ZOnboardingPathAnalyticsQuery = z.object({
+  departmentId: z.union([z.uuid(), z.literal('none')]).optional()
+});
+export type TOnboardingPathAnalyticsQuery = z.infer<typeof ZOnboardingPathAnalyticsQuery>;
+
 export const ZOnboardingPathParam = z.object({
   pathId: z.uuid()
 });

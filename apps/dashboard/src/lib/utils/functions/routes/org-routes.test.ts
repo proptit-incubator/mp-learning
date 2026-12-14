@@ -13,6 +13,7 @@ describe('orgSectionRoute', () => {
     expect(orgSectionRoute('/skills')).toBe('/org/_/skills');
     expect(orgSectionRoute('/onboarding-paths')).toBe('/org/_/onboarding-paths');
     expect(orgSectionRoute('/onboarding-paths/abc')).toBe('/org/_/onboarding-paths/abc');
+    expect(orgSectionRoute('/jobs/abc')).toBe('/org/_/jobs/abc');
   });
 
   it('leaves course pages, learner pages and the API proxy alone', () => {

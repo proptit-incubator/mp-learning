@@ -1,14 +1,24 @@
 import { generateObject } from 'ai';
 import {
+  deleteSkillCategory,
   getSkill,
+  getSkillCategory,
   getSkillsByIds,
   insertSkill,
+  insertSkillCategory,
+  isSkillCategoryNameTaken,
   isSkillNameTaken,
+  listSkillCategories,
+  listSkillCourses,
   listSkills,
-  updateSkill
+  reorderSkillCategories,
+  updateSkill,
+  updateSkillCategory
 } from '@cio/db/queries/skills';
 import {
   ZSkillDraft,
+  type TSkillCategoryOrder,
+  type TSkillCategoryUpsert,
   type TSkillCreate,
   type TSkillDraft,
   type TSkillDraftRequest,
@@ -32,14 +42,28 @@ export async function listOrganizationSkills(orgId: string, includeArchived: boo
   return listSkills(orgId, includeArchived);
 }
 
+function categoryNotFound(): never {
+  throw new AppError('Skill category not found', ErrorCodes.SKILL_CATEGORY_NOT_FOUND, 404, 'categoryId');
+}
+
+function categoryNameTaken(): never {
+  throw new AppError('A skill category with this name already exists', ErrorCodes.SKILL_CATEGORY_NAME_TAKEN, 409, 'name');
+}
+
+async function assertCategoryInOrganization(orgId: string, categoryId: string | null | undefined) {
+  if (categoryId && !(await getSkillCategory(orgId, categoryId))) categoryNotFound();
+}
+
 export async function createOrganizationSkill(orgId: string, actorId: string, data: TSkillCreate) {
   if (await isSkillNameTaken(orgId, data.name)) nameTaken();
+  await assertCategoryInOrganization(orgId, data.categoryId);
 
   return insertSkill(orgId, actorId, data);
 }
 
 export async function updateOrganizationSkill(orgId: string, skillId: string, data: TSkillUpdate) {
   if (data.name && (await isSkillNameTaken(orgId, data.name, skillId))) nameTaken();
+  await assertCategoryInOrganization(orgId, data.categoryId);
 
   const skill = await updateSkill(orgId, skillId, data);
   if (!skill) throw new AppError('Skill not found', ErrorCodes.SKILL_NOT_FOUND, 404);
@@ -52,6 +76,45 @@ export async function getOrganizationSkill(orgId: string, skillId: string) {
   if (!skill) throw new AppError('Skill not found', ErrorCodes.SKILL_NOT_FOUND, 404);
 
   return skill;
+}
+
+/** Courses that build the skill, published or not; 404 when the skill is not in `orgId`. */
+export async function listOrganizationSkillCourses(orgId: string, skillId: string) {
+  await getOrganizationSkill(orgId, skillId);
+
+  return listSkillCourses(orgId, skillId);
+}
+
+export async function listOrganizationSkillCategories(orgId: string) {
+  return listSkillCategories(orgId);
+}
+
+export async function createOrganizationSkillCategory(orgId: string, data: TSkillCategoryUpsert) {
+  if (await isSkillCategoryNameTaken(orgId, data.name)) categoryNameTaken();
+
+  return insertSkillCategory(orgId, data.name);
+}
+
+export async function renameOrganizationSkillCategory(orgId: string, categoryId: string, data: TSkillCategoryUpsert) {
+  if (await isSkillCategoryNameTaken(orgId, data.name, categoryId)) categoryNameTaken();
+
+  const category = await updateSkillCategory(orgId, categoryId, data.name);
+  if (!category) categoryNotFound();
+
+  return category;
+}
+
+export async function deleteOrganizationSkillCategory(orgId: string, categoryId: string) {
+  if (!(await deleteSkillCategory(orgId, categoryId))) categoryNotFound();
+
+  return { id: categoryId };
+}
+
+/** Saves the category order and returns the categories in their new order. */
+export async function reorderOrganizationSkillCategories(orgId: string, data: TSkillCategoryOrder) {
+  await reorderSkillCategories(orgId, data.categoryIds);
+
+  return listSkillCategories(orgId);
 }
 
 /** Throws 400 unless every id is an active skill of `orgId`. Returns the skills in the order given. */
@@ -95,7 +158,7 @@ export async function draftSkillDescriptors(
       : adminAssistantModel;
   const prompt = [
     `Kỹ năng: ${request.name}`,
-    request.category ? `Nhóm: ${request.category}` : '',
+    request.categoryName ? `Nhóm: ${request.categoryName}` : '',
     request.description ? `Mô tả hiện có: ${request.description}` : '',
     request.jobContext ? `Bối cảnh công việc: ${request.jobContext}` : ''
   ]

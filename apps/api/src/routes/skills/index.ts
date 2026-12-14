@@ -7,6 +7,9 @@ import {
   ZJobRoleParam,
   ZJobRoleUpdate,
   ZMyJobRoleUpdate,
+  ZSkillCategoryOrder,
+  ZSkillCategoryParam,
+  ZSkillCategoryUpsert,
   ZSkillCreate,
   ZSkillDraftRequest,
   ZSkillParam,
@@ -26,11 +29,18 @@ import { assertJobRoleAssigner, assertSkillManager } from '@api/services/skills/
 import { getCourseSkills, setCourseSkills } from '@api/services/skills/content';
 import {
   createOrganizationSkill,
+  createOrganizationSkillCategory,
+  deleteOrganizationSkillCategory,
   draftSkillDescriptors,
+  listOrganizationSkillCategories,
+  listOrganizationSkillCourses,
   listOrganizationSkills,
+  renameOrganizationSkillCategory,
+  reorderOrganizationSkillCategories,
   updateOrganizationSkill
 } from '@api/services/skills/library';
 import { getRoleJourney } from '@api/services/skills/journey';
+import { skillExercisesRouter } from './exercises';
 import { getSkillProfile, getTeamSkills, rateSkill } from '@api/services/skills/profile';
 import {
   createOrganizationJobRole,
@@ -48,6 +58,7 @@ const ZSkillListQuery = z.object({
 
 export const skillsRouter = new Hono()
   .use('*', authMiddleware, orgMemberMiddleware)
+  .route('/', skillExercisesRouter)
   .get('/', zValidator('query', ZSkillListQuery), async (c) => {
     try {
       const orgId = c.req.header('cio-org-id')!;
@@ -81,6 +92,69 @@ export const skillsRouter = new Hono()
       return c.json({ success: true, data: draft }, 200);
     } catch (error) {
       return handleError(c, error, 'Failed to draft skill');
+    }
+  })
+  .get('/categories', async (c) => {
+    try {
+      const orgId = c.req.header('cio-org-id')!;
+      const categories = await listOrganizationSkillCategories(orgId);
+
+      return c.json({ success: true, data: categories }, 200);
+    } catch (error) {
+      return handleError(c, error, 'Failed to list skill categories');
+    }
+  })
+  .post('/categories', zValidator('json', ZSkillCategoryUpsert), async (c) => {
+    try {
+      const orgId = c.req.header('cio-org-id')!;
+      await assertSkillManager(orgId, c.get('user')!.id);
+      const category = await createOrganizationSkillCategory(orgId, c.req.valid('json'));
+
+      return c.json({ success: true, data: category }, 201);
+    } catch (error) {
+      return handleError(c, error, 'Failed to create skill category');
+    }
+  })
+  .put('/categories/order', zValidator('json', ZSkillCategoryOrder), async (c) => {
+    try {
+      const orgId = c.req.header('cio-org-id')!;
+      await assertSkillManager(orgId, c.get('user')!.id);
+      const categories = await reorderOrganizationSkillCategories(orgId, c.req.valid('json'));
+
+      return c.json({ success: true, data: categories }, 200);
+    } catch (error) {
+      return handleError(c, error, 'Failed to reorder skill categories');
+    }
+  })
+  .put(
+    '/categories/:categoryId',
+    zValidator('param', ZSkillCategoryParam),
+    zValidator('json', ZSkillCategoryUpsert),
+    async (c) => {
+      try {
+        const orgId = c.req.header('cio-org-id')!;
+        await assertSkillManager(orgId, c.get('user')!.id);
+        const category = await renameOrganizationSkillCategory(
+          orgId,
+          c.req.valid('param').categoryId,
+          c.req.valid('json')
+        );
+
+        return c.json({ success: true, data: category }, 200);
+      } catch (error) {
+        return handleError(c, error, 'Failed to update skill category');
+      }
+    }
+  )
+  .delete('/categories/:categoryId', zValidator('param', ZSkillCategoryParam), async (c) => {
+    try {
+      const orgId = c.req.header('cio-org-id')!;
+      await assertSkillManager(orgId, c.get('user')!.id);
+      const deleted = await deleteOrganizationSkillCategory(orgId, c.req.valid('param').categoryId);
+
+      return c.json({ success: true, data: deleted }, 200);
+    } catch (error) {
+      return handleError(c, error, 'Failed to delete skill category');
     }
   })
   .get('/roles', async (c) => {
@@ -238,6 +312,17 @@ export const skillsRouter = new Hono()
       return c.json({ success: true, data: team }, 200);
     } catch (error) {
       return handleError(c, error, 'Failed to get team skills');
+    }
+  })
+  .get('/:skillId/courses', zValidator('param', ZSkillParam), async (c) => {
+    try {
+      const orgId = c.req.header('cio-org-id')!;
+      await assertSkillManager(orgId, c.get('user')!.id);
+      const courses = await listOrganizationSkillCourses(orgId, c.req.valid('param').skillId);
+
+      return c.json({ success: true, data: courses }, 200);
+    } catch (error) {
+      return handleError(c, error, 'Failed to list skill courses');
     }
   })
   .put('/:skillId', zValidator('param', ZSkillParam), zValidator('json', ZSkillUpdate), async (c) => {

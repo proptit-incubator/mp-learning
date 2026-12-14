@@ -89,6 +89,7 @@ describe('internal learning surfaces', () => {
     '/practice/calls/123/stream',
     '/skills/profile/me',
     '/onboarding-paths/me',
+    '/job-postings/manage',
     '/office/overview',
     '/office/shop/purchases',
     '/learning/activity',

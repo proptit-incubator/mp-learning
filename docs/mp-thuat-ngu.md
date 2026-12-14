@@ -30,6 +30,19 @@ Bảng này dùng khi viết chữ tiếng Việt cho giao diện, email và tà
 | **học lại định kỳ** | Khóa phải học lại sau một số tháng | tái chứng nhận |
 | **chương**, **bài học**, **bài tập** | Cấu trúc nội dung của khóa | phần, module, quiz (trừ trò chơi Quiz) |
 | **bài nộp** | Một lần nộp bài tập | submission |
+| **luyện gọi** | Cuộc gọi luyện tập với AI, trong khóa hoặc ngoài khóa | roleplay, gọi thử |
+| **ngưỡng đạt** | Điểm tối thiểu để bài tập hoặc luyện gọi được tính là đạt | điểm chuẩn, pass |
+| **học theo chương** | Chế độ học: chương sau chỉ mở khi bài tập và luyện gọi của chương trước đạt ngưỡng | học phần, module |
+
+## Kỹ năng
+
+| Dùng | Nghĩa | Không dùng |
+|---|---|---|
+| **kỹ năng**, **nhóm kỹ năng** | Một năng lực trong thư viện kỹ năng và nhóm phân loại nó | năng lực (trong giao diện), danh mục |
+| **vị trí** | Vai trò công việc với các kỹ năng và mức mục tiêu | chức danh (trừ khi đúng nghĩa) |
+| **việc làm**, **tin tuyển dụng**, **ứng tuyển** | Cơ hội việc làm nội bộ gắn với một vị trí | job, tuyển dụng nội bộ |
+| **bài tập kỹ năng** | Bài tập trắc nghiệm hoặc tự luận của riêng một kỹ năng, làm ngoài khóa học | quiz kỹ năng |
+| **mức hiện tại**, **mức mục tiêu**, **đã chứng minh** | Mức kỹ năng đang có, mức vị trí cần, và mức đã có bằng chứng từ luyện gọi hoặc người chấm | điểm kỹ năng |
 
 ## Chứng chỉ
 

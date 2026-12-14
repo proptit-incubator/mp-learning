@@ -17,6 +17,7 @@
   } from '$features/course/utils/content-navigation';
   import { CircleCheckIcon } from '$features/ui/icons';
   import { t } from '$lib/utils/functions/translations';
+  import { getOutlineLockTitleKey } from '$features/course/utils/content-lock-utils';
   import CourseContentIcon from '$features/course/components/course-content-icon.svelte';
   import { isCourseLearnerView } from '$lib/utils/store/app';
   import { SvelteSet } from 'svelte/reactivity';
@@ -102,8 +103,8 @@
   {:else if isLockedForStudent}
     <span
       class="shrink-0"
-      title={$t('course.navItem.lessons.content_locked_title')}
-      aria-label={$t('course.navItem.lessons.content_locked_title')}
+      title={$t(getOutlineLockTitleKey(contentItem))}
+      aria-label={$t(getOutlineLockTitleKey(contentItem))}
     >
       <LockIcon size={12} />
     </span>

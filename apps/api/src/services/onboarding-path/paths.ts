@@ -68,7 +68,7 @@ function toManagedItem(item: OnboardingPathItemRow) {
           id: item.skillId!,
           name: item.skillName ?? '',
           icon: item.skillIcon ?? '',
-          category: item.skillCategory ?? '',
+          categoryName: item.skillCategoryName,
           levelDescriptors: (item.skillLevelDescriptors ?? []) as string[]
         }
       : null;

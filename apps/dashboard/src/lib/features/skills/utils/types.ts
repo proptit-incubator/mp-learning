@@ -4,6 +4,12 @@ export type ListSkillsRequest = typeof classroomio.skills.$get;
 export type CreateSkillRequest = typeof classroomio.skills.$post;
 export type UpdateSkillRequest = (typeof classroomio.skills)[':skillId']['$put'];
 export type DraftSkillRequest = typeof classroomio.skills.draft.$post;
+export type ListSkillCoursesRequest = (typeof classroomio.skills)[':skillId']['courses']['$get'];
+export type ListSkillCategoriesRequest = typeof classroomio.skills.categories.$get;
+export type CreateSkillCategoryRequest = typeof classroomio.skills.categories.$post;
+export type UpdateSkillCategoryRequest = (typeof classroomio.skills.categories)[':categoryId']['$put'];
+export type DeleteSkillCategoryRequest = (typeof classroomio.skills.categories)[':categoryId']['$delete'];
+export type ReorderSkillCategoriesRequest = typeof classroomio.skills.categories.order.$put;
 export type ListJobRolesRequest = typeof classroomio.skills.roles.$get;
 export type GetJobRoleRequest = (typeof classroomio.skills.roles)[':jobRoleId']['$get'];
 export type CreateJobRoleRequest = typeof classroomio.skills.roles.$post;
@@ -22,6 +28,8 @@ export type GetTeamSkillsRequest = typeof classroomio.skills.team.$get;
 type SuccessData<TRequest> = Extract<InferResponseType<TRequest>, { success: true }>['data'];
 
 export type Skill = SuccessData<ListSkillsRequest>[number];
+export type SkillCategory = SuccessData<ListSkillCategoriesRequest>[number];
+export type SkillCourse = SuccessData<ListSkillCoursesRequest>[number];
 export type JobRole = SuccessData<ListJobRolesRequest>[number];
 export type JobRoleDetail = SuccessData<GetJobRoleRequest>;
 export type CourseSkill = SuccessData<GetCourseSkillsRequest>[number];
@@ -41,7 +49,7 @@ export type TeamSkillColumn = TeamSkills['columns'][number];
 
 export interface SkillDraft {
   name: string;
-  category: string;
+  categoryId: string | null;
   icon: string;
   description: string;
   levelDescriptors: string[];

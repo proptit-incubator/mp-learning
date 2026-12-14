@@ -162,7 +162,7 @@ export async function getOfficePassport(organizationId: string, profileId: strin
       return {
         skillId: entry.skill.id,
         name: entry.skill.name,
-        category: entry.skill.category,
+        category: entry.skill.categoryName ?? '',
         icon: entry.skill.icon,
         inRole: entry.inRole,
         isCore: entry.isCore,

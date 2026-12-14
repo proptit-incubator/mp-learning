@@ -11,8 +11,10 @@ import { presignApi } from '$features/course/api';
 import type {
   CourseSkill,
   CreateJobRoleRequest,
+  CreateSkillCategoryRequest,
   CreateSkillRequest,
   DeleteJobRoleRequest,
+  DeleteSkillCategoryRequest,
   DraftSkillRequest,
   GetCourseSkillsRequest,
   GetJobRoleRequest,
@@ -24,17 +26,23 @@ import type {
   JobRoleDetail,
   JobRoleDraft,
   ListJobRolesRequest,
+  ListSkillCategoriesRequest,
+  ListSkillCoursesRequest,
   ListSkillsRequest,
   RateSkillRequest,
+  ReorderSkillCategoriesRequest,
   RoleJourney,
   SetCourseSkillsRequest,
   SetJobRoleEmployeesRequest,
   SetMyJobRoleRequest,
   Skill,
+  SkillCategory,
+  SkillCourse,
   SkillDraft,
   SkillProfile,
   TeamSkills,
   UpdateJobRoleRequest,
+  UpdateSkillCategoryRequest,
   UpdateSkillRequest
 } from '../utils/types';
 
@@ -56,6 +64,7 @@ function errorCode(result: unknown): string | null {
 
 class SkillsApi extends BaseApiWithErrors {
   skills = $state<Skill[] | null>(null);
+  categories = $state<SkillCategory[] | null>(null);
   roles = $state<JobRole[] | null>(null);
   myProfile = $state<SkillProfile | null>(null);
   team = $state<TeamSkills | null>(null);
@@ -75,6 +84,83 @@ class SkillsApi extends BaseApiWithErrors {
         snackbar.error('skills.errors.load_failed');
       }
     });
+  }
+
+  async listCategories() {
+    return this.execute<ListSkillCategoriesRequest>({
+      requestFn: () => classroomio.skills.categories.$get(),
+      logContext: 'fetching skill categories',
+      onSuccess: (response) => {
+        this.categories = response.data;
+      },
+      onError: () => {
+        this.categories = [];
+        snackbar.error('skills.errors.load_failed');
+      }
+    });
+  }
+
+  private reportCategoryError(result: unknown) {
+    snackbar.error(
+      errorCode(result) === 'SKILL_CATEGORY_NAME_TAKEN' ? 'skills.categories.name_taken' : 'skills.errors.save_failed'
+    );
+  }
+
+  /** Creates or renames a category. Resolves true when saved. */
+  async saveCategory(categoryId: string | null, name: string): Promise<boolean> {
+    this.isSaving = true;
+    const result = categoryId
+      ? await this.execute<UpdateSkillCategoryRequest>({
+          requestFn: () =>
+            classroomio.skills.categories[':categoryId'].$put({ param: { categoryId }, json: { name } }),
+          logContext: 'renaming skill category',
+          onError: (error) => this.reportCategoryError(error)
+        })
+      : await this.execute<CreateSkillCategoryRequest>({
+          requestFn: () => classroomio.skills.categories.$post({ json: { name } }),
+          logContext: 'creating skill category',
+          onError: (error) => this.reportCategoryError(error)
+        });
+    this.isSaving = false;
+    if (!result) return false;
+
+    await Promise.all([this.listCategories(), this.listSkills(true)]);
+
+    return true;
+  }
+
+  async deleteCategory(categoryId: string): Promise<boolean> {
+    const result = await this.execute<DeleteSkillCategoryRequest>({
+      requestFn: () => classroomio.skills.categories[':categoryId'].$delete({ param: { categoryId } }),
+      logContext: 'deleting skill category',
+      onError: () => snackbar.error('skills.errors.save_failed')
+    });
+    if (!result) return false;
+
+    snackbar.success('skills.categories.deleted');
+    await Promise.all([this.listCategories(), this.listSkills(true)]);
+
+    return true;
+  }
+
+  async reorderCategories(categoryIds: string[]) {
+    await this.execute<ReorderSkillCategoriesRequest>({
+      requestFn: () => classroomio.skills.categories.order.$put({ json: { categoryIds } }),
+      logContext: 'reordering skill categories',
+      onSuccess: (response) => {
+        this.categories = response.data;
+      },
+      onError: () => snackbar.error('skills.errors.save_failed')
+    });
+  }
+
+  async listSkillCourses(skillId: string): Promise<SkillCourse[]> {
+    const result = await this.execute<ListSkillCoursesRequest>({
+      requestFn: () => classroomio.skills[':skillId'].courses.$get({ param: { skillId } }),
+      logContext: 'fetching skill courses'
+    });
+
+    return result?.data ?? [];
   }
 
   async listRoles() {
@@ -174,7 +260,7 @@ class SkillsApi extends BaseApiWithErrors {
   }
 
   /** Asks AI for a description and four level descriptors. Resolves null after showing an error. */
-  async draftSkill(draft: Pick<SkillDraft, 'name' | 'category' | 'description'>, jobContext = '') {
+  async draftSkill(draft: { name: string; categoryName: string; description: string }, jobContext = '') {
     this.isDrafting = true;
     const result = await this.execute<DraftSkillRequest>({
       requestFn: () => classroomio.skills.draft.$post({ json: { ...draft, jobContext } }),

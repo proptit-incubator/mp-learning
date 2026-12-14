@@ -5,6 +5,7 @@ import type {
   MyOnboardingPathItem,
   OnboardingItemDraft,
   OnboardingPathStage,
+  OnboardingPathStageKind,
   OnboardingPathStatus,
   OnboardingStageDraft,
   OnboardingStageStatus
@@ -13,7 +14,7 @@ import type {
 type BadgeVariant = 'default' | 'secondary' | 'success' | 'warning' | 'outline';
 
 export const PATH_STATUS_VARIANT: Record<OnboardingPathStatus, BadgeVariant> = {
-  DRAFT: 'secondary',
+  DRAFT: 'warning',
   ACTIVE: 'success',
   ARCHIVED: 'outline'
 };
@@ -22,6 +23,59 @@ export const STAGE_STATUS_VARIANT: Record<OnboardingStageStatus, BadgeVariant> =
   DONE: 'success',
   IN_PROGRESS: 'warning',
   NOT_STARTED: 'outline'
+};
+
+/** Classes that color a status the same way wherever a path's publishing state shows. */
+export const PATH_STATUS_TONE: Record<OnboardingPathStatus, { dot: string; soft: string; ring: string }> = {
+  DRAFT: {
+    dot: 'bg-amber-500',
+    soft: 'ui:bg-warning-soft ui:text-warning-foreground',
+    ring: 'border-amber-400/70 ring-amber-400/30'
+  },
+  ACTIVE: {
+    dot: 'bg-emerald-500',
+    soft: 'ui:bg-success-soft ui:text-success-foreground',
+    ring: 'border-emerald-500/70 ring-emerald-500/30'
+  },
+  ARCHIVED: {
+    dot: 'bg-slate-400',
+    soft: 'ui:bg-muted ui:text-muted-foreground',
+    ring: 'border-slate-400/70 ring-slate-400/30'
+  }
+};
+
+/** Classes that tell stage kinds apart at a glance: the number bubble, the kind picker and the card's edge. */
+export const STAGE_KIND_TONE: Record<
+  OnboardingPathStageKind,
+  { bubble: string; trigger: string; edge: string; dot: string }
+> = {
+  CULTURE: {
+    bubble: 'bg-violet-500/15 text-violet-700 dark:text-violet-300',
+    trigger:
+      'border-violet-300 bg-violet-50 text-violet-800 dark:border-violet-500/40 dark:bg-violet-500/10 dark:text-violet-200',
+    edge: 'border-l-violet-500',
+    dot: 'bg-violet-500'
+  },
+  INDUSTRY: {
+    bubble: 'bg-sky-500/15 text-sky-700 dark:text-sky-300',
+    trigger: 'border-sky-300 bg-sky-50 text-sky-800 dark:border-sky-500/40 dark:bg-sky-500/10 dark:text-sky-200',
+    edge: 'border-l-sky-500',
+    dot: 'bg-sky-500'
+  },
+  PROJECT: {
+    bubble: 'bg-amber-500/15 text-amber-700 dark:text-amber-300',
+    trigger:
+      'border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200',
+    edge: 'border-l-amber-500',
+    dot: 'bg-amber-500'
+  },
+  STEP: {
+    bubble: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300',
+    trigger:
+      'border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-500/40 dark:bg-emerald-500/10 dark:text-emerald-200',
+    edge: 'border-l-emerald-500',
+    dot: 'bg-emerald-500'
+  }
 };
 
 /** Translation key of the label a stage shows when its title is empty. */
@@ -35,11 +89,6 @@ export function learnerItemHref(item: MyOnboardingPathItem): string | null {
   if (item.skill) return `/lms/skills?skill=${item.skill.id}`;
 
   return null;
-}
-
-/** Translation key of the badge a learner earns by finishing every required item: ready for work, or path complete. */
-export function readyLabelKey(kind: string): string {
-  return kind === 'DEVELOPMENT' ? 'onboarding_paths.progress.completed' : 'onboarding_paths.progress.ready';
 }
 
 /** The stage's own title, or the translated label of its kind for default stages. */

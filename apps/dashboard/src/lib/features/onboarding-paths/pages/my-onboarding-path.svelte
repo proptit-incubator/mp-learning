@@ -21,7 +21,6 @@
   import {
     formatDueDay,
     learnerItemHref,
-    readyLabelKey,
     stageDisplayTitle,
     stageKindKey,
     STAGE_STATUS_VARIANT
@@ -148,7 +147,7 @@
             {#if path.progress.isReady}
               <Badge variant="success" class="px-3 py-1 text-sm">
                 <CircleCheckBigIcon />
-                {$t(readyLabelKey(path.kind))}
+                {$t('onboarding_paths.progress.completed')}
               </Badge>
             {:else if path.isOverdue}
               <Badge variant="destructive">{$t('onboarding_paths.progress.overdue')}</Badge>

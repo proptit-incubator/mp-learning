@@ -12,6 +12,7 @@ import {
   ZEmployeeStatus,
   ZEmployeeToken,
   ZImportEmployees,
+  ZMatchEmployees,
   ZCreateDepartment,
   ZDepartmentParam,
   ZRenameDepartment,
@@ -33,6 +34,7 @@ import {
   getEmployeeOptions,
   getEmployees,
   importEmployees,
+  matchEmployees,
   hashEmployeeToken,
   previewEmployeeActivation,
   sendEmployeeActivation,
@@ -149,6 +151,18 @@ export const employeesRouter = new Hono()
   .post('/assignments', zValidator('json', ZAssignCourses), async (context) => {
     try {
       const data = await assignCourses(
+        context.req.header('cio-org-id') ?? '',
+        context.get('user')!.id,
+        context.req.valid('json')
+      );
+      return context.json({ success: true as const, data });
+    } catch (error) {
+      return handleError(context, error, 'employees.errors.generic');
+    }
+  })
+  .post('/match', zValidator('json', ZMatchEmployees), async (context) => {
+    try {
+      const data = await matchEmployees(
         context.req.header('cio-org-id') ?? '',
         context.get('user')!.id,
         context.req.valid('json')

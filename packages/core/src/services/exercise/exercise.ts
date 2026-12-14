@@ -28,7 +28,11 @@ import {
   updateOptions,
   updateQuestions
 } from '@cio/db/queries/exercise';
-import { touchCourseUpdatedAt } from '@cio/db/queries/course';
+import { getCourseById, touchCourseUpdatedAt } from '@cio/db/queries/course';
+import {
+  getDefaultExerciseCompletionRules,
+  normalizeCourseProgressionMode
+} from '@cio/utils/functions/course-progression';
 import { resolveItemSlug } from '../course/slug';
 import { claimItemOrder } from '../course/root-order';
 import { assertNoSubmittedWork } from '../course/content';
@@ -218,11 +222,17 @@ export async function resolveExerciseCourseId(exercise: TExercise): Promise<stri
 }
 
 async function prepareExerciseRow(sanitizedData: TExerciseCreate) {
-  const slug = await resolveItemSlug({
-    courseId: sanitizedData.courseId,
-    title: sanitizedData.title,
-    requestedSlug: sanitizedData.slug
-  });
+  const [slug, [course]] = await Promise.all([
+    resolveItemSlug({
+      courseId: sanitizedData.courseId,
+      title: sanitizedData.title,
+      requestedSlug: sanitizedData.slug
+    }),
+    getCourseById(sanitizedData.courseId)
+  ]);
+  const completionRules = getDefaultExerciseCompletionRules(
+    normalizeCourseProgressionMode(course?.metadata?.progressionMode)
+  );
 
   return {
     title: sanitizedData.title,
@@ -232,7 +242,8 @@ async function prepareExerciseRow(sanitizedData: TExerciseCreate) {
     sectionId: sanitizedData.sectionId || null,
     order: sanitizedData.order,
     dueBy: sanitizedData.dueBy || null,
-    slug
+    slug,
+    ...completionRules
   };
 }
 

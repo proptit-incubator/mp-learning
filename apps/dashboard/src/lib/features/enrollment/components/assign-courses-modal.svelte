@@ -15,6 +15,8 @@
   import UserIcon from '@lucide/svelte/icons/user';
   import UsersIcon from '@lucide/svelte/icons/users';
   import Building2Icon from '@lucide/svelte/icons/building-2';
+  import ClipboardPasteIcon from '@lucide/svelte/icons/clipboard-paste';
+  import EmployeePasteMatcher from '$features/employees/components/employee-paste-matcher.svelte';
   import { DebouncedSearch } from '$lib/utils/functions/debounced-search.svelte';
   import { t } from '$lib/utils/functions/translations';
   import { getIntlLocale } from '$lib/utils/functions/intl-locale';
@@ -55,6 +57,7 @@
   let batchLabel = $state('');
   let message = $state('');
   let sendEmail = $state(true);
+  let pasteOpen = $state(false);
   let initializedFor = '';
   let previewTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -124,6 +127,7 @@
       selectedDepartments.clear();
       selectedJobTitles.clear();
       mode = 'individual';
+      pasteOpen = false;
       duePreset = 'none';
       customDueDay = '';
       batchLabel = '';
@@ -153,6 +157,11 @@
   function toggle(set: SvelteSet<string>, id: string) {
     if (set.has(id)) set.delete(id);
     else set.add(id);
+  }
+
+  function selectPasted(employeeIds: string[]) {
+    for (const employeeId of employeeIds) selectedEmployeeIds.add(employeeId);
+    pasteOpen = false;
   }
 
   function toggleAllVisible() {
@@ -310,6 +319,16 @@
               <Button variant="ghost" size="sm" onclick={toggleAllVisible} disabled={!visibleSelectable.length}>
                 {$t(allVisibleSelected ? 'enrollment.clear_visible' : 'enrollment.select_visible')}
               </Button>
+              <Button
+                variant={pasteOpen ? 'default' : 'outline'}
+                size="sm"
+                aria-pressed={pasteOpen}
+                onclick={() => (pasteOpen = !pasteOpen)}
+                testId="assign-courses-paste-toggle"
+              >
+                <ClipboardPasteIcon size={14} />
+                {$t('employee_paste.mode_paste')}
+              </Button>
             </div>
             {#if selectedEmployeeIds.size}
               <p class="ui:text-muted-foreground px-6 pb-2 text-xs">
@@ -319,45 +338,55 @@
                 >
               </p>
             {/if}
-            <ul class="min-h-0 flex-1 overflow-y-auto px-4 pb-4" aria-busy={api.isSearchingEmployees}>
-              {#each api.employees as employee (employee.id)}
-                {@const assigned = assignedIds.has(employee.id)}
-                {@const selected = selectedEmployeeIds.has(employee.id)}
-                <li>
-                  <label
-                    class="flex items-center gap-3 rounded-lg px-2 py-2 {assigned
-                      ? 'opacity-60'
-                      : selected
-                        ? 'ui:bg-primary/5 cursor-pointer'
-                        : 'ui:hover:bg-muted cursor-pointer'}"
-                  >
-                    <Checkbox
-                      checked={selected || assigned}
-                      disabled={assigned}
-                      onCheckedChange={() => toggle(selectedEmployeeIds, employee.id)}
-                    />
-                    <UserAvatar src={employee.avatarUrl} alt={employee.fullname} class="size-8 shrink-0" />
-                    <span class="min-w-0 flex-1">
-                      <span class="block truncate text-sm font-medium">{employee.fullname}</span>
-                      <span class="ui:text-muted-foreground block truncate text-xs">
-                        {employee.employeeCode}{employee.department
-                          ? ` · ${employee.department}`
-                          : ''}{employee.jobTitle ? ` · ${employee.jobTitle}` : ''}
+            {#if pasteOpen}
+              <div class="min-h-0 flex-1 overflow-y-auto px-6 pb-4">
+                <EmployeePasteMatcher
+                  excludeIds={assignedIds}
+                  confirmKey="employee_paste.select_people"
+                  onconfirm={selectPasted}
+                />
+              </div>
+            {:else}
+              <ul class="min-h-0 flex-1 overflow-y-auto px-4 pb-4" aria-busy={api.isSearchingEmployees}>
+                {#each api.employees as employee (employee.id)}
+                  {@const assigned = assignedIds.has(employee.id)}
+                  {@const selected = selectedEmployeeIds.has(employee.id)}
+                  <li>
+                    <label
+                      class="flex items-center gap-3 rounded-lg px-2 py-2 {assigned
+                        ? 'opacity-60'
+                        : selected
+                          ? 'ui:bg-primary/5 cursor-pointer'
+                          : 'ui:hover:bg-muted cursor-pointer'}"
+                    >
+                      <Checkbox
+                        checked={selected || assigned}
+                        disabled={assigned}
+                        onCheckedChange={() => toggle(selectedEmployeeIds, employee.id)}
+                      />
+                      <UserAvatar src={employee.avatarUrl} alt={employee.fullname} class="size-8 shrink-0" />
+                      <span class="min-w-0 flex-1">
+                        <span class="block truncate text-sm font-medium">{employee.fullname}</span>
+                        <span class="ui:text-muted-foreground block truncate text-xs">
+                          {employee.employeeCode}{employee.department
+                            ? ` · ${employee.department}`
+                            : ''}{employee.jobTitle ? ` · ${employee.jobTitle}` : ''}
+                        </span>
                       </span>
-                    </span>
-                    {#if assigned}
-                      <span class="ui:bg-muted ui:text-muted-foreground shrink-0 rounded-md px-2 py-0.5 text-xs"
-                        >{$t('enrollment.already_assigned')}</span
-                      >
-                    {/if}
-                  </label>
-                </li>
-              {:else}
-                <li class="ui:text-muted-foreground py-10 text-center text-sm">
-                  {api.isSearchingEmployees ? '…' : $t('enrollment.no_employees')}
-                </li>
-              {/each}
-            </ul>
+                      {#if assigned}
+                        <span class="ui:bg-muted ui:text-muted-foreground shrink-0 rounded-md px-2 py-0.5 text-xs"
+                          >{$t('enrollment.already_assigned')}</span
+                        >
+                      {/if}
+                    </label>
+                  </li>
+                {:else}
+                  <li class="ui:text-muted-foreground py-10 text-center text-sm">
+                    {api.isSearchingEmployees ? '…' : $t('enrollment.no_employees')}
+                  </li>
+                {/each}
+              </ul>
+            {/if}
           {:else if mode === 'groups'}
             <div class="min-h-0 flex-1 space-y-6 overflow-y-auto px-6 pb-6">
               <p class="ui:text-muted-foreground text-sm">{$t('enrollment.groups_hint')}</p>

@@ -19,7 +19,17 @@ vi.mock('@cio/db/queries/practice', () => ({
   createPracticeScenarios,
   listPracticeScenariosWithStats
 }));
-vi.mock('@cio/db/queries/skills', () => ({ listSkills, insertSkill, listScenarioSkillIds, replaceScenarioSkills }));
+const ensureSkillCategories = vi.fn(
+  async (_orgId: string, names: string[]) => new Map(names.map((name) => [name.toLowerCase(), `category:${name}`]))
+);
+
+vi.mock('@cio/db/queries/skills', () => ({
+  listSkills,
+  insertSkill,
+  ensureSkillCategories,
+  listScenarioSkillIds,
+  replaceScenarioSkills
+}));
 
 const { PRACTICE_SAMPLE_SCENARIOS } = await import('./sample-scenarios');
 const { PRACTICE_SAMPLE_SCENARIO_SKILLS, PRACTICE_SAMPLE_SKILLS } = await import('./sample-skills');

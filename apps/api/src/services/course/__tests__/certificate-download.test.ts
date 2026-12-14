@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
   claimMemberCertificateEarned: vi.fn(),
   claimMemberCompleted: vi.fn(),
   recordCourseCompletion: vi.fn(),
+  recordCourseSkillEvidence: vi.fn(),
   emitWebhookEvent: vi.fn()
 }));
 
@@ -41,6 +42,10 @@ vi.mock('@cio/db/drizzle', () => ({
 }));
 vi.mock('@cio/db/queries/course/enrollment', () => ({
   recordCourseCompletion: mocks.recordCourseCompletion
+}));
+
+vi.mock('@api/services/skills/course-evidence', () => ({
+  recordCourseSkillEvidence: mocks.recordCourseSkillEvidence
 }));
 
 vi.mock('@cio/core/services/webhook/emit', () => ({ emitWebhookEvent: mocks.emitWebhookEvent }));
@@ -148,6 +153,20 @@ describe('evaluateCourseCertification webhooks', () => {
 
     expect(mocks.emitWebhookEvent).not.toHaveBeenCalled();
     expect(mocks.claimMemberCompleted).not.toHaveBeenCalled();
+    expect(mocks.recordCourseSkillEvidence).not.toHaveBeenCalled();
+  });
+
+  it('records course skill evidence once per new completion cycle', async () => {
+    mocks.getActiveOrganizationPlan.mockResolvedValue({ planName: 'BASIC' });
+
+    await evaluateCourseCertification('course-1', 'ada');
+
+    expect(mocks.recordCourseSkillEvidence).toHaveBeenCalledTimes(1);
+    expect(mocks.recordCourseSkillEvidence).toHaveBeenCalledWith({
+      organizationId: 'org-1',
+      profileId: 'ada',
+      courseId: 'course-1'
+    });
   });
 
   it('records the completion cycle with the course recertification period', async () => {

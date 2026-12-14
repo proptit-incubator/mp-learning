@@ -21,6 +21,9 @@
 
   let saving = $state(false);
 
+  const gatesNextSection = $derived(courseApi.course?.metadata?.progressionMode === 'section');
+  const isPassedPolicy = $derived(($questionnaire.completionPolicy ?? 'submitted') === 'passed');
+
   async function saveSettings() {
     if (!courseApi.course?.id) return;
     const canSave = await onBeforeSave();
@@ -180,7 +183,17 @@
       </Select.Content>
     </Select.Root>
 
-    {#if ($questionnaire.completionPolicy ?? 'submitted') === 'passed'}
+    {#if gatesNextSection}
+      <p class="ui:text-muted-foreground mt-2 text-sm" data-testid="exercise-settings-section-gate-note">
+        {isPassedPolicy
+          ? $t('course.navItem.lessons.exercises.all_exercises.settings_section_gate_passed', {
+              threshold: $questionnaire.passThreshold ?? 100
+            })
+          : $t('course.navItem.lessons.exercises.all_exercises.settings_section_gate_submitted')}
+      </p>
+    {/if}
+
+    {#if isPassedPolicy}
       <div class="mt-4 space-y-3">
         <div class="space-y-2 text-sm">
           <p class="ui:text-muted-foreground">

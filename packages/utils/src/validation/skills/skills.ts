@@ -8,8 +8,14 @@ export const SKILL_STATUSES = ['ACTIVE', 'ARCHIVED'] as const;
 export type TSkillStatus = (typeof SKILL_STATUSES)[number];
 
 /** Rating sources, strongest first: the displayed level comes from the first source that has a usable rating. */
-export const SKILL_RATING_SOURCES = ['REVIEW', 'PRACTICE', 'MANAGER', 'SELF'] as const;
+export const SKILL_RATING_SOURCES = ['REVIEW', 'PRACTICE', 'MANAGER', 'EXERCISE', 'COURSE', 'SELF'] as const;
 export type TSkillRatingSource = (typeof SKILL_RATING_SOURCES)[number];
+
+/** Sources written by learning activity: finishing a course or passing a skill exercise. */
+export const SKILL_LEARNING_SOURCES: readonly TSkillRatingSource[] = ['EXERCISE', 'COURSE'];
+
+/** The highest level learning activity alone can award; higher levels need a practice call or a reviewer. */
+export const SKILL_LEARNING_LEVEL_CAP = 2;
 
 /** Sources that observe behavior on a call. Only these count toward readiness for a job role. */
 export const SKILL_VERIFIED_SOURCES: readonly TSkillRatingSource[] = ['REVIEW', 'PRACTICE'];
@@ -59,7 +65,7 @@ export type TSkillParam = z.infer<typeof ZSkillParam>;
 
 export const ZSkillCreate = z.object({
   name: z.string().trim().min(1).max(120),
-  category: z.string().trim().max(60).default(''),
+  categoryId: z.uuid().nullable().default(null),
   icon: ZSkillIcon.default(''),
   description: z.string().trim().max(1000).default(''),
   levelDescriptors: ZLevelDescriptors.default(['', '', '', ''])
@@ -68,7 +74,7 @@ export type TSkillCreate = z.infer<typeof ZSkillCreate>;
 
 export const ZSkillUpdate = z.object({
   name: z.string().trim().min(1).max(120).optional(),
-  category: z.string().trim().max(60).optional(),
+  categoryId: z.uuid().nullable().optional(),
   icon: ZSkillIcon.optional(),
   description: z.string().trim().max(1000).optional(),
   levelDescriptors: ZLevelDescriptors.optional(),
@@ -76,9 +82,24 @@ export const ZSkillUpdate = z.object({
 });
 export type TSkillUpdate = z.infer<typeof ZSkillUpdate>;
 
+export const ZSkillCategoryParam = z.object({
+  categoryId: z.uuid()
+});
+export type TSkillCategoryParam = z.infer<typeof ZSkillCategoryParam>;
+
+export const ZSkillCategoryUpsert = z.object({
+  name: z.string().trim().min(1).max(60)
+});
+export type TSkillCategoryUpsert = z.infer<typeof ZSkillCategoryUpsert>;
+
+export const ZSkillCategoryOrder = z.object({
+  categoryIds: z.array(z.uuid()).min(1).max(100)
+});
+export type TSkillCategoryOrder = z.infer<typeof ZSkillCategoryOrder>;
+
 export const ZSkillDraftRequest = z.object({
   name: z.string().trim().min(1).max(120),
-  category: z.string().trim().max(60).default(''),
+  categoryName: z.string().trim().max(60).default(''),
   description: z.string().trim().max(1000).default(''),
   jobContext: z.string().trim().max(300).default('')
 });

@@ -78,7 +78,8 @@
             tooltipContent={$t('skills.team.title')}
             isActive={page.url.pathname.startsWith('/lms/skills/') &&
               page.url.pathname !== '/lms/skills/' &&
-              !page.url.pathname.startsWith('/lms/skills/roles')}
+              !page.url.pathname.startsWith('/lms/skills/roles') &&
+              !page.url.pathname.startsWith('/lms/skills/library')}
           >
             {#snippet child({ props })}
               <a href="/lms/skills/team" {...props} data-testid="team-skills-navigation"

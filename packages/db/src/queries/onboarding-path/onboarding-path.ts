@@ -148,7 +148,7 @@ export async function listOnboardingPathItems(pathIds: string[], client: DbOrTxC
       courseIsPublished: schema.course.isPublished,
       skillName: schema.skill.name,
       skillIcon: schema.skill.icon,
-      skillCategory: schema.skill.category,
+      skillCategoryName: schema.skillCategory.name,
       skillStatus: schema.skill.status,
       skillLevelDescriptors: schema.skill.levelDescriptors
     })
@@ -156,6 +156,7 @@ export async function listOnboardingPathItems(pathIds: string[], client: DbOrTxC
     .innerJoin(schema.onboardingPathStage, eq(schema.onboardingPathStage.id, schema.onboardingPathItem.stageId))
     .leftJoin(schema.course, eq(schema.course.id, schema.onboardingPathItem.courseId))
     .leftJoin(schema.skill, eq(schema.skill.id, schema.onboardingPathItem.skillId))
+    .leftJoin(schema.skillCategory, eq(schema.skillCategory.id, schema.skill.categoryId))
     .where(inArray(schema.onboardingPathStage.pathId, pathIds))
     .orderBy(
       asc(schema.onboardingPathStage.pathId),
@@ -276,18 +277,22 @@ export async function listOrganizationCoursesByIds(orgId: string, courseIds: str
 }
 
 /**
- * Current members of a path with their employee facts, in the whole organization or, with `managerEmployeeId`,
- * only below that manager.
+ * Current members of the given paths with their employee facts, in the whole organization or, with
+ * `managerEmployeeId`, only below that manager.
  */
-export async function listOnboardingPathMembers(pathId: string, managerEmployeeId: string | null = null) {
+export async function listMembersOfOnboardingPaths(pathIds: string[], managerEmployeeId: string | null = null) {
+  if (!pathIds.length) return [];
+
   return db
     .select({
+      pathId: schema.onboardingPathMember.pathId,
       employeeId: schema.employee.id,
       profileId: schema.organizationmember.profileId,
       fullname: schema.employee.fullname,
       employeeCode: schema.employee.employeeCode,
       jobTitle: schema.employee.jobTitle,
       status: schema.employee.status,
+      departmentId: schema.employee.departmentId,
       department: sql<string>`coalesce(${schema.department.name}, '')`,
       dueDate: schema.onboardingPathMember.dueDate,
       source: schema.onboardingPathMember.source,
@@ -299,12 +304,20 @@ export async function listOnboardingPathMembers(pathId: string, managerEmployeeI
     .leftJoin(schema.organizationmember, eq(schema.organizationmember.id, schema.employee.memberId))
     .where(
       and(
-        eq(schema.onboardingPathMember.pathId, pathId),
+        inArray(schema.onboardingPathMember.pathId, pathIds),
         ne(schema.employee.status, 'LEFT'),
         managerEmployeeId ? sql`${schema.employee.id} IN ${reportingLineSql(managerEmployeeId)}` : undefined
       )
     )
     .orderBy(asc(schema.employee.fullname));
+}
+
+/**
+ * Current members of a path with their employee facts, in the whole organization or, with `managerEmployeeId`,
+ * only below that manager.
+ */
+export async function listOnboardingPathMembers(pathId: string, managerEmployeeId: string | null = null) {
+  return listMembersOfOnboardingPaths([pathId], managerEmployeeId);
 }
 
 /**

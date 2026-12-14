@@ -12,6 +12,8 @@ import type {
   DeleteOnboardingPathRequest,
   ExploreOnboardingPathsRequest,
   ExploredOnboardingPath,
+  GetOnboardingPathReportRequest,
+  GetOnboardingPathsAnalyticsRequest,
   GetMyOnboardingPathRequest,
   GetOnboardingPathRequest,
   JoinOnboardingPathRequest,
@@ -24,6 +26,8 @@ import type {
   OnboardingPathDetail,
   OnboardingPathMember,
   OnboardingPathMetaDraft,
+  OnboardingPathReport,
+  OnboardingPathsAnalytics,
   OnboardingPathSummary,
   SaveOnboardingPathStructureRequest,
   UpdateOnboardingPathMembersRequest,
@@ -155,6 +159,28 @@ class OnboardingPathsApi extends BaseApiWithErrors {
       requestFn: () => classroomio['onboarding-paths'][':pathId'].members.$get({ param: { pathId } }),
       logContext: 'fetching onboarding path members',
       onError: () => snackbar.error('onboarding_paths.errors.load_failed')
+    });
+
+    return result?.data ?? null;
+  }
+
+  /** One path's report; resolves null after reporting a failure. */
+  async getReport(pathId: string): Promise<OnboardingPathReport | null> {
+    const result = await this.execute<GetOnboardingPathReportRequest>({
+      requestFn: () => classroomio['onboarding-paths'][':pathId'].report.$get({ param: { pathId } }),
+      logContext: 'fetching learning path report',
+      onError: () => snackbar.error('onboarding_paths.errors.load_failed')
+    });
+
+    return result?.data ?? null;
+  }
+
+  /** Every path's standing for the analytics page, optionally for one department (`none` for no department). */
+  async getAnalytics(departmentId = ''): Promise<OnboardingPathsAnalytics | null> {
+    const query = departmentId ? { departmentId } : {};
+    const result = await this.execute<GetOnboardingPathsAnalyticsRequest>({
+      requestFn: () => classroomio['onboarding-paths'].analytics.$get({ query }),
+      logContext: 'fetching learning path analytics'
     });
 
     return result?.data ?? null;

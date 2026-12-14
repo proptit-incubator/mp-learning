@@ -771,6 +771,7 @@
     "system": "Hệ thống",
     "practice": "Luyện gọi AI",
     "skills": "Kỹ năng",
+    "jobs": "Việc làm",
     "onboarding_paths": "Lộ trình"
   },
   "pricing": {
@@ -1154,6 +1155,8 @@
         "content_progression_locked_title": "Hãy hoàn thành nội dung trước",
         "content_progression_locked_description_lesson": "Bài học này sẽ mở khóa sau khi bạn hoàn thành mục bắt buộc trước đó trong khóa học.",
         "content_progression_locked_description_exercise": "Bài tập này sẽ mở khóa sau khi bạn hoàn thành mục bắt buộc trước đó trong khóa học.",
+        "content_section_locked_title": "Hoàn thành chương trước để mở chương này",
+        "content_section_locked_description": "Hoàn thành bài tập và luyện gọi của chương trước để mở chương này.",
         "completion_policy": {
           "label": "Quy tắc hoàn thành",
           "manual_label": "Thủ công",
@@ -1650,6 +1653,8 @@
             "settings_completion_passed": "Đạt — cần đạt điểm tối thiểu",
             "settings_pass_threshold": "Ngưỡng đạt (%)",
             "settings_completion_passed_helper": "Học viên phải đạt điểm tối thiểu thì bài tập mới được tính là hoàn thành.",
+            "settings_section_gate_passed": "Khóa học này học theo chương: học viên cần đạt ngưỡng {threshold}% ở bài tập này để mở chương tiếp theo.",
+            "settings_section_gate_submitted": "Khóa học này học theo chương: học viên cần nộp bài tập này để mở chương tiếp theo.",
             "settings_manual_grading_warning": "Bài nộp cần chấm thủ công phải được chấm xong mới có thể tính là đạt.",
             "settings_single_attempt_warning": "Nếu chỉ cho làm một lần, học viên không đạt cần L&D xử lý mới có thể học tiếp.",
             "settings_existing_submissions_warning": "Thay đổi tiêu chí đạt có thể ảnh hưởng đến trạng thái hoàn thành và tiến độ hiện có.",
@@ -2513,6 +2518,8 @@
         "progression_mode_description": "Chọn cho học viên truy cập mọi nội dung đã mở khóa hay phải hoàn thành lần lượt theo thứ tự. Việc xem hết video chỉ được ghi nhận với video đã tải lên.",
         "progression_mode_free": "Tự do — học được mọi nội dung đã mở khóa",
         "progression_mode_sequential": "Tuần tự — hoàn thành mục trước để mở mục tiếp theo",
+        "progression_mode_section": "Theo chương — đạt ngưỡng ở chương trước để mở chương sau",
+        "progression_mode_section_help": "Trong mỗi chương, học viên học tự do. Chương sau chỉ mở khi mọi bài tập và luyện gọi của các chương trước đạt ngưỡng; bài học lý thuyết không chặn.",
         "comments": {
           "title": "Bình luận bài học",
           "description": "Cho phép học viên xem và viết bình luận trong các bài học của khóa học này. Bạn vẫn có thể tắt bình luận ở từng bài học.",
@@ -3175,6 +3182,7 @@
     "group_management": "Quản lý",
     "practice": "Luyện gọi AI",
     "skills": "Kỹ năng",
+    "jobs": "Việc làm",
     "office": "MP Office",
     "onboarding_paths": "Lộ trình",
     "leaderboard": "Bảng vàng"
@@ -4035,6 +4043,7 @@
       "value": {
         "free": "Tự do",
         "sequential": "Theo thứ tự",
+        "section": "Theo chương",
         "no_price": "Miễn phí"
       },
       "template_label": "Mẫu",
@@ -4229,7 +4238,65 @@
       "viewing": "Đang xem: {name}",
       "clear": "Xem tất cả phòng ban"
     },
-    "my_team_title": "Báo cáo đội của tôi"
+    "my_team_title": "Báo cáo đội của tôi",
+    "views": {
+      "tabs": {
+        "overview": "Tổng quan",
+        "courses": "Theo khóa học",
+        "paths": "Theo lộ trình",
+        "departments": "Theo phòng ban",
+        "employees": "Theo nhân viên"
+      },
+      "attention": "Cần chú ý",
+      "alerts": {
+        "course_overdue": "lượt giao khóa học quá hạn",
+        "path_overdue": "nhân viên quá hạn lộ trình",
+        "path_due_soon": "nhân viên sắp đến hạn lộ trình (7 ngày)",
+        "not_started": "lượt giao khóa chưa bắt đầu",
+        "unassigned": "nhân viên chưa được giao khóa"
+      },
+      "group_courses": "Khóa học",
+      "group_paths": "Lộ trình",
+      "see_details": "Xem chi tiết",
+      "path_learners": "Nhân viên theo lộ trình",
+      "path_completion": "Tỷ lệ hoàn thành lộ trình",
+      "path_active_summary": "{active} lộ trình đang áp dụng · {memberships} lượt tham gia",
+      "watchlist_title": "Cần cải thiện",
+      "watchlist_note": "Khóa học và lộ trình có nhiều người quá hạn hoặc tỷ lệ hoàn thành thấp nhất.",
+      "watch_empty": "Chưa có dữ liệu.",
+      "overdue_short": "quá hạn",
+      "courses_total": "Khóa học",
+      "courses_assigned": "{count} khóa đã giao cho nhân viên",
+      "courses_overdue": "Khóa có lượt quá hạn",
+      "courses_low": "{count} khóa hoàn thành dưới 40%",
+      "low_completion": "Hoàn thành thấp",
+      "paths_active": "Lộ trình đang áp dụng",
+      "paths_active_note": "Trên tổng số lộ trình đã tạo",
+      "path_memberships": "{count} lượt tham gia lộ trình",
+      "path_average": "Tiến độ trung bình {percent}%",
+      "path_overdue_note": "Nhân viên đã qua hạn hoàn thành lộ trình",
+      "path_due_soon_note": "Nhân viên đến hạn trong 7 ngày tới",
+      "paths_title": "Đào tạo theo lộ trình",
+      "paths_note": "Ưu tiên lộ trình có nhân viên quá hạn, sau đó theo số nhân viên tham gia. Bấm tên lộ trình để mở báo cáo chi tiết.",
+      "search_paths": "Tìm lộ trình",
+      "path_filters": {
+        "all": "Tất cả lộ trình",
+        "ACTIVE": "Đang áp dụng",
+        "attention": "Cần chú ý"
+      },
+      "manage_paths": "Quản lý lộ trình",
+      "path": "Lộ trình",
+      "no_members": "Chưa có nhân viên",
+      "paths_definition": "Một nhân viên hoàn thành lộ trình khi xong mọi khóa học và kỹ năng bắt buộc. Điểm nghẽn là mục bắt buộc có tỷ lệ hoàn thành thấp nhất.",
+      "no_departments": "Chưa có dữ liệu theo phòng ban",
+      "departments_note": "So sánh khóa học và lộ trình giữa các phòng ban. Phòng ban có nhiều lượt quá hạn nhất được tô đỏ. Bấm tên phòng ban để lọc cả trang.",
+      "heatmap_title": "Tiến độ lộ trình theo phòng ban",
+      "heatmap_note": "Mỗi ô là tiến độ trung bình của nhân viên phòng ban đó trên một lộ trình.",
+      "heatmap_cell": "{members} nhân viên · {completed} hoàn thành · {overdue} quá hạn",
+      "path_attention_title": "Nhân viên cần nhắc trong lộ trình",
+      "path_attention_note": "Quá hạn, sắp đến hạn hoặc chưa bắt đầu lộ trình được giao.",
+      "path_all_on_track": "Không có nhân viên nào cần nhắc."
+    }
   },
   "employees": {
     "title": "Nhân viên",
@@ -5214,7 +5281,7 @@
         "core": "Kỹ năng cốt lõi",
         "valid_for": "Còn hiệu lực {days} ngày",
         "expires_in": "Hết hiệu lực sau {days} ngày",
-        "unverified_hint": "Mức này đến từ tự đánh giá hoặc đánh giá của quản lý. Cần một cuộc gọi luyện tập đạt mức mục tiêu để tính là đã chứng minh.",
+        "unverified_hint": "Mức này đến từ tự đánh giá, đánh giá của quản lý, khóa học hoặc bài tập kỹ năng. Cần một cuộc gọi luyện tập đạt mức mục tiêu để tính là đã chứng minh.",
         "here": "Bạn đang ở đây",
         "target": "Mục tiêu của vị trí",
         "here_and_target": "Bạn đang ở đây · đạt mục tiêu",
@@ -5257,6 +5324,8 @@
       "REVIEW": "Người chấm cuộc gọi",
       "PRACTICE": "AI chấm luyện gọi",
       "MANAGER": "Quản lý đánh giá",
+      "EXERCISE": "Bài tập kỹ năng",
+      "COURSE": "Hoàn thành khóa học",
       "SELF": "Tự đánh giá"
     },
     "errors": {
@@ -5312,8 +5381,7 @@
         "description": "Mỗi mức mô tả bằng hành vi nghe thấy, nhìn thấy được khi làm việc. AI, L&D và quản lý cùng chấm theo các mô tả này.",
         "name": "Tên kỹ năng",
         "name_placeholder": "Xử lý khách bức xúc",
-        "category": "Nhóm",
-        "category_placeholder": "Giao tiếp",
+        "category": "Nhóm kỹ năng",
         "summary": "Mô tả ngắn",
         "levels": "Mô tả 4 mức",
         "levels_hint": "Mức 3 Thành thạo là chuẩn của nhân viên chính thức.",
@@ -5322,17 +5390,7 @@
         "job_context": "Bối cảnh công việc (để AI viết sát thực tế)",
         "job_context_placeholder": "Tư vấn viên tổng đài chăm sóc khách hàng viễn thông",
         "name_required_for_ai": "Nhập tên kỹ năng trước khi nhờ AI soạn.",
-        "icon": "Biểu tượng",
-        "category_new": "Nhóm mới…",
-        "category_new_name": "Tên nhóm mới",
-        "category_starters": {
-          "communication": "Giao tiếp",
-          "sales": "Bán hàng",
-          "handling": "Xử lý",
-          "product": "Sản phẩm",
-          "process": "Quy trình và tuân thủ",
-          "systems": "Hệ thống"
-        }
+        "icon": "Biểu tượng"
       },
       "show_archived": "Hiện {count} kỹ năng đã lưu trữ",
       "no_category": "Chưa phân nhóm",
@@ -5346,8 +5404,28 @@
         "close": "Đóng",
         "scenarios": "Tình huống luyện gọi chấm kỹ năng này",
         "no_descriptor": "Chưa có mô tả cho mức này.",
-        "no_roles": "Chưa có vị trí nào cần kỹ năng này. Gắn kỹ năng vào vị trí ở tab Vị trí công việc."
+        "no_roles": "Chưa có vị trí nào cần kỹ năng này. Gắn kỹ năng vào vị trí ở tab Vị trí công việc.",
+        "courses": "Khóa học rèn kỹ năng này",
+        "courses_loading": "Đang tải khóa học…",
+        "no_courses": "Chưa có khóa học nào gắn kỹ năng này. Gắn kỹ năng trong phần cài đặt của khóa học.",
+        "course_unpublished": "Chưa xuất bản"
       }
+    },
+    "categories": {
+      "manage": "Nhóm kỹ năng ({count})",
+      "title": "Nhóm kỹ năng",
+      "description": "Thư viện và hồ sơ kỹ năng xếp kỹ năng theo thứ tự nhóm dưới đây.",
+      "name": "Tên nhóm kỹ năng",
+      "new_placeholder": "Tên nhóm mới, ví dụ Giao tiếp",
+      "add": "Thêm nhóm",
+      "empty": "Chưa có nhóm kỹ năng nào.",
+      "skill_count": "{count} kỹ năng",
+      "move_up": "Chuyển lên",
+      "move_down": "Chuyển xuống",
+      "delete_confirm": "Xóa nhóm {name}? {count} kỹ năng sẽ thành chưa phân nhóm.",
+      "deleted": "Đã xóa nhóm kỹ năng",
+      "name_taken": "Đã có nhóm kỹ năng trùng tên.",
+      "form_hint": "Tạo nhóm kỹ năng bằng nút Nhóm kỹ năng ở thư viện."
     },
     "roles": {
       "saved": "Đã lưu vị trí",
@@ -5502,7 +5580,7 @@
       "history_more": "Xem thêm {count} lần",
       "history_less": "Thu gọn",
       "used": "đang dùng",
-      "source_rule": "Mức hiển thị lấy từ nguồn đáng tin nhất: người chấm cuộc gọi, AI chấm luyện gọi, quản lý, rồi tự đánh giá.",
+      "source_rule": "Mức hiển thị lấy từ nguồn đáng tin nhất: người chấm cuộc gọi, AI chấm luyện gọi, quản lý, bài tập kỹ năng, khóa học, rồi tự đánh giá.",
       "next_steps": "Việc nên làm tiếp",
       "no_recommendations": "Chưa có tình huống luyện gọi hay khóa học gắn với kỹ năng này.",
       "no_history": "Chưa có đánh giá nào.",
@@ -5511,6 +5589,9 @@
       "role_skills": "Kỹ năng của vị trí",
       "path_skills": "Kỹ năng trong lộ trình",
       "other_skills": "Kỹ năng khác trong hệ thống",
+      "category_filter": "Lọc theo nhóm kỹ năng",
+      "all_categories": "Tất cả nhóm",
+      "open_skill": "Xem kỹ năng và bài tập",
       "below_target": "Dưới mục tiêu",
       "practice_cta": "Còn {count} kỹ năng chưa chứng minh. Luyện gọi là cách nhanh nhất để chứng minh kỹ năng.",
       "practice_cta_action": "Luyện tiếp",
@@ -6287,7 +6368,8 @@
     },
     "tabs": {
       "structure": "Cấu trúc",
-      "people": "Nhân viên"
+      "people": "Nhân viên",
+      "report": "Báo cáo"
     },
     "admin": {
       "title": "Lộ trình",
@@ -6327,10 +6409,6 @@
       "target_days": "Số ngày mục tiêu",
       "target_days_hint": "Số ngày nhân viên nên hoàn thành lộ trình.",
       "status": "Trạng thái",
-      "status_hint": "Nhân viên chỉ thấy lộ trình đang áp dụng. Khi áp dụng, nhân viên đã được giao lộ trình sẽ được giao các khóa học trong đó.",
-      "kind": "Loại lộ trình",
-      "kind_hint_ONBOARDING": "Cho nhân viên mới. Tạo sẵn ba giai đoạn văn hóa, ngành và dự án.",
-      "kind_hint_DEVELOPMENT": "Cho mọi nhân viên muốn nâng cao kỹ năng. Tạo sẵn một bước học, bạn thêm bước theo nhu cầu.",
       "is_open": "Cho phép nhân viên tự tham gia",
       "is_open_hint": "Khi lộ trình đang áp dụng, nhân viên thấy lộ trình trong mục Khám phá và tự tham gia được."
     },
@@ -6360,7 +6438,8 @@
       "required": "Bắt buộc",
       "remove_item": "Bỏ khỏi lộ trình",
       "target_level": "Mức mục tiêu",
-      "item_limit": "Mỗi lộ trình có tối đa {max} khóa học và kỹ năng."
+      "item_limit": "Mỗi lộ trình có tối đa {max} khóa học và kỹ năng.",
+      "custom_title": "Tên đang hiển thị cho nhân viên: {title}. Chọn lại loại giai đoạn để dùng tên theo loại."
     },
     "members": {
       "assign": "Giao lộ trình",
@@ -6378,7 +6457,7 @@
       "add_all": "Thêm cả {count}",
       "remove": "Bỏ {name} khỏi lộ trình",
       "summary_total": "{count} nhân viên",
-      "summary_ready": "{count} sẵn sàng đi làm",
+      "summary_ready": "{count} đã hoàn thành",
       "summary_overdue": "{count} quá hạn",
       "inactive_hint": "Lộ trình chưa được áp dụng. Nhân viên chỉ được giao các khóa học khi bạn chuyển lộ trình sang Đang áp dụng.",
       "empty_title": "Chưa có nhân viên nào theo lộ trình",
@@ -6394,8 +6473,6 @@
     },
     "progress": {
       "done_of": "{done}/{total} mục bắt buộc",
-      "ready": "Sẵn sàng đi làm",
-      "not_ready": "Chưa sẵn sàng",
       "overdue": "Quá hạn",
       "completed": "Hoàn thành lộ trình"
     },
@@ -6450,10 +6527,6 @@
       "join_failed": "Không tham gia được lộ trình. Vui lòng thử lại.",
       "leave_failed": "Không rời được lộ trình. Vui lòng thử lại."
     },
-    "kinds": {
-      "ONBOARDING": "Hội nhập",
-      "DEVELOPMENT": "Phát triển"
-    },
     "explore": {
       "title": "Khám phá lộ trình",
       "subtitle": "Lộ trình mở cho mọi nhân viên. Lộ trình gợi ý phù hợp với vị trí của bạn.",
@@ -6462,6 +6535,68 @@
       "skill_count": "{count} kỹ năng",
       "member_count": "{count, plural, =0 {Chưa có ai tham gia} other {# nhân viên đang học}}",
       "join": "Tham gia"
+    },
+    "status_control": {
+      "unsaved": "Chưa lưu",
+      "hint_DRAFT": "Lộ trình đang ở bản nháp: nhân viên chưa thấy và chưa được giao khóa học. Chuyển sang Đang áp dụng khi đã sẵn sàng.",
+      "hint_ACTIVE": "Nhân viên được giao thấy lộ trình và được giao mọi khóa học trong đó. Thay đổi cấu trúc có hiệu lực ngay khi lưu.",
+      "hint_ARCHIVED": "Lộ trình đã ngừng dùng: nhân viên không còn thấy, tiến độ học vẫn được giữ."
+    },
+    "report": {
+      "title": "Báo cáo lộ trình",
+      "subtitle": "Tiến độ của nhân viên đang theo lộ trình, tính theo các mục bắt buộc",
+      "scope_reports": "Bạn đang xem nhân viên trong cây báo cáo của mình.",
+      "export_title": "Báo cáo lộ trình {path}",
+      "current_stage": "Giai đoạn hiện tại",
+      "state": {
+        "COMPLETED": "Hoàn thành",
+        "IN_PROGRESS": "Đang học",
+        "NOT_STARTED": "Chưa bắt đầu"
+      },
+      "yes": "Có",
+      "all_stages_done": "Đã xong mọi giai đoạn",
+      "overdue_by": "Quá hạn {days} ngày",
+      "due_today": "Hết hạn hôm nay",
+      "days_left": "Còn {days} ngày",
+      "empty_title": "Chưa có nhân viên nào theo lộ trình",
+      "empty_description": "Giao lộ trình ở tab Nhân viên. Báo cáo sẽ hiện khi có người bắt đầu học.",
+      "attention": "Cần chú ý",
+      "alert_overdue": "nhân viên quá hạn hoàn thành",
+      "alert_due_soon": "nhân viên đến hạn trong 7 ngày tới",
+      "alert_not_started": "nhân viên chưa bắt đầu học",
+      "all_on_track": "Mọi nhân viên đều đúng tiến độ.",
+      "kpis": "Chỉ số chính",
+      "kpi": {
+        "members": "Nhân viên tham gia",
+        "completed": "Tỷ lệ hoàn thành",
+        "in_progress": "Đang học",
+        "not_started": "Chưa bắt đầu",
+        "overdue": "Quá hạn",
+        "average": "Tiến độ trung bình"
+      },
+      "distribution": "Phân bố trạng thái",
+      "stages_title": "Tiến độ theo giai đoạn",
+      "stages_note": "Số nhân viên đã xong các mục bắt buộc của từng giai đoạn.",
+      "items_title": "Khóa học và kỹ năng",
+      "items_note": "Xếp từ tỷ lệ hoàn thành thấp nhất. Mục được đánh dấu là nơi nhân viên đang bị chậm nhiều nhất.",
+      "no_items": "Lộ trình chưa có khóa học hay kỹ năng nào.",
+      "optional": "Không bắt buộc",
+      "bottleneck": "Điểm nghẽn",
+      "item_counts": "{done} hoàn thành · {inProgress} đang học · {notStarted} chưa bắt đầu",
+      "departments_title": "Theo phòng ban",
+      "departments_note": "So sánh tiến độ giữa các phòng ban cùng theo lộ trình này.",
+      "learners_title": "Nhân viên",
+      "learners_note": "Người cần chú ý nhất được xếp lên đầu: quá hạn, sắp đến hạn rồi chưa bắt đầu.",
+      "filters": {
+        "all": "Tất cả",
+        "overdue": "Quá hạn",
+        "due_soon": "Sắp đến hạn",
+        "NOT_STARTED": "Chưa bắt đầu",
+        "IN_PROGRESS": "Đang học",
+        "COMPLETED": "Hoàn thành"
+      },
+      "no_learners": "Không có nhân viên phù hợp.",
+      "next_item": "Tiếp theo: {title}"
     }
   },
   "learning_stats": {
@@ -6604,6 +6739,281 @@
       "LIVE_SESSION_REMINDER": "Buổi học trực tuyến {subject} bắt đầu lúc {date}",
       "LIVE_SESSION_UPDATED": "Buổi học trực tuyến {subject} đổi lịch sang {date}",
       "PATH_ASSIGNED": "Bạn được giao lộ trình {subject}"
+    }
+  },
+  "job_postings": {
+    "no_deadline": "Không hạn nộp",
+    "closes_on": "Hạn nộp {date}",
+    "openings": "{count} vị trí cần tuyển",
+    "target_level": "Mục tiêu mức {level}",
+    "current_role": "Vị trí hiện tại của bạn",
+    "not_found_title": "Không tìm thấy tin tuyển dụng",
+    "not_found_description": "Tin tuyển dụng này không tồn tại hoặc chưa được đăng.",
+    "status": {
+      "DRAFT": "Bản nháp",
+      "OPEN": "Đang mở",
+      "CLOSED": "Đã đóng"
+    },
+    "phase": {
+      "DRAFT": "Bản nháp",
+      "OPEN": "Đang nhận hồ sơ",
+      "EXPIRED": "Đã hết hạn",
+      "CLOSED": "Đã đóng"
+    },
+    "employment": {
+      "FULL_TIME": "Toàn thời gian",
+      "PART_TIME": "Bán thời gian",
+      "CONTRACT": "Hợp đồng",
+      "INTERNSHIP": "Thực tập"
+    },
+    "readiness": {
+      "READY": "Sẵn sàng",
+      "UNVERIFIED": "Chưa xác thực",
+      "NOT_READY": "Còn thiếu kỹ năng",
+      "NONE": "Chưa có yêu cầu kỹ năng"
+    },
+    "application_status": {
+      "SUBMITTED": "Đã nộp",
+      "REVIEWING": "Đang xem xét",
+      "ACCEPTED": "Được chọn",
+      "REJECTED": "Không phù hợp",
+      "WITHDRAWN": "Đã rút"
+    },
+    "actions": {
+      "cancel": "Hủy",
+      "save": "Lưu"
+    },
+    "admin": {
+      "title": "Việc làm",
+      "subtitle": "Đăng tin tuyển dụng nội bộ theo vị trí và xem ai đã ứng tuyển, kèm mức sẵn sàng của từng người.",
+      "add": "Đăng tin tuyển dụng",
+      "back": "Tất cả tin tuyển dụng",
+      "saved": "Đã lưu tin tuyển dụng",
+      "deleted": "Đã xóa tin tuyển dụng",
+      "pending": "{count} chờ xử lý",
+      "empty_title": "Chưa có tin tuyển dụng",
+      "empty_description": "Đăng tin cho một vị trí để nhân viên thấy cơ hội và ứng tuyển.",
+      "table": {
+        "posting": "Tin tuyển dụng",
+        "status": "Trạng thái",
+        "openings": "Số lượng",
+        "closes": "Hạn nộp",
+        "applications": "Hồ sơ",
+        "actions": "Thao tác"
+      },
+      "actions": {
+        "applications": "Xem hồ sơ ứng tuyển",
+        "edit": "Sửa",
+        "open": "Mở nhận hồ sơ",
+        "close": "Đóng tin",
+        "delete": "Xóa"
+      }
+    },
+    "form": {
+      "create_title": "Đăng tin tuyển dụng",
+      "edit_title": "Sửa tin tuyển dụng",
+      "description": "Tin gắn với một vị trí; kỹ năng cần có lấy từ vị trí đó.",
+      "basics": "Nội dung tin",
+      "details": "Thông tin tuyển dụng",
+      "role": "Vị trí",
+      "role_placeholder": "Chọn vị trí",
+      "role_hint": "Ứng viên được đánh giá mức sẵn sàng theo kỹ năng của vị trí này.",
+      "role_required": "Hãy chọn một vị trí",
+      "title": "Tiêu đề",
+      "title_placeholder": "Ví dụ: Chuyên viên chăm sóc khách hàng ca tối",
+      "body": "Mô tả công việc",
+      "body_hint": "Hỗ trợ Markdown: tiêu đề, danh sách, chữ đậm, liên kết.",
+      "department": "Phòng ban",
+      "location": "Địa điểm làm việc",
+      "employment_type": "Hình thức",
+      "openings": "Số lượng cần tuyển",
+      "closes_at": "Hạn nộp hồ sơ",
+      "closes_at_hint": "Để trống nếu nhận hồ sơ đến khi đóng tin.",
+      "status": "Trạng thái"
+    },
+    "applications": {
+      "updated": "Đã cập nhật hồ sơ ứng tuyển",
+      "empty_title": "Chưa có ai ứng tuyển",
+      "empty_description": "Hồ sơ ứng tuyển sẽ hiện ở đây khi nhân viên nộp.",
+      "table": {
+        "applicant": "Người ứng tuyển",
+        "readiness": "Mức sẵn sàng",
+        "skills": "Mức hiện tại / mức mục tiêu",
+        "applied": "Ngày nộp",
+        "status": "Trạng thái"
+      }
+    },
+    "board": {
+      "subtitle": "Cơ hội việc làm nội bộ đang mở và mức sẵn sàng của bạn cho từng vị trí.",
+      "empty_title": "Chưa có việc làm đang tuyển",
+      "empty_description": "Khi có tin tuyển dụng mới, bạn sẽ thấy ở đây."
+    },
+    "detail": {
+      "back": "Tất cả việc làm",
+      "about": "Mô tả công việc",
+      "no_description": "Tin này chưa có mô tả.",
+      "skills_title": "Kỹ năng cần có",
+      "skills_hint": "Mức hiện tại của bạn so với mức mục tiêu của vị trí. Bấm vào kỹ năng để luyện tập.",
+      "no_skills": "Vị trí này chưa gắn kỹ năng nào.",
+      "core": "Kỹ năng cốt lõi",
+      "met": "Đã đạt mục tiêu",
+      "apply_title": "Ứng tuyển",
+      "apply_hint": "Bạn có thể ứng tuyển ngay cả khi chưa đủ mọi kỹ năng. Người phụ trách sẽ xem mức sẵn sàng của bạn.",
+      "note": "Lời nhắn (không bắt buộc)",
+      "note_placeholder": "Vì sao bạn phù hợp với công việc này?",
+      "apply": "Nộp hồ sơ ứng tuyển",
+      "applied": "Đã nộp hồ sơ ứng tuyển",
+      "applied_ago": "Đã nộp {time}",
+      "withdraw": "Rút hồ sơ",
+      "withdrawn": "Đã rút hồ sơ ứng tuyển",
+      "not_accepting": "Tin này không còn nhận hồ sơ.",
+      "gaps_title": "Kỹ năng cần nâng",
+      "gaps_hint": "Luyện thêm các kỹ năng này để đạt mức mục tiêu của vị trí.",
+      "gap_levels": "mức {level}/{target}"
+    },
+    "errors": {
+      "load_failed": "Không tải được tin tuyển dụng. Vui lòng thử lại.",
+      "save_failed": "Không lưu được thay đổi. Vui lòng thử lại.",
+      "apply_failed": "Không nộp được hồ sơ. Vui lòng thử lại.",
+      "withdraw_failed": "Không rút được hồ sơ. Vui lòng thử lại.",
+      "not_open": "Tin này đã đóng hoặc hết hạn nộp hồ sơ.",
+      "already_applied": "Bạn đã ứng tuyển tin này."
+    }
+  },
+  "skill_exercises": {
+    "question_count": "{count} câu",
+    "pass_at": "Ngưỡng đạt {percent}%",
+    "points": "{count} điểm",
+    "question_types": {
+      "SINGLE": "Trắc nghiệm một đáp án",
+      "MULTIPLE": "Trắc nghiệm nhiều đáp án",
+      "ESSAY": "Tự luận"
+    },
+    "statuses": {
+      "DRAFT": "Bản nháp",
+      "PUBLISHED": "Đã xuất bản",
+      "ARCHIVED": "Đã lưu trữ"
+    },
+    "admin": {
+      "entry": "Bài tập của kỹ năng",
+      "title_for": "Bài tập kỹ năng: {skill}",
+      "description_hint": "Nhân viên làm bài tập kỹ năng ngoài khóa học. Đạt ngưỡng sẽ ghi nhận mức kỹ năng, nhưng chưa tính là đã chứng minh.",
+      "empty": "Kỹ năng này chưa có bài tập nào.",
+      "new": "Thêm bài tập",
+      "edit": "Sửa bài tập",
+      "delete": "Xóa bài tập",
+      "close": "Đóng",
+      "cancel": "Hủy",
+      "save": "Lưu bài tập",
+      "saved": "Đã lưu bài tập kỹ năng",
+      "deleted": "Đã xóa bài tập kỹ năng",
+      "title": "Tên bài tập",
+      "description": "Hướng dẫn cho nhân viên",
+      "level": "Mức kỹ năng",
+      "level_hint": "Đạt bài tập ghi nhận tối đa mức {level}.",
+      "pass_percent": "Ngưỡng đạt (%)",
+      "status": "Trạng thái",
+      "questions": "Câu hỏi ({count})",
+      "question_number": "Câu {number}",
+      "question_type": "Loại câu hỏi",
+      "points": "Điểm",
+      "prompt": "Đề bài",
+      "prompt_placeholder": "Nhập đề bài",
+      "rubric": "Tiêu chí chấm",
+      "rubric_placeholder": "Những ý bài làm cần có để đạt điểm tối đa. AI chấm theo tiêu chí này.",
+      "mark_single": "Đánh dấu đúng một đáp án đúng.",
+      "mark_multiple": "Đánh dấu mọi đáp án đúng. Nhân viên phải chọn đủ và đúng mới được điểm.",
+      "correct_option": "Đáp án đúng",
+      "option_placeholder": "Phương án {number}",
+      "add_option": "Thêm phương án",
+      "remove_option": "Xóa phương án",
+      "remove_question": "Xóa câu hỏi",
+      "ai_focus": "Trọng tâm cho AI",
+      "ai_focus_placeholder": "VD: xử lý khách phàn nàn về cước",
+      "ai_count": "Số câu",
+      "ai_draft": "AI soạn câu hỏi",
+      "ai_hint": "AI soạn câu hỏi theo mô tả mức kỹ năng đã chọn và thêm vào cuối danh sách để bạn sửa."
+    },
+    "validation": {
+      "duplicate_id": "Câu hỏi bị trùng.",
+      "rubric": "Nhập tiêu chí chấm cho câu tự luận.",
+      "options": "Cần ít nhất 2 phương án và không để trống phương án nào.",
+      "single": "Chọn đúng một đáp án đúng.",
+      "multiple": "Chọn ít nhất một đáp án đúng.",
+      "prompt": "Nhập đề bài.",
+      "empty": "Thêm ít nhất một câu hỏi trước khi xuất bản."
+    },
+    "errors": {
+      "load_failed": "Không tải được bài tập kỹ năng. Vui lòng thử lại.",
+      "save_failed": "Không lưu được bài tập kỹ năng. Vui lòng thử lại.",
+      "draft_failed": "AI chưa soạn được câu hỏi. Vui lòng thử lại.",
+      "submit_failed": "Không nộp được bài. Vui lòng thử lại.",
+      "ai_disabled": "Tổ chức đang tắt AI nên không chấm được câu tự luận."
+    },
+    "detail": {
+      "title": "Kỹ năng",
+      "back": "Kỹ năng của tôi",
+      "unavailable_title": "Không mở được kỹ năng",
+      "unavailable_description": "Kỹ năng này không còn hoặc đã được lưu trữ.",
+      "target": "Mức mục tiêu: {level}",
+      "no_target": "Chưa có mức mục tiêu",
+      "level_from": "Mức hiện tại theo {source}",
+      "unverified_hint": "Mức này đến từ bài tập, khóa học hoặc đánh giá, chưa được chứng minh qua luyện gọi. Hãy luyện gọi để chứng minh.",
+      "scenarios": "Luyện gọi",
+      "no_scenarios": "Chưa có tình huống luyện gọi nào cho kỹ năng này.",
+      "practice": "Luyện gọi",
+      "practice_again": "Gọi lại",
+      "exercises": "Bài tập kỹ năng",
+      "no_exercises": "Chưa có bài tập kỹ năng nào.",
+      "start": "Làm bài",
+      "review": "Xem lại",
+      "best_score": "Cao nhất {score}%",
+      "passed": "Đã đạt",
+      "courses": "Khóa học rèn kỹ năng này",
+      "no_courses": "Chưa có khóa học nào rèn kỹ năng này.",
+      "course_level": "Đưa bạn tới mức {level}",
+      "continue_course": "Học tiếp",
+      "view_course": "Xem khóa học",
+      "evidence": "Bằng chứng kỹ năng",
+      "source_count": "{count} lần"
+    },
+    "attempt": {
+      "title": "Bài tập kỹ năng",
+      "back": "Về kỹ năng",
+      "unavailable_title": "Không mở được bài tập",
+      "unavailable_description": "Bài tập này không còn hoặc chưa được xuất bản.",
+      "history": "Bạn đã làm {count} lần, cao nhất {best}%.",
+      "essay_placeholder": "Viết câu trả lời của bạn",
+      "answered": "Đã trả lời {count}/{total} câu",
+      "submit": "Nộp bài",
+      "grading": "AI đang chấm câu tự luận, vui lòng chờ trong giây lát.",
+      "grading_failed": "Chưa chấm được bài này",
+      "grading_failed_hint": "AI chấm tự luận đang gặp sự cố. Bài này không được tính, bạn hãy làm lại sau.",
+      "passed": "Đạt ngưỡng {percent}%",
+      "not_passed": "Chưa đạt ngưỡng {percent}%",
+      "level_recorded": "Đã ghi nhận mức {level} cho kỹ năng này.",
+      "retry": "Làm lại",
+      "correct": "Đúng",
+      "incorrect": "Chưa đúng"
+    }
+  },
+  "employee_paste": {
+    "label": "Danh sách email hoặc mã nhân viên",
+    "placeholder": "an.nguyen@mpt.com.vn\nbinh.tran@mpt.com.vn, NV0123\n…",
+    "hint": "Dán từ Excel, email hoặc danh sách; mỗi dòng hoặc cách nhau bằng dấu phẩy.",
+    "detected": "Nhận ra {count} mục",
+    "check": "Tìm nhân viên",
+    "found": "sẽ được thêm",
+    "already_in": "đã có trong danh sách",
+    "not_found": "không tìm thấy",
+    "unmatched_title": "Không có nhân viên nào khớp với các mục sau:",
+    "edit": "Sửa danh sách",
+    "mode_search": "Tìm kiếm",
+    "mode_paste": "Dán danh sách email",
+    "add_to_path": "Thêm {count} nhân viên",
+    "select_people": "Chọn {count} nhân viên",
+    "errors": {
+      "match_failed": "Không tìm được nhân viên. Vui lòng thử lại."
     }
   }
 }

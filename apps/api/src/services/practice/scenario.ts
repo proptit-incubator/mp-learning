@@ -11,7 +11,7 @@ import {
 import type { TPracticeScenarioCreate, TPracticeScenarioUpdate } from '@cio/utils/validation/practice';
 
 import { AppError, ErrorCodes } from '@api/utils/errors';
-import { insertSkill, listSkills } from '@cio/db/queries/skills';
+import { ensureSkillCategories, insertSkill, listSkills } from '@cio/db/queries/skills';
 import { PRACTICE_SAMPLE_SCENARIOS } from './sample-scenarios';
 import { PRACTICE_SAMPLE_SCENARIO_SKILLS, PRACTICE_SAMPLE_SKILLS } from './sample-skills';
 import { TTS_VOICES } from './voice/tts-stream';
@@ -58,11 +58,19 @@ export async function createManagedPracticeScenario(orgId: string, profileId: st
 async function ensureSampleSkills(orgId: string, profileId: string) {
   const existing = await listSkills(orgId, true);
   const idByName = new Map(existing.map((skill) => [skill.name.toLowerCase(), skill.id]));
+  const missing = PRACTICE_SAMPLE_SKILLS.filter((sample) => !idByName.has(sample.name.toLowerCase()));
+  if (!missing.length) return idByName;
 
-  for (const sample of PRACTICE_SAMPLE_SKILLS) {
-    if (idByName.has(sample.name.toLowerCase())) continue;
+  const categoryIdByName = await ensureSkillCategories(
+    orgId,
+    missing.map((sample) => sample.categoryName)
+  );
 
-    const created = await insertSkill(orgId, profileId, sample);
+  for (const { categoryName, ...sample } of missing) {
+    const created = await insertSkill(orgId, profileId, {
+      ...sample,
+      categoryId: categoryIdByName.get(categoryName.toLowerCase()) ?? null
+    });
     idByName.set(sample.name.toLowerCase(), created.id);
   }
 

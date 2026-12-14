@@ -3,4 +3,8 @@
   import LearningAnalyticsPage from '$features/analytics/pages/learning-analytics.svelte';
 </script>
 
-<LearningAnalyticsPage employeesPath={`${$currentOrgPath}/employees`} coursesPath={`${$currentOrgPath}/courses`} />
+<LearningAnalyticsPage
+  employeesPath={`${$currentOrgPath}/employees`}
+  coursesPath={`${$currentOrgPath}/courses`}
+  pathsPath={`${$currentOrgPath}/onboarding-paths`}
+/>

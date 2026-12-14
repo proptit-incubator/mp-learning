@@ -1,4 +1,4 @@
-import { SKILL_RATING_SOURCES, type TSkillRatingSource } from '../validation/skills';
+import { SKILL_LEARNING_LEVEL_CAP, SKILL_RATING_SOURCES, type TSkillRatingSource } from '../validation/skills';
 
 export interface SkillRatingInput {
   source: TSkillRatingSource;
@@ -25,6 +25,8 @@ export const SKILL_RATING_WINDOW_DAYS: Record<TSkillRatingSource, number | null>
   REVIEW: 180,
   PRACTICE: 120,
   MANAGER: 180,
+  EXERCISE: 365,
+  COURSE: 365,
   SELF: null
 };
 
@@ -72,4 +74,9 @@ export function summarizeSkillRatings(ratings: SkillRatingInput[], now: Date = n
 /** Caps an AI practice grade by the scenario's difficulty. */
 export function capPracticeLevel(level: number, difficulty: keyof typeof SKILL_PRACTICE_DIFFICULTY_CAP): number {
   return Math.min(level, SKILL_PRACTICE_DIFFICULTY_CAP[difficulty]);
+}
+
+/** Caps the level a course or skill exercise awards at `SKILL_LEARNING_LEVEL_CAP`. */
+export function capLearningLevel(level: number): number {
+  return Math.min(level, SKILL_LEARNING_LEVEL_CAP);
 }

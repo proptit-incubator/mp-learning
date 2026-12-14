@@ -48,7 +48,9 @@ export async function runScenarioAssistant(
   const { adminAssistantModel } = await getPracticeAiSettings(orgId);
   const skills = await listSkills(orgId);
   const skillLibrary = skills.length
-    ? skills.map((skill) => `- ${skill.id}: ${skill.name}${skill.category ? ` (${skill.category})` : ''}`).join('\n')
+    ? skills
+        .map((skill) => `- ${skill.id}: ${skill.name}${skill.categoryName ? ` (${skill.categoryName})` : ''}`)
+        .join('\n')
     : '(trống)';
   const knownSkillIds = new Set(skills.map((skill) => skill.id));
   const model = createPracticeModel(adminAssistantModel);

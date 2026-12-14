@@ -51,7 +51,7 @@ Lĩnh vực đầu tiên: chăm sóc khách hàng và bán hàng qua tổng đà
 
 1. **Vị trí công việc là đơn vị trung tâm.** Mỗi vị trí chứa lộ trình kỹ năng, các tình huống luyện gọi của vị trí và các việc cụ thể doanh nghiệp đang tuyển cho vị trí đó.
 2. **Chuẩn bị trước, ứng tuyển khi có việc.** Người học lấy chứng chỉ vị trí trước; khi có việc đổ về, họ ứng tuyển bằng chứng chỉ đang có.
-3. **Chứng minh, không phải hoàn thành.** Học xong khóa không làm kỹ năng được tính. Chỉ bằng chứng đã xác thực mới tính. Các kỹ năng chứng minh theo thứ tự bất kỳ; chỉ ca làm thử và chứng chỉ bị khóa đến khi đủ điều kiện.
+3. **Chứng minh, không phải hoàn thành.** Học xong khóa không làm kỹ năng được tính là đã chứng minh. Chỉ bằng chứng đã xác thực (luyện gọi, người chấm lại) mới tính cho mức sẵn sàng của vị trí. Từ 07/12/2026, học xong khóa và làm đạt bài tập kỹ năng vẫn nâng mức hiện tại, tối đa mức Cơ bản (xem `docs/design/lop-ky-nang-thiet-ke.md`, bản 07/12/2026). Các kỹ năng chứng minh theo thứ tự bất kỳ; chỉ ca làm thử và chứng chỉ bị khóa đến khi đủ điều kiện.
 4. **Một tổ chức do MPT vận hành.** Người học tham gia một tổ chức MP Learning chung. MPT tạo vị trí, kỹ năng, tình huống và việc đang tuyển trong tổ chức đó. Không làm chứng chỉ liên tổ chức.
 5. **MPT đăng việc hộ doanh nghiệp.** Doanh nghiệp không có tài khoản. Khi có người ứng tuyển, doanh nghiệp nhận một đường dẫn xem hồ sơ năng lực và bằng chứng.
 6. **Phần riêng của doanh nghiệp không chặn ứng tuyển.** Có chứng chỉ vị trí là nộp được. Phần riêng làm trước được và cần xong trước ngày nhận việc.

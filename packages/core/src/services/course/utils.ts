@@ -1,6 +1,7 @@
 import { ContentType } from '@cio/utils/constants';
 import { getReleasedRecordingUrl } from '@cio/utils/functions/live-session';
 import { getCourseOutline } from '@cio/utils/functions/course-content';
+import type { ProgressionLockReason } from '@cio/utils/functions/course-progression';
 import type { CourseContentItemRow } from '@cio/db/queries/course';
 
 export const DEFAULT_CONTENT_GROUPING = true;
@@ -25,7 +26,7 @@ export type CourseContentItem = {
   questionCount: number | null;
   dueBy: string | null;
   accessible?: boolean;
-  lockReason?: 'teacher_locked' | 'progression_blocked' | null;
+  lockReason?: ProgressionLockReason | null;
   completionPolicy?: string | null;
   videoWatchThreshold?: number | null;
   passThreshold?: number | null;

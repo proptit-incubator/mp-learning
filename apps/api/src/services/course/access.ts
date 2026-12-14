@@ -77,7 +77,7 @@ export async function assertEnrolledStudentContentAccess(params: {
 
 /**
  * Ids of the lessons and exercises `profileId` cannot open yet in `courseId`, because staff hid them or they sit
- * behind sequential progression. Empty for anyone who is not a learner in the course.
+ * behind the course's progression mode. Empty for anyone who is not a learner in the course.
  */
 export async function getLockedContentIds(courseId: string, profileId: string): Promise<Set<string>> {
   const [courseRow, progress, contentRows] = await Promise.all([

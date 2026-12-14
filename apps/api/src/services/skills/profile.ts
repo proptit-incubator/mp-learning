@@ -6,11 +6,11 @@ import {
   listScenariosForSkills,
   listSkillEmployees,
   listSkillRatings,
-  listSkills
+  listSkills,
+  type SkillWithCategory
 } from '@cio/db/queries/skills';
 import { listEmployeeOnboardingPaths, listOnboardingPathItems } from '@cio/db/queries/onboarding-path';
 import { listOpenPracticeAssignments, listUnreviewedPracticeCalls } from '@cio/db/queries/practice';
-import type { TSkill } from '@cio/db/types';
 import { summarizeSkillRatings, type SkillLevelSummary } from '@cio/utils/functions/skill-level';
 import { isSkillProven, skillJourneyStatus } from '@cio/utils/functions/skill-journey';
 import { requiredForRole, roleReadiness } from '@cio/utils/functions/skill-readiness';
@@ -29,11 +29,13 @@ const DAY_MS = 86_400_000;
 
 export type SkillRatingRow = Awaited<ReturnType<typeof listSkillRatings>>[number];
 
-export function publicSkill(skill: TSkill) {
+export function publicSkill(skill: SkillWithCategory) {
   return {
     id: skill.id,
     name: skill.name,
-    category: skill.category,
+    categoryId: skill.categoryId,
+    categoryName: skill.categoryName,
+    categoryOrder: skill.categoryOrder,
     icon: skill.icon,
     description: skill.description,
     levelDescriptors: skill.levelDescriptors
@@ -62,9 +64,9 @@ interface PathTarget {
 }
 
 /** The skill targets of a person's active onboarding paths: the highest level any path asks for, and which paths. */
-async function collectPathTargets(
+export async function collectPathTargets(
   paths: { id: string; title: string }[],
-  skillById: Map<string, TSkill>
+  skillById: ReadonlyMap<string, unknown>
 ): Promise<Map<string, PathTarget>> {
   const titleById = new Map(paths.map((path) => [path.id, path.title]));
   const items = await listOnboardingPathItems([...titleById.keys()]);
@@ -214,7 +216,10 @@ export async function getSkillProfile(orgId: string, actorId: string, profileId:
     createdAt: rating.createdAt,
     ratedByName: rating.ratedByName,
     practiceCallId: rating.practiceCallId,
-    scenarioTitle: rating.scenarioTitle
+    scenarioTitle: rating.scenarioTitle,
+    courseId: rating.courseId,
+    courseTitle: rating.courseTitle,
+    exerciseTitle: rating.exerciseTitle
   }));
 
   return {
@@ -273,7 +278,6 @@ export async function getTeamSkills(orgId: string, actorId: string, filter: TSki
   ]);
 
   const roleById = new Map(roles.map((role) => [role.id, role]));
-  const skillById = new Map(skills.map((skill) => [skill.id, skill]));
   const columnIds = new Set<string>();
   for (const employee of employees) {
     for (const roleSkill of roleById.get(employee.jobRoleId ?? '')?.skills ?? []) columnIds.add(roleSkill.skillId);
@@ -287,10 +291,7 @@ export async function getTeamSkills(orgId: string, actorId: string, filter: TSki
     ratingsByKey.set(key, [...(ratingsByKey.get(key) ?? []), rating]);
   }
 
-  const columns = [...columnIds]
-    .filter((id) => skillById.has(id))
-    .map((id) => publicSkill(skillById.get(id)!))
-    .sort((a, b) => a.category.localeCompare(b.category, 'vi') || a.name.localeCompare(b.name, 'vi'));
+  const columns = skills.filter((skill) => columnIds.has(skill.id)).map(publicSkill);
 
   const members = employees.map((employee) => {
     const role = roleById.get(employee.jobRoleId ?? '') ?? null;

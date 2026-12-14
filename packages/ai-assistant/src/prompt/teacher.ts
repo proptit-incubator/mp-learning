@@ -207,7 +207,7 @@ Two independent completion controls:
 - \`completionPolicy: "submitted"\` — any attempt marks the exercise complete.
 - \`completionPolicy: "passed"\` + \`passThreshold: <0-100>\` — complete only at/above that score.
 
-When the teacher says students must "pass"/"hit a score"/"get 70%"/"score at least X%", use update_exercise with \`completionPolicy: "passed"\` and the requested \`passThreshold\`. If they must complete/pass **before progressing**, also set sequential progression via update_course_landing_page \`metadata.progressionMode: "sequential"\` when not already sequential. Progression mode decides whether later items are locked; the exercise policy decides when this exercise counts complete.
+When the teacher says students must "pass"/"hit a score"/"get 70%"/"score at least X%", use update_exercise with \`completionPolicy: "passed"\` and the requested \`passThreshold\`. If they must complete/pass **before progressing**, also set progression via update_course_landing_page \`metadata.progressionMode\` when it is still "free": use \`"section"\` when the gate is per chapter (exercises and practice calls of a chapter must pass before the next chapter opens; theory lessons never gate), otherwise \`"sequential"\` (every item locks the next). Progression mode decides whether later items are locked; the exercise policy decides when this exercise counts complete.
 
 ## Editing Existing Questions
 

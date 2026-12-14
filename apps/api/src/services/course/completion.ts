@@ -24,6 +24,7 @@ import { assertCertificatesEnabled, orgHasCertificatesEnabled } from '@api/servi
 import { formatCertificateId, issueCourseCertificate } from '@api/services/course/certificate';
 import { resolveCertificateDesign } from '@api/utils/certificate';
 import type { TWebhookEventInput } from '@cio/utils/validation/webhook';
+import { recordCourseSkillEvidence } from '@api/services/skills/course-evidence';
 
 export type CertificationBlocker = {
   code: 'CERT_PROGRESS' | 'CERT_NO_CONTENT';
@@ -156,6 +157,7 @@ export async function evaluateCourseCertification(
 
   if (newCycle) {
     void requestOfficeEventProcessing();
+    await recordCourseSkillEvidence({ organizationId: courseRow.orgId, profileId, courseId });
     await invalidateOrgStats(courseRow.orgId);
     await emitWebhookEvent(courseRow.orgId, 'course.completed', { courseId, ...completionEventData, completedAt });
 

@@ -1,5 +1,5 @@
 import { listEmployeeEnrollments, listEmployeeFacets, materializeEnrollmentMemberships } from '../course/enrollment';
-import { and, asc, count, eq, getTableColumns, gt, ilike, inArray, isNull, or, sql } from 'drizzle-orm';
+import { and, asc, count, eq, getTableColumns, gt, ilike, inArray, isNull, ne, or, sql } from 'drizzle-orm';
 import { db, type DbOrTxClient } from '@db/drizzle';
 import * as schema from '@db/schema';
 import type { EmployeeListQuery, EmployeeRole } from '@cio/utils/validation/organization';
@@ -170,6 +170,44 @@ export async function isInReportingLine(managerEmployeeId: string, employeeId: s
     )
     .limit(1);
   return Boolean(row);
+}
+
+/**
+ * Employees of `orgId` who have not left whose email is in `emails` or whose code is in `codes`, optionally only
+ * below `managerId`. Callers normalize emails to lowercase and codes to uppercase.
+ */
+export async function findEmployeesByIdentifiers(
+  orgId: string,
+  emails: string[],
+  codes: string[],
+  managerId?: string,
+  client: DbOrTxClient = db
+) {
+  if (!emails.length && !codes.length) return [];
+
+  return client
+    .select({
+      id: schema.employee.id,
+      fullname: schema.employee.fullname,
+      email: schema.employee.email,
+      employeeCode: schema.employee.employeeCode,
+      jobTitle: schema.employee.jobTitle,
+      status: schema.employee.status,
+      department: sql<string>`coalesce(${schema.department.name}, '')`
+    })
+    .from(schema.employee)
+    .leftJoin(schema.department, eq(schema.department.id, schema.employee.departmentId))
+    .where(
+      and(
+        eq(schema.employee.organizationId, orgId),
+        ne(schema.employee.status, 'LEFT'),
+        or(
+          emails.length ? inArray(schema.employee.email, emails) : undefined,
+          codes.length ? inArray(schema.employee.employeeCode, codes) : undefined
+        ),
+        managerId ? sql`${schema.employee.id} IN ${reportingLineSql(managerId)}` : undefined
+      )
+    );
 }
 
 export async function listEmployees(

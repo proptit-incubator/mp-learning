@@ -1,9 +1,5 @@
 import { classroomio, type InferResponseType } from '$lib/utils/services/api';
-import type {
-  TOnboardingPathKind,
-  TOnboardingPathStageKind,
-  TOnboardingPathStatus
-} from '@cio/utils/validation/onboarding-path';
+import type { TOnboardingPathStageKind, TOnboardingPathStatus } from '@cio/utils/validation/onboarding-path';
 
 export type { OnboardingStageStatus } from '@cio/utils/functions/onboarding-path';
 
@@ -22,6 +18,8 @@ export type GetMyOnboardingPathRequest = OnboardingPathsClient['me'][':pathId'][
 export type ExploreOnboardingPathsRequest = OnboardingPathsClient['explore']['$get'];
 export type JoinOnboardingPathRequest = OnboardingPathsClient['me'][':pathId']['join']['$post'];
 export type LeaveOnboardingPathRequest = OnboardingPathsClient['me'][':pathId']['$delete'];
+export type GetOnboardingPathReportRequest = OnboardingPathsClient[':pathId']['report']['$get'];
+export type GetOnboardingPathsAnalyticsRequest = OnboardingPathsClient['analytics']['$get'];
 type ListOrganizationCoursesRequest = typeof classroomio.organization.courses.$get;
 
 type SuccessData<TRequest> = Extract<InferResponseType<TRequest>, { success: true }>['data'];
@@ -36,11 +34,21 @@ export type MyOnboardingPath = SuccessData<GetMyOnboardingPathRequest>;
 export type ExploredOnboardingPath = SuccessData<ExploreOnboardingPathsRequest>[number];
 export type MyOnboardingPathStage = MyOnboardingPath['stages'][number];
 export type MyOnboardingPathItem = MyOnboardingPathStage['items'][number];
+export type OnboardingPathReport = SuccessData<GetOnboardingPathReportRequest>;
+export type OnboardingPathReportLearner = OnboardingPathReport['learners'][number];
+export type OnboardingPathReportItem = OnboardingPathReport['items'][number];
+export type OnboardingPathReportStage = OnboardingPathReport['stages'][number];
+export type OnboardingPathReportDepartment = OnboardingPathReport['departments'][number];
+export type OnboardingPathLearnerState = OnboardingPathReportLearner['state'];
+export type OnboardingPathsAnalytics = SuccessData<GetOnboardingPathsAnalyticsRequest>;
+export type OnboardingPathAnalyticsRow = OnboardingPathsAnalytics['paths'][number];
+export type OnboardingPathAnalyticsDepartment = OnboardingPathsAnalytics['departments'][number];
+export type OnboardingPathAttentionRow = OnboardingPathsAnalytics['attention'][number];
+export type LearnerFilter = 'all' | 'overdue' | 'due_soon' | 'NOT_STARTED' | 'IN_PROGRESS' | 'COMPLETED';
 export type OnboardingPathCourseOption = SuccessData<ListOrganizationCoursesRequest>[number];
 
 export type OnboardingPathStatus = TOnboardingPathStatus;
 export type OnboardingPathStageKind = TOnboardingPathStageKind;
-export type OnboardingPathKind = TOnboardingPathKind;
 
 export interface OnboardingPathMetaDraft {
   title: string;
@@ -48,7 +56,6 @@ export interface OnboardingPathMetaDraft {
   jobRoleId: string | null;
   targetDays: number | null;
   status: OnboardingPathStatus;
-  kind: OnboardingPathKind;
   isOpen: boolean;
 }
 

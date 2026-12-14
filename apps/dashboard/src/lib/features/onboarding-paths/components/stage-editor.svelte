@@ -2,7 +2,6 @@
   import * as Select from '@cio/ui/base/select';
   import { Badge } from '@cio/ui/base/badge';
   import { Button } from '@cio/ui/base/button';
-  import { Input } from '@cio/ui/base/input';
   import { Switch } from '@cio/ui/base/switch';
   import { Textarea } from '@cio/ui/base/textarea';
   import {
@@ -23,7 +22,8 @@
   import { SKILL_LEVEL_VALUES, skillLevelKey } from '$features/skills/utils/skill-levels';
   import type { Skill } from '$features/skills/utils/types';
   import { t } from '$lib/utils/functions/translations';
-  import { moveEntry, stageKindKey } from '../utils/onboarding-path-utils';
+  import { cn } from '@cio/ui/tools';
+  import { moveEntry, STAGE_KIND_TONE, stageKindKey } from '../utils/onboarding-path-utils';
   import type {
     OnboardingCourseItemDraft,
     OnboardingItemDraft,
@@ -55,6 +55,11 @@
 
   function addStage() {
     stages = [...stages, { key: crypto.randomUUID(), kind: 'PROJECT', title: '', description: '', items: [] }];
+  }
+
+  function changeStageKind(stage: OnboardingStageDraft, kind: TOnboardingPathStageKind) {
+    stage.kind = kind;
+    stage.title = '';
   }
 
   function removeStage(index: number) {
@@ -111,10 +116,14 @@
     {#each stages as stage, stageIndex (stage.key)}
       {@const courses = courseItems(stage)}
       {@const stageSkills = skillItems(stage)}
-      <li class="ui:bg-card rounded-2xl border p-4 sm:p-5">
+      {@const tone = STAGE_KIND_TONE[stage.kind]}
+      <li class={cn('ui:bg-card rounded-2xl border border-l-4 p-4 sm:p-5', tone.edge)} data-stage-kind={stage.kind}>
         <div class="flex items-start gap-3">
           <span
-            class="ui:bg-primary/10 ui:text-primary flex size-8 shrink-0 items-center justify-center rounded-full text-sm font-semibold"
+            class={cn(
+              'flex size-8 shrink-0 items-center justify-center rounded-full text-sm font-semibold',
+              tone.bubble
+            )}
           >
             {stageIndex + 1}
           </span>
@@ -122,25 +131,29 @@
             <Select.Root
               type="single"
               value={stage.kind}
-              onValueChange={(value) => (stage.kind = value as TOnboardingPathStageKind)}
+              onValueChange={(value) => changeStageKind(stage, value as TOnboardingPathStageKind)}
               {disabled}
             >
-              <Select.Trigger class="w-full sm:w-72" aria-label={$t('onboarding_paths.structure.stage_kind')}>
+              <Select.Trigger
+                class={cn('w-full font-medium sm:w-80', tone.trigger)}
+                aria-label={$t('onboarding_paths.structure.stage_kind')}
+              >
                 {$t(stageKindKey(stage.kind))}
               </Select.Trigger>
               <Select.Content>
                 {#each ONBOARDING_PATH_STAGE_KINDS as kind (kind)}
-                  <Select.Item value={kind}>{$t(stageKindKey(kind))}</Select.Item>
+                  <Select.Item value={kind}>
+                    <span class={cn('size-2.5 rounded-full', STAGE_KIND_TONE[kind].dot)}></span>
+                    {$t(stageKindKey(kind))}
+                  </Select.Item>
                 {/each}
               </Select.Content>
             </Select.Root>
-            <Input
-              bind:value={stage.title}
-              placeholder={$t(stageKindKey(stage.kind))}
-              aria-label={$t('onboarding_paths.structure.stage_title')}
-              maxlength={200}
-              {disabled}
-            />
+            {#if stage.title.trim()}
+              <p class="ui:text-muted-foreground text-xs">
+                {$t('onboarding_paths.structure.custom_title', { title: stage.title })}
+              </p>
+            {/if}
             <Textarea
               bind:value={stage.description}
               placeholder={$t('onboarding_paths.structure.stage_description')}

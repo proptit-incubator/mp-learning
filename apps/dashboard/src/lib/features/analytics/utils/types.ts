@@ -29,3 +29,10 @@ export type LearningAssignmentRow = LearningAssignmentsPage['rows'][number];
 export type LearningDepartment = LearningReport['snapshot']['departments'][number];
 export type LearningBatch = LearningReport['snapshot']['batches'][number];
 export type LearningState = LearningAssignmentRow['state'];
+
+export type PathAnalyticsRequest = (typeof classroomio)['onboarding-paths']['analytics']['$get'];
+export type PathAnalytics = Extract<InferResponseType<PathAnalyticsRequest>, { success: true }>['data'];
+export type PathAnalyticsRow = PathAnalytics['paths'][number];
+export type PathAnalyticsDepartment = PathAnalytics['departments'][number];
+export type PathAttentionRow = PathAnalytics['attention'][number];
+export type LearningAnalyticsTab = 'overview' | 'courses' | 'paths' | 'departments' | 'employees';

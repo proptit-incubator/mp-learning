@@ -13,18 +13,15 @@
   import { aiEnabled } from '$lib/utils/store/ai';
   import { skillsApi } from '../api/skills.svelte';
   import { SKILL_LEVEL_VALUES, skillLevelKey } from '../utils/skill-levels';
-  import type { Skill, SkillDraft } from '../utils/types';
+  import type { Skill, SkillCategory, SkillDraft } from '../utils/types';
   import SkillIcon from './skill-icon.svelte';
 
   interface Props {
     open: boolean;
     skill: Skill | null;
-    /** Categories already used in the library, offered next to the starter ones. */
-    categories: string[];
+    categories: SkillCategory[];
   }
 
-  const STARTER_CATEGORY_KEYS = ['communication', 'sales', 'handling', 'product', 'process', 'systems'] as const;
-  const NEW_CATEGORY = '__new__';
   const NO_CATEGORY = '__none__';
 
   let { open = $bindable(), skill, categories }: Props = $props();
@@ -34,28 +31,20 @@
       skill
         ? {
             name: skill.name,
-            category: skill.category,
+            categoryId: skill.categoryId,
             icon: skill.icon,
             description: skill.description,
             levelDescriptors: [...skill.levelDescriptors, '', '', '', ''].slice(0, 4)
           }
-        : { name: '', category: '', icon: '', description: '', levelDescriptors: ['', '', '', ''] }
+        : { name: '', categoryId: null, icon: '', description: '', levelDescriptors: ['', '', '', ''] }
     )
   );
   let jobContext = $state('');
-  let isAddingCategory = $state(false);
 
-  const categoryOptions = $derived.by(() => {
-    const starters = STARTER_CATEGORY_KEYS.map((key) => $t(`skills.library.form.category_starters.${key}`));
-    const known = [...new Set([...categories, ...starters])].filter(Boolean);
-
-    return known.sort((a, b) => a.localeCompare(b, 'vi'));
-  });
-  const categoryValue = $derived(isAddingCategory ? NEW_CATEGORY : draft.category || NO_CATEGORY);
+  const selectedCategory = $derived(categories.find((category) => category.id === draft.categoryId) ?? null);
 
   function selectCategory(value: string) {
-    isAddingCategory = value === NEW_CATEGORY;
-    draft.category = value === NEW_CATEGORY || value === NO_CATEGORY ? '' : value;
+    draft.categoryId = value === NO_CATEGORY ? null : value;
   }
 
   function handleOpenChange(nextOpen: boolean) {
@@ -73,7 +62,10 @@
     const hasEmptyLevel = draft.levelDescriptors.some((descriptor) => !descriptor?.trim());
     if (!hasEmptyLevel && !window.confirm($t('skills.library.form.ai_draft_replace_confirm'))) return;
 
-    const result = await skillsApi.draftSkill(draft, jobContext);
+    const result = await skillsApi.draftSkill(
+      { name: draft.name, categoryName: selectedCategory?.name ?? '', description: draft.description },
+      jobContext
+    );
     if (!result) return;
 
     draft.description = draft.description.trim() ? draft.description : result.description;
@@ -107,34 +99,22 @@
         />
         <Field.Field>
           <Field.Label>{$t('skills.library.form.category')}</Field.Label>
-          <Select.Root type="single" value={categoryValue} onValueChange={selectCategory}>
+          <Select.Root type="single" value={draft.categoryId ?? NO_CATEGORY} onValueChange={selectCategory}>
             <Select.Trigger class="w-full" data-testid="skill-category">
-              {#if isAddingCategory}
-                {$t('skills.library.form.category_new')}
-              {:else}
-                {draft.category || $t('skills.library.no_category')}
-              {/if}
+              {selectedCategory?.name ?? $t('skills.library.no_category')}
             </Select.Trigger>
             <Select.Content>
               <Select.Item value={NO_CATEGORY}>{$t('skills.library.no_category')}</Select.Item>
-              {#each categoryOptions as category (category)}
-                <Select.Item value={category}>{category}</Select.Item>
+              {#each categories as category (category.id)}
+                <Select.Item value={category.id}>{category.name}</Select.Item>
               {/each}
-              <Select.Separator />
-              <Select.Item value={NEW_CATEGORY}>{$t('skills.library.form.category_new')}</Select.Item>
             </Select.Content>
           </Select.Root>
+          {#if !categories.length}
+            <Field.Description>{$t('skills.categories.form_hint')}</Field.Description>
+          {/if}
         </Field.Field>
       </div>
-      {#if isAddingCategory}
-        <InputField
-          label={$t('skills.library.form.category_new_name')}
-          placeholder={$t('skills.library.form.category_placeholder')}
-          bind:value={draft.category}
-          errorMessage={skillsApi.errors.category}
-          testId="skill-category-new"
-        />
-      {/if}
       <Field.Field>
         <Field.Label>{$t('skills.library.form.icon')}</Field.Label>
         <div class="flex flex-wrap gap-1.5" role="group" aria-label={$t('skills.library.form.icon')}>

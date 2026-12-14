@@ -13,6 +13,7 @@ import {
   findEmployee,
   findEmployeeAccount,
   findEmployeeActivation,
+  findEmployeesByIdentifiers,
   getEmployeeAccess,
   isInReportingLine,
   getEmployeeOrganizationLocale,
@@ -39,6 +40,7 @@ import type {
   CreateEmployee,
   EmployeeListQuery,
   EmployeeStatus,
+  MatchEmployees,
   UpdateEmployee
 } from '@cio/utils/validation/organization';
 import { ZActivateEmployee, ZCreateEmployee, ZUpdateEmployee } from '@cio/utils/validation/organization';
@@ -98,6 +100,31 @@ export async function getEmployees(orgId: string, actorId: string, query: Employ
   const managerId = seesWholeDirectory(access) ? undefined : (access.employeeId ?? '');
   const roster = await listEmployees(orgId, query, managerId);
   return { ...roster, access };
+}
+
+/**
+ * Resolves pasted emails and employee codes to employees the actor may see, keeping the paste order. Returns the
+ * employees found once each and the entries that matched nobody, as typed.
+ */
+export async function matchEmployees(orgId: string, actorId: string, input: MatchEmployees) {
+  const access = await requireEmployeeAccess(orgId, actorId);
+  const managerId = seesWholeDirectory(access) ? undefined : (access.employeeId ?? '');
+  const entries = [...new Set(input.identifiers.map((identifier) => identifier.trim()).filter(Boolean))];
+  const emails = entries.filter((entry) => entry.includes('@')).map((entry) => entry.toLowerCase());
+  const codes = entries.filter((entry) => !entry.includes('@')).map((entry) => entry.toUpperCase());
+  const found = await findEmployeesByIdentifiers(orgId, emails, codes, managerId);
+
+  const byEmail = new Map(found.map((staff) => [staff.email, staff]));
+  const byCode = new Map(found.map((staff) => [staff.employeeCode, staff]));
+  const matched = new Map<string, (typeof found)[number]>();
+  const unmatched: string[] = [];
+  for (const entry of entries) {
+    const staff = entry.includes('@') ? byEmail.get(entry.toLowerCase()) : byCode.get(entry.toUpperCase());
+    if (staff) matched.set(staff.id, staff);
+    else unmatched.push(entry);
+  }
+
+  return { matched: [...matched.values()], unmatched };
 }
 
 export async function getEmployeeOptions(orgId: string, actorId: string) {

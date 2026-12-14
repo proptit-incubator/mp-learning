@@ -1,4 +1,5 @@
 import {
+  ZOnboardingPathAnalyticsQuery,
   ZOnboardingPathCreate,
   ZOnboardingPathMembersUpdate,
   ZOnboardingPathParam,
@@ -19,6 +20,7 @@ import {
   listMyOnboardingPaths
 } from '@api/services/onboarding-path/learner';
 import { listOnboardingPathMemberProgress, updateOnboardingPathMembers } from '@api/services/onboarding-path/members';
+import { getOnboardingPathReport, getOnboardingPathsAnalytics } from '@api/services/onboarding-path/report';
 import {
   createOnboardingPath,
   deleteOrganizationOnboardingPath,
@@ -48,6 +50,18 @@ export const onboardingPathRouter = new Hono()
       return c.json({ success: true, data: path }, 201);
     } catch (error) {
       return handleError(c, error, 'Failed to create onboarding path');
+    }
+  })
+  .get('/analytics', zValidator('query', ZOnboardingPathAnalyticsQuery), async (c) => {
+    try {
+      const orgId = c.req.header('cio-org-id')!;
+      const { departmentId } = c.req.valid('query');
+      const analytics = await getOnboardingPathsAnalytics(orgId, c.get('user')!.id, departmentId);
+      c.header('Cache-Control', 'private, no-store');
+
+      return c.json({ success: true, data: analytics }, 200);
+    } catch (error) {
+      return handleError(c, error, 'Failed to load learning path analytics');
     }
   })
   .get('/me', async (c) => {
@@ -155,6 +169,17 @@ export const onboardingPathRouter = new Hono()
       }
     }
   )
+  .get('/:pathId/report', zValidator('param', ZOnboardingPathParam), async (c) => {
+    try {
+      const orgId = c.req.header('cio-org-id')!;
+      const report = await getOnboardingPathReport(orgId, c.get('user')!.id, c.req.valid('param').pathId);
+      c.header('Cache-Control', 'private, no-store');
+
+      return c.json({ success: true, data: report }, 200);
+    } catch (error) {
+      return handleError(c, error, 'Failed to load learning path report');
+    }
+  })
   .get('/:pathId/members', zValidator('param', ZOnboardingPathParam), async (c) => {
     try {
       const orgId = c.req.header('cio-org-id')!;

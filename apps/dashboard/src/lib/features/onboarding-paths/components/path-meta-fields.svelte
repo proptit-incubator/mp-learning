@@ -5,7 +5,6 @@
   import { InputField } from '@cio/ui/custom/input-field';
   import { NumberField } from '@cio/ui/custom/number-field';
   import { TextareaField } from '@cio/ui/custom/textarea-field';
-  import { ONBOARDING_PATH_KINDS, ONBOARDING_PATH_STATUSES } from '@cio/utils/validation/onboarding-path';
 
   import type { JobRole } from '$features/skills/utils/types';
   import { t } from '$lib/utils/functions/translations';
@@ -14,12 +13,11 @@
   interface Props {
     draft: OnboardingPathMetaDraft;
     roles: JobRole[];
-    showStatus?: boolean;
     titleError?: boolean;
     disabled?: boolean;
   }
 
-  let { draft = $bindable(), roles, showStatus = true, titleError = false, disabled = false }: Props = $props();
+  let { draft = $bindable(), roles, titleError = false, disabled = false }: Props = $props();
 
   const NO_ROLE = 'none';
 
@@ -27,26 +25,6 @@
 </script>
 
 <Field.Group class="min-w-0">
-  <Field.Field>
-    <Field.Label>{$t('onboarding_paths.form.kind')}</Field.Label>
-    <Select.Root
-      type="single"
-      value={draft.kind}
-      onValueChange={(value) => (draft.kind = value as OnboardingPathMetaDraft['kind'])}
-      {disabled}
-    >
-      <Select.Trigger class="w-full sm:w-64" data-testid="onboarding-path-kind">
-        {$t(`onboarding_paths.kinds.${draft.kind}`)}
-      </Select.Trigger>
-      <Select.Content>
-        {#each ONBOARDING_PATH_KINDS as kind (kind)}
-          <Select.Item value={kind}>{$t(`onboarding_paths.kinds.${kind}`)}</Select.Item>
-        {/each}
-      </Select.Content>
-    </Select.Root>
-    <Field.Description>{$t(`onboarding_paths.form.kind_hint_${draft.kind}`)}</Field.Description>
-  </Field.Field>
-
   <InputField
     label={$t('onboarding_paths.form.title')}
     placeholder={$t('onboarding_paths.form.title_placeholder')}
@@ -64,7 +42,7 @@
     {disabled}
   />
 
-  <div class="grid gap-4 sm:grid-cols-2">
+  <div class="grid gap-4">
     <Field.Field>
       <Field.Label>{$t('onboarding_paths.form.job_role')}</Field.Label>
       <Select.Root
@@ -111,24 +89,4 @@
       <Field.Description>{$t('onboarding_paths.form.is_open_hint')}</Field.Description>
     </Field.Content>
   </Field.Field>
-
-  {#if showStatus}
-    <Field.Field>
-      <Field.Label>{$t('onboarding_paths.form.status')}</Field.Label>
-      <Select.Root
-        type="single"
-        value={draft.status}
-        onValueChange={(value) => (draft.status = value as OnboardingPathMetaDraft['status'])}
-        {disabled}
-      >
-        <Select.Trigger class="w-full sm:w-64">{$t(`onboarding_paths.status.${draft.status}`)}</Select.Trigger>
-        <Select.Content>
-          {#each ONBOARDING_PATH_STATUSES as status (status)}
-            <Select.Item value={status}>{$t(`onboarding_paths.status.${status}`)}</Select.Item>
-          {/each}
-        </Select.Content>
-      </Select.Root>
-      <Field.Description>{$t('onboarding_paths.form.status_hint')}</Field.Description>
-    </Field.Field>
-  {/if}
 </Field.Group>

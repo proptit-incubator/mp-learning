@@ -1,3 +1,4 @@
+import { isCourseProgressionMode } from '@cio/utils/functions/course-progression';
 import type { CourseTemplatePreview } from './types';
 
 export function formatTemplateUsedDate(value: string) {
@@ -111,7 +112,7 @@ export function templateSettingDisplay(key: string, value: unknown, translate: T
     return { kind: 'text', text };
   }
 
-  if (key === 'progression' && (value === 'free' || value === 'sequential')) {
+  if (key === 'progression' && isCourseProgressionMode(value)) {
     return { kind: 'text', text: translate(`course_templates.sync.value.${value}`) };
   }
 

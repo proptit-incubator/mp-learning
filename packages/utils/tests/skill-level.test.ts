@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { capPracticeLevel, summarizeSkillRatings, type SkillRatingInput } from '../src/functions/skill-level';
+import {
+  capLearningLevel,
+  capPracticeLevel,
+  summarizeSkillRatings,
+  type SkillRatingInput
+} from '../src/functions/skill-level';
 
 const NOW = new Date('2026-11-20T00:00:00Z');
 
@@ -69,6 +74,35 @@ describe('summarizeSkillRatings', () => {
 
     expect(summary.level).toBe(3);
     expect(summary.bySource.MANAGER?.count).toBe(2);
+  });
+
+  it('ranks exercise and course evidence below a manager and above self ratings', () => {
+    const learning = [rating('SELF', 4, 1), rating('COURSE', 1, 3), rating('EXERCISE', 2, 2)];
+
+    expect(summarizeSkillRatings(learning, NOW)).toMatchObject({ level: 2, source: 'EXERCISE' });
+    expect(summarizeSkillRatings([...learning, rating('MANAGER', 3, 50)], NOW)).toMatchObject({
+      level: 3,
+      source: 'MANAGER'
+    });
+    expect(summarizeSkillRatings([rating('SELF', 4, 1), rating('COURSE', 1, 3)], NOW)).toMatchObject({
+      level: 1,
+      source: 'COURSE'
+    });
+  });
+
+  it('keeps course and exercise evidence for a year', () => {
+    const summary = summarizeSkillRatings([rating('COURSE', 2, 364), rating('EXERCISE', 2, 366)], NOW);
+
+    expect(summary.source).toBe('COURSE');
+    expect(Object.keys(summary.bySource)).toEqual(['COURSE']);
+  });
+});
+
+describe('capLearningLevel', () => {
+  it('caps course and exercise levels at the learning cap', () => {
+    expect(capLearningLevel(4)).toBe(2);
+    expect(capLearningLevel(2)).toBe(2);
+    expect(capLearningLevel(1)).toBe(1);
   });
 });
 

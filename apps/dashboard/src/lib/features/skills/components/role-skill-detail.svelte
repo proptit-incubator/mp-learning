@@ -93,8 +93,8 @@
       <div class="min-w-0">
         <h3 class="text-base leading-snug font-semibold">{entry.skill.name}</h3>
         <p class="ui:text-muted-foreground text-xs">
-          {entry.skill.category}{entry.isCore
-            ? `${entry.skill.category ? ' · ' : ''}${$t('skills.journey.detail.core')}`
+          {entry.skill.categoryName ?? ''}{entry.isCore
+            ? `${entry.skill.categoryName ? ' · ' : ''}${$t('skills.journey.detail.core')}`
             : ''}
         </p>
       </div>

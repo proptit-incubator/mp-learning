@@ -57,6 +57,12 @@ export const ZImportEmployees = z.object({
   rows: z.array(z.unknown()).min(1).max(1000),
   preview: z.boolean().default(true)
 });
+export const EMPLOYEE_MATCH_MAX = 1000;
+/** Emails or employee codes pasted in bulk, to be resolved to employees. */
+export const ZMatchEmployees = z.object({
+  identifiers: z.array(z.string().trim().min(1).max(320)).min(1).max(EMPLOYEE_MATCH_MAX)
+});
+export type MatchEmployees = z.infer<typeof ZMatchEmployees>;
 export type EmployeeFields = z.infer<typeof ZEmployeeFields>;
 export type CreateEmployee = z.infer<typeof ZCreateEmployee>;
 export type UpdateEmployee = z.infer<typeof ZUpdateEmployee>;

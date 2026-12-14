@@ -24,7 +24,7 @@ export async function listPublicApiSkillsService(orgId: string): Promise<TPublic
   return skills.map((skill) => ({
     id: skill.id,
     name: skill.name,
-    category: skill.category,
+    category: skill.categoryName ?? '',
     description: skill.description,
     levelDescriptors: skill.levelDescriptors
   }));

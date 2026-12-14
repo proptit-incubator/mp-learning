@@ -1,11 +1,11 @@
 import type { TJobRole, TNewSkillRating, TSkill } from '@db/types';
-import { and, asc, count, desc, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, getTableColumns, inArray, isNull, max, ne, sql } from 'drizzle-orm';
 
 import * as schema from '@db/schema';
 import { db, type DbOrTxClient } from '@db/drizzle';
 import { reportingLineSql } from '@db/queries/organization/employees';
 
-export type SkillValues = Pick<TSkill, 'name' | 'category' | 'icon' | 'description' | 'levelDescriptors'>;
+export type SkillValues = Pick<TSkill, 'name' | 'categoryId' | 'icon' | 'description' | 'levelDescriptors'>;
 
 export type JobRoleValues = Pick<
   TJobRole,
@@ -18,18 +18,31 @@ export interface JobRoleSkillValues {
   isCore: boolean;
 }
 
-/** The organization's skills, alphabetically within each category. */
-export async function listSkills(orgId: string, includeArchived = false) {
+const skillWithCategoryColumns = {
+  ...getTableColumns(schema.skill),
+  categoryName: schema.skillCategory.name,
+  categoryOrder: schema.skillCategory.order
+};
+
+export type SkillWithCategory = TSkill & { categoryName: string | null; categoryOrder: number | null };
+
+/** The organization's skills in category order, uncategorized last, alphabetically within each category. */
+export async function listSkills(orgId: string, includeArchived = false): Promise<SkillWithCategory[]> {
   return db
-    .select()
+    .select(skillWithCategoryColumns)
     .from(schema.skill)
+    .leftJoin(schema.skillCategory, eq(schema.skillCategory.id, schema.skill.categoryId))
     .where(
       and(
         eq(schema.skill.organizationId, orgId),
         includeArchived ? undefined : eq(schema.skill.status, 'ACTIVE')
       )
     )
-    .orderBy(asc(schema.skill.category), asc(schema.skill.name));
+    .orderBy(
+      sql`${schema.skillCategory.order} asc nulls last`,
+      asc(schema.skillCategory.name),
+      asc(schema.skill.name)
+    );
 }
 
 export async function getSkillsByIds(orgId: string, skillIds: string[], client: DbOrTxClient = db) {
@@ -41,14 +54,112 @@ export async function getSkillsByIds(orgId: string, skillIds: string[], client: 
     .where(and(eq(schema.skill.organizationId, orgId), inArray(schema.skill.id, skillIds)));
 }
 
-export async function getSkill(orgId: string, skillId: string) {
+export async function getSkill(orgId: string, skillId: string): Promise<SkillWithCategory | null> {
   const [row] = await db
-    .select()
+    .select(skillWithCategoryColumns)
     .from(schema.skill)
+    .leftJoin(schema.skillCategory, eq(schema.skillCategory.id, schema.skill.categoryId))
     .where(and(eq(schema.skill.organizationId, orgId), eq(schema.skill.id, skillId)))
     .limit(1);
 
   return row ?? null;
+}
+
+export async function listSkillCategories(orgId: string) {
+  return db
+    .select()
+    .from(schema.skillCategory)
+    .where(eq(schema.skillCategory.organizationId, orgId))
+    .orderBy(asc(schema.skillCategory.order), asc(schema.skillCategory.name));
+}
+
+export async function getSkillCategory(orgId: string, categoryId: string) {
+  const [row] = await db
+    .select()
+    .from(schema.skillCategory)
+    .where(and(eq(schema.skillCategory.organizationId, orgId), eq(schema.skillCategory.id, categoryId)))
+    .limit(1);
+
+  return row ?? null;
+}
+
+export async function isSkillCategoryNameTaken(orgId: string, name: string, exceptCategoryId?: string) {
+  const [row] = await db
+    .select({ id: schema.skillCategory.id })
+    .from(schema.skillCategory)
+    .where(
+      and(
+        eq(schema.skillCategory.organizationId, orgId),
+        sql`lower(${schema.skillCategory.name}) = lower(${name})`,
+        exceptCategoryId ? ne(schema.skillCategory.id, exceptCategoryId) : undefined
+      )
+    )
+    .limit(1);
+
+  return Boolean(row);
+}
+
+/** Adds a category after the organization's last one. */
+export async function insertSkillCategory(orgId: string, name: string) {
+  const [last] = await db
+    .select({ order: max(schema.skillCategory.order) })
+    .from(schema.skillCategory)
+    .where(eq(schema.skillCategory.organizationId, orgId));
+  const [row] = await db
+    .insert(schema.skillCategory)
+    .values({ organizationId: orgId, name, order: (last?.order ?? -1) + 1 })
+    .returning();
+
+  return row;
+}
+
+export async function updateSkillCategory(orgId: string, categoryId: string, name: string) {
+  const [row] = await db
+    .update(schema.skillCategory)
+    .set({ name, updatedAt: new Date().toISOString() })
+    .where(and(eq(schema.skillCategory.organizationId, orgId), eq(schema.skillCategory.id, categoryId)))
+    .returning();
+
+  return row ?? null;
+}
+
+/** Deletes a category; its skills become uncategorized. False when it is not a category of `orgId`. */
+export async function deleteSkillCategory(orgId: string, categoryId: string) {
+  const deleted = await db
+    .delete(schema.skillCategory)
+    .where(and(eq(schema.skillCategory.organizationId, orgId), eq(schema.skillCategory.id, categoryId)))
+    .returning({ id: schema.skillCategory.id });
+
+  return deleted.length > 0;
+}
+
+/** Sets each category's order to its index in `categoryIds`; ids outside `orgId` are ignored. */
+export async function reorderSkillCategories(orgId: string, categoryIds: string[]) {
+  const updatedAt = new Date().toISOString();
+
+  await db.transaction(async (tx) => {
+    for (const [order, categoryId] of categoryIds.entries()) {
+      await tx
+        .update(schema.skillCategory)
+        .set({ order, updatedAt })
+        .where(and(eq(schema.skillCategory.organizationId, orgId), eq(schema.skillCategory.id, categoryId)));
+    }
+  });
+}
+
+/** Creates the named categories `orgId` lacks and returns every category id by lower-cased name. */
+export async function ensureSkillCategories(orgId: string, names: string[]) {
+  const existing = await listSkillCategories(orgId);
+  const idByName = new Map(existing.map((category) => [category.name.toLowerCase(), category.id]));
+
+  for (const name of new Set(names)) {
+    if (idByName.has(name.toLowerCase())) continue;
+
+    const created = await insertSkillCategory(orgId, name);
+    idByName.set(name.toLowerCase(), created.id);
+  }
+
+  return idByName;
 }
 
 export async function insertSkill(orgId: string, createdBy: string, values: SkillValues) {
@@ -278,18 +389,42 @@ export async function listJobRoleEmployees(orgId: string, jobRoleId: string) {
     .orderBy(asc(schema.employee.fullname));
 }
 
-export async function listCourseSkills(courseId: string) {
-  return db
+export async function listCourseSkills(courseId: string, client: DbOrTxClient = db) {
+  return client
     .select({
       skillId: schema.courseSkill.skillId,
       level: schema.courseSkill.level,
       name: schema.skill.name,
-      category: schema.skill.category
+      categoryName: schema.skillCategory.name
     })
     .from(schema.courseSkill)
     .innerJoin(schema.skill, eq(schema.skill.id, schema.courseSkill.skillId))
+    .leftJoin(schema.skillCategory, eq(schema.skillCategory.id, schema.skill.categoryId))
     .where(and(eq(schema.courseSkill.courseId, courseId), eq(schema.skill.status, 'ACTIVE')))
     .orderBy(asc(schema.skill.name));
+}
+
+/** Non-template, non-deleted courses of `orgId` that build the skill, published or not, for skill managers. */
+export async function listSkillCourses(orgId: string, skillId: string) {
+  return db
+    .select({
+      id: schema.course.id,
+      title: schema.course.title,
+      level: schema.courseSkill.level,
+      isPublished: schema.course.isPublished
+    })
+    .from(schema.courseSkill)
+    .innerJoin(schema.course, eq(schema.course.id, schema.courseSkill.courseId))
+    .innerJoin(schema.group, eq(schema.group.id, schema.course.groupId))
+    .where(
+      and(
+        eq(schema.courseSkill.skillId, skillId),
+        eq(schema.group.organizationId, orgId),
+        eq(schema.course.isTemplate, false),
+        ne(schema.course.status, 'DELETED')
+      )
+    )
+    .orderBy(asc(schema.course.title));
 }
 
 export async function replaceCourseSkills(courseId: string, skills: { skillId: string; level: number }[]) {
@@ -328,10 +463,10 @@ export async function replaceScenarioSkills(scenarioId: string, skillIds: string
   });
 }
 
-export async function insertSkillRatings(rows: TNewSkillRating[]) {
+export async function insertSkillRatings(rows: TNewSkillRating[], client: DbOrTxClient = db) {
   if (!rows.length) return [];
 
-  return db.insert(schema.skillRating).values(rows).returning();
+  return client.insert(schema.skillRating).values(rows).returning();
 }
 
 /** Replaces the ratings a practice call produced from one source, so regrading or re-reviewing never doubles them. */
@@ -355,7 +490,7 @@ export async function listCallSkillRatings(callId: string) {
     .where(eq(schema.skillRating.practiceCallId, callId));
 }
 
-/** Ratings of the given people, newest first, with who gave them and which practice scenario produced them. */
+/** Ratings of the given people, newest first, with who gave them and which scenario, course or exercise produced them. */
 export async function listSkillRatings(orgId: string, profileIds: string[], skillIds?: string[]) {
   if (!profileIds.length) return [];
 
@@ -369,13 +504,22 @@ export async function listSkillRatings(orgId: string, profileIds: string[], skil
       comment: schema.skillRating.comment,
       createdAt: schema.skillRating.createdAt,
       practiceCallId: schema.skillRating.practiceCallId,
+      courseId: schema.skillRating.courseId,
       ratedByName: schema.profile.fullname,
-      scenarioTitle: schema.practiceScenario.title
+      scenarioTitle: schema.practiceScenario.title,
+      courseTitle: schema.course.title,
+      exerciseTitle: schema.skillExercise.title
     })
     .from(schema.skillRating)
     .leftJoin(schema.profile, eq(schema.profile.id, schema.skillRating.ratedBy))
     .leftJoin(schema.practiceCall, eq(schema.practiceCall.id, schema.skillRating.practiceCallId))
     .leftJoin(schema.practiceScenario, eq(schema.practiceScenario.id, schema.practiceCall.scenarioId))
+    .leftJoin(schema.course, eq(schema.course.id, schema.skillRating.courseId))
+    .leftJoin(
+      schema.skillExerciseAttempt,
+      eq(schema.skillExerciseAttempt.id, schema.skillRating.skillExerciseAttemptId)
+    )
+    .leftJoin(schema.skillExercise, eq(schema.skillExercise.id, schema.skillExerciseAttempt.skillExerciseId))
     .where(
       and(
         eq(schema.skillRating.organizationId, orgId),

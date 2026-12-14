@@ -11,6 +11,7 @@
   import { foldVietnamese } from '@cio/utils/functions/vietnamese';
   import BriefcaseIcon from '@lucide/svelte/icons/briefcase';
   import EllipsisVerticalIcon from '@lucide/svelte/icons/ellipsis-vertical';
+  import FolderTreeIcon from '@lucide/svelte/icons/folder-tree';
   import SearchIcon from '@lucide/svelte/icons/search';
   import TargetIcon from '@lucide/svelte/icons/target';
   import TriangleAlertIcon from '@lucide/svelte/icons/triangle-alert';
@@ -26,6 +27,7 @@
   import JobRoleFacts from '../components/job-role-facts.svelte';
   import JobRoleImage from '../components/job-role-image.svelte';
   import RoleMembersDialog from '../components/role-members-dialog.svelte';
+  import SkillCategoriesDialog from '../components/skill-categories-dialog.svelte';
   import SkillDetailDialog from '../components/skill-detail-dialog.svelte';
   import SkillFormDialog from '../components/skill-form-dialog.svelte';
   import SkillIcon from '../components/skill-icon.svelte';
@@ -48,6 +50,7 @@
   let skillDialogKey = $state(0);
   let viewingSkill = $state<Skill | null>(null);
   let detailOpen = $state(false);
+  let categoriesOpen = $state(false);
   let roleDialogOpen = $state(false);
   let editingRole = $state<JobRole | null>(null);
   let roleDialogKey = $state(0);
@@ -59,6 +62,7 @@
   let loadedOrgId = '';
 
   const allSkills = $derived(skillsApi.skills ?? []);
+  const categories = $derived(skillsApi.categories ?? []);
   const activeSkills = $derived(allSkills.filter((skill) => skill.status === 'ACTIVE'));
   const archivedCount = $derived(allSkills.length - activeSkills.length);
   const skillById = $derived(new Map(allSkills.map((skill) => [skill.id, skill])));
@@ -91,16 +95,17 @@
     const visible = allSkills.filter(
       (skill) =>
         (showArchived || skill.status === 'ACTIVE') &&
-        (!term || foldVietnamese(`${skill.name} ${skill.category} ${skill.description}`).includes(term))
+        (!term || foldVietnamese(`${skill.name} ${skill.categoryName ?? ''} ${skill.description}`).includes(term))
     );
-    const byCategory = new Map<string, Skill[]>();
-    for (const skill of visible) {
-      byCategory.set(skill.category, [...(byCategory.get(skill.category) ?? []), skill]);
-    }
+    const sections = [
+      ...categories.map((category) => ({ id: category.id, name: category.name })),
+      { id: null, name: null }
+    ];
 
-    return [...byCategory].map(([category, skills]) => ({ category, skills }));
+    return sections
+      .map((section) => ({ ...section, skills: visible.filter((skill) => skill.categoryId === section.id) }))
+      .filter((section) => section.skills.length > 0);
   });
-  const categories = $derived([...new Set(allSkills.map((skill) => skill.category).filter(Boolean))]);
   const mapRoleLabel = $derived(
     mapRole === ALL_ROLES
       ? $t('skills.map.all_roles')
@@ -113,6 +118,7 @@
 
     loadedOrgId = organizationId;
     void skillsApi.listSkills(true);
+    void skillsApi.listCategories();
     void skillsApi.listRoles();
     void practiceApi.listManagedScenarios();
   });
@@ -218,6 +224,10 @@
                 />
                 <Input bind:value={search} placeholder={$t('skills.picker.search')} class="h-9" style="padding-left: 2.25rem" />
               </div>
+              <Button variant="outline" size="sm" onclick={() => (categoriesOpen = true)} testId="skill-categories-open">
+                <FolderTreeIcon size={14} />
+                {$t('skills.categories.manage', { count: categories.length })}
+              </Button>
               {#if archivedCount}
                 <label class="ui:text-muted-foreground flex items-center gap-2 text-sm">
                   <input type="checkbox" bind:checked={showArchived} />
@@ -226,10 +236,10 @@
               {/if}
             </div>
 
-            {#each groups as group (group.category)}
+            {#each groups as group (group.id)}
               <section class="mb-5">
                 <h2 class="ui:text-muted-foreground mb-2 text-xs font-semibold tracking-wide uppercase">
-                  {group.category || $t('skills.library.no_category')} · {group.skills.length}
+                  {group.name ?? $t('skills.library.no_category')} · {group.skills.length}
                 </h2>
                 <ul class="ui:bg-card divide-y overflow-hidden rounded-xl border">
                   {#each group.skills as skill (skill.id)}
@@ -438,6 +448,7 @@
 {#key skillDialogKey}
   <SkillFormDialog bind:open={skillDialogOpen} skill={editingSkill} {categories} />
 {/key}
+<SkillCategoriesDialog bind:open={categoriesOpen} {categories} skills={allSkills} />
 {#if viewingSkill}
   {@const viewed = usage.get(viewingSkill.id) ?? UNUSED}
   <SkillDetailDialog

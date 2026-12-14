@@ -64,15 +64,15 @@ export function summarizeTeam(team: TeamSkills) {
 
 /** Consecutive skill columns that share a category, for a spanning header above the skill names. */
 export function groupColumnsByCategory(team: TeamSkills) {
-  const groups: { category: string; span: number }[] = [];
+  const groups: { categoryId: string | null; categoryName: string | null; span: number }[] = [];
   for (const column of team.columns) {
     const last = groups.at(-1);
-    if (last && last.category === column.category) {
+    if (last && last.categoryId === column.categoryId) {
       last.span += 1;
       continue;
     }
 
-    groups.push({ category: column.category, span: 1 });
+    groups.push({ categoryId: column.categoryId, categoryName: column.categoryName, span: 1 });
   }
 
   return groups;

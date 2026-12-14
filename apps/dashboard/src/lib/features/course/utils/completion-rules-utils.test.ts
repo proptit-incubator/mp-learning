@@ -31,6 +31,18 @@ describe('getCompletionRulesSummary', () => {
     });
   });
 
+  it('keeps section progression', () => {
+    expect(getCompletionRulesSummary(buildCourse({ metadata: { progressionMode: 'section' } }))).toEqual({
+      progressionMode: 'section'
+    });
+  });
+
+  it('falls back to free progression for an unknown stored mode', () => {
+    expect(getCompletionRulesSummary(buildCourse({ metadata: { progressionMode: 'chaotic' } }))).toEqual({
+      progressionMode: 'free'
+    });
+  });
+
   it('handles a missing course', () => {
     expect(getCompletionRulesSummary(null)).toEqual({
       progressionMode: 'free'

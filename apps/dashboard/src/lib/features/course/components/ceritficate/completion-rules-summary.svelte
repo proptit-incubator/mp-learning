@@ -3,7 +3,10 @@
   import { Button } from '@cio/ui/base/button';
   import ArrowUpRightIcon from '@lucide/svelte/icons/arrow-up-right';
   import { courseApi } from '$features/course/api';
-  import { getCompletionRulesSummary } from '$features/course/utils/completion-rules-utils';
+  import {
+    getCompletionRulesSummary,
+    PROGRESSION_MODE_LABEL_KEYS
+  } from '$features/course/utils/completion-rules-utils';
   import { getHighlightHref } from '$lib/routing/go-and-highlight';
   import { NAVIGATION_SOURCE, NAVIGATION_SOURCE_PARAM, ROUTE_NAME, ROUTE_SECTIONS } from '$lib/routing/routes';
   import { t } from '$lib/utils/functions/translations';
@@ -11,11 +14,7 @@
 
   const summary = $derived(getCompletionRulesSummary(courseApi.course));
   const courseId = $derived(courseApi.course?.id);
-  const progressionLabel = $derived(
-    summary.progressionMode === 'sequential'
-      ? $t('course.navItem.settings.progression_mode_sequential')
-      : $t('course.navItem.settings.progression_mode_free')
-  );
+  const progressionLabel = $derived($t(PROGRESSION_MODE_LABEL_KEYS[summary.progressionMode]));
   const editRulesHref = $derived(courseId ? getEditRulesHref(courseId) : undefined);
   const isEditRulesLocked = $derived($isFreePlan);
 
@@ -39,6 +38,9 @@
       {$t('course.navItem.settings.progression_mode_title')}:
       <strong>{progressionLabel}</strong>
     </li>
+    {#if summary.progressionMode === 'section'}
+      <li>{$t('course.navItem.settings.progression_mode_section_help')}</li>
+    {/if}
   </ul>
 
   {#if editRulesHref}

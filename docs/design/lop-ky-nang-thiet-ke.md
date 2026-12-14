@@ -69,3 +69,29 @@ Bản đầu để hai thước đo chạy song song trong luyện gọi (tiêu 
 - **Giao bài luyện** (`practice_assignment`, migration 0056): L&D giao cho bất kỳ ai, quản lý giao cho cây báo cáo. Cuộc gọi Đạt tự đóng bài được giao.
 - **Quản lý nghe lại cuộc gọi của cấp dưới** và chọn mức kỹ năng (nguồn `REVIEW`). Trang Kỹ năng của đội có danh sách việc: kỹ năng nửa đội còn thiếu kèm nút giao, và cuộc gọi chờ nghe lại.
 - **Bộ mẫu** gồm 6 kỹ năng có mô tả mức đi cùng 6 tình huống; trợ lý soạn tình huống chọn kỹ năng từ thư viện.
+
+## Bản 07/12/2026: khóa học và kỹ năng cùng một vòng
+
+Thống nhất lại vai trò của khóa học và kỹ năng (migration 0064).
+
+### Khóa học
+
+- Một khóa gồm **lý thuyết** (bài học: slide, video, tài liệu), **bài tập** (trắc nghiệm, tự luận…) và **luyện gọi với AI** (bài học có điều kiện hoàn thành "Đạt luyện gọi").
+- Chế độ học thứ ba **Theo chương** (`course.metadata.progressionMode = 'section'`): trong một chương học tự do; chương sau chỉ mở khi mọi bài tập và bài luyện gọi của các chương trước đạt ngưỡng. Bài lý thuyết không chặn.
+- Trong khóa Theo chương, bài tập mới mặc định phải đạt 70%.
+
+### Kỹ năng
+
+- **Thư viện kỹ năng** có bảng nhóm kỹ năng riêng (`skill_category`: tên, thứ tự) thay cho ô chữ tự do.
+- **Việc làm** (`job_posting`, `job_application`): tin tuyển dụng nội bộ gắn với một vị trí; kỹ năng yêu cầu lấy từ vị trí đó. Nhân viên xem mức sẵn sàng và ứng tuyển.
+- **Trang kỹ năng** (`/lms/skills/library/[skillId]`): mô tả mức, mức hiện tại so với mục tiêu, tình huống luyện gọi, bài tập kỹ năng và các khóa học rèn kỹ năng này.
+- **Bài tập kỹ năng** (`skill_exercise`, `skill_exercise_attempt`): trắc nghiệm một đáp án, nhiều đáp án và tự luận (AI chấm theo tiêu chí), làm ngoài khóa học, có ngưỡng đạt riêng.
+
+### Nguồn đánh giá mới
+
+| Thứ bậc | Nguồn | Tạo ra khi | Mức ghi nhận | Cửa sổ |
+|---|---|---|---|---|
+| 4 | `EXERCISE` | Làm đạt một bài tập kỹ năng | Mức của bài tập, tối đa 2 | 365 ngày |
+| 5 | `COURSE` | Hoàn thành khóa có gắn kỹ năng (`course_skill`) | Mức khóa nhắm tới, tối đa 2 | 365 ngày |
+
+Thứ bậc đầy đủ: REVIEW > PRACTICE > MANAGER > EXERCISE > COURSE > SELF. Hai nguồn học tập nâng mức hiện tại nhưng không tính là "đã chứng minh": mức sẵn sàng của vị trí và mục kỹ năng trong lộ trình hội nhập vẫn chỉ tính REVIEW và PRACTICE.

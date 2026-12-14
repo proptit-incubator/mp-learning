@@ -17,9 +17,9 @@
   import { currentOrg } from '$lib/utils/store/org';
   import { t } from '$lib/utils/functions/translations';
   import { onboardingPathsApi } from '../api/onboarding-paths.svelte';
-  import { PATH_STATUS_VARIANT } from '../utils/onboarding-path-utils';
   import type { OnboardingPathStatus } from '../utils/types';
   import PathCreateDialog from '../components/path-create-dialog.svelte';
+  import PathStatusBadge from '../components/path-status-badge.svelte';
 
   let createOpen = $state(false);
   let loadedOrgId = '';
@@ -90,16 +90,13 @@
                     {path.jobRoleName ?? $t('onboarding_paths.admin.no_job_role')}
                   </p>
                 </div>
-                <Badge variant={PATH_STATUS_VARIANT[path.status as OnboardingPathStatus]}>
-                  {$t(`onboarding_paths.status.${path.status}`)}
-                </Badge>
+                <PathStatusBadge status={path.status as OnboardingPathStatus} />
               </div>
-              <div class="mt-2 flex flex-wrap gap-1">
-                <Badge variant="outline">{$t(`onboarding_paths.kinds.${path.kind}`)}</Badge>
-                {#if path.isOpen}
+              {#if path.isOpen}
+                <div class="mt-2 flex flex-wrap gap-1">
                   <Badge variant="secondary">{$t('onboarding_paths.admin.open_badge')}</Badge>
-                {/if}
-              </div>
+                </div>
+              {/if}
               {#if path.description}
                 <p class="ui:text-muted-foreground mt-2 line-clamp-2 text-sm">{path.description}</p>
               {/if}

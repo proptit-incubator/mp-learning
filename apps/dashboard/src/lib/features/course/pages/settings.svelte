@@ -40,6 +40,7 @@
   import { Button } from '@cio/ui/base/button';
 
   import { createCourseSettings } from '$features/course/utils/settings-store';
+  import { isCourseProgressionMode } from '@cio/utils/functions/course-progression';
   import { getCourseShareUrl } from '$features/course/utils/course-share-url';
   import Copy from '@lucide/svelte/icons/copy';
   import * as Alert from '@cio/ui/base/alert';
@@ -627,7 +628,7 @@
           <RadioGroup.Root
             value={$settings.progressionMode}
             onValueChange={(value) => {
-              if (value === 'free' || value === 'sequential') {
+              if (isCourseProgressionMode(value)) {
                 $settings.progressionMode = value;
                 hasUnsavedChanges = true;
               }
@@ -641,6 +642,15 @@
               <div class="flex items-center gap-2">
                 <RadioGroup.Item value="sequential" id="progression-sequential" />
                 <Label for="progression-sequential">{$t('course.navItem.settings.progression_mode_sequential')}</Label>
+              </div>
+              <div class="flex items-start gap-2">
+                <RadioGroup.Item value="section" id="progression-section" class="mt-0.5" />
+                <div class="flex flex-col gap-1">
+                  <Label for="progression-section">{$t('course.navItem.settings.progression_mode_section')}</Label>
+                  <p class="ui:text-muted-foreground text-sm">
+                    {$t('course.navItem.settings.progression_mode_section_help')}
+                  </p>
+                </div>
               </div>
             </div>
           </RadioGroup.Root>

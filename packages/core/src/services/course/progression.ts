@@ -3,6 +3,7 @@ import { AppError, ErrorCodes } from '@cio/utils/errors';
 import {
   computeProgressionAccess,
   flattenNavigableItems,
+  getProgressionSectionKeys,
   type CourseProgressionMode,
   type ProgressionLockReason
 } from '@cio/utils/functions/course-progression';
@@ -40,6 +41,7 @@ export type AnnotatedCourseContent = {
 
 function annotateNavigableAccess(params: {
   navigableItems: CourseContentItem[];
+  sectionKeyById: Map<string, string>;
   lessonPolicyById: Map<string, LessonProgressionPolicy>;
   progressionMode: CourseProgressionMode;
   completedLessonIds: Set<string>;
@@ -48,6 +50,7 @@ function annotateNavigableAccess(params: {
   return computeProgressionAccess({
     navigableItems: params.navigableItems,
     progressionMode: params.progressionMode,
+    sectionKeyById: params.sectionKeyById,
     isComplete: (item) => {
       if (item.type === ContentType.Lesson) {
         return params.completedLessonIds.has(item.id);
@@ -154,6 +157,7 @@ export async function annotateCourseContentWithProgression(params: {
 
   const accessById = annotateNavigableAccess({
     navigableItems: flattenNavigableItems(content),
+    sectionKeyById: getProgressionSectionKeys(content),
     lessonPolicyById,
     progressionMode,
     completedLessonIds,

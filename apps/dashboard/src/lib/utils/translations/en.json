@@ -771,6 +771,7 @@
     "system": "System",
     "practice": "AI call practice",
     "skills": "Skills",
+    "jobs": "Jobs",
     "onboarding_paths": "Learning paths"
   },
   "pricing": {
@@ -1154,6 +1155,8 @@
         "content_progression_locked_title": "Complete previous content first",
         "content_progression_locked_description_lesson": "This lesson unlocks after you finish the previous required item in the course.",
         "content_progression_locked_description_exercise": "This exercise unlocks after you finish the previous required item in the course.",
+        "content_section_locked_title": "Finish the previous chapter first",
+        "content_section_locked_description": "Complete the exercises and practice calls in the previous chapters to unlock this chapter.",
         "completion_policy": {
           "label": "Completion rule",
           "manual_label": "Manual",
@@ -1650,6 +1653,8 @@
             "settings_completion_passed": "Passed — minimum score required",
             "settings_pass_threshold": "Pass threshold (%)",
             "settings_completion_passed_helper": "Students must reach the passing score before this exercise counts as complete.",
+            "settings_section_gate_passed": "This course progresses by chapter: students must score at least {threshold}% on this exercise to unlock the next chapter.",
+            "settings_section_gate_submitted": "This course progresses by chapter: students must submit this exercise to unlock the next chapter.",
             "settings_manual_grading_warning": "Manually graded submissions must be graded before they can count as passed.",
             "settings_single_attempt_warning": "With one attempt, failed learners need L&D action before they can continue.",
             "settings_existing_submissions_warning": "Changing pass criteria can affect existing completion and progression.",
@@ -2513,6 +2518,8 @@
         "progression_mode_description": "Control whether students can access all unlocked content or must complete items in order. Video watch completion only tracks uploaded videos.",
         "progression_mode_free": "Free — unlocked content is accessible",
         "progression_mode_sequential": "Sequential — complete prior items to unlock next",
+        "progression_mode_section": "By chapter — pass the previous chapter to unlock the next",
+        "progression_mode_section_help": "Inside a chapter, students move freely. The next chapter opens once every exercise and practice call in earlier chapters meets its passing threshold; theory lessons never block.",
         "comments": {
           "title": "Lesson comments",
           "description": "Allow students to view and add comments across lessons in this course. Individual lessons can still disable comments.",
@@ -3175,6 +3182,7 @@
     "group_management": "Management",
     "practice": "Call practice",
     "skills": "Skills",
+    "jobs": "Jobs",
     "office": "MP Office",
     "onboarding_paths": "Learning paths",
     "leaderboard": "Hall of fame"
@@ -4035,6 +4043,7 @@
       "value": {
         "free": "Free",
         "sequential": "Sequential",
+        "section": "By chapter",
         "no_price": "Free"
       },
       "template_label": "Template",
@@ -4229,7 +4238,65 @@
       "viewing": "Viewing: {name}",
       "clear": "Show all departments"
     },
-    "my_team_title": "My team report"
+    "my_team_title": "My team report",
+    "views": {
+      "tabs": {
+        "overview": "Overview",
+        "courses": "By course",
+        "paths": "By learning path",
+        "departments": "By department",
+        "employees": "By employee"
+      },
+      "attention": "Needs attention",
+      "alerts": {
+        "course_overdue": "overdue course assignments",
+        "path_overdue": "employees overdue on a path",
+        "path_due_soon": "employees due on a path within 7 days",
+        "not_started": "course assignments not started",
+        "unassigned": "employees with no courses"
+      },
+      "group_courses": "Courses",
+      "group_paths": "Learning paths",
+      "see_details": "See details",
+      "path_learners": "Employees on paths",
+      "path_completion": "Path completion rate",
+      "path_active_summary": "{active} active paths · {memberships} enrollments",
+      "watchlist_title": "Needs improvement",
+      "watchlist_note": "Courses and paths with the most overdue people or the lowest completion rate.",
+      "watch_empty": "No data yet.",
+      "overdue_short": "overdue",
+      "courses_total": "Courses",
+      "courses_assigned": "{count} courses assigned to employees",
+      "courses_overdue": "Courses with overdue assignments",
+      "courses_low": "{count} courses under 40% completion",
+      "low_completion": "Low completion",
+      "paths_active": "Active paths",
+      "paths_active_note": "Out of all paths created",
+      "path_memberships": "{count} path enrollments",
+      "path_average": "Average progress {percent}%",
+      "path_overdue_note": "Employees past their path due date",
+      "path_due_soon_note": "Employees due in the next 7 days",
+      "paths_title": "Training by learning path",
+      "paths_note": "Paths with overdue employees come first, then by number of employees. Click a path to open its full report.",
+      "search_paths": "Search paths",
+      "path_filters": {
+        "all": "All paths",
+        "ACTIVE": "Active",
+        "attention": "Needs attention"
+      },
+      "manage_paths": "Manage paths",
+      "path": "Learning path",
+      "no_members": "No employees yet",
+      "paths_definition": "An employee completes a path once every required course and skill is done. The bottleneck is the required item with the lowest completion rate.",
+      "no_departments": "No department data yet",
+      "departments_note": "Compare courses and paths across departments. The department with the most overdue items is highlighted. Click a department to filter the whole page.",
+      "heatmap_title": "Path progress by department",
+      "heatmap_note": "Each cell is the average progress of that department's employees on one path.",
+      "heatmap_cell": "{members} employees · {completed} completed · {overdue} overdue",
+      "path_attention_title": "Employees to nudge on paths",
+      "path_attention_note": "Overdue, due soon, or not started on an assigned path.",
+      "path_all_on_track": "No one needs a nudge."
+    }
   },
   "employees": {
     "title": "Employees",
@@ -5214,7 +5281,7 @@
         "core": "Core skill",
         "valid_for": "Valid for {days} more days",
         "expires_in": "Expires in {days, plural, one {# day} other {# days}}",
-        "unverified_hint": "This level comes from a self or manager rating. A practice call at the target level is needed for it to count as proven.",
+        "unverified_hint": "This level comes from a self or manager rating, a course or a skill exercise. A practice call at the target level is needed for it to count as proven.",
         "here": "You are here",
         "target": "Target for the job role",
         "here_and_target": "You are here · target met",
@@ -5257,6 +5324,8 @@
       "REVIEW": "Call reviewer",
       "PRACTICE": "AI practice grade",
       "MANAGER": "Manager rating",
+      "EXERCISE": "Skill exercise",
+      "COURSE": "Completed course",
       "SELF": "Self rating"
     },
     "errors": {
@@ -5312,8 +5381,7 @@
         "description": "Describe each level as behavior you can hear or see at work. AI, L&D and managers rate against these descriptions.",
         "name": "Skill name",
         "name_placeholder": "Handling upset customers",
-        "category": "Category",
-        "category_placeholder": "Communication",
+        "category": "Skill category",
         "summary": "Short description",
         "levels": "Four level descriptions",
         "levels_hint": "Level 3 Proficient is the standard for a fully trained employee.",
@@ -5322,17 +5390,7 @@
         "job_context": "Job context (helps AI write realistic levels)",
         "job_context_placeholder": "Call center agent for a telecom provider",
         "name_required_for_ai": "Enter the skill name before asking AI.",
-        "icon": "Icon",
-        "category_new": "New category…",
-        "category_new_name": "New category name",
-        "category_starters": {
-          "communication": "Communication",
-          "sales": "Sales",
-          "handling": "Problem solving",
-          "product": "Product",
-          "process": "Process and compliance",
-          "systems": "Systems"
-        }
+        "icon": "Icon"
       },
       "show_archived": "Show {count} archived skills",
       "no_category": "No category",
@@ -5346,8 +5404,28 @@
         "close": "Close",
         "scenarios": "Practice scenarios graded on this skill",
         "no_descriptor": "This level has no description yet.",
-        "no_roles": "No job role needs this skill yet. Add it to a role on the Job roles tab."
+        "no_roles": "No job role needs this skill yet. Add it to a role on the Job roles tab.",
+        "courses": "Courses that build this skill",
+        "courses_loading": "Loading courses…",
+        "no_courses": "No course builds this skill yet. Link skills in a course's settings.",
+        "course_unpublished": "Unpublished"
       }
+    },
+    "categories": {
+      "manage": "Skill categories ({count})",
+      "title": "Skill categories",
+      "description": "The library and skill profiles list skills in the category order below.",
+      "name": "Skill category name",
+      "new_placeholder": "New category name, e.g. Communication",
+      "add": "Add category",
+      "empty": "No skill categories yet.",
+      "skill_count": "{count} skills",
+      "move_up": "Move up",
+      "move_down": "Move down",
+      "delete_confirm": "Delete {name}? Its {count} skills become uncategorized.",
+      "deleted": "Skill category deleted",
+      "name_taken": "A skill category with this name already exists.",
+      "form_hint": "Create skill categories with the Skill categories button in the library."
     },
     "roles": {
       "saved": "Job role saved",
@@ -5502,7 +5580,7 @@
       "history_more": "Show {count} more",
       "history_less": "Show less",
       "used": "in use",
-      "source_rule": "The shown level comes from the strongest source: call reviewer, AI practice grades, manager, then self rating.",
+      "source_rule": "The shown level comes from the strongest source: call reviewer, AI practice grades, manager, skill exercise, course, then self rating.",
       "next_steps": "What to do next",
       "no_recommendations": "No practice scenario or course builds this skill yet.",
       "no_history": "No ratings yet.",
@@ -5511,6 +5589,9 @@
       "role_skills": "Role skills",
       "path_skills": "Onboarding path skills",
       "other_skills": "Other skills in the library",
+      "category_filter": "Filter by skill category",
+      "all_categories": "All categories",
+      "open_skill": "Open skill and exercises",
       "below_target": "Below target",
       "practice_cta": "{count} skills are not proven yet. Call practice is the fastest way to prove them.",
       "practice_cta_action": "Practise",
@@ -6287,7 +6368,8 @@
     },
     "tabs": {
       "structure": "Structure",
-      "people": "Employees"
+      "people": "Employees",
+      "report": "Report"
     },
     "admin": {
       "title": "Learning paths",
@@ -6327,10 +6409,6 @@
       "target_days": "Target days",
       "target_days_hint": "How many days an employee should take to finish.",
       "status": "Status",
-      "status_hint": "Employees only see active paths. Activating enrolls assigned employees in the path's courses.",
-      "kind": "Path type",
-      "kind_hint_ONBOARDING": "For new hires. Starts with culture, industry and project stages.",
-      "kind_hint_DEVELOPMENT": "For any employee building skills. Starts with one step; add more as you need.",
       "is_open": "Let employees join on their own",
       "is_open_hint": "While the path is active, employees see it under Explore and can join it themselves."
     },
@@ -6360,7 +6438,8 @@
       "required": "Required",
       "remove_item": "Remove from path",
       "target_level": "Target level",
-      "item_limit": "A path holds at most {max} courses and skills."
+      "item_limit": "A path holds at most {max} courses and skills.",
+      "custom_title": "Name employees see: {title}. Pick the stage type again to use the type's name."
     },
     "members": {
       "assign": "Assign employees",
@@ -6378,7 +6457,7 @@
       "add_all": "Add all {count}",
       "remove": "Remove {name} from the path",
       "summary_total": "{count, plural, one {# employee} other {# employees}}",
-      "summary_ready": "{count} ready to start work",
+      "summary_ready": "{count} completed",
       "summary_overdue": "{count} overdue",
       "inactive_hint": "This path is not active yet. Employees are given its courses once you activate it.",
       "empty_title": "No employees on this path",
@@ -6394,8 +6473,6 @@
     },
     "progress": {
       "done_of": "{done}/{total} required items",
-      "ready": "Ready to start work",
-      "not_ready": "Not ready",
       "overdue": "Overdue",
       "completed": "Path complete"
     },
@@ -6450,10 +6527,6 @@
       "join_failed": "Could not join the path. Please try again.",
       "leave_failed": "Could not leave the path. Please try again."
     },
-    "kinds": {
-      "ONBOARDING": "Onboarding",
-      "DEVELOPMENT": "Development"
-    },
     "explore": {
       "title": "Explore paths",
       "subtitle": "Paths open to every employee. Recommended ones match your job role.",
@@ -6462,6 +6535,68 @@
       "skill_count": "{count, plural, one {# skill} other {# skills}}",
       "member_count": "{count, plural, =0 {No one enrolled yet} one {# employee enrolled} other {# employees enrolled}}",
       "join": "Join"
+    },
+    "status_control": {
+      "unsaved": "Unsaved",
+      "hint_DRAFT": "This path is a draft: employees can't see it and get no courses yet. Switch to Active when it's ready.",
+      "hint_ACTIVE": "Assigned employees see the path and are assigned every course in it. Structure changes apply as soon as you save.",
+      "hint_ARCHIVED": "This path is retired: employees no longer see it, and their progress is kept."
+    },
+    "report": {
+      "title": "Path report",
+      "subtitle": "Progress of employees on this path, counted on required items",
+      "scope_reports": "You are seeing employees in your reporting line.",
+      "export_title": "Learning path report {path}",
+      "current_stage": "Current stage",
+      "state": {
+        "COMPLETED": "Completed",
+        "IN_PROGRESS": "In progress",
+        "NOT_STARTED": "Not started"
+      },
+      "yes": "Yes",
+      "all_stages_done": "Every stage done",
+      "overdue_by": "{days} days overdue",
+      "due_today": "Due today",
+      "days_left": "{days} days left",
+      "empty_title": "No one is on this path yet",
+      "empty_description": "Assign the path on the Employees tab. The report appears once people start learning.",
+      "attention": "Needs attention",
+      "alert_overdue": "employees past their due date",
+      "alert_due_soon": "employees due in the next 7 days",
+      "alert_not_started": "employees who haven't started",
+      "all_on_track": "Everyone is on track.",
+      "kpis": "Key figures",
+      "kpi": {
+        "members": "Employees on path",
+        "completed": "Completion rate",
+        "in_progress": "In progress",
+        "not_started": "Not started",
+        "overdue": "Overdue",
+        "average": "Average progress"
+      },
+      "distribution": "Status breakdown",
+      "stages_title": "Progress by stage",
+      "stages_note": "Employees who finished each stage's required items.",
+      "items_title": "Courses and skills",
+      "items_note": "Sorted from the lowest completion rate. The marked item is where employees are held up most.",
+      "no_items": "This path has no courses or skills yet.",
+      "optional": "Optional",
+      "bottleneck": "Bottleneck",
+      "item_counts": "{done} completed · {inProgress} in progress · {notStarted} not started",
+      "departments_title": "By department",
+      "departments_note": "Compare progress between departments on this path.",
+      "learners_title": "Employees",
+      "learners_note": "Those who need attention come first: overdue, due soon, then not started.",
+      "filters": {
+        "all": "All",
+        "overdue": "Overdue",
+        "due_soon": "Due soon",
+        "NOT_STARTED": "Not started",
+        "IN_PROGRESS": "In progress",
+        "COMPLETED": "Completed"
+      },
+      "no_learners": "No matching employees.",
+      "next_item": "Next: {title}"
     }
   },
   "learning_stats": {
@@ -6604,6 +6739,281 @@
       "LIVE_SESSION_REMINDER": "Live session {subject} starts {date}",
       "LIVE_SESSION_UPDATED": "Live session {subject} moved to {date}",
       "PATH_ASSIGNED": "You were assigned the path {subject}"
+    }
+  },
+  "job_postings": {
+    "no_deadline": "No deadline",
+    "closes_on": "Closes {date}",
+    "openings": "{count} openings",
+    "target_level": "Target level {level}",
+    "current_role": "Your current role",
+    "not_found_title": "Job posting not found",
+    "not_found_description": "This job posting does not exist or has not been published.",
+    "status": {
+      "DRAFT": "Draft",
+      "OPEN": "Open",
+      "CLOSED": "Closed"
+    },
+    "phase": {
+      "DRAFT": "Draft",
+      "OPEN": "Accepting applications",
+      "EXPIRED": "Expired",
+      "CLOSED": "Closed"
+    },
+    "employment": {
+      "FULL_TIME": "Full-time",
+      "PART_TIME": "Part-time",
+      "CONTRACT": "Contract",
+      "INTERNSHIP": "Internship"
+    },
+    "readiness": {
+      "READY": "Ready",
+      "UNVERIFIED": "Unverified",
+      "NOT_READY": "Skills missing",
+      "NONE": "No skill requirements"
+    },
+    "application_status": {
+      "SUBMITTED": "Submitted",
+      "REVIEWING": "Reviewing",
+      "ACCEPTED": "Accepted",
+      "REJECTED": "Not selected",
+      "WITHDRAWN": "Withdrawn"
+    },
+    "actions": {
+      "cancel": "Cancel",
+      "save": "Save"
+    },
+    "admin": {
+      "title": "Jobs",
+      "subtitle": "Post internal jobs by role and see who applied, with each person's readiness.",
+      "add": "Post a job",
+      "back": "All job postings",
+      "saved": "Job posting saved",
+      "deleted": "Job posting deleted",
+      "pending": "{count} pending",
+      "empty_title": "No job postings yet",
+      "empty_description": "Post a job for a role so employees can see the opportunity and apply.",
+      "table": {
+        "posting": "Job posting",
+        "status": "Status",
+        "openings": "Openings",
+        "closes": "Deadline",
+        "applications": "Applications",
+        "actions": "Actions"
+      },
+      "actions": {
+        "applications": "View applications",
+        "edit": "Edit",
+        "open": "Open for applications",
+        "close": "Close posting",
+        "delete": "Delete"
+      }
+    },
+    "form": {
+      "create_title": "Post a job",
+      "edit_title": "Edit job posting",
+      "description": "A posting belongs to a role; the required skills come from that role.",
+      "basics": "Posting content",
+      "details": "Hiring details",
+      "role": "Role",
+      "role_placeholder": "Choose a role",
+      "role_hint": "Applicants are judged ready against this role's skills.",
+      "role_required": "Choose a role",
+      "title": "Title",
+      "title_placeholder": "For example: Evening customer care specialist",
+      "body": "Job description",
+      "body_hint": "Supports Markdown: headings, lists, bold text, links.",
+      "department": "Department",
+      "location": "Work location",
+      "employment_type": "Employment type",
+      "openings": "Openings",
+      "closes_at": "Application deadline",
+      "closes_at_hint": "Leave empty to accept applications until the posting is closed.",
+      "status": "Status"
+    },
+    "applications": {
+      "updated": "Application updated",
+      "empty_title": "No applications yet",
+      "empty_description": "Applications appear here when employees apply.",
+      "table": {
+        "applicant": "Applicant",
+        "readiness": "Readiness",
+        "skills": "Current / target level",
+        "applied": "Applied",
+        "status": "Status"
+      }
+    },
+    "board": {
+      "subtitle": "Open internal job opportunities and how ready you are for each role.",
+      "empty_title": "No open jobs",
+      "empty_description": "New job postings will show up here."
+    },
+    "detail": {
+      "back": "All jobs",
+      "about": "Job description",
+      "no_description": "This posting has no description yet.",
+      "skills_title": "Required skills",
+      "skills_hint": "Your current level against the role's target level. Click a skill to practice it.",
+      "no_skills": "This role has no skills yet.",
+      "core": "Core skill",
+      "met": "Target reached",
+      "apply_title": "Apply",
+      "apply_hint": "You can apply even before reaching every skill. The hiring team will see your readiness.",
+      "note": "Note (optional)",
+      "note_placeholder": "Why are you a good fit for this job?",
+      "apply": "Submit application",
+      "applied": "Application submitted",
+      "applied_ago": "Applied {time}",
+      "withdraw": "Withdraw application",
+      "withdrawn": "Application withdrawn",
+      "not_accepting": "This posting no longer accepts applications.",
+      "gaps_title": "Skills to grow",
+      "gaps_hint": "Practice these skills to reach the role's target level.",
+      "gap_levels": "level {level}/{target}"
+    },
+    "errors": {
+      "load_failed": "Could not load job postings. Please try again.",
+      "save_failed": "Could not save changes. Please try again.",
+      "apply_failed": "Could not submit the application. Please try again.",
+      "withdraw_failed": "Could not withdraw the application. Please try again.",
+      "not_open": "This posting is closed or past its deadline.",
+      "already_applied": "You have already applied to this posting."
+    }
+  },
+  "skill_exercises": {
+    "question_count": "{count} questions",
+    "pass_at": "Pass mark {percent}%",
+    "points": "{count} points",
+    "question_types": {
+      "SINGLE": "Single choice",
+      "MULTIPLE": "Multiple choice",
+      "ESSAY": "Essay"
+    },
+    "statuses": {
+      "DRAFT": "Draft",
+      "PUBLISHED": "Published",
+      "ARCHIVED": "Archived"
+    },
+    "admin": {
+      "entry": "Skill exercises",
+      "title_for": "Skill exercises: {skill}",
+      "description_hint": "Employees take skill exercises outside courses. Passing records a skill level, but does not count as proven.",
+      "empty": "This skill has no exercises yet.",
+      "new": "Add exercise",
+      "edit": "Edit exercise",
+      "delete": "Delete exercise",
+      "close": "Close",
+      "cancel": "Cancel",
+      "save": "Save exercise",
+      "saved": "Skill exercise saved",
+      "deleted": "Skill exercise deleted",
+      "title": "Exercise name",
+      "description": "Instructions for employees",
+      "level": "Skill level",
+      "level_hint": "Passing records at most level {level}.",
+      "pass_percent": "Pass mark (%)",
+      "status": "Status",
+      "questions": "Questions ({count})",
+      "question_number": "Question {number}",
+      "question_type": "Question type",
+      "points": "Points",
+      "prompt": "Question",
+      "prompt_placeholder": "Enter the question",
+      "rubric": "Grading criteria",
+      "rubric_placeholder": "What a full-mark answer must cover. AI grades against these criteria.",
+      "mark_single": "Mark exactly one correct option.",
+      "mark_multiple": "Mark every correct option. Employees must pick all of them, and only them, to score.",
+      "correct_option": "Correct option",
+      "option_placeholder": "Option {number}",
+      "add_option": "Add option",
+      "remove_option": "Remove option",
+      "remove_question": "Remove question",
+      "ai_focus": "Focus for AI",
+      "ai_focus_placeholder": "E.g. handling billing complaints",
+      "ai_count": "Questions",
+      "ai_draft": "Draft questions with AI",
+      "ai_hint": "AI drafts questions from the selected level's descriptor and appends them for you to edit."
+    },
+    "validation": {
+      "duplicate_id": "Duplicate question.",
+      "rubric": "Enter grading criteria for the essay question.",
+      "options": "Add at least 2 options and leave none empty.",
+      "single": "Mark exactly one correct option.",
+      "multiple": "Mark at least one correct option.",
+      "prompt": "Enter the question.",
+      "empty": "Add at least one question before publishing."
+    },
+    "errors": {
+      "load_failed": "Could not load skill exercises. Please try again.",
+      "save_failed": "Could not save the skill exercise. Please try again.",
+      "draft_failed": "AI could not draft questions. Please try again.",
+      "submit_failed": "Could not submit your answers. Please try again.",
+      "ai_disabled": "AI is turned off for your organization, so essay questions cannot be graded."
+    },
+    "detail": {
+      "title": "Skill",
+      "back": "My skills",
+      "unavailable_title": "Skill unavailable",
+      "unavailable_description": "This skill no longer exists or has been archived.",
+      "target": "Target level: {level}",
+      "no_target": "No target level",
+      "level_from": "Current level from {source}",
+      "unverified_hint": "This level comes from exercises, courses or ratings and is not yet proven on a practice call. Practice to prove it.",
+      "scenarios": "Practice calls",
+      "no_scenarios": "No practice scenarios for this skill yet.",
+      "practice": "Practice",
+      "practice_again": "Call again",
+      "exercises": "Skill exercises",
+      "no_exercises": "No skill exercises yet.",
+      "start": "Start",
+      "review": "Review",
+      "best_score": "Best {score}%",
+      "passed": "Passed",
+      "courses": "Courses that build this skill",
+      "no_courses": "No courses build this skill yet.",
+      "course_level": "Takes you to {level}",
+      "continue_course": "Continue",
+      "view_course": "View course",
+      "evidence": "Skill evidence",
+      "source_count": "{count} times"
+    },
+    "attempt": {
+      "title": "Skill exercise",
+      "back": "Back to skill",
+      "unavailable_title": "Exercise unavailable",
+      "unavailable_description": "This exercise no longer exists or is not published.",
+      "history": "You have taken it {count} times, best {best}%.",
+      "essay_placeholder": "Write your answer",
+      "answered": "{count}/{total} answered",
+      "submit": "Submit",
+      "grading": "AI is grading the essay questions, please wait a moment.",
+      "grading_failed": "This attempt could not be graded",
+      "grading_failed_hint": "The AI essay grader ran into a problem. This attempt does not count; please try again later.",
+      "passed": "Passed the {percent}% mark",
+      "not_passed": "Below the {percent}% pass mark",
+      "level_recorded": "Recorded {level} for this skill.",
+      "retry": "Try again",
+      "correct": "Correct",
+      "incorrect": "Incorrect"
+    }
+  },
+  "employee_paste": {
+    "label": "Emails or employee codes",
+    "placeholder": "an.nguyen@company.com\nbinh.tran@company.com, NV0123\n…",
+    "hint": "Paste from Excel, an email or a list; one per line or comma-separated.",
+    "detected": "{count} entries detected",
+    "check": "Find employees",
+    "found": "to add",
+    "already_in": "already on the list",
+    "not_found": "not found",
+    "unmatched_title": "No employee matches these entries:",
+    "edit": "Edit list",
+    "mode_search": "Search",
+    "mode_paste": "Paste emails",
+    "add_to_path": "Add {count} employees",
+    "select_people": "Select {count} employees",
+    "errors": {
+      "match_failed": "Couldn't look up employees. Please try again."
     }
   }
 }

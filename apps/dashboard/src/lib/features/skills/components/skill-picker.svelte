@@ -27,7 +27,7 @@
   const filtered = $derived(
     skills.filter((skill) => {
       const term = foldVietnamese(query.trim());
-      return !term || foldVietnamese(`${skill.name} ${skill.category}`).includes(term);
+      return !term || foldVietnamese(`${skill.name} ${skill.categoryName ?? ''}`).includes(term);
     })
   );
 
@@ -79,8 +79,8 @@
                 <Checkbox checked={selected.includes(skill.id)} onCheckedChange={() => toggle(skill.id)} />
                 <SkillIcon icon={skill.icon} size={14} />
                 <span class="min-w-0 flex-1 truncate">{skill.name}</span>
-                {#if skill.category}
-                  <span class="ui:text-muted-foreground shrink-0 text-xs">{skill.category}</span>
+                {#if skill.categoryName}
+                  <span class="ui:text-muted-foreground shrink-0 text-xs">{skill.categoryName}</span>
                 {/if}
               </label>
             </li>

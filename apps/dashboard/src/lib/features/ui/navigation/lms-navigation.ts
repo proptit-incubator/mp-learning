@@ -1,5 +1,6 @@
 import AwardIcon from '@lucide/svelte/icons/award';
 import BoxIcon from '@lucide/svelte/icons/box';
+import BriefcaseBusinessIcon from '@lucide/svelte/icons/briefcase-business';
 import BookMarkedIcon from '@lucide/svelte/icons/book-marked';
 import ClipboardListIcon from '@lucide/svelte/icons/clipboard-list';
 import HouseIcon from '@lucide/svelte/icons/house';
@@ -135,8 +136,16 @@ export const baseNavConfig: NavItemConfig[] = [
     path: '/skills',
     icon: TargetIcon,
     group: 'practice',
-    matchPattern: '^/lms/skills(/roles(/.*)?)?/?$',
+    matchPattern: '^/lms/skills(/(roles|library)(/.*)?)?/?$',
     nestedRoutes: [{ path: 'team', titleKey: 'skills.team.title', breadcrumbOnly: true }]
+  },
+  {
+    titleKey: 'lms_navigation.jobs',
+    path: '/jobs',
+    icon: BriefcaseBusinessIcon,
+    group: 'practice',
+    supportsDynamicSegment: true,
+    matchPattern: '^/lms/jobs(/.*)?$'
   },
   {
     titleKey: 'lms_navigation.certificates',

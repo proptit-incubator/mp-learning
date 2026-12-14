@@ -60,6 +60,7 @@
     // , refreshExercisePageData
   } from '$features/course/utils/exercise-page-utils';
   import StudentContentLockedNotice from '$features/course/components/student-content-locked-notice.svelte';
+  import type { StudentContentLockReason } from '$features/ai-assistant/utils/content-ask-ai-bar';
   import {
     getQuestionTypeId,
     getQuestionTypeKeyFromId
@@ -601,6 +602,11 @@
   const isExerciseProgressionLocked = $derived(
     $isOrgStudent && exerciseContentItem?.accessible === false && !isExerciseTeacherLocked
   );
+  const exerciseLockReason = $derived.by((): StudentContentLockReason => {
+    if (!isExerciseProgressionLocked) return 'teacher_locked';
+
+    return exerciseContentItem?.lockReason === 'section_gate' ? 'section_locked' : 'progression_locked';
+  });
   const isExerciseAccessible = $derived.by(() => {
     if ($isOrgStudent && (!isCourseContentReady || !exerciseContentItem)) {
       return false;
@@ -807,10 +813,7 @@
         {#if isExerciseAccessible}
           <ViewMode {preview} {exerciseId} isFetchingExercise={isFetching} {mySubmissions} />
         {:else}
-          <StudentContentLockedNotice
-            reason={isExerciseProgressionLocked ? 'progression_locked' : 'teacher_locked'}
-            contentType={ContentType.Exercise}
-          />
+          <StudentContentLockedNotice reason={exerciseLockReason} contentType={ContentType.Exercise} />
         {/if}
       {:else}
         <UnderlineTabs.Root bind:value={selectedTab} class="mb-4">
