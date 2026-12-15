@@ -4506,6 +4506,7 @@
       "waived": "Exempt"
     },
     "actions": {
+      "label": "Actions",
       "cancel_waiver": "Remove waiver",
       "change_due": "Change due date",
       "waive": "Exempt",

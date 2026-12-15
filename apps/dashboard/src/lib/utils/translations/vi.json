@@ -4506,6 +4506,7 @@
       "waived": "Miễn"
     },
     "actions": {
+      "label": "Thao tác",
       "cancel_waiver": "Bỏ miễn",
       "change_due": "Đổi hạn",
       "waive": "Miễn",

@@ -40,6 +40,7 @@
   import { DepartmentsApi } from '../api/departments.svelte';
   import { AssignCoursesModal, EnrollmentStateBadge } from '$features/enrollment';
   import BookPlusIcon from '@lucide/svelte/icons/book-plus';
+  import EnrollmentActionsMenu from '$features/course/components/people/enrollment-actions-menu.svelte';
 
   const api = new EmployeesApi();
   const departmentsApi = new DepartmentsApi();
@@ -723,7 +724,10 @@
         ><Table.Row
           ><Table.Head>{$t('employees.course')}</Table.Head><Table.Head>{$t('enrollment.how_joined')}</Table.Head
           ><Table.Head>{$t('enrollment.state_label')}</Table.Head><Table.Head>{$t('enrollment.progress')}</Table.Head
-          ><Table.Head>{$t('employees.due')}</Table.Head><Table.Head>{$t('employees.completed')}</Table.Head></Table.Row
+          ><Table.Head>{$t('employees.due')}</Table.Head><Table.Head>{$t('employees.completed')}</Table.Head
+          >{#if canAssignTraining}<Table.Head class="ui:bg-background sticky right-0 w-10"
+              ><span class="sr-only">{$t('enrollment.actions.label')}</span></Table.Head
+            >{/if}</Table.Row
         ></Table.Header
       ><Table.Body
         >{#each api.details?.enrollments ?? [] as enrollment (enrollment.id)}<Table.Row
@@ -737,8 +741,17 @@
               >{enrollment.dueDate ? new Date(enrollment.dueDate).toLocaleDateString($locale) : ''}</Table.Cell
             ><Table.Cell
               >{enrollment.completedAt ? new Date(enrollment.completedAt).toLocaleDateString($locale) : ''}</Table.Cell
-            ></Table.Row
-          >{:else}<Table.Row><Table.Cell colspan={6}>{$t('employees.no_learning')}</Table.Cell></Table.Row
+            >{#if canAssignTraining}<Table.Cell class="ui:bg-background sticky right-0 text-right"
+                ><EnrollmentActionsMenu
+                  courseId={enrollment.courseId}
+                  {enrollment}
+                  learnerName={api.details?.employee.fullname ?? ''}
+                  testId="employee-enrollment-actions"
+                  onChanged={() => api.reloadDetails()}
+                /></Table.Cell
+              >{/if}</Table.Row
+          >{:else}<Table.Row
+            ><Table.Cell colspan={canAssignTraining ? 7 : 6}>{$t('employees.no_learning')}</Table.Cell></Table.Row
           >{/each}</Table.Body
       ></Table.Root
     >
